@@ -192,7 +192,7 @@ const requestRefusal = (state: UsdPrimeState, direction: 'deposit' | 'withdrawal
 
 /**
  * One request form: an amount, the fees it is expected to pay at today's settings, and the most the wallet accepts in
- * fees, which starts a little above the expected fee and can be changed.
+ * fees, set automatically a little above the expected fee and shown as subtext, with a Modify link to change it.
  */
 function UsdPrimeRequestForm({
   entry,
@@ -233,6 +233,8 @@ function UsdPrimeRequestForm({
   const [amount, setAmount] = useState('');
   const [maxFeeText, setMaxFeeText] = useState('');
   const [maxFeeEdited, setMaxFeeEdited] = useState(false);
+  // The maximum fee is set automatically and shown as a line of subtext; its field opens only on Modify.
+  const [maxFeeOpen, setMaxFeeOpen] = useState(false);
   const { address } = useAccount();
   const signer = useWalletClient();
   const network = useWalletNetwork();
@@ -276,6 +278,7 @@ function UsdPrimeRequestForm({
   const clear = useCallback(() => {
     setAmount('');
     setMaxFeeEdited(false);
+    setMaxFeeOpen(false);
   }, []);
   const flow = useVaultTransaction({ onSucceeded: clear });
   const busy = flow.isRunning;
@@ -437,35 +440,64 @@ function UsdPrimeRequestForm({
           </div>
         </dl>
       )}
-      <label className={s.labelled}>
-        <span>Most you accept in fees, in {vault.assetSymbol}</span>
-        <span className={`${s.inputRow} ${s.feeInput}`} data-invalid={typedMaxFee.problem != null}>
-          <input
-            inputMode="decimal"
-            autoComplete="off"
-            placeholder={suggestedMaxFee == null ? 'Type an amount first' : undefined}
-            value={maxFeeText}
-            onChange={(event) => {
-              flow.dismissFailure();
-              setMaxFeeEdited(true);
-              setMaxFeeText(event.target.value);
-            }}
-            disabled={busy}
-            aria-invalid={typedMaxFee.problem != null}
-            aria-label={`${actionLabel}: maximum fee in ${vault.assetSymbol}`}
-            data-testid={`${testId}-max-fee`}
-          />
-        </span>
-      </label>
-      <AmountReading parsed={typedMaxFee} />
-      <p className={s.small} data-testid={`${testId}-max-fee-note`}>
-        Fees can change before your request is processed. If the fees due then are higher than this
-        maximum, your whole request is handed back to you, untouched
-        {screened
-          ? ' and with no screening fee. The same happens if, after the screening fee, it would be under the vault’s minimum when it is checked'
-          : ''}
-        .
-      </p>
+      {maxFeeOpen ? (
+        <>
+          <label className={s.labelled}>
+            <span>Most you accept in fees, in {vault.assetSymbol}</span>
+            <span
+              className={`${s.inputRow} ${s.feeInput}`}
+              data-invalid={typedMaxFee.problem != null}
+            >
+              <input
+                inputMode="decimal"
+                autoComplete="off"
+                placeholder={suggestedMaxFee == null ? 'Type an amount first' : undefined}
+                value={maxFeeText}
+                onChange={(event) => {
+                  flow.dismissFailure();
+                  setMaxFeeEdited(true);
+                  setMaxFeeText(event.target.value);
+                }}
+                disabled={busy}
+                aria-invalid={typedMaxFee.problem != null}
+                aria-label={`${actionLabel}: maximum fee in ${vault.assetSymbol}`}
+                data-testid={`${testId}-max-fee`}
+              />
+            </span>
+          </label>
+          <AmountReading parsed={typedMaxFee} />
+          <p className={s.subtext} data-testid={`${testId}-max-fee-note`}>
+            Fees can change before your request is processed. If the fees due then are higher than
+            this maximum, your whole request is handed back to you, untouched
+            {screened
+              ? ' and with no screening fee. The same happens if, after the screening fee, it would be under the vault’s minimum when it is checked'
+              : ''}
+            .
+          </p>
+        </>
+      ) : (
+        units != null &&
+        maxFee != null && (
+          <p className={s.subtext} data-testid={`${testId}-max-fee-summary`}>
+            Max fee accepted:{' '}
+            <span className={s.mono} data-testid={`${testId}-max-fee-value`}>
+              {inAsset(maxFee)}
+            </span>
+            , set automatically. If fees are higher when it is processed, the request is handed back
+            to you, untouched{screened ? ' and with no screening fee' : ''}.{' '}
+            <button
+              type="button"
+              className={s.textButton}
+              onClick={() => setMaxFeeOpen(true)}
+              disabled={busy}
+              aria-label={`${actionLabel}: modify the maximum fee`}
+              data-testid={`${testId}-max-fee-modify`}
+            >
+              Modify
+            </button>
+          </p>
+        )
+      )}
       {network.isWrongNetwork && (
         <p className={s.small}>
           Your wallet is on another network. Switch it to {network.appChainName} to{' '}

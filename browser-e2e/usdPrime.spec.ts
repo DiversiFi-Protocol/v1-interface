@@ -138,12 +138,11 @@ const giveShares = async (holder: Address, whole: string) => {
   if (!wasWhitelisted) await setWhitelisted(holder, false);
 };
 
-/** Fills a request form and sends it, leaving the maximum fee at its suggestion unless one is given. */
-const request = async (page: Page, testId: string, amount: string, maxFee?: string) => {
+/** Fills a request form and sends it with whatever maximum fee the form holds. */
+const request = async (page: Page, testId: string, amount: string) => {
   const form = page.getByTestId(testId);
   await form.getByTestId(`${testId}-amount`).fill(amount);
   await expect(form.getByTestId(`${testId}-expected-fee`)).toBeVisible();
-  if (maxFee != null) await form.getByTestId(`${testId}-max-fee`).fill(maxFee);
   const submit = form.getByTestId(`${testId}-submit`);
   await expect(submit).toBeEnabled();
   await submit.click();
@@ -213,9 +212,12 @@ test('a whitelisted deposit request is settled by the operator and claimed as sh
       inUsdc(expectedFee)
     );
     await expect(deposit.getByTestId('usd-prime-deposit-screening-fee')).toHaveCount(0);
-    expect(
-      parseUnits(await deposit.getByTestId('usd-prime-deposit-max-fee').inputValue(), 6)
-    ).toBeGreaterThan(expectedFee);
+    // The maximum fee is set automatically and shown as subtext, not as a field: the expected fee plus at least one
+    // whole USDC, so 1 USDC expected gives 2 USDC.
+    await expect(deposit.getByTestId('usd-prime-deposit-max-fee')).toHaveCount(0);
+    await expect(deposit.getByTestId('usd-prime-deposit-max-fee-value')).toHaveText(
+      inUsdc(expectedFee + usdc('1'))
+    );
     await expect(deposit.getByTestId('usd-prime-deposit-approval')).toContainText(
       'approves exactly 600.0000 USDC'
     );
@@ -299,17 +301,20 @@ test('a screened deposit shows its screening fee and maximum fee, and once appro
     await expect(form.getByTestId('usd-prime-deposit-expected-fee')).toHaveText(
       inUsdc(screeningFee + vaultFee)
     );
-    await expect(form.getByTestId('usd-prime-deposit-max-fee-note')).toContainText(
-      'handed back to you, untouched'
+    await expect(form.getByTestId('usd-prime-deposit-max-fee-summary')).toContainText(
+      'handed back to you, untouched and with no screening fee'
     );
-    // A maximum fee below today's fee would only be handed straight back, so it is refused.
+    // Modify opens the maximum fee's field. A maximum below today's fee would only be handed straight back, so it is
+    // refused.
+    await form.getByTestId('usd-prime-deposit-max-fee-modify').click();
     await form.getByTestId('usd-prime-deposit-max-fee').fill('1');
     await expect(form.getByTestId('usd-prime-deposit-blocker')).toContainText(
       'below today’s expected fee'
     );
     await expect(form.getByTestId('usd-prime-deposit-submit')).toBeDisabled();
 
-    await request(page, 'usd-prime-deposit', '400', '20');
+    await form.getByTestId('usd-prime-deposit-max-fee').fill('20');
+    await request(page, 'usd-prime-deposit', '400');
     const row = requestRows(page).first();
     await expect(row).toHaveAttribute('data-status', 'screening');
     await expect(row.getByTestId('usd-prime-request-status')).toHaveText('Waiting to be checked');
