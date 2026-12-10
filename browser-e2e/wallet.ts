@@ -15,7 +15,8 @@ function installTestWallet({ rpcUrl, account }: { rpcUrl: string; account: strin
   let chainIdHex = '0x7a69';
   let connected = false;
   let requestId = 1;
-  const emit = (event: string, payload: unknown) => (listeners[event] ?? []).forEach((listener) => listener(payload));
+  const emit = (event: string, payload: unknown) =>
+    (listeners[event] ?? []).forEach((listener) => listener(payload));
   const forward = async (method: string, params: unknown) => {
     const response = await fetch(rpcUrl, {
       method: 'POST',
@@ -49,7 +50,9 @@ function installTestWallet({ rpcUrl, account }: { rpcUrl: string; account: strin
           return [{ parentCapability: 'eth_accounts' }];
         case 'wallet_getCapabilities':
         case 'wallet_sendCalls':
-          throw Object.assign(new Error(`${method} is not supported by this wallet.`), { code: 4200 });
+          throw Object.assign(new Error(`${method} is not supported by this wallet.`), {
+            code: 4200,
+          });
         case 'eth_sendTransaction':
           // Declined in the wallet, as a person pressing Reject would: see `rejectNextTransaction`.
           if (flags.__testWalletRejectNext === true) {
@@ -77,7 +80,9 @@ function installTestWallet({ rpcUrl, account }: { rpcUrl: string; account: strin
     rdns: 'dev.anvil.testwallet',
   };
   const announce = () =>
-    window.dispatchEvent(new CustomEvent('eip6963:announceProvider', { detail: Object.freeze({ info, provider }) }));
+    window.dispatchEvent(
+      new CustomEvent('eip6963:announceProvider', { detail: Object.freeze({ info, provider }) })
+    );
   window.addEventListener('eip6963:requestProvider', announce);
   announce();
 }

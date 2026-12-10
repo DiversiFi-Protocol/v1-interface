@@ -15,7 +15,8 @@ import './design.css';
 
 export type AppSection = 'app' | 'vaults';
 
-const shortAddress = (address?: string) => (address ? address.slice(0, 6) + '…' + address.slice(-4) : '');
+const shortAddress = (address?: string) =>
+  address ? address.slice(0, 6) + '…' + address.slice(-4) : '';
 
 /**
  * The page frame every screen of the DiversiFi app design shares: the top nav (logo, the app's sections, the network
@@ -68,7 +69,10 @@ export default function AppChrome({
             </div>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-            <span className={s.net} style={wrongNet ? { color: 'var(--warn)', borderColor: 'var(--warn)' } : undefined}>
+            <span
+              className={s.net}
+              style={wrongNet ? { color: 'var(--warn)', borderColor: 'var(--warn)' } : undefined}
+            >
               {wrongNet ? 'WRONG NETWORK' : 'ETHEREUM'}
             </span>
             <button
@@ -96,9 +100,17 @@ export default function AppChrome({
         <div className={`wrap ${s.footIn}`}>
           <p style={{ maxWidth: '64em' }}>
             {FOOTNOTE}{' '}
-            <a href={TermsRoutes.GeneralTerms} target="_blank" rel="noopener noreferrer">General Terms</a>{' · '}
-            <a href={TermsRoutes.DFiUSDTerms} target="_blank" rel="noopener noreferrer">DFiUSD Terms</a>{' · '}
-            <a href={TermsRoutes.DFiUSDMintUserTerms} target="_blank" rel="noopener noreferrer">Mint User Agreement</a>
+            <a href={TermsRoutes.GeneralTerms} target="_blank" rel="noopener noreferrer">
+              General Terms
+            </a>
+            {' · '}
+            <a href={TermsRoutes.DFiUSDTerms} target="_blank" rel="noopener noreferrer">
+              DFiUSD Terms
+            </a>
+            {' · '}
+            <a href={TermsRoutes.DFiUSDMintUserTerms} target="_blank" rel="noopener noreferrer">
+              Mint User Agreement
+            </a>
           </p>
           <span className="mono">proof, not promises.</span>
         </div>

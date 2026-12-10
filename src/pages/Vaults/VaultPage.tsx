@@ -1,3 +1,4 @@
+import AppChrome from '@/design/AppChrome';
 import { Link, useParams } from 'react-router-dom';
 import { useAccount } from 'wagmi';
 
@@ -6,10 +7,8 @@ import { LISTED_VAULTS } from '@/constants/vaults';
 
 import { findListedVault, useMeasuredRate, useVaultSnapshot } from '@/hooks/Vaults/useVaults';
 
-import AppChrome from '@/design/AppChrome';
-
-import { formatDollars, formatUnitsWithSymbol } from '@/lib/vaults/amounts';
 import { VAULT_ADAPTERS } from '@/lib/vaults/adapters';
+import { formatDollars, formatUnitsWithSymbol } from '@/lib/vaults/amounts';
 import { NoVaultContractError } from '@/lib/vaults/overview';
 
 import Figure from './Figure';
@@ -113,7 +112,9 @@ export default function VaultPage() {
             <div className={s.panel}>
               <div className="rail">
                 <span>VAULT</span>
-                <span data-testid="vault-snapshot-block">BLOCK {vault.blockNumber.toLocaleString('en')}</span>
+                <span data-testid="vault-snapshot-block">
+                  BLOCK {vault.blockNumber.toLocaleString('en')}
+                </span>
               </div>
               <dl className={s.figures}>
                 <Figure
@@ -124,16 +125,29 @@ export default function VaultPage() {
                 />
                 <Figure
                   label="Value of all shares"
-                  value={formatUnitsWithSymbol(vault.totalAssets, vault.assetDecimals, vault.assetSymbol)}
+                  value={formatUnitsWithSymbol(
+                    vault.totalAssets,
+                    vault.assetDecimals,
+                    vault.assetSymbol
+                  )}
                   detail={isDollar ? formatDollars(vault.totalAssets, vault.assetDecimals) : null}
                   testId="vault-page-tvl"
                 />
                 <Figure
                   label="One share"
-                  value={formatUnitsWithSymbol(vault.assetsPerShare, vault.assetDecimals, vault.assetSymbol)}
+                  value={formatUnitsWithSymbol(
+                    vault.assetsPerShare,
+                    vault.assetDecimals,
+                    vault.assetSymbol
+                  )}
                   testId="vault-page-share-price"
                 />
-                <Figure label="Rate" value={rateText.value} detail={rateText.detail} testId="vault-page-rate" />
+                <Figure
+                  label="Rate"
+                  value={rateText.value}
+                  detail={rateText.detail}
+                  testId="vault-page-rate"
+                />
                 <Figure
                   label="Your shares"
                   value={
@@ -141,7 +155,11 @@ export default function VaultPage() {
                       ? account == null
                         ? 'Connect a wallet'
                         : '-'
-                      : formatUnitsWithSymbol(vault.wallet.shares, vault.shareDecimals, vault.symbol)
+                      : formatUnitsWithSymbol(
+                          vault.wallet.shares,
+                          vault.shareDecimals,
+                          vault.symbol
+                        )
                   }
                   detail={
                     vault.wallet == null || vault.wallet.shares === 0n

@@ -13,7 +13,10 @@ import { chain } from '@/constants/chain';
 import type { VaultKind } from '@/constants/vaults';
 
 import { queryClient } from '@/lib/queryClient';
-import { TransactionNotConfirmedError, waitForTransactionConfirmation } from '@/lib/transactionReceipts';
+import {
+  TransactionNotConfirmedError,
+  waitForTransactionConfirmation,
+} from '@/lib/transactionReceipts';
 
 /**
  * The wallet actions of the Vaults section, as steps the forms run one after another. Each step is simulated from
@@ -53,7 +56,8 @@ type VaultCall = {
 export const VAULT_QUERY_SCOPE = 'vaults';
 
 /** Refreshes every vault read and waits for the ones on screen to land. */
-export const refreshVaultReads = () => queryClient.invalidateQueries({ queryKey: [VAULT_QUERY_SCOPE] });
+export const refreshVaultReads = () =>
+  queryClient.invalidateQueries({ queryKey: [VAULT_QUERY_SCOPE] });
 
 /**
  * The gas a vault call is sent with: the estimate and a quarter more, because a vault call's gas changes with the
@@ -83,10 +87,13 @@ export const stepOf = ({
     try {
       if (client == null) throw new Error('No connection to the network.');
       // Simulated first, from the sender, so a refusal is named before the wallet is asked.
-      await client.simulateContract({ ...call, account } as unknown as Parameters<PublicClient['simulateContract']>[0]);
-      const gasEstimate = await client.estimateContractGas({ ...call, account } as unknown as Parameters<
-        PublicClient['estimateContractGas']
+      await client.simulateContract({ ...call, account } as unknown as Parameters<
+        PublicClient['simulateContract']
       >[0]);
+      const gasEstimate = await client.estimateContractGas({
+        ...call,
+        account,
+      } as unknown as Parameters<PublicClient['estimateContractGas']>[0]);
       const hash = await signer.writeContract({
         ...call,
         account,
@@ -137,10 +144,17 @@ export const contractRevertName = (error: unknown): string | undefined => {
 
 /** True when the person declined the request in their wallet. */
 export const isWalletRejection = (error: unknown) => {
-  if (error instanceof BaseError && error.walk((cause) => cause instanceof UserRejectedRequestError) != null) {
+  if (
+    error instanceof BaseError &&
+    error.walk((cause) => cause instanceof UserRejectedRequestError) != null
+  ) {
     return true;
   }
-  for (let cause = error as { code?: number; cause?: unknown } | undefined; cause != null; cause = cause.cause as typeof cause) {
+  for (
+    let cause = error as { code?: number; cause?: unknown } | undefined;
+    cause != null;
+    cause = cause.cause as typeof cause
+  ) {
     if (cause.code === 4001) return true;
   }
   return false;
@@ -151,10 +165,12 @@ export const isWalletRejection = (error: unknown) => {
  * error name.
  */
 export const VAULT_REFUSAL_SENTENCE: Record<string, string> = {
-  NotWhitelisted: 'This wallet isn’t on the vault’s list of approved addresses, so nothing was sent.',
+  NotWhitelisted:
+    'This wallet isn’t on the vault’s list of approved addresses, so nothing was sent.',
   AddressFrozen: 'This wallet is frozen at this vault, so nothing was sent.',
   DepositsClosed: 'Deposits are switched off at this vault right now, so nothing was sent.',
-  ControllerNotOwner: 'Checked requests are paid to the wallet that makes them, so nothing was sent.',
+  ControllerNotOwner:
+    'Checked requests are paid to the wallet that makes them, so nothing was sent.',
   InvalidConfiguration:
     'The vault can’t read the money it has lent out right now, so it isn’t pricing requests. Nothing was sent; try again later.',
   BelowMinimum:
@@ -173,10 +189,13 @@ export const VAULT_REFUSAL_SENTENCE: Record<string, string> = {
 /** A failed vault transaction, in the sentence written for it. */
 export const vaultFailureMessage = (error: unknown) => {
   if (error instanceof TransactionNotConfirmedError) return error.message;
-  if (isWalletRejection(error)) return 'You declined the request in your wallet, so nothing was sent.';
+  if (isWalletRejection(error))
+    return 'You declined the request in your wallet, so nothing was sent.';
   const refusal = contractRevertName(error);
   if (refusal != null) {
-    return VAULT_REFUSAL_SENTENCE[refusal] ?? `The contract refused it (${refusal}), so nothing changed.`;
+    return (
+      VAULT_REFUSAL_SENTENCE[refusal] ?? `The contract refused it (${refusal}), so nothing changed.`
+    );
   }
   return 'That didn’t go through. Nothing changed; you can try again.';
 };

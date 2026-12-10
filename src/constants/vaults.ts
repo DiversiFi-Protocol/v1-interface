@@ -84,13 +84,24 @@ export const parseVaultList = (parsed: unknown): VaultList => {
   const seenAddresses = new Set<string>();
   vaults.forEach((rawEntry: unknown, position) => {
     const candidate = (rawEntry ?? {}) as Record<string, unknown>;
-    const { address, kind, description, link, estimatedReadySeconds, depositScreener, withdrawalScreener } = candidate;
+    const {
+      address,
+      kind,
+      description,
+      link,
+      estimatedReadySeconds,
+      depositScreener,
+      withdrawalScreener,
+    } = candidate;
     if (typeof address !== 'string' || !isAddress(address, { strict: false })) {
       list.skipped.push({ position, reason: 'its address is not an address' });
       return;
     }
     if (!isVaultKind(kind)) {
-      list.skipped.push({ position, reason: `this app has no adapter for its kind (${String(kind)})` });
+      list.skipped.push({
+        position,
+        reason: `this app has no adapter for its kind (${String(kind)})`,
+      });
       return;
     }
     if (typeof description !== 'string' || description.trim() === '') {

@@ -29,7 +29,10 @@ export default function Navbar() {
           </li>
           {VAULTS_SECTION_SHOWN && (
             <li className="row">
-              <Link to={PageRoutes.Vaults} className="text-sm text-muted-foreground hover:text-foreground">
+              <Link
+                to={PageRoutes.Vaults}
+                className="text-sm text-muted-foreground hover:text-foreground"
+              >
                 Vaults
               </Link>
             </li>

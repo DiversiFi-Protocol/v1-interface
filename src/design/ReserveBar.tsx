@@ -19,7 +19,15 @@ type Props = {
 
 const BAR_H = { lg: 72, md: 40, sm: 12 };
 
-export function ReserveBar({ reading, mode, size = 'md', readout = false, showTotal = true, animate = true, status = false }: Props) {
+export function ReserveBar({
+  reading,
+  mode,
+  size = 'md',
+  readout = false,
+  showTotal = true,
+  animate = true,
+  status = false,
+}: Props) {
   const loading = mode === 'loading';
   const root = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(560);
@@ -94,10 +102,34 @@ export function ReserveBar({ reading, mode, size = 'md', readout = false, showTo
   const h = hover >= 0 && !loading ? hover : -1;
   const hc = h >= 0 ? data[h] : null;
   const rd = hc
-    ? { label: hc.t, color: COINS[h].color, value: hc.current.toFixed(1) + '%', scope: (showTotal ? fmtK(hc.held) + ' held · ' : '') + 'target ' + hc.target.toFixed(1) + '% · as of ' + asOf }
+    ? {
+        label: hc.t,
+        color: COINS[h].color,
+        value: hc.current.toFixed(1) + '%',
+        scope:
+          (showTotal ? fmtK(hc.held) + ' held · ' : '') +
+          'target ' +
+          hc.target.toFixed(1) +
+          '% · as of ' +
+          asOf,
+      }
     : status
-      ? { label: 'RESERVE STATUS', color: '', value: loading ? '—' : balanced ? 'balanced' : 'off target', scope: loading ? 'reading the reserve contract' : `${issuers} issuers · ${data.length} coins · as of ${asOf}` }
-      : { label: 'RESERVE', color: '', value: loading ? '—' : showTotal ? fmtK(reading.total) : 'multi-issuer', scope: loading ? 'reading the reserve contract' : (showTotal ? 'every basket coin' : 'no single issuer') + ' · as of ' + asOf };
+      ? {
+          label: 'RESERVE STATUS',
+          color: '',
+          value: loading ? '—' : balanced ? 'balanced' : 'off target',
+          scope: loading
+            ? 'reading the reserve contract'
+            : `${issuers} issuers · ${data.length} coins · as of ${asOf}`,
+        }
+      : {
+          label: 'RESERVE',
+          color: '',
+          value: loading ? '—' : showTotal ? fmtK(reading.total) : 'multi-issuer',
+          scope: loading
+            ? 'reading the reserve contract'
+            : (showTotal ? 'every basket coin' : 'no single issuer') + ' · as of ' + asOf,
+        };
 
   const onSegClick = (i: number) => (e: React.MouseEvent) => {
     // Touch: first tap shows the readout, second follows the link.
@@ -124,7 +156,10 @@ export function ReserveBar({ reading, mode, size = 'md', readout = false, showTo
           ))}
         </div>
       )}
-      <div className={s.bar} style={{ height: BAR_H[size], transform: shown || loading ? 'scaleX(1)' : 'scaleX(0)' }}>
+      <div
+        className={s.bar}
+        style={{ height: BAR_H[size], transform: shown || loading ? 'scaleX(1)' : 'scaleX(0)' }}
+      >
         {COINS.map((c, i) => (
           <a
             key={c.t}
@@ -137,7 +172,11 @@ export function ReserveBar({ reading, mode, size = 'md', readout = false, showTo
             onBlur={() => setHover(-1)}
             onClick={onSegClick(i)}
             className={s.seg}
-            style={{ flex: `${data[i].current} 1 0px`, background: loading ? 'var(--line)' : c.color, opacity: h >= 0 && h !== i ? 0.28 : 1 }}
+            style={{
+              flex: `${data[i].current} 1 0px`,
+              background: loading ? 'var(--line)' : c.color,
+              opacity: h >= 0 && h !== i ? 0.28 : 1,
+            }}
           />
         ))}
       </div>
@@ -155,11 +194,17 @@ export function ReserveBar({ reading, mode, size = 'md', readout = false, showTo
               }}
             >
               <i className={s.stem} style={{ height: stagger && i % 2 ? 44 : 14 }} />
-              <div className={s.lab} style={{ alignSelf: stagger && i === COINS.length - 1 ? 'flex-end' : 'flex-start' }}>
+              <div
+                className={s.lab}
+                style={{ alignSelf: stagger && i === COINS.length - 1 ? 'flex-end' : 'flex-start' }}
+              >
                 <span style={{ fontSize: tickerFs }} className={s.ticker}>
                   {c.t}
                 </span>
-                <span style={{ fontSize: shareFs }} className={loading ? `${s.share} skel` : s.share}>
+                <span
+                  style={{ fontSize: shareFs }}
+                  className={loading ? `${s.share} skel` : s.share}
+                >
                   {loading ? '00.0%' : (data[i].current * (shown ? p : 1)).toFixed(1) + '%'}
                 </span>
               </div>

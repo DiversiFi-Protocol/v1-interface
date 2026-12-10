@@ -59,11 +59,18 @@ export function vaultSnapshotQueryOptions(
   return queryOptions<VaultSnapshot>({
     placeholderData: (previous, previousQuery) => {
       if (previous == null || previousQuery == null) return undefined;
-      const [, , previousChainId, previousVault, previousKind, previousAccount] = previousQuery.queryKey;
-      if (previousChainId !== chain.id || previousVault !== entry?.address || previousKind !== entry?.kind) {
+      const [, , previousChainId, previousVault, previousKind, previousAccount] =
+        previousQuery.queryKey;
+      if (
+        previousChainId !== chain.id ||
+        previousVault !== entry?.address ||
+        previousKind !== entry?.kind
+      ) {
         return undefined;
       }
-      return previousAccount === account ? previous : { ...previous, wallet: undefined, requests: undefined };
+      return previousAccount === account
+        ? previous
+        : { ...previous, wallet: undefined, requests: undefined };
     },
     queryKey: [VAULT_QUERY_SCOPE, 'overview', chain.id, entry?.address, entry?.kind, account],
     queryFn: async ({ signal }): Promise<VaultSnapshot> => {
@@ -74,7 +81,13 @@ export function vaultSnapshotQueryOptions(
       // USD Prime's fees, switch and screeners show before a wallet connects too.
       const [overview, usdPrime] = await Promise.all([
         readVaultOverview({ client, entry, account, blockNumber: head.number }),
-        readUsdPrimeState({ client, entry, account, blockNumber: head.number, chainTime: head.timestamp }),
+        readUsdPrimeState({
+          client,
+          entry,
+          account,
+          blockNumber: head.number,
+          chainTime: head.timestamp,
+        }),
       ]);
       signal.throwIfAborted();
       return { ...overview, blockNumber: head.number, requests: { kind: 'usd-prime', usdPrime } };

@@ -15,7 +15,11 @@ import { chainId as APP_CHAIN_ID } from '@/constants/chain';
 import { EMPTY_ARR } from '@/constants/objects';
 import { BACKED_TOKEN, SUPPORTED_RESERVE_ASSETS, type SupportedAsset } from '@/constants/tokens';
 
-import { useBurnSteps, useBurnWithdrawalAmounts, useSimulateBurn } from '@/hooks/BackingPool/burnHook';
+import {
+  useBurnSteps,
+  useBurnWithdrawalAmounts,
+  useSimulateBurn,
+} from '@/hooks/BackingPool/burnHook';
 import { useMintDepositAmounts, useMintSteps, useSimulateMint } from '@/hooks/BackingPool/mintHook';
 import { useGetSwapQuote, useSwapSteps } from '@/hooks/BackingPool/swapHook';
 import { useGetAssetParamsForAllAssets } from '@/hooks/BackingPool/useAssets';
@@ -26,19 +30,29 @@ import { MustBigNumber } from '@/lib/numbers';
 import { objectFromEntries } from '@/lib/objectHelpers';
 
 import AppChrome from './AppChrome';
+import { ReserveBar } from './ReserveBar';
 import s from './app.module.css';
 import { COINS, ETHERSCAN, SITE, f2, hhmm } from './coinData';
 import { Mark, MiniBar, TokenIcon } from './coins';
-import { ReserveBar } from './ReserveBar';
 import { useReserveReading } from './useReserveReading';
 
 type View = 'amount' | 'review' | 'done';
 type Tab = 'swap' | 'contribute';
 type Toast = { color: string; text: string; word: string } | null;
-type Step = { type: string; execute: (signer: WalletClient) => Promise<{ success: boolean; error?: unknown }> };
+type Step = {
+  type: string;
+  execute: (signer: WalletClient) => Promise<{ success: boolean; error?: unknown }>;
+};
 
 const CHAIN_NAMES: Record<number, string> = {
-  1: 'Ethereum mainnet', 10: 'OP Mainnet', 56: 'BNB Chain', 137: 'Polygon', 8453: 'Base', 42161: 'Arbitrum One', 43114: 'Avalanche', 11155111: 'Sepolia',
+  1: 'Ethereum mainnet',
+  10: 'OP Mainnet',
+  56: 'BNB Chain',
+  137: 'Polygon',
+  8453: 'Base',
+  42161: 'Arbitrum One',
+  43114: 'Avalanche',
+  11155111: 'Sepolia',
 };
 const STEP_LABELS: Record<string, string> = {
   network: 'switch network',
@@ -58,7 +72,11 @@ const num = (v: string | undefined) => {
 };
 
 function isRejection(e: unknown) {
-  for (let c = e as { name?: string; code?: number; cause?: unknown } | undefined; c; c = c.cause as typeof c) {
+  for (
+    let c = e as { name?: string; code?: number; cause?: unknown } | undefined;
+    c;
+    c = c.cause as typeof c
+  ) {
     if (c.name === 'UserRejectedRequestError' || c.code === 4001) return true;
   }
   return false;
@@ -153,29 +171,77 @@ function useStepRunner(signer: WalletClient | undefined, onComplete: () => void)
 }
 
 /* Coin picker: a styled pill over a native <select>, so it works with keyboards, screen readers and phone pickers. */
-function CoinPick({ id, label, value, options, onChange }: {
-  id: string; label: string; value: string;
+function CoinPick({
+  id,
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  value: string;
   options: { value: string; label: string; color: string; note?: string; disabled?: boolean }[];
   onChange: (v: string) => void;
 }) {
   const cur = options.find((o) => o.value === value) ?? options[0];
   return (
     <span className={s.pick}>
-      {cur.color ? <i className="sw" style={{ background: cur.color }} /> : <MiniBar width={22} height={8} gap={1} radius={1} />}
+      {cur.color ? (
+        <i className="sw" style={{ background: cur.color }} />
+      ) : (
+        <MiniBar width={22} height={8} gap={1} radius={1} />
+      )}
       <span>{cur.label}</span>
-      <svg viewBox="0 0 12 12" width={10} height={10} aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" /></svg>
+      <svg viewBox="0 0 12 12" width={10} height={10} aria-hidden="true">
+        <path
+          d="M2.5 4.5 6 8l3.5-3.5"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={1.4}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
       <select id={id} aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
-        {options.map((o) => <option key={o.value} value={o.value} disabled={o.disabled}>{o.label}{o.note ? ` · ${o.note}` : ''}</option>)}
+        {options.map((o) => (
+          <option key={o.value} value={o.value} disabled={o.disabled}>
+            {o.label}
+            {o.note ? ` · ${o.note}` : ''}
+          </option>
+        ))}
       </select>
     </span>
   );
 }
 
 /* Fixed DFiUSD tag, same size as the picker. */
-const DfiTag = () => <span className={s.unit}><TokenIcon size={18} />DFiUSD</span>;
-const BasketTag = () => <span className={s.unit}><MiniBar width={22} height={8} gap={1} radius={1} />basket</span>;
+const DfiTag = () => (
+  <span className={s.unit}>
+    <TokenIcon size={18} />
+    DFiUSD
+  </span>
+);
+const BasketTag = () => (
+  <span className={s.unit}>
+    <MiniBar width={22} height={8} gap={1} radius={1} />
+    basket
+  </span>
+);
 const FlipIcon = () => (
-  <svg viewBox="0 0 16 16" width={16} height={16} aria-hidden="true" fill="none" stroke="currentColor" strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round"><path d="M5 2.5v11M2.5 11 5 13.5 7.5 11M11 13.5v-11M8.5 5 11 2.5 13.5 5" /></svg>
+  <svg
+    viewBox="0 0 16 16"
+    width={16}
+    height={16}
+    aria-hidden="true"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth={1.4}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <path d="M5 2.5v11M2.5 11 5 13.5 7.5 11M11 13.5v-11M8.5 5 11 2.5 13.5 5" />
+  </svg>
 );
 
 export default function AppScreen() {
@@ -200,7 +266,13 @@ export default function AppScreen() {
   const [amount, setAmount] = useState('');
   const [focus, setFocus] = useState(false);
   const [toast_, setToast] = useState<Toast>(null);
-  const [done, setDone] = useState<{ at: number; title: string; sumIn: string; sumOut: string; inLabel: string } | null>(null);
+  const [done, setDone] = useState<{
+    at: number;
+    title: string;
+    sumIn: string;
+    sumOut: string;
+    inLabel: string;
+  } | null>(null);
   const toastT = useRef(0);
   const showToast = (t: Toast, ms?: number) => {
     clearTimeout(toastT.current);
@@ -212,7 +284,10 @@ export default function AppScreen() {
 
   /* ---------- wallet balances (client hook) ---------- */
   const { balances } = useAssetBalances();
-  const balBy = useMemo(() => objectFromEntries((balances ?? EMPTY_ARR).map((a) => [a.address.toLowerCase(), a])), [balances]);
+  const balBy = useMemo(
+    () => objectFromEntries((balances ?? EMPTY_ARR).map((a) => [a.address.toLowerCase(), a])),
+    [balances]
+  );
   const balOf = (a: SupportedAsset) => num(balBy[a.address.toLowerCase()]?.balance);
   const ready = connected && balances != null;
   const dfiNum = balOf(BACKED_TOKEN);
@@ -226,7 +301,10 @@ export default function AppScreen() {
   const isRedeem = tab === 'contribute' && dir === 'redeem';
 
   /* ---------- swap (client swapHook) ---------- */
-  const richest = COINS.reduce((best, c, i) => (balOf(c.asset) > balOf(COINS[best].asset) ? i : best), 0);
+  const richest = COINS.reduce(
+    (best, c, i) => (balOf(c.asset) > balOf(COINS[best].asset) ? i : best),
+    0
+  );
   const sIdx = swapIdx ?? richest;
   const sCoin = COINS[sIdx];
   const assetIn = side === 'buy' ? sCoin.asset : BACKED_TOKEN;
@@ -240,24 +318,31 @@ export default function AppScreen() {
     assetIn,
     assetOut,
     amount: swapAmount,
-    minAmountOut: amountOutBigInt ?? 0n * 9995n / 10000n, // unchanged from the client's SwapForm
+    minAmountOut: amountOutBigInt ?? (0n * 9995n) / 10000n, // unchanged from the client's SwapForm
   });
   const swapPayBal = balOf(assetIn);
   const swapOut = isSwap && settled && swapQuote.data && amt > 0 ? num(amountOut) : null;
   let swapErr = '';
-  if (isSwap && amt > 0 && settled && swapQuote.isError) swapErr = 'the pool can’t fill this amount. try a smaller one.';
+  if (isSwap && amt > 0 && settled && swapQuote.isError)
+    swapErr = 'the pool can’t fill this amount. try a smaller one.';
   else if (isSwap && ready && amt > swapPayBal) swapErr = 'amount is above your balance.';
-  const rateText = swapOut !== null && amt > 0
-    ? side === 'buy' ? `1 ${sCoin.t} = ${(swapOut / amt).toFixed(4)} DFiUSD` : `1 DFiUSD = ${(swapOut / amt).toFixed(4)} ${sCoin.t}`
-    : '—';
-  const swapValid = isSwap && ready && amt > 0 && swapOut !== null && !swapErr && (swapSteps.data?.length ?? 0) > 0;
+  const rateText =
+    swapOut !== null && amt > 0
+      ? side === 'buy'
+        ? `1 ${sCoin.t} = ${(swapOut / amt).toFixed(4)} DFiUSD`
+        : `1 DFiUSD = ${(swapOut / amt).toFixed(4)} ${sCoin.t}`
+      : '—';
+  const swapValid =
+    isSwap && ready && amt > 0 && swapOut !== null && !swapErr && (swapSteps.data?.length ?? 0) > 0;
 
   /* ---------- full-basket mint (client mintHook) ---------- */
   const mintAmount = isMint ? debounced : '';
   const mintDeposits = useMintDepositAmounts({ amount: mintAmount });
   const mintSim = useSimulateMint({ amount: mintAmount });
   const mintSteps = useMintSteps({ amount: mintAmount });
-  const depositBy = new Map((mintDeposits ?? []).map((d) => [d.address.toLowerCase(), num(d.depositAmount)]));
+  const depositBy = new Map(
+    (mintDeposits ?? []).map((d) => [d.address.toLowerCase(), num(d.depositAmount)])
+  );
   // Same rule as the client's MintForm: every deposit must be covered by the wallet balance.
   const hasTokensForMint = SUPPORTED_RESERVE_ASSETS.every((asset) => {
     const d = mintDeposits?.find((a) => a.address.toLowerCase() === asset.address.toLowerCase());
@@ -280,28 +365,69 @@ export default function AppScreen() {
   const withdrawals = useBurnWithdrawalAmounts({ burnAmount });
   const burnSim = useSimulateBurn({ amount: burnAmount });
   const burnSteps = useBurnSteps({ amount: burnAmount });
-  const withdrawBy = new Map((withdrawals ?? []).map((w) => [w.address.toLowerCase(), num(w.withdrawalAmount)]));
+  const withdrawBy = new Map(
+    (withdrawals ?? []).map((w) => [w.address.toLowerCase(), num(w.withdrawalAmount)])
+  );
   // Same rule as the client's BurnForm.
-  const hasTokensForBurn = MustBigNumber(balBy[BACKED_TOKEN.address.toLowerCase()]?.balance).gte(MustBigNumber(burnAmount));
+  const hasTokensForBurn = MustBigNumber(balBy[BACKED_TOKEN.address.toLowerCase()]?.balance).gte(
+    MustBigNumber(burnAmount)
+  );
 
   const basketActive = tab === 'contribute';
   let error = '';
-  if (basketActive && ready && amt > 0 && settled && (isMint ? !hasTokensForMint : !hasTokensForBurn)) error = 'amount is above your balance.';
-  const basketQuoted = isMint ? !!mintDeposits && mintDeposits.length > 0 : !!withdrawals && withdrawals.length > 0;
+  if (
+    basketActive &&
+    ready &&
+    amt > 0 &&
+    settled &&
+    (isMint ? !hasTokensForMint : !hasTokensForBurn)
+  )
+    error = 'amount is above your balance.';
+  const basketQuoted = isMint
+    ? !!mintDeposits && mintDeposits.length > 0
+    : !!withdrawals && withdrawals.length > 0;
   const basketSteps = isMint ? mintSteps : burnSteps;
-  const valid = basketActive && ready && amt > 0 && settled && basketQuoted && !error && (basketSteps.data?.length ?? 0) > 0;
-  const redeemNet = COINS.reduce((t, c) => t + (withdrawBy.get(c.asset.address.toLowerCase()) ?? 0), 0);
-  const depositTotal = COINS.reduce((t, c) => t + (depositBy.get(c.asset.address.toLowerCase()) ?? 0), 0);
-  const networkCost = isSwap ? swapQuote.data?.networkCost : isMint ? mintSim.data?.networkCost : burnSim.data?.networkCost;
-  const approvalsNeeded = (isMint ? mintSteps.data : undefined)?.filter((x) => x.type === 'approve').length ?? 0;
+  const valid =
+    basketActive &&
+    ready &&
+    amt > 0 &&
+    settled &&
+    basketQuoted &&
+    !error &&
+    (basketSteps.data?.length ?? 0) > 0;
+  const redeemNet = COINS.reduce(
+    (t, c) => t + (withdrawBy.get(c.asset.address.toLowerCase()) ?? 0),
+    0
+  );
+  const depositTotal = COINS.reduce(
+    (t, c) => t + (depositBy.get(c.asset.address.toLowerCase()) ?? 0),
+    0
+  );
+  const networkCost = isSwap
+    ? swapQuote.data?.networkCost
+    : isMint
+      ? mintSim.data?.networkCost
+      : burnSim.data?.networkCost;
+  const approvalsNeeded =
+    (isMint ? mintSteps.data : undefined)?.filter((x) => x.type === 'approve').length ?? 0;
 
   /* ---------- review summary ---------- */
   const summary = isSwap
     ? { title: 'review your swap.', in: `${f2(amt)} ${inT}`, out: `≈ ${f2(swapOut ?? 0)} ${outT}` }
     : isMint
-      ? { title: 'review your mint.', in: `${f2(depositTotal)} across the basket`, out: `${f2(amt)} DFiUSD` }
-      : { title: 'review your redemption.', in: `${f2(amt)} DFiUSD`, out: `≈ ${f2(redeemNet)} across the basket` };
-  const activeSteps = (isSwap ? swapSteps.data : isMint ? mintSteps.data : burnSteps.data) as Step[] | undefined;
+      ? {
+          title: 'review your mint.',
+          in: `${f2(depositTotal)} across the basket`,
+          out: `${f2(amt)} DFiUSD`,
+        }
+      : {
+          title: 'review your redemption.',
+          in: `${f2(amt)} DFiUSD`,
+          out: `≈ ${f2(redeemNet)} across the basket`,
+        };
+  const activeSteps = (isSwap ? swapSteps.data : isMint ? mintSteps.data : burnSteps.data) as
+    | Step[]
+    | undefined;
 
   const reset = () => {
     setStep('amount');
@@ -319,7 +445,14 @@ export default function AppScreen() {
       inLabel: isSwap ? 'you paid' : isMint ? 'you added' : 'you redeemed',
     });
     setStep('done');
-    showToast({ color: 'var(--ok)', text: isSwap ? 'swap confirmed.' : isMint ? 'mint confirmed.' : 'redemption confirmed.', word: 'CONFIRMED' }, 5000);
+    showToast(
+      {
+        color: 'var(--ok)',
+        text: isSwap ? 'swap confirmed.' : isMint ? 'mint confirmed.' : 'redemption confirmed.',
+        word: 'CONFIRMED',
+      },
+      5000
+    );
   });
   const confirm = () => runner.start(activeSteps);
   const rejected = runner.error != null && isRejection(runner.error);
@@ -329,30 +462,64 @@ export default function AppScreen() {
   const onAmount = (e: React.ChangeEvent<HTMLInputElement>) => {
     let v = e.target.value.replace(/[^0-9.]/g, '');
     const i = v.indexOf('.');
-    if (i >= 0) v = v.slice(0, i + 1) + v.slice(i + 1).replace(/\./g, '').slice(0, 2);
+    if (i >= 0)
+      v =
+        v.slice(0, i + 1) +
+        v
+          .slice(i + 1)
+          .replace(/\./g, '')
+          .slice(0, 2);
     setAmount(v);
   };
   const fill = (n: number) => setAmount(down2(Math.max(0, n)).toFixed(2));
   const clear = () => setAmount('');
-  const goTab = (t: Tab) => { setTab(t); clear(); };
-  const goDir = (d: 'mint' | 'redeem') => { setDir(d); clear(); };
+  const goTab = (t: Tab) => {
+    setTab(t);
+    clear();
+  };
+  const goDir = (d: 'mint' | 'redeem') => {
+    setDir(d);
+    clear();
+  };
 
   /* ---------- connecting: the client's ConnectKit window lists every wallet, as in the old app ---------- */
   const openWalletList = () => openConnectKit(true);
 
-  const inputStyle = (bad: boolean) => ({ borderColor: bad ? 'var(--crit)' : focus ? 'var(--fg)' : 'var(--strong)', boxShadow: focus ? '0 0 0 3px var(--bg), 0 0 0 5px var(--signal)' : 'none' });
+  const inputStyle = (bad: boolean) => ({
+    borderColor: bad ? 'var(--crit)' : focus ? 'var(--fg)' : 'var(--strong)',
+    boxShadow: focus ? '0 0 0 3px var(--bg), 0 0 0 5px var(--signal)' : 'none',
+  });
   const amountInput = (bad: boolean, label: string) => (
-    <input id="amount" aria-label={label} value={amount} onChange={onAmount} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)}
-      inputMode="decimal" autoComplete="off" placeholder="0.00" aria-invalid={bad} aria-describedby={bad ? 'amount-err' : undefined} />
+    <input
+      id="amount"
+      aria-label={label}
+      value={amount}
+      onChange={onAmount}
+      onFocus={() => setFocus(true)}
+      onBlur={() => setFocus(false)}
+      inputMode="decimal"
+      autoComplete="off"
+      placeholder="0.00"
+      aria-invalid={bad}
+      aria-describedby={bad ? 'amount-err' : undefined}
+    />
   );
   // Balance line: clicking the balance fills it in; an error sits right beside it.
   const balLine = (text: string, n: number, err: string) => (
     <div className={s.balRow}>
       <span className={s.balLeft}>
-        <button type="button" className={s.balBtn} onClick={() => fill(n)} disabled={!ready}>{text}</button>
-        {err && <span id="amount-err" role="alert" className={s.balErr}>{err}</span>}
+        <button type="button" className={s.balBtn} onClick={() => fill(n)} disabled={!ready}>
+          {text}
+        </button>
+        {err && (
+          <span id="amount-err" role="alert" className={s.balErr}>
+            {err}
+          </span>
+        )}
       </span>
-      <button type="button" className={s.max} onClick={() => fill(n)} disabled={!ready}>max</button>
+      <button type="button" className={s.max} onClick={() => fill(n)} disabled={!ready}>
+        max
+      </button>
     </div>
   );
   const MixList = () => (
@@ -366,10 +533,22 @@ export default function AppScreen() {
         return (
           <div key={c.t} className={s.mixRow}>
             <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <i className="sw" style={{ background: c.color }} />{c.t}
-              <span style={{ fontSize: 12 }} className="dim">{isMint ? `balance ${ready ? f2(down2(balOf(c.asset))) : '—'}` : reading.coins[i].current.toFixed(1) + '%'}</span>
+              <i className="sw" style={{ background: c.color }} />
+              {c.t}
+              <span style={{ fontSize: 12 }} className="dim">
+                {isMint
+                  ? `balance ${ready ? f2(down2(balOf(c.asset))) : '—'}`
+                  : reading.coins[i].current.toFixed(1) + '%'}
+              </span>
             </span>
-            <span style={{ fontWeight: 600, color: low ? 'var(--crit)' : quoted ? 'var(--fg)' : 'var(--dim)' }}>{quoted ? val : '0.00'}</span>
+            <span
+              style={{
+                fontWeight: 600,
+                color: low ? 'var(--crit)' : quoted ? 'var(--fg)' : 'var(--dim)',
+              }}
+            >
+              {quoted ? val : '0.00'}
+            </span>
           </div>
         );
       })}
@@ -379,7 +558,10 @@ export default function AppScreen() {
     if (!list?.length) return '—';
     if (!runner.steps) return list.map((x) => STEP_LABELS[x.type] ?? x.type).join(' + ');
     return runner.steps
-      .map((x, i) => `${i < runner.idx ? '✓ ' : i === runner.idx && runner.busy && runner.error == null ? '… ' : ''}${STEP_LABELS[x.type] ?? x.type}`)
+      .map(
+        (x, i) =>
+          `${i < runner.idx ? '✓ ' : i === runner.idx && runner.busy && runner.error == null ? '… ' : ''}${STEP_LABELS[x.type] ?? x.type}`
+      )
       .join(' + ');
   };
 
@@ -391,24 +573,65 @@ export default function AppScreen() {
           {view === 'connect' && (
             <div className={s.connect}>
               <Mark size={72} />
-              <p className="h3" style={{ maxWidth: '18em' }}>connect a wallet to swap, mint or redeem DFiUSD.</p>
-              <button type="button" className={`btn btn-primary ${s.b52} ${s.connectButton}`} onClick={openWalletList}>connect wallet</button>
+              <p className="h3" style={{ maxWidth: '18em' }}>
+                connect a wallet to swap, mint or redeem DFiUSD.
+              </p>
+              <button
+                type="button"
+                className={`btn btn-primary ${s.b52} ${s.connectButton}`}
+                onClick={openWalletList}
+              >
+                connect wallet
+              </button>
               <p className="foot">Ethereum mainnet only. Connecting doesn&apos;t move any funds.</p>
             </div>
           )}
 
           {view === 'wrong-network' && (
             <div className={s.col} style={{ flex: 1 }}>
-              <div className="rail"><span style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--warn)' }}><i className="dot" style={{ background: 'var(--warn)' }} />WRONG NETWORK</span><span>{short(address)}</span></div>
+              <div className="rail">
+                <span
+                  style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--warn)' }}
+                >
+                  <i className="dot" style={{ background: 'var(--warn)' }} />
+                  WRONG NETWORK
+                </span>
+                <span>{short(address)}</span>
+              </div>
               <p className="h3">your wallet is on another network.</p>
-              <p className="dim pretty">DFiUSD and the reserve contract are on Ethereum mainnet. Switch networks in your wallet to continue.</p>
+              <p className="dim pretty">
+                DFiUSD and the reserve contract are on Ethereum mainnet. Switch networks in your
+                wallet to continue.
+              </p>
               <dl className={s.dl}>
-                <div><dt>wallet network</dt><dd className="mono" style={{ color: 'var(--warn)' }}>{CHAIN_NAMES[chainId ?? 0] ?? `chain ${chainId}`}</dd></div>
-                <div><dt>required</dt><dd className="mono">{CHAIN_NAMES[APP_CHAIN_ID] ?? `chain ${APP_CHAIN_ID}`}</dd></div>
+                <div>
+                  <dt>wallet network</dt>
+                  <dd className="mono" style={{ color: 'var(--warn)' }}>
+                    {CHAIN_NAMES[chainId ?? 0] ?? `chain ${chainId}`}
+                  </dd>
+                </div>
+                <div>
+                  <dt>required</dt>
+                  <dd className="mono">{CHAIN_NAMES[APP_CHAIN_ID] ?? `chain ${APP_CHAIN_ID}`}</dd>
+                </div>
               </dl>
               <div className={s.btnRow}>
-                <button type="button" className={`btn btn-secondary ${s.b52}`} style={{ flex: 1 }} onClick={() => disconnect()}>disconnect</button>
-                <button type="button" className={`btn btn-primary ${s.b52}`} style={{ flex: 2 }} onClick={() => switchChain({ chainId: APP_CHAIN_ID })}>switch to Ethereum</button>
+                <button
+                  type="button"
+                  className={`btn btn-secondary ${s.b52}`}
+                  style={{ flex: 1 }}
+                  onClick={() => disconnect()}
+                >
+                  disconnect
+                </button>
+                <button
+                  type="button"
+                  className={`btn btn-primary ${s.b52}`}
+                  style={{ flex: 2 }}
+                  onClick={() => switchChain({ chainId: APP_CHAIN_ID })}
+                >
+                  switch to Ethereum
+                </button>
               </div>
             </div>
           )}
@@ -416,50 +639,142 @@ export default function AppScreen() {
           {view === 'amount' && (
             <div className={s.col}>
               <div role="tablist" aria-label="mode" className={s.tabs}>
-                <button type="button" role="tab" aria-selected={tab === 'swap'} className={tab === 'swap' ? s.tabOn : undefined} onClick={() => goTab('swap')}>swap</button>
-                <button type="button" role="tab" aria-selected={tab === 'contribute'} className={tab === 'contribute' ? s.tabOn : undefined} onClick={() => goTab('contribute')}>mint &amp; redeem</button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === 'swap'}
+                  className={tab === 'swap' ? s.tabOn : undefined}
+                  onClick={() => goTab('swap')}
+                >
+                  swap
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === 'contribute'}
+                  className={tab === 'contribute' ? s.tabOn : undefined}
+                  onClick={() => goTab('contribute')}
+                >
+                  mint &amp; redeem
+                </button>
               </div>
 
               {/* ---------- SWAP: one coin in or out at market, like a DEX ---------- */}
               {tab === 'swap' && (
                 <>
-                  <p className={s.lead}>Trade one coin for DFiUSD, or back, in one step, through the DFiUSD pools on Uniswap.</p>
+                  <p className={s.lead}>
+                    Trade one coin for DFiUSD, or back, in one step, through the DFiUSD pools on
+                    Uniswap.
+                  </p>
                   <div className={s.pair}>
                     <div className={s.box} style={inputStyle(!!swapErr)}>
-                      <label htmlFor="amount" className={s.flabel}>you pay</label>
+                      <label htmlFor="amount" className={s.flabel}>
+                        you pay
+                      </label>
                       <div className={s.boxRow}>
                         {amountInput(!!swapErr, 'you pay')}
-                        {side === 'buy'
-                          ? <CoinPick id="swapcoin" label="pay with" value={String(sIdx)} onChange={(v) => setSwapIdx(Number(v))} options={COINS.map((c, i) => ({ value: String(i), label: c.t, color: c.color, note: ready ? f2(down2(balOf(c.asset))) : '' }))} />
-                          : <DfiTag />}
+                        {side === 'buy' ? (
+                          <CoinPick
+                            id="swapcoin"
+                            label="pay with"
+                            value={String(sIdx)}
+                            onChange={(v) => setSwapIdx(Number(v))}
+                            options={COINS.map((c, i) => ({
+                              value: String(i),
+                              label: c.t,
+                              color: c.color,
+                              note: ready ? f2(down2(balOf(c.asset))) : '',
+                            }))}
+                          />
+                        ) : (
+                          <DfiTag />
+                        )}
                       </div>
-                      {balLine(`balance ${ready ? f2(down2(swapPayBal)) : '—'} ${inT}`, swapPayBal, swapErr)}
+                      {balLine(
+                        `balance ${ready ? f2(down2(swapPayBal)) : '—'} ${inT}`,
+                        swapPayBal,
+                        swapErr
+                      )}
                     </div>
 
-                    <button type="button" className={s.flip} aria-label="switch what you pay and what you receive" onClick={() => { setSide(side === 'buy' ? 'sell' : 'buy'); clear(); }}>
+                    <button
+                      type="button"
+                      className={s.flip}
+                      aria-label="switch what you pay and what you receive"
+                      onClick={() => {
+                        setSide(side === 'buy' ? 'sell' : 'buy');
+                        clear();
+                      }}
+                    >
                       <FlipIcon />
                     </button>
 
                     <div className={`${s.box} ${s.boxOut}`}>
                       <span className={s.flabel}>you receive</span>
                       <div className={s.boxRow}>
-                        <span className={s.quoteAmt} style={{ color: swapOut !== null ? 'var(--fg)' : 'var(--strong)' }}>{swapOut !== null ? f2(swapOut) : amt > 0 && !swapErr ? '…' : '0.00'}</span>
-                        {side === 'sell'
-                          ? <CoinPick id="swapcoin" label="receive" value={String(sIdx)} onChange={(v) => setSwapIdx(Number(v))} options={COINS.map((c, i) => ({ value: String(i), label: c.t, color: c.color }))} />
-                          : <DfiTag />}
+                        <span
+                          className={s.quoteAmt}
+                          style={{ color: swapOut !== null ? 'var(--fg)' : 'var(--strong)' }}
+                        >
+                          {swapOut !== null ? f2(swapOut) : amt > 0 && !swapErr ? '…' : '0.00'}
+                        </span>
+                        {side === 'sell' ? (
+                          <CoinPick
+                            id="swapcoin"
+                            label="receive"
+                            value={String(sIdx)}
+                            onChange={(v) => setSwapIdx(Number(v))}
+                            options={COINS.map((c, i) => ({
+                              value: String(i),
+                              label: c.t,
+                              color: c.color,
+                            }))}
+                          />
+                        ) : (
+                          <DfiTag />
+                        )}
                       </div>
                     </div>
                   </div>
 
                   <dl className={s.dl} style={{ fontSize: 14 }}>
-                    <div><dt>rate</dt><dd className="mono">{rateText}</dd></div>
-                    <div><dt>fee</dt><dd className="mono">{swapQuote.data && swapOut !== null ? `$${swapQuote.data.fee} · 0.01% Uniswap pool fee` : '0.01% Uniswap pool fee'}</dd></div>
-                    <div><dt>network cost (est.)</dt><dd className="mono">{swapOut !== null && networkCost ? `$${networkCost}` : '—'}</dd></div>
+                    <div>
+                      <dt>rate</dt>
+                      <dd className="mono">{rateText}</dd>
+                    </div>
+                    <div>
+                      <dt>fee</dt>
+                      <dd className="mono">
+                        {swapQuote.data && swapOut !== null
+                          ? `$${swapQuote.data.fee} · 0.01% Uniswap pool fee`
+                          : '0.01% Uniswap pool fee'}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>network cost (est.)</dt>
+                      <dd className="mono">
+                        {swapOut !== null && networkCost ? `$${networkCost}` : '—'}
+                      </dd>
+                    </div>
                   </dl>
 
-                  <button type="button" className={`btn btn-primary ${s.b52}`} disabled={!swapValid} onClick={() => { if (swapValid) { setSwapIdx(sIdx); setStep('review'); } }}>review swap</button>
+                  <button
+                    type="button"
+                    className={`btn btn-primary ${s.b52}`}
+                    disabled={!swapValid}
+                    onClick={() => {
+                      if (swapValid) {
+                        setSwapIdx(sIdx);
+                        setStep('review');
+                      }
+                    }}
+                  >
+                    review swap
+                  </button>
                   <div className={s.alts}>
-                    <button type="button" className={s.advLink} onClick={() => goTab('contribute')}>or mint &amp; redeem with the reserve directly →</button>
+                    <button type="button" className={s.advLink} onClick={() => goTab('contribute')}>
+                      or mint &amp; redeem with the reserve directly →
+                    </button>
                   </div>
                 </>
               )}
@@ -467,28 +782,48 @@ export default function AppScreen() {
               {/* ---------- MINT & REDEEM: the full basket, laid out like swap ---------- */}
               {tab === 'contribute' && (
                 <>
-                  <p className={s.lead}>{isMint ? 'Deposit every basket coin at the target split, and get DFiUSD 1:1.' : 'Give DFiUSD and receive the current mix of every basket coin.'}</p>
+                  <p className={s.lead}>
+                    {isMint
+                      ? 'Deposit every basket coin at the target split, and get DFiUSD 1:1.'
+                      : 'Give DFiUSD and receive the current mix of every basket coin.'}
+                  </p>
                   <div className={s.pair}>
                     <div className={s.box} style={inputStyle(!!error)}>
-                      <label htmlFor="amount" className={s.flabel}>{isMint ? 'you add (value in DFiUSD)' : 'you give'}</label>
+                      <label htmlFor="amount" className={s.flabel}>
+                        {isMint ? 'you add (value in DFiUSD)' : 'you give'}
+                      </label>
                       <div className={s.boxRow}>
                         {amountInput(!!error, isMint ? 'value to add' : 'you give')}
                         {isMint ? <BasketTag /> : <DfiTag />}
                       </div>
                       {isMint
                         ? balLine(`you can mint up to ${ready ? f2(maxMint) : '—'}`, maxMint, error)
-                        : balLine(`balance ${ready ? f2(down2(dfiNum)) : '—'} DFiUSD`, dfiNum, error)}
+                        : balLine(
+                            `balance ${ready ? f2(down2(dfiNum)) : '—'} DFiUSD`,
+                            dfiNum,
+                            error
+                          )}
                       {isMint && <MixList />}
                     </div>
 
-                    <button type="button" className={s.flip} aria-label={dir === 'mint' ? 'switch to redeem' : 'switch to mint'} onClick={() => goDir(dir === 'mint' ? 'redeem' : 'mint')}>
+                    <button
+                      type="button"
+                      className={s.flip}
+                      aria-label={dir === 'mint' ? 'switch to redeem' : 'switch to mint'}
+                      onClick={() => goDir(dir === 'mint' ? 'redeem' : 'mint')}
+                    >
                       <FlipIcon />
                     </button>
 
                     <div className={`${s.box} ${s.boxOut}`}>
                       <span className={s.flabel}>{isMint ? 'you get' : 'you receive'}</span>
                       <div className={s.boxRow}>
-                        <span className={s.quoteAmt} style={{ color: valid ? 'var(--fg)' : 'var(--strong)' }}>{valid ? f2(isMint ? amt : redeemNet) : '0.00'}</span>
+                        <span
+                          className={s.quoteAmt}
+                          style={{ color: valid ? 'var(--fg)' : 'var(--strong)' }}
+                        >
+                          {valid ? f2(isMint ? amt : redeemNet) : '0.00'}
+                        </span>
                         {isMint ? <DfiTag /> : <BasketTag />}
                       </div>
                       {!isMint && <MixList />}
@@ -496,10 +831,31 @@ export default function AppScreen() {
                   </div>
 
                   <dl className={s.dl} style={{ fontSize: 14 }}>
-                    <div><dt>network cost (est.)</dt><dd className="mono">{valid && networkCost ? `$${networkCost}` : '—'}</dd></div>
-                    {isMint && <div><dt>approvals</dt><dd className="mono">{valid ? (approvalsNeeded ? `${approvalsNeeded} of ${COINS.length} coins` : 'none needed') : '—'}</dd></div>}
+                    <div>
+                      <dt>network cost (est.)</dt>
+                      <dd className="mono">{valid && networkCost ? `$${networkCost}` : '—'}</dd>
+                    </div>
+                    {isMint && (
+                      <div>
+                        <dt>approvals</dt>
+                        <dd className="mono">
+                          {valid
+                            ? approvalsNeeded
+                              ? `${approvalsNeeded} of ${COINS.length} coins`
+                              : 'none needed'
+                            : '—'}
+                        </dd>
+                      </div>
+                    )}
                   </dl>
-                  <button type="button" className={`btn btn-primary ${s.b52}`} disabled={!valid} onClick={() => valid && setStep('review')}>review {isMint ? 'mint' : 'redeem'}</button>
+                  <button
+                    type="button"
+                    className={`btn btn-primary ${s.b52}`}
+                    disabled={!valid}
+                    onClick={() => valid && setStep('review')}
+                  >
+                    review {isMint ? 'mint' : 'redeem'}
+                  </button>
                 </>
               )}
             </div>
@@ -507,32 +863,99 @@ export default function AppScreen() {
 
           {view === 'review' && (
             <div className={s.col}>
-              <div className="rail"><span>REVIEW · {isSwap ? 'SWAP' : isMint ? 'MINT' : 'REDEEM'}</span><span>STEP 2 OF 2</span></div>
+              <div className="rail">
+                <span>REVIEW · {isSwap ? 'SWAP' : isMint ? 'MINT' : 'REDEEM'}</span>
+                <span>STEP 2 OF 2</span>
+              </div>
               <p className="h3">{summary.title}</p>
               <dl className={s.dl}>
-                <div><dt>{isSwap ? 'you pay' : isMint ? 'you deposit' : 'you redeem'}</dt><dd className="mono" style={{ fontWeight: 600 }}>{summary.in}</dd></div>
-                <div><dt>you receive</dt><dd className="mono" style={{ fontWeight: 600 }}>{summary.out}</dd></div>
-                {isSwap && <div><dt>fee</dt><dd className="mono">{swapQuote.data ? `$${swapQuote.data.fee} · 0.01% Uniswap pool fee` : '0.01% Uniswap pool fee'}</dd></div>}
-                <div><dt>network cost (est.)</dt><dd className="mono">{networkCost ? `$${networkCost}` : '—'}</dd></div>
-                <div><dt>wallet requests</dt><dd className="mono">{stepsList(activeSteps)}</dd></div>
+                <div>
+                  <dt>{isSwap ? 'you pay' : isMint ? 'you deposit' : 'you redeem'}</dt>
+                  <dd className="mono" style={{ fontWeight: 600 }}>
+                    {summary.in}
+                  </dd>
+                </div>
+                <div>
+                  <dt>you receive</dt>
+                  <dd className="mono" style={{ fontWeight: 600 }}>
+                    {summary.out}
+                  </dd>
+                </div>
+                {isSwap && (
+                  <div>
+                    <dt>fee</dt>
+                    <dd className="mono">
+                      {swapQuote.data
+                        ? `$${swapQuote.data.fee} · 0.01% Uniswap pool fee`
+                        : '0.01% Uniswap pool fee'}
+                    </dd>
+                  </div>
+                )}
+                <div>
+                  <dt>network cost (est.)</dt>
+                  <dd className="mono">{networkCost ? `$${networkCost}` : '—'}</dd>
+                </div>
+                <div>
+                  <dt>wallet requests</dt>
+                  <dd className="mono">{stepsList(activeSteps)}</dd>
+                </div>
               </dl>
               {isRedeem && (
                 <div className={s.mix}>
                   {COINS.map((c) => (
                     <div key={c.t} className={s.mixRow}>
-                      <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}><i className="sw" style={{ background: c.color }} />{c.t}</span>
-                      <span style={{ fontWeight: 600 }}>{f2(withdrawBy.get(c.asset.address.toLowerCase()) ?? 0)}</span>
+                      <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                        <i className="sw" style={{ background: c.color }} />
+                        {c.t}
+                      </span>
+                      <span style={{ fontWeight: 600 }}>
+                        {f2(withdrawBy.get(c.asset.address.toLowerCase()) ?? 0)}
+                      </span>
                     </div>
                   ))}
                 </div>
               )}
-              {rejected && <p role="alert" className="small" style={{ color: 'var(--crit)' }}>you rejected the request in your wallet. nothing was sent.</p>}
-              {failed && <p role="alert" className="small" style={{ color: 'var(--crit)' }}>that step didn’t go through. you can try it again.</p>}
-              <p className="foot">{isSwap ? 'Swaps run through the DFiUSD pools on Uniswap.' : 'Amounts are worked out from the reserve contract.'} Your wallet will ask you to confirm each request.</p>
+              {rejected && (
+                <p role="alert" className="small" style={{ color: 'var(--crit)' }}>
+                  you rejected the request in your wallet. nothing was sent.
+                </p>
+              )}
+              {failed && (
+                <p role="alert" className="small" style={{ color: 'var(--crit)' }}>
+                  that step didn’t go through. you can try it again.
+                </p>
+              )}
+              <p className="foot">
+                {isSwap
+                  ? 'Swaps run through the DFiUSD pools on Uniswap.'
+                  : 'Amounts are worked out from the reserve contract.'}{' '}
+                Your wallet will ask you to confirm each request.
+              </p>
               <div className={s.btnRow}>
-                <button type="button" className={`btn btn-secondary ${s.b52}`} style={{ flex: 1 }} disabled={runner.busy && runner.error == null} onClick={() => { setStep('amount'); runner.reset(); }}>back</button>
-                <button type="button" className={`btn btn-primary ${s.b52}`} style={{ flex: 2 }} disabled={runner.busy && runner.error == null} onClick={runner.error != null ? runner.retry : confirm}>
-                  {runner.busy && runner.error == null ? 'waiting…' : runner.error != null ? 'try again' : 'confirm'}
+                <button
+                  type="button"
+                  className={`btn btn-secondary ${s.b52}`}
+                  style={{ flex: 1 }}
+                  disabled={runner.busy && runner.error == null}
+                  onClick={() => {
+                    setStep('amount');
+                    runner.reset();
+                  }}
+                >
+                  back
+                </button>
+                <button
+                  type="button"
+                  className={`btn btn-primary ${s.b52}`}
+                  style={{ flex: 2 }}
+                  disabled={runner.busy && runner.error == null}
+                  onClick={runner.error != null ? runner.retry : confirm}
+                >
+                  {runner.busy && runner.error == null
+                    ? 'waiting…'
+                    : runner.error != null
+                      ? 'try again'
+                      : 'confirm'}
                 </button>
               </div>
             </div>
@@ -540,26 +963,90 @@ export default function AppScreen() {
 
           {view === 'done' && done && (
             <div className={s.col} style={{ flex: 1 }}>
-              <div className="rail"><span style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--ok)' }}><i className="dot" style={{ background: 'var(--ok)' }} />CONFIRMED</span><span>{hhmm(done.at)} UTC</span></div>
-              <p style={{ fontSize: 'clamp(28px, 3vw, 40px)', lineHeight: 1.08, letterSpacing: '-0.03em' }}>{done.title}</p>
+              <div className="rail">
+                <span style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--ok)' }}>
+                  <i className="dot" style={{ background: 'var(--ok)' }} />
+                  CONFIRMED
+                </span>
+                <span>{hhmm(done.at)} UTC</span>
+              </div>
+              <p
+                style={{
+                  fontSize: 'clamp(28px, 3vw, 40px)',
+                  lineHeight: 1.08,
+                  letterSpacing: '-0.03em',
+                }}
+              >
+                {done.title}
+              </p>
               <dl className={s.dl}>
-                <div><dt>{done.inLabel}</dt><dd className="mono">{done.sumIn}</dd></div>
-                <div><dt>you received</dt><dd className="mono" style={{ fontWeight: 600 }}>{done.sumOut}</dd></div>
-                <div><dt>transactions</dt><dd><a href={`${ETHERSCAN}/address/${address}`} target="_blank" rel="noopener" className="mono" style={{ fontSize: 14 }}>{short(address)} · etherscan ↗</a></dd></div>
+                <div>
+                  <dt>{done.inLabel}</dt>
+                  <dd className="mono">{done.sumIn}</dd>
+                </div>
+                <div>
+                  <dt>you received</dt>
+                  <dd className="mono" style={{ fontWeight: 600 }}>
+                    {done.sumOut}
+                  </dd>
+                </div>
+                <div>
+                  <dt>transactions</dt>
+                  <dd>
+                    <a
+                      href={`${ETHERSCAN}/address/${address}`}
+                      target="_blank"
+                      rel="noopener"
+                      className="mono"
+                      style={{ fontSize: 14 }}
+                    >
+                      {short(address)} · etherscan ↗
+                    </a>
+                  </dd>
+                </div>
               </dl>
               <div className={s.btnRow}>
-                <a href={`${SITE}/#reserve`} className={`btn btn-secondary ${s.b52}`} style={{ flex: 1 }}>check the reserve</a>
-                <button type="button" className={`btn btn-primary ${s.b52}`} style={{ flex: 1 }} onClick={reset}>done</button>
+                <a
+                  href={`${SITE}/#reserve`}
+                  className={`btn btn-secondary ${s.b52}`}
+                  style={{ flex: 1 }}
+                >
+                  check the reserve
+                </a>
+                <button
+                  type="button"
+                  className={`btn btn-primary ${s.b52}`}
+                  style={{ flex: 1 }}
+                  onClick={reset}
+                >
+                  done
+                </button>
               </div>
             </div>
           )}
         </section>
 
         <aside aria-label="backing" className={s.aside}>
-          <div className="rail"><span>BACKING</span><span style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--fg)' }}><span className="livedot" />LIVE · {hhmm(reading.readAt)} UTC</span></div>
-          <p style={{ fontSize: 'clamp(20px, 2vw, 24px)', lineHeight: 1.15, letterSpacing: '-0.02em' }}>every DFiUSD is backed by the whole basket.</p>
+          <div className="rail">
+            <span>BACKING</span>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--fg)' }}>
+              <span className="livedot" />
+              LIVE · {hhmm(reading.readAt)} UTC
+            </span>
+          </div>
+          <p
+            style={{
+              fontSize: 'clamp(20px, 2vw, 24px)',
+              lineHeight: 1.15,
+              letterSpacing: '-0.02em',
+            }}
+          >
+            every DFiUSD is backed by the whole basket.
+          </p>
           <ReserveBar reading={reading} mode={mode} size="md" readout showTotal={false} status />
-          <a href={`${SITE}/#reserve`} style={{ fontSize: 15 }}>check the reserve →</a>
+          <a href={`${SITE}/#reserve`} style={{ fontSize: 15 }}>
+            check the reserve →
+          </a>
         </aside>
       </main>
 
@@ -567,7 +1054,9 @@ export default function AppScreen() {
         <div role="status" className={s.toast}>
           <i className="dot" style={{ background: toast_.color }} />
           <span>{toast_.text}</span>
-          <span className={s.toastWord} style={{ color: toast_.color }}>{toast_.word}</span>
+          <span className={s.toastWord} style={{ color: toast_.color }}>
+            {toast_.word}
+          </span>
         </div>
       )}
     </AppChrome>

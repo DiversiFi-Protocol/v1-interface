@@ -1,6 +1,6 @@
-import { LISTED_VAULTS } from '@/constants/vaults';
-
 import AppChrome from '@/design/AppChrome';
+
+import { LISTED_VAULTS } from '@/constants/vaults';
 
 import VaultCard from './VaultCard';
 import s from './vaults.module.css';
@@ -20,8 +20,8 @@ export default function Vaults() {
         <div className={s.section}>
           <h1 className={s.title}>vaults.</h1>
           <p className={s.lead}>
-            Vaults beside DFiUSD, each priced in its own asset. Each one says what it invests in and how it can lose
-            money.
+            Vaults beside DFiUSD, each priced in its own asset. Each one says what it invests in and
+            how it can lose money.
           </p>
         </div>
         <div className={s.cardList} data-testid="vault-list">

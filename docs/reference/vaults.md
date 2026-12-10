@@ -40,6 +40,7 @@ Ported from v2-interface `origin/main` after PR #124, keeping its behavior, word
 | `src/lib/vaults/usdPrimeSteps.ts` | `src/lib/miscVaults/usdPrimeSteps.ts`, unchanged |
 | `src/lib/vaults/overview.ts`, `history.ts`, `withdrawalSteps.ts` | `src/lib/miscVaults/overview.ts`, `history.ts`, `src/lib/withdrawalSteps.ts`, the parts `usd-prime` uses |
 | `src/lib/vaults/steps.ts` | `stepOf`, the refusal sentences and `vaultFailureMessage` of `src/lib/miscVaults/steps.ts` |
+| `src/lib/transactionReceipts.ts` | `src/lib/transactionReceipts.ts`, unchanged |
 | `src/lib/vaults/amounts.ts` | `parseAmountInput`, `amountAgainstHeld` and the amount formatting of `src/lib/amountInput.ts` and `src/lib/numbers.ts` |
 | `src/hooks/Vaults/useVaults.ts`, `useUsdPrimeFeeQuote.ts`, `waitingPosition.ts` | `src/hooks/MiscVaults/`, the `usd-prime` parts |
 | `src/hooks/Vaults/useVaultTransaction.ts` | the part of `useTransactionFlow` the page uses: steps in order, stop at the first failure |
@@ -54,6 +55,7 @@ What it does:
 - Each request form shows the minimum (the vault's, plus the screening fee for a screened request, in shares for a withdrawal), the expected fee from the vault's own quotes (`quoteDepositFee`, `quoteRedeemFee`) plus the screening fee, and the maximum fee, which starts at the expected fee plus a quarter (at least one whole unit) and can be edited; a maximum below today's expected fee is refused.
 - An approval, when needed, is for exactly the request's amount, said before it is sent.
 - Every step is simulated from the wallet first, sent with a quarter more gas than estimated, followed to its receipt, and a refusal is named in plain words (`VAULT_REFUSAL_SENTENCE`).
+- The wait for a receipt (`waitForTransactionConfirmation`) has no deadline, retries through node errors, follows a sped-up transaction, says the transaction is still pending after a minute, and names a cancelled or replaced one (`TransactionNotConfirmedError`) instead of saying nothing changed.
 - Cancel shows where the contracts allow it: a vault request the wallet owns while queued, a screener request while it waits to be checked, never while the wallet is frozen.
 - A frozen wallet is told so and its requests show as held aside; once unfrozen, a held-aside request offers "Send back to the queue" (`requeue`).
 - Claims: settled deposit shares, settled withdrawal USDC, returned deposits (`claimReturnedAssets`) and screening refunds (`claimRefund`).

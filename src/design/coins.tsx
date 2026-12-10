@@ -15,7 +15,13 @@ const ARCS = [
 
 export function Mark({ size = 28 }: { size?: number }) {
   return (
-    <svg viewBox="0 0 100 100" width={size} height={size} aria-hidden="true" style={{ display: 'block', flex: 'none' }}>
+    <svg
+      viewBox="0 0 100 100"
+      width={size}
+      height={size}
+      aria-hidden="true"
+      style={{ display: 'block', flex: 'none' }}
+    >
       <g fill="none" transform="rotate(-90 50 50)" stroke="var(--fg)" strokeWidth={10}>
         {ARCS.map((a, i) => (
           <circle key={i} cx={50} cy={50} r={40} strokeDasharray={a.d} strokeDashoffset={a.o} />
@@ -30,14 +36,30 @@ export function Wordmark({ size = 24, mark = 28 }: { size?: number; mark?: numbe
   return (
     <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
       <Mark size={mark} />
-      <span style={{ fontFamily: 'var(--mono)', fontWeight: 500, fontSize: size, lineHeight: 1, letterSpacing: '-0.03em' }}>diversifi</span>
+      <span
+        style={{
+          fontFamily: 'var(--mono)',
+          fontWeight: 500,
+          fontSize: size,
+          lineHeight: 1,
+          letterSpacing: '-0.03em',
+        }}
+      >
+        diversifi
+      </span>
     </span>
   );
 }
 
 export function TokenIcon({ size = 16 }: { size?: number }) {
   return (
-    <svg viewBox="0 0 100 100" width={size} height={size} aria-hidden="true" style={{ flex: 'none' }}>
+    <svg
+      viewBox="0 0 100 100"
+      width={size}
+      height={size}
+      aria-hidden="true"
+      style={{ flex: 'none' }}
+    >
       <circle cx={50} cy={50} r={50} fill="#BFEFFF" />
       <circle cx={50} cy={50} r={30} fill="none" stroke="#0D0E10" strokeWidth={12} />
       <circle cx={50} cy={50} r={9} fill="#0D0E10" />
@@ -46,7 +68,17 @@ export function TokenIcon({ size = 16 }: { size?: number }) {
 }
 
 /** Static basket bar at the target split, for tags. */
-export function MiniBar({ height = 14, gap = 2, radius = 2, width }: { height?: number; gap?: number; radius?: number; width?: number }) {
+export function MiniBar({
+  height = 14,
+  gap = 2,
+  radius = 2,
+  width,
+}: {
+  height?: number;
+  gap?: number;
+  radius?: number;
+  width?: number;
+}) {
   return (
     <span aria-hidden="true" className="minibar" style={{ height, gap, width, display: 'flex' }}>
       {COINS.map((c) => (

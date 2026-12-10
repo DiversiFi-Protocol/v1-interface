@@ -59,7 +59,9 @@ export function AppSidebar() {
 
               {VAULTS_SECTION_SHOWN && (
                 <>
-                  <span className="text-sm font-medium text-muted-foreground px-2 mt-4">Vaults</span>
+                  <span className="text-sm font-medium text-muted-foreground px-2 mt-4">
+                    Vaults
+                  </span>
                   <SidebarMenuItem>
                     <SidebarMenuButton asChild>
                       <Link to={PageRoutes.Vaults} className="hover:no-underline">

@@ -5,7 +5,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { SUPPORTED_RESERVE_ASSETS } from '@/constants/tokens';
 
 import { useGetAssetParamsForAllAssets } from '@/hooks/BackingPool/useAssets';
-import { useAllAssetScaledReserves, useGetTotalScaledReserves } from '@/hooks/BackingPool/usePoolReserves';
+import {
+  useAllAssetScaledReserves,
+  useGetTotalScaledReserves,
+} from '@/hooks/BackingPool/usePoolReserves';
 
 import { COINS, largestRemainder } from './coinData';
 
@@ -25,17 +28,29 @@ export function useReserveReading(): { reading: ReserveReading; mode: ReserveMod
   useEffect(() => setReadAt(Date.now()), [scaledReserves, totalScaledReserves]);
 
   return useMemo(() => {
-    const heldBy = new Map((scaledReserves ?? []).map((r) => [r.address.toLowerCase(), Number(r.amount) || 0]));
+    const heldBy = new Map(
+      (scaledReserves ?? []).map((r) => [r.address.toLowerCase(), Number(r.amount) || 0])
+    );
     const targetBy = new Map(
-      SUPPORTED_RESERVE_ASSETS.map((a, i) => [a.address.toLowerCase(), params.data?.[i]?.targetAllocation ?? 0])
+      SUPPORTED_RESERVE_ASSETS.map((a, i) => [
+        a.address.toLowerCase(),
+        params.data?.[i]?.targetAllocation ?? 0,
+      ])
     );
     const held = COINS.map((c) => heldBy.get(c.asset.address.toLowerCase()) ?? 0);
     const current = largestRemainder(held);
-    const target = largestRemainder(COINS.map((c) => targetBy.get(c.asset.address.toLowerCase()) ?? 0));
+    const target = largestRemainder(
+      COINS.map((c) => targetBy.get(c.asset.address.toLowerCase()) ?? 0)
+    );
     const loaded = !!scaledReserves && held.some((h) => h > 0);
     return {
       reading: {
-        coins: COINS.map((c, i) => ({ t: c.t, held: held[i], target: target[i], current: loaded ? current[i] : c.s })),
+        coins: COINS.map((c, i) => ({
+          t: c.t,
+          held: held[i],
+          target: target[i],
+          current: loaded ? current[i] : c.s,
+        })),
         total: Number(totalScaledReserves) || held.reduce((a, b) => a + b, 0),
         readAt,
       },

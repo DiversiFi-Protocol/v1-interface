@@ -8,15 +8,44 @@ type Style = { t: string; s: number; color: string; issuer: string };
 
 // Brand order (never reorder) keyed by lower-case mainnet address.
 const STYLE: [string, Style][] = [
-  ['0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48', { t: 'USDC', s: 30, color: 'var(--usdc)', issuer: 'Circle' }],
-  ['0x6b175474e89094c44da98b954eedeac495271d0f', { t: 'DAI', s: 15, color: 'var(--dai)', issuer: 'Sky' }],
-  ['0xdc035d45d973e3ec169d2276ddab16f1e407384f', { t: 'USDS', s: 15, color: 'var(--usds)', issuer: 'Sky' }],
-  ['0xdac17f958d2ee523a2206206994597c13d831ec7', { t: 'USDT', s: 10, color: 'var(--usdt)', issuer: 'Tether' }],
-  ['0x40d16fc0246ad3160ccc09b8d0d3a2cd28ae6c2f', { t: 'GHO', s: 10, color: 'var(--gho)', issuer: 'Aave' }],
-  ['0xc5f0f7b66764f6ec8c8dff7ba683102295e16409', { t: 'FDUSD', s: 10, color: 'var(--fdusd)', issuer: 'First Digital' }],
-  ['0xcacd6fd266af91b8aed52accc382b4e165586e29', { t: 'frxUSD', s: 10, color: 'var(--frxusd)', issuer: 'Frax' }],
+  [
+    '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48',
+    { t: 'USDC', s: 30, color: 'var(--usdc)', issuer: 'Circle' },
+  ],
+  [
+    '0x6b175474e89094c44da98b954eedeac495271d0f',
+    { t: 'DAI', s: 15, color: 'var(--dai)', issuer: 'Sky' },
+  ],
+  [
+    '0xdc035d45d973e3ec169d2276ddab16f1e407384f',
+    { t: 'USDS', s: 15, color: 'var(--usds)', issuer: 'Sky' },
+  ],
+  [
+    '0xdac17f958d2ee523a2206206994597c13d831ec7',
+    { t: 'USDT', s: 10, color: 'var(--usdt)', issuer: 'Tether' },
+  ],
+  [
+    '0x40d16fc0246ad3160ccc09b8d0d3a2cd28ae6c2f',
+    { t: 'GHO', s: 10, color: 'var(--gho)', issuer: 'Aave' },
+  ],
+  [
+    '0xc5f0f7b66764f6ec8c8dff7ba683102295e16409',
+    { t: 'FDUSD', s: 10, color: 'var(--fdusd)', issuer: 'First Digital' },
+  ],
+  [
+    '0xcacd6fd266af91b8aed52accc382b4e165586e29',
+    { t: 'frxUSD', s: 10, color: 'var(--frxusd)', issuer: 'Frax' },
+  ],
 ];
-const FALLBACK_COLORS = ['var(--usdc)', 'var(--dai)', 'var(--usds)', 'var(--usdt)', 'var(--gho)', 'var(--fdusd)', 'var(--frxusd)'];
+const FALLBACK_COLORS = [
+  'var(--usdc)',
+  'var(--dai)',
+  'var(--usds)',
+  'var(--usdt)',
+  'var(--gho)',
+  'var(--fdusd)',
+  'var(--frxusd)',
+];
 
 export type Coin = Style & { asset: SupportedAsset };
 
@@ -43,15 +72,20 @@ export const COINS: Coin[] = (() => {
 
 export const ETHERSCAN = 'https://etherscan.io';
 export const SITE = 'https://diversifi.tech';
-export const coinUrl = (c: Coin) => `${ETHERSCAN}/token/${c.asset.address}?a=${BACKING_POOL_ADDRESS}`;
+export const coinUrl = (c: Coin) =>
+  `${ETHERSCAN}/token/${c.asset.address}?a=${BACKING_POOL_ADDRESS}`;
 // No allocation date: the split shown in the app is read live from the reserve contract.
-export const FOOTNOTE = 'Diversification reduces single-issuer exposure; it does not eliminate risk.';
+export const FOOTNOTE =
+  'Diversification reduces single-issuer exposure; it does not eliminate risk.';
 
-export const f2 = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export const f2 = (n: number) =>
+  n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export const fmtK = (v: number) => '$' + (v / 1000).toFixed(1) + 'K';
 export const hhmm = (ms: number) => {
   const d = new Date(ms);
-  return String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0');
+  return (
+    String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0')
+  );
 };
 /** Round shares to one decimal by largest remainder so they total exactly 100.0. */
 export function largestRemainder(weights: number[], total = 1000): number[] {

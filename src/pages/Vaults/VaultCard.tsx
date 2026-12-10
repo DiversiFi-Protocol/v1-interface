@@ -8,8 +8,8 @@ import { useMeasuredRate, useVaultSnapshot } from '@/hooks/Vaults/useVaults';
 import { waitingPosition } from '@/hooks/Vaults/waitingPosition';
 
 import { truncateAddress } from '@/lib/addressUtils';
-import { formatDollars, formatUnitsWithSymbol } from '@/lib/vaults/amounts';
 import { VAULT_ADAPTERS } from '@/lib/vaults/adapters';
+import { formatDollars, formatUnitsWithSymbol } from '@/lib/vaults/amounts';
 import { NoVaultContractError } from '@/lib/vaults/overview';
 
 import Figure from './Figure';
@@ -38,10 +38,14 @@ export default function VaultCard({ entry }: { entry: VaultEntry }) {
   const rateText = describeRate(rate.data, rate.isError);
 
   const wallet = vault?.wallet;
-  const inAsset = (units: bigint) => formatUnitsWithSymbol(units, vault?.assetDecimals, vault?.assetSymbol);
-  const inShares = (units: bigint) => formatUnitsWithSymbol(units, vault?.shareDecimals, vault?.symbol);
+  const inAsset = (units: bigint) =>
+    formatUnitsWithSymbol(units, vault?.assetDecimals, vault?.assetSymbol);
+  const inShares = (units: bigint) =>
+    formatUnitsWithSymbol(units, vault?.shareDecimals, vault?.symbol);
   const heldShares =
-    wallet == null || wallet.shares === 0n ? null : `${inShares(wallet.shares)} ≈ ${inAsset(wallet.sharesInAssets)}`;
+    wallet == null || wallet.shares === 0n
+      ? null
+      : `${inShares(wallet.shares)} ≈ ${inAsset(wallet.sharesInAssets)}`;
   const position = !isConnected
     ? 'Connect a wallet'
     : wallet == null || mayLeaveSomeOut
@@ -56,14 +60,19 @@ export default function VaultCard({ entry }: { entry: VaultEntry }) {
           heldShares != null && `In your wallet: ${heldShares}`,
           waiting.pendingRedeemShares > 0n &&
             `Withdrawal waiting to settle: ${inShares(waiting.pendingRedeemShares)} ≈ ${inAsset(waiting.pendingRedeemSharesInAssets)}`,
-          waiting.claimableRedeemAssets > 0n && `Withdrawal ready to claim: ${inAsset(waiting.claimableRedeemAssets)}`,
-          waiting.pendingDepositAssets > 0n && `Deposit waiting to settle: ${inAsset(waiting.pendingDepositAssets)}`,
+          waiting.claimableRedeemAssets > 0n &&
+            `Withdrawal ready to claim: ${inAsset(waiting.claimableRedeemAssets)}`,
+          waiting.pendingDepositAssets > 0n &&
+            `Deposit waiting to settle: ${inAsset(waiting.pendingDepositAssets)}`,
           waiting.claimableDepositShares > 0n &&
             `Deposit ready to claim: ${inShares(waiting.claimableDepositShares)} ≈ ${inAsset(waiting.claimableDepositSharesInAssets)}`,
-          waiting.returnedAssets > 0n && `Returned to you, ready to collect: ${inAsset(waiting.returnedAssets)}`,
+          waiting.returnedAssets > 0n &&
+            `Returned to you, ready to collect: ${inAsset(waiting.returnedAssets)}`,
         ].filter((line): line is string => typeof line === 'string');
   const leftOutNote =
-    mayLeaveSomeOut && wallet != null ? 'Only your most recent requests are read, so this may leave some out.' : null;
+    mayLeaveSomeOut && wallet != null
+      ? 'Only your most recent requests are read, so this may leave some out.'
+      : null;
   const positionDetail =
     waitingLines.length > 0 ? (
       <span style={{ display: 'flex', flexDirection: 'column' }} data-testid="vault-card-waiting">
@@ -112,12 +121,30 @@ export default function VaultCard({ entry }: { entry: VaultEntry }) {
           />
           <Figure
             label="Value of all shares"
-            value={formatUnitsWithSymbol(vault?.totalAssets, vault?.assetDecimals, vault?.assetSymbol)}
-            detail={vault != null && isDollar ? formatDollars(vault.totalAssets, vault.assetDecimals) : null}
+            value={formatUnitsWithSymbol(
+              vault?.totalAssets,
+              vault?.assetDecimals,
+              vault?.assetSymbol
+            )}
+            detail={
+              vault != null && isDollar
+                ? formatDollars(vault.totalAssets, vault.assetDecimals)
+                : null
+            }
             testId="vault-card-tvl"
           />
-          <Figure label="Rate" value={rateText.value} detail={rateText.detail} testId="vault-card-rate" />
-          <Figure label="Your position" value={position} detail={positionDetail} testId="vault-card-position" />
+          <Figure
+            label="Rate"
+            value={rateText.value}
+            detail={rateText.detail}
+            testId="vault-card-rate"
+          />
+          <Figure
+            label="Your position"
+            value={position}
+            detail={positionDetail}
+            testId="vault-card-position"
+          />
         </dl>
 
         <p className={s.note} data-testid="vault-card-description">
@@ -129,7 +156,13 @@ export default function VaultCard({ entry }: { entry: VaultEntry }) {
         </span>
       </Link>
       {entry.link != null && (
-        <a href={entry.link} target="_blank" rel="noopener noreferrer" className={s.small} data-testid="vault-card-link">
+        <a
+          href={entry.link}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={s.small}
+          data-testid="vault-card-link"
+        >
           About this vault
         </a>
       )}

@@ -20,7 +20,9 @@ if (!existsSync(resolve(contractsDirectory, 'src/interfaces/IUsdPrimeVault.sol')
 
 const gitOutput = (args) => {
   try {
-    return execFileSync('git', ['-C', contractsDirectory, ...args], { stdio: ['ignore', 'pipe', 'ignore'] })
+    return execFileSync('git', ['-C', contractsDirectory, ...args], {
+      stdio: ['ignore', 'pipe', 'ignore'],
+    })
       .toString()
       .trim();
   } catch {
@@ -61,7 +63,9 @@ const targets = [
 let anyFileStale = false;
 for (const [contract, fileName, exportName, summary] of targets) {
   const abi = JSON.parse(
-    execFileSync('forge', ['inspect', contract, 'abi', '--json'], { cwd: contractsDirectory }).toString()
+    execFileSync('forge', ['inspect', contract, 'abi', '--json'], {
+      cwd: contractsDirectory,
+    }).toString()
   );
   const text = `/**
  * ${summary}

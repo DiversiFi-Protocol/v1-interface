@@ -28,7 +28,9 @@ const readWiring = (): Record<string, string> => {
   try {
     text = readFileSync(WIRING_FILE, 'utf8');
   } catch {
-    throw new Error(`No browser test chain: ${WIRING_FILE} is missing. Run \`pnpm e2e:chain\` first.`);
+    throw new Error(
+      `No browser test chain: ${WIRING_FILE} is missing. Run \`pnpm e2e:chain\` first.`
+    );
   }
   return Object.fromEntries(
     text
@@ -48,7 +50,10 @@ if (sharedDevnetPorts.includes(new URL(RPC_URL).port)) {
 }
 
 /** The USD Prime deployment the chain script recorded (dfi-vaults' `deployments/usd-prime-devnet.json`). */
-const record = JSON.parse(readFileSync(wiring.E2E_USD_PRIME_RECORD, 'utf8')) as Record<string, string>;
+const record = JSON.parse(readFileSync(wiring.E2E_USD_PRIME_RECORD, 'utf8')) as Record<
+  string,
+  string
+>;
 
 export const USD_PRIME = {
   vault: getAddress(record.core),
@@ -68,12 +73,26 @@ export const ACCOUNTS = {
  * No cached block number, since a reverted snapshot leaves a cached one too high, and a short polling interval, since
  * this chain mines each transaction as it is sent.
  */
-export const publicClient = createPublicClient({ chain: hardhat, transport: http(RPC_URL), cacheTime: 0, pollingInterval: 50 });
-export const testClient = createTestClient({ chain: hardhat, mode: 'anvil', transport: http(RPC_URL) });
+export const publicClient = createPublicClient({
+  chain: hardhat,
+  transport: http(RPC_URL),
+  cacheTime: 0,
+  pollingInterval: 50,
+});
+export const testClient = createTestClient({
+  chain: hardhat,
+  mode: 'anvil',
+  transport: http(RPC_URL),
+});
 
 /** What `owner` holds of `token`, in the token's own units. */
 export const balanceOf = (token: Address, owner: Address) =>
-  publicClient.readContract({ address: token, abi: erc20Abi, functionName: 'balanceOf', args: [owner] });
+  publicClient.readContract({
+    address: token,
+    abi: erc20Abi,
+    functionName: 'balanceOf',
+    args: [owner],
+  });
 
 /** Sends a call as one of the unlocked accounts, with gas to spare, and waits for it to land. */
 export const sendAs = async (
@@ -82,7 +101,13 @@ export const sendAs = async (
 ) => {
   const wallet = createWalletClient({ account, chain: hardhat, transport: http(RPC_URL) });
   const gas =
-    ((await publicClient.estimateContractGas({ ...call, args: call.args ?? [], account } as never)) * 125n) / 100n;
+    ((await publicClient.estimateContractGas({
+      ...call,
+      args: call.args ?? [],
+      account,
+    } as never)) *
+      125n) /
+    100n;
   const hash = await wallet.writeContract({ ...call, args: call.args ?? [], gas } as never);
   const receipt = await publicClient.waitForTransactionReceipt({ hash });
   if (receipt.status !== 'success') throw new Error(`${call.functionName} reverted`);

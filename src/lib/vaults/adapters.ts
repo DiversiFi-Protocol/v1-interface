@@ -26,19 +26,34 @@ export type VaultAdapter = {
   /** One plain sentence saying the same at more length. */
   explanation: string;
   abi: Abi;
-  readTokenAddresses: (client: PublicClient, vault: Address, blockNumber?: bigint) => Promise<VaultTokenAddresses>;
+  readTokenAddresses: (
+    client: PublicClient,
+    vault: Address,
+    blockNumber?: bigint
+  ) => Promise<VaultTokenAddresses>;
 };
 
 export const VAULT_ADAPTERS: Record<VaultKind, VaultAdapter> = {
   'usd-prime': {
     kind: 'usd-prime',
     label: 'Request, then claim',
-    explanation: 'Deposits and withdrawals wait in a queue until DiversiFi settles them, and you then claim them.',
+    explanation:
+      'Deposits and withdrawals wait in a queue until DiversiFi settles them, and you then claim them.',
     abi: usdPrimeVaultAbi as unknown as Abi,
     readTokenAddresses: async (client, vault, blockNumber) => {
       const [asset, shareToken] = await Promise.all([
-        client.readContract({ address: vault, abi: usdPrimeVaultAbi, functionName: 'asset', blockNumber }),
-        client.readContract({ address: vault, abi: usdPrimeVaultAbi, functionName: 'share', blockNumber }),
+        client.readContract({
+          address: vault,
+          abi: usdPrimeVaultAbi,
+          functionName: 'asset',
+          blockNumber,
+        }),
+        client.readContract({
+          address: vault,
+          abi: usdPrimeVaultAbi,
+          functionName: 'share',
+          blockNumber,
+        }),
       ]);
       return { asset, shareToken };
     },

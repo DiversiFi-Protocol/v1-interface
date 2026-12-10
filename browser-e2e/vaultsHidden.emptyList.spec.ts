@@ -8,7 +8,9 @@ import { expect, test } from './test';
  *
  * Plain version: when there are no vaults to show, the app has no Vaults link and no Vaults page.
  */
-test('with an empty vault list there is no Vaults link in any nav and no Vaults page', async ({ page }) => {
+test('with an empty vault list there is no Vaults link in any nav and no Vaults page', async ({
+  page,
+}) => {
   await page.goto('/');
   const appNav = page.getByRole('navigation', { name: 'app' });
   await expect(appNav.getByRole('link', { name: 'app' })).toBeVisible();

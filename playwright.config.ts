@@ -38,7 +38,11 @@ export default defineConfig({
   },
   projects: [
     { name: 'app', testIgnore: EMPTY_LIST_SPECS },
-    { name: 'empty-list', testMatch: EMPTY_LIST_SPECS, use: { baseURL: `http://127.0.0.1:${emptyListAppPort}` } },
+    {
+      name: 'empty-list',
+      testMatch: EMPTY_LIST_SPECS,
+      use: { baseURL: `http://127.0.0.1:${emptyListAppPort}` },
+    },
   ],
   webServer: [
     {

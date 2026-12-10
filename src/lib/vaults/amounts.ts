@@ -30,7 +30,10 @@ const decimalsToShow = (value: BigNumber, fractionDigits: number, significantDig
   const magnitude = value.abs();
   if (magnitude.isZero() || magnitude.gte(1)) return fractionDigits;
   const firstSignificantDecimal = -Math.floor(Math.log10(magnitude.toNumber()));
-  return Math.min(Math.max(fractionDigits, firstSignificantDecimal + significantDigits - 1), MOST_DECIMALS_SHOWN);
+  return Math.min(
+    Math.max(fractionDigits, firstSignificantDecimal + significantDigits - 1),
+    MOST_DECIMALS_SHOWN
+  );
 };
 
 /** A token amount, grouped and always to the same number of decimals ("1,200.0000"). */
@@ -40,11 +43,19 @@ export const formatTokenAmount = (
   { rounding }: { rounding: AmountRounding }
 ) => {
   const value = new BigNumber(amount);
-  return value.toFormat(decimalsToShow(value, fractionDigits), BIG_NUMBER_ROUNDING[rounding], GROUPED_FORMAT);
+  return value.toFormat(
+    decimalsToShow(value, fractionDigits),
+    BIG_NUMBER_ROUNDING[rounding],
+    GROUPED_FORMAT
+  );
 };
 
 /** A token amount shown to its last unit, trailing zeros trimmed but never below four decimals. */
-export const formatExactTokenAmount = (units: bigint, decimals: number, minimumFractionDigits = Math.min(4, decimals)) => {
+export const formatExactTokenAmount = (
+  units: bigint,
+  decimals: number,
+  minimumFractionDigits = Math.min(4, decimals)
+) => {
   const value = new BigNumber(units.toString()).shiftedBy(-decimals);
   const exactFractionDigits = Math.max(value.decimalPlaces() ?? 0, minimumFractionDigits);
   return value.toFormat(exactFractionDigits, BigNumber.ROUND_DOWN, GROUPED_FORMAT);
@@ -52,7 +63,9 @@ export const formatExactTokenAmount = (units: bigint, decimals: number, minimumF
 
 /** An amount someone holds or can spend: four decimals at most, rounded down, so a balance never reads as more. */
 export const formatHeldAmount = (units: bigint, decimals: number) =>
-  formatTokenAmount(new BigNumber(units.toString()).shiftedBy(-decimals), Math.min(4, decimals), { rounding: 'down' });
+  formatTokenAmount(new BigNumber(units.toString()).shiftedBy(-decimals), Math.min(4, decimals), {
+    rounding: 'down',
+  });
 
 /**
  * An amount of a vault's asset or shares in that token's own units and symbol: "1,200.0000 USDC". Rounded down by
@@ -88,7 +101,8 @@ const COMMA_THOUSANDS_GROUPED = /^[1-9]\d{0,2}(,\d{3})+$/;
 const SPACE_THOUSANDS_GROUPED = /^\d{1,3}( \d{3})+$/;
 const AMOUNT_CHARACTERS = /^[\d.,\s]*$/;
 
-export const MISPLACED_COMMA_PROBLEM = 'Use commas for thousands and a point for decimals, like 1,234.56.';
+export const MISPLACED_COMMA_PROBLEM =
+  'Use commas for thousands and a point for decimals, like 1,234.56.';
 
 const isAboveZero = (plainDecimal: string) => /[1-9]/.test(plainDecimal);
 
@@ -97,7 +111,11 @@ const isAboveZero = (plainDecimal: string) => /[1-9]/.test(plainDecimal);
  * separator and nothing else; a comma anywhere else, a minus sign, an exponent, letters, a second decimal point and
  * more decimal places than the token has are refused with a reason rather than changed.
  */
-export const parseAmountInput = (raw: string, decimals: number, symbol?: string): ParsedAmountInput => {
+export const parseAmountInput = (
+  raw: string,
+  decimals: number,
+  symbol?: string
+): ParsedAmountInput => {
   const text = raw.trim();
   if (text === '') return { amount: '' };
 
@@ -106,7 +124,10 @@ export const parseAmountInput = (raw: string, decimals: number, symbol?: string)
     return { amount: '', problem: 'Write the amount out in full, like 1000, rather than as 1e3.' };
   }
   if (!AMOUNT_CHARACTERS.test(text)) {
-    return { amount: '', problem: 'Use only digits, a decimal point and commas between thousands, like 1,000.50.' };
+    return {
+      amount: '',
+      problem: 'Use only digits, a decimal point and commas between thousands, like 1,000.50.',
+    };
   }
   if ((text.match(/\./g) ?? []).length > 1) {
     return { amount: '', problem: 'This amount has more than one decimal point.' };
@@ -116,7 +137,10 @@ export const parseAmountInput = (raw: string, decimals: number, symbol?: string)
   const fractionDigits = fractionPart ?? '';
   if (fractionDigits.includes(',')) return { amount: '', problem: MISPLACED_COMMA_PROBLEM };
   if (!/^\d*$/.test(fractionDigits)) {
-    return { amount: '', problem: 'Spaces only go before the decimal point, between groups of thousands.' };
+    return {
+      amount: '',
+      problem: 'Spaces only go before the decimal point, between groups of thousands.',
+    };
   }
 
   const usesCommas = wholePart.includes(',');
@@ -125,12 +149,18 @@ export const parseAmountInput = (raw: string, decimals: number, symbol?: string)
     return { amount: '', problem: MISPLACED_COMMA_PROBLEM };
   }
   if (usesSpaces && !SPACE_THOUSANDS_GROUPED.test(wholePart.replace(/\s+/g, ' '))) {
-    return { amount: '', problem: 'The spaces in this amount are not between groups of three digits.' };
+    return {
+      amount: '',
+      problem: 'The spaces in this amount are not between groups of three digits.',
+    };
   }
 
   // Zeros past the token's last decimal place change nothing, so they are dropped rather than refused.
-  const trailingZerosPastLastPlace = fractionDigits.length > decimals && /^0*$/.test(fractionDigits.slice(decimals));
-  const keptFractionDigits = trailingZerosPastLastPlace ? fractionDigits.slice(0, decimals) : fractionDigits;
+  const trailingZerosPastLastPlace =
+    fractionDigits.length > decimals && /^0*$/.test(fractionDigits.slice(decimals));
+  const keptFractionDigits = trailingZerosPastLastPlace
+    ? fractionDigits.slice(0, decimals)
+    : fractionDigits;
 
   const wholeDigits = wholePart.replace(/[,\s]/g, '');
   const plainDecimal =
@@ -216,7 +246,10 @@ export const describeWait = (seconds: number): string => {
 
 /** A moment on the chain's clock, as the Vaults pages print one. */
 export const formatChainMoment = (secondsSince1970: bigint) =>
-  new Date(Number(secondsSince1970) * 1000).toLocaleString('en', { dateStyle: 'medium', timeStyle: 'short' });
+  new Date(Number(secondsSince1970) * 1000).toLocaleString('en', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  });
 
 /** A recorded history's length in words: "under an hour", "about 3.5 days". */
 export const describeRecordedLength = (seconds: number) => {

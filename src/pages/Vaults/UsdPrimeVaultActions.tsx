@@ -7,8 +7,8 @@ import { chain } from '@/constants/chain';
 import type { VaultEntry } from '@/constants/vaults';
 
 import { useUsdPrimeFeeQuote } from '@/hooks/Vaults/useUsdPrimeFeeQuote';
-import type { VaultSnapshot } from '@/hooks/Vaults/useVaults';
 import { useVaultTransaction, useWalletNetwork } from '@/hooks/Vaults/useVaultTransaction';
+import type { VaultSnapshot } from '@/hooks/Vaults/useVaults';
 
 import {
   amountAgainstHeld,
@@ -20,7 +20,12 @@ import {
   type ParsedAmountInput,
 } from '@/lib/vaults/amounts';
 import { type VaultStep, type VaultStepContext, vaultFailureMessage } from '@/lib/vaults/steps';
-import { defaultMaxFee, USD_PRIME_STATUS_WORDS, type UsdPrimeRequest, type UsdPrimeState } from '@/lib/vaults/usdPrime';
+import {
+  defaultMaxFee,
+  USD_PRIME_STATUS_WORDS,
+  type UsdPrimeRequest,
+  type UsdPrimeState,
+} from '@/lib/vaults/usdPrime';
 import {
   usdPrimeApprovalStep,
   usdPrimeCancelStep,
@@ -71,7 +76,15 @@ function AmountReading({ parsed }: { parsed: ParsedAmountInput }) {
 }
 
 /** One-press action (claim, cancel, requeue), with its own failure line. */
-function VaultActionButton({ testId, label, steps }: { testId: string; label: string; steps: VaultStep[] }) {
+function VaultActionButton({
+  testId,
+  label,
+  steps,
+}: {
+  testId: string;
+  label: string;
+  steps: VaultStep[];
+}) {
   const signer = useWalletClient();
   const network = useWalletNetwork();
   const flow = useVaultTransaction();
@@ -111,7 +124,13 @@ type RouteNoticeProps = {
 };
 
 /** The route this wallet's requests take, and why. */
-function RouteNotice({ state, assetSymbol, assetDecimals, shareSymbol, shareDecimals }: RouteNoticeProps) {
+function RouteNotice({
+  state,
+  assetSymbol,
+  assetDecimals,
+  shareSymbol,
+  shareDecimals,
+}: RouteNoticeProps) {
   const wallet = state.wallet;
   if (wallet == null) {
     return (
@@ -123,22 +142,34 @@ function RouteNotice({ state, assetSymbol, assetDecimals, shareSymbol, shareDeci
   if (wallet.isWhitelisted) {
     return (
       <p className={s.noteFg} data-testid="usd-prime-route" data-route="vault">
-        This wallet is on DiversiFi’s approved list, so its requests go straight into the vault’s queue, with no
-        screening fee. Deposits start at {formatUnitsWithSymbol(state.minimumDeposit, assetDecimals, assetSymbol)} and
-        withdrawals at {formatUnitsWithSymbol(state.minimumRedeemShares, shareDecimals, shareSymbol)}.
+        This wallet is on DiversiFi’s approved list, so its requests go straight into the vault’s
+        queue, with no screening fee. Deposits start at{' '}
+        {formatUnitsWithSymbol(state.minimumDeposit, assetDecimals, assetSymbol)} and withdrawals at{' '}
+        {formatUnitsWithSymbol(state.minimumRedeemShares, shareDecimals, shareSymbol)}.
       </p>
     );
   }
   return (
     <p className={s.noteFg} data-testid="usd-prime-route" data-route="screened">
-      DiversiFi checks every request from this wallet before it enters the vault’s queue. Each checked deposit costs a
-      screening fee of {formatUnitsWithSymbol(state.depositScreeningFee, assetDecimals, assetSymbol)} and each checked
-      withdrawal {formatUnitsWithSymbol(state.withdrawalScreeningFee, assetDecimals, assetSymbol)}, taken even if the
-      request is turned down. Checked deposits start at{' '}
-      {formatUnitsWithSymbol(state.minimumDeposit + state.depositScreeningFee, assetDecimals, assetSymbol)} and checked
-      withdrawals at{' '}
-      {formatUnitsWithSymbol(state.minimumRedeemShares + state.withdrawalScreeningFeeShares, shareDecimals, shareSymbol)}
-      , the vault’s minimums plus the screening fee. You can cancel a request until it has been checked.
+      DiversiFi checks every request from this wallet before it enters the vault’s queue. Each
+      checked deposit costs a screening fee of{' '}
+      {formatUnitsWithSymbol(state.depositScreeningFee, assetDecimals, assetSymbol)} and each
+      checked withdrawal{' '}
+      {formatUnitsWithSymbol(state.withdrawalScreeningFee, assetDecimals, assetSymbol)}, taken even
+      if the request is turned down. Checked deposits start at{' '}
+      {formatUnitsWithSymbol(
+        state.minimumDeposit + state.depositScreeningFee,
+        assetDecimals,
+        assetSymbol
+      )}{' '}
+      and checked withdrawals at{' '}
+      {formatUnitsWithSymbol(
+        state.minimumRedeemShares + state.withdrawalScreeningFeeShares,
+        shareDecimals,
+        shareSymbol
+      )}
+      , the vault’s minimums plus the screening fee. You can cancel a request until it has been
+      checked.
     </p>
   );
 }
@@ -207,7 +238,12 @@ function UsdPrimeRequestForm({
   const network = useWalletNetwork();
 
   const typed = parseAmountInput(amount, tokenDecimals, tokenSymbol);
-  const againstHeld = amountAgainstHeld({ amount: typed.amount, held: balance, decimals: tokenDecimals, symbol: tokenSymbol });
+  const againstHeld = amountAgainstHeld({
+    amount: typed.amount,
+    held: balance,
+    decimals: tokenDecimals,
+    symbol: tokenSymbol,
+  });
   let parsed: bigint | undefined;
   try {
     parsed = againstHeld.amount === '' ? undefined : parseUnits(againstHeld.amount, tokenDecimals);
@@ -219,16 +255,20 @@ function UsdPrimeRequestForm({
   const expected = feeQuote.quote?.total;
 
   // Until the wallet edits it, the maximum fee follows today's expected fee.
-  const suggestedMaxFee = expected == null ? undefined : defaultMaxFee(expected, vault.assetDecimals);
+  const suggestedMaxFee =
+    expected == null ? undefined : defaultMaxFee(expected, vault.assetDecimals);
   useEffect(() => {
     if (!maxFeeEdited) {
-      setMaxFeeText(suggestedMaxFee == null ? '' : formatUnits(suggestedMaxFee, vault.assetDecimals));
+      setMaxFeeText(
+        suggestedMaxFee == null ? '' : formatUnits(suggestedMaxFee, vault.assetDecimals)
+      );
     }
   }, [maxFeeEdited, suggestedMaxFee, vault.assetDecimals]);
   const typedMaxFee = parseAmountInput(maxFeeText, vault.assetDecimals, vault.assetSymbol);
   let maxFee: bigint | undefined;
   try {
-    maxFee = typedMaxFee.amount === '' ? undefined : parseUnits(typedMaxFee.amount, vault.assetDecimals);
+    maxFee =
+      typedMaxFee.amount === '' ? undefined : parseUnits(typedMaxFee.amount, vault.assetDecimals);
   } catch {
     maxFee = undefined;
   }
@@ -265,7 +305,11 @@ function UsdPrimeRequestForm({
                         ? 'Your maximum fee is below today’s expected fee, so this request would be handed straight back. Raise it.'
                         : null;
 
-  const target: Address = screened ? (isDeposit ? state.depositScreener : state.withdrawalScreener) : entry.address;
+  const target: Address = screened
+    ? isDeposit
+      ? state.depositScreener
+      : state.withdrawalScreener
+    : entry.address;
   const currentAllowance = isDeposit
     ? screened
       ? wallet?.assetAllowanceToDepositScreener
@@ -274,13 +318,25 @@ function UsdPrimeRequestForm({
       ? wallet?.shareAllowanceToWithdrawalScreener
       : undefined;
   // A whitelisted withdrawal is requested by the owner itself, so it needs no approval.
-  const needsApproval = units != null && currentAllowance != null && (isDeposit || screened) && currentAllowance < units;
+  const needsApproval =
+    units != null &&
+    currentAllowance != null &&
+    (isDeposit || screened) &&
+    currentAllowance < units;
   const steps: VaultStep[] =
     context == null || units == null || maxFee == null || blocker != null
       ? []
       : [
           ...(needsApproval
-            ? [usdPrimeApprovalStep(context, isDeposit ? vault.asset : entry.address, target, units, tokenSymbol)]
+            ? [
+                usdPrimeApprovalStep(
+                  context,
+                  isDeposit ? vault.asset : entry.address,
+                  target,
+                  units,
+                  tokenSymbol
+                ),
+              ]
             : []),
           isDeposit
             ? usdPrimeRequestDepositStep(context, target, screened, units, maxFee)
@@ -289,7 +345,8 @@ function UsdPrimeRequestForm({
   const label = needsApproval ? `Approve and ${actionLabel.toLowerCase()}` : actionLabel;
   const offersNetworkSwitch = network.isWrongNetwork && !busy;
   const failure = flow.failure == null ? null : vaultFailureMessage(flow.failure);
-  const inAsset = (value: bigint | undefined) => formatUnitsWithSymbol(value, vault.assetDecimals, vault.assetSymbol);
+  const inAsset = (value: bigint | undefined) =>
+    formatUnitsWithSymbol(value, vault.assetDecimals, vault.assetSymbol);
 
   const run = async () => {
     if (signer.data == null || steps.length === 0) return;
@@ -299,7 +356,9 @@ function UsdPrimeRequestForm({
   return (
     <div className={s.panel} data-testid={testId}>
       <p className={s.formTitle}>
-        {isDeposit ? `Request a deposit of ${vault.assetSymbol}` : `Request a withdrawal to ${vault.assetSymbol}`}
+        {isDeposit
+          ? `Request a deposit of ${vault.assetSymbol}`
+          : `Request a withdrawal to ${vault.assetSymbol}`}
       </p>
       <p className={s.small}>
         {isDeposit
@@ -363,7 +422,9 @@ function UsdPrimeRequestForm({
           {screened && (
             <div>
               <dt>Screening fee, kept even if turned down</dt>
-              <dd data-testid={`${testId}-screening-fee`}>{inAsset(feeQuote.quote.screeningFee)}</dd>
+              <dd data-testid={`${testId}-screening-fee`}>
+                {inAsset(feeQuote.quote.screeningFee)}
+              </dd>
             </div>
           )}
           <div>
@@ -398,8 +459,8 @@ function UsdPrimeRequestForm({
       </label>
       <AmountReading parsed={typedMaxFee} />
       <p className={s.small} data-testid={`${testId}-max-fee-note`}>
-        Fees can change before your request is processed. If the fees due then are higher than this maximum, your whole
-        request is handed back to you, untouched
+        Fees can change before your request is processed. If the fees due then are higher than this
+        maximum, your whole request is handed back to you, untouched
         {screened
           ? ' and with no screening fee. The same happens if, after the screening fee, it would be under the vault’s minimum when it is checked'
           : ''}
@@ -407,7 +468,8 @@ function UsdPrimeRequestForm({
       </p>
       {network.isWrongNetwork && (
         <p className={s.small}>
-          Your wallet is on another network. Switch it to {network.appChainName} to {actionLabel.toLowerCase()}.
+          Your wallet is on another network. Switch it to {network.appChainName} to{' '}
+          {actionLabel.toLowerCase()}.
         </p>
       )}
       {blocker != null && (
@@ -417,7 +479,8 @@ function UsdPrimeRequestForm({
       )}
       {needsApproval && blocker == null && units != null && (
         <p className={s.small} data-testid={`${testId}-approval`}>
-          Your wallet first approves exactly {formatUnitsWithSymbol(units, tokenDecimals, tokenSymbol)} for{' '}
+          Your wallet first approves exactly{' '}
+          {formatUnitsWithSymbol(units, tokenDecimals, tokenSymbol)} for{' '}
           {screened ? 'the screening contract' : 'this vault'}, then sends the request.
         </p>
       )}
@@ -431,7 +494,11 @@ function UsdPrimeRequestForm({
         type="button"
         className={`btn btn-primary ${s.actionButton}`}
         onClick={offersNetworkSwitch ? network.switchToAppChain : run}
-        disabled={offersNetworkSwitch ? network.isSwitching : busy || steps.length === 0 || signer.data == null}
+        disabled={
+          offersNetworkSwitch
+            ? network.isSwitching
+            : busy || steps.length === 0 || signer.data == null
+        }
         aria-label={busy ? `${actionLabel} pending` : undefined}
         data-testid={`${testId}-submit`}
       >
@@ -478,12 +545,19 @@ function RequestRow({
   // fee kept from it, not only what reached the vault's queue after the fee.
   const screening = request.screening;
   const amount = inRequestToken(screening?.requested ?? request.amount);
-  const inAsset = (value: bigint) => formatUnitsWithSymbol(value, vault.assetDecimals, vault.assetSymbol);
-  const placeName = request.place === 'vault' ? 'vault' : isDeposit ? 'deposit-screener' : 'withdrawal-screener';
+  const inAsset = (value: bigint) =>
+    formatUnitsWithSymbol(value, vault.assetDecimals, vault.assetSymbol);
+  const placeName =
+    request.place === 'vault' ? 'vault' : isDeposit ? 'deposit-screener' : 'withdrawal-screener';
   const key = `${placeName}-${request.direction}-${request.id.toString()}`;
   const walletFrozen = state.wallet?.isFrozen ?? false;
   return (
-    <li className={s.request} data-testid="usd-prime-request" data-request-key={key} data-status={request.status}>
+    <li
+      className={s.request}
+      data-testid="usd-prime-request"
+      data-request-key={key}
+      data-status={request.status}
+    >
       <div className={s.requestHead}>
         <span className={s.requestTitle}>
           {isDeposit ? 'Deposit' : 'Withdrawal'} of <span className={s.mono}>{amount}</span>
@@ -497,13 +571,16 @@ function RequestRow({
         Requested {formatChainMoment(request.requestedAt)}
         {(request.status === 'screening' || request.status === 'queued') &&
           `, waiting ${elapsed(state.chainTime > request.requestedAt ? state.chainTime - request.requestedAt : 0n)} so far`}
-        . Most it accepts in fees: <span className={s.mono}>{inAsset(screening?.maxFee ?? request.maxFee)}</span>
+        . Most it accepts in fees:{' '}
+        <span className={s.mono}>{inAsset(screening?.maxFee ?? request.maxFee)}</span>
         {screening != null && ' in all, screening included'}.
       </p>
       {screening != null && request.place === 'vault' && (
         <p data-testid="usd-prime-request-screening">
-          Passed screening: a screening fee of <span className={s.mono}>{inRequestToken(screening.fee)}</span> was kept,
-          and <span className={s.mono}>{inRequestToken(request.amount)}</span> entered the vault’s queue.
+          Passed screening: a screening fee of{' '}
+          <span className={s.mono}>{inRequestToken(screening.fee)}</span> was kept, and{' '}
+          <span className={s.mono}>{inRequestToken(request.amount)}</span> entered the vault’s
+          queue.
         </p>
       )}
       {request.ahead != null && (
@@ -517,7 +594,9 @@ function RequestRow({
           ) : (
             <>
               Ahead of it: <span className={s.mono}>{inRequestToken(request.ahead)}</span>
-              {request.status === 'screening' ? ' waiting to be checked.' : ' in the vault’s queue.'}
+              {request.status === 'screening'
+                ? ' waiting to be checked.'
+                : ' in the vault’s queue.'}
             </>
           )}
         </p>
@@ -527,7 +606,8 @@ function RequestRow({
           {isDeposit
             ? `Issued ${formatUnitsWithSymbol(request.result, vault.shareDecimals, vault.symbol)}`
             : `Set aside ${inAsset(request.result)} for you`}
-          , after {screening != null ? 'vault ' : ''}fees of <span className={s.mono}>{inAsset(request.feePaid)}</span>
+          , after {screening != null ? 'vault ' : ''}fees of{' '}
+          <span className={s.mono}>{inAsset(request.feePaid)}</span>
           {screening != null && ' and the screening fee above'}.
           {/*
            * The vault pools a wallet's settled requests into one claim per side and keeps no per-request claimed mark,
@@ -536,7 +616,9 @@ function RequestRow({
            */}
           {walletFrozen
             ? ''
-            : (isDeposit ? (state.wallet?.claimableDepositShares ?? 0n) : (state.wallet?.claimableRedeemAssets ?? 0n)) > 0n
+            : (isDeposit
+                  ? (state.wallet?.claimableDepositShares ?? 0n)
+                  : (state.wallet?.claimableRedeemAssets ?? 0n)) > 0n
               ? ' Claim it below.'
               : ' Claimed.'}
         </p>
@@ -550,13 +632,15 @@ function RequestRow({
       )}
       {request.status === 'rejected' && request.feePaid > 0n && (
         <p data-testid="usd-prime-request-rejected">
-          Screening fee kept: <span className={s.mono}>{inAsset(request.feePaid)}</span>. The rest was returned to you.
+          Screening fee kept: <span className={s.mono}>{inAsset(request.feePaid)}</span>. The rest
+          was returned to you.
         </p>
       )}
       {request.status === 'rejected' && !isDeposit && (screening?.fee ?? 0n) > 0n && (
         <p data-testid="usd-prime-request-rejected-fee">
-          Screening fee kept, in shares: <span className={s.mono}>{inRequestToken(screening?.fee ?? 0n)}</span>. The rest
-          were returned to you.
+          Screening fee kept, in shares:{' '}
+          <span className={s.mono}>{inRequestToken(screening?.fee ?? 0n)}</span>. The rest were
+          returned to you.
         </p>
       )}
       {request.status === 'frozen' && (
@@ -570,14 +654,18 @@ function RequestRow({
         <VaultActionButton
           testId="usd-prime-request-cancel"
           label="Cancel request"
-          steps={[usdPrimeCancelStep(context, request, state.depositScreener, state.withdrawalScreener)]}
+          steps={[
+            usdPrimeCancelStep(context, request, state.depositScreener, state.withdrawalScreener),
+          ]}
         />
       )}
       {request.status === 'frozen' && !walletFrozen && (
         <VaultActionButton
           testId="usd-prime-request-requeue"
           label="Send back to the queue"
-          steps={[usdPrimeRequeueStep(context, request, state.depositScreener, state.withdrawalScreener)]}
+          steps={[
+            usdPrimeRequeueStep(context, request, state.depositScreener, state.withdrawalScreener),
+          ]}
         />
       )}
     </li>
@@ -585,10 +673,19 @@ function RequestRow({
 }
 
 /** What the wallet can collect at the vault and the deposit screener. */
-function ClaimsCard({ vault, state, context }: { vault: VaultSnapshot; state: UsdPrimeState; context: VaultStepContext }) {
+function ClaimsCard({
+  vault,
+  state,
+  context,
+}: {
+  vault: VaultSnapshot;
+  state: UsdPrimeState;
+  context: VaultStepContext;
+}) {
   const wallet = state.wallet;
   if (wallet == null) return null;
-  const inAsset = (value: bigint) => formatUnitsWithSymbol(value, vault.assetDecimals, vault.assetSymbol);
+  const inAsset = (value: bigint) =>
+    formatUnitsWithSymbol(value, vault.assetDecimals, vault.assetSymbol);
   // While frozen the vault reads its claimable shares and USDC as zero, so what is ready is said by what was settled:
   // the deposits' USDC and the withdrawals' shares.
   const nothing =
@@ -604,7 +701,8 @@ function ClaimsCard({ vault, state, context }: { vault: VaultSnapshot; state: Us
       {nothing && <p className={s.note}>Nothing is ready to collect.</p>}
       {wallet.isFrozen && !nothing && (
         <p className={s.note}>
-          This wallet is frozen, so it can’t collect until DiversiFi unfreezes it. Nothing here is lost.
+          This wallet is frozen, so it can’t collect until DiversiFi unfreezes it. Nothing here is
+          lost.
         </p>
       )}
       <dl className={s.figures}>
@@ -612,7 +710,11 @@ function ClaimsCard({ vault, state, context }: { vault: VaultSnapshot; state: Us
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <Figure
               label="Shares from settled deposits"
-              value={formatUnitsWithSymbol(wallet.claimableDepositShares, vault.shareDecimals, vault.symbol)}
+              value={formatUnitsWithSymbol(
+                wallet.claimableDepositShares,
+                vault.shareDecimals,
+                vault.symbol
+              )}
               testId="usd-prime-claimable-shares"
             />
             {!wallet.isFrozen && (
@@ -624,22 +726,30 @@ function ClaimsCard({ vault, state, context }: { vault: VaultSnapshot; state: Us
             )}
           </div>
         )}
-        {wallet.isFrozen && wallet.claimableDepositShares === 0n && wallet.claimableDepositAssets > 0n && (
-          <Figure
-            label="Settled deposits"
-            value={inAsset(wallet.claimableDepositAssets)}
-            detail="Their shares show once DiversiFi unfreezes this wallet."
-            testId="usd-prime-claimable-frozen-deposits"
-          />
-        )}
-        {wallet.isFrozen && wallet.claimableRedeemAssets === 0n && wallet.claimableRedeemShares > 0n && (
-          <Figure
-            label="Settled withdrawals"
-            value={formatUnitsWithSymbol(wallet.claimableRedeemShares, vault.shareDecimals, vault.symbol)}
-            detail={`Their ${vault.assetSymbol} shows once DiversiFi unfreezes this wallet.`}
-            testId="usd-prime-claimable-frozen-withdrawals"
-          />
-        )}
+        {wallet.isFrozen &&
+          wallet.claimableDepositShares === 0n &&
+          wallet.claimableDepositAssets > 0n && (
+            <Figure
+              label="Settled deposits"
+              value={inAsset(wallet.claimableDepositAssets)}
+              detail="Their shares show once DiversiFi unfreezes this wallet."
+              testId="usd-prime-claimable-frozen-deposits"
+            />
+          )}
+        {wallet.isFrozen &&
+          wallet.claimableRedeemAssets === 0n &&
+          wallet.claimableRedeemShares > 0n && (
+            <Figure
+              label="Settled withdrawals"
+              value={formatUnitsWithSymbol(
+                wallet.claimableRedeemShares,
+                vault.shareDecimals,
+                vault.symbol
+              )}
+              detail={`Their ${vault.assetSymbol} shows once DiversiFi unfreezes this wallet.`}
+              testId="usd-prime-claimable-frozen-withdrawals"
+            />
+          )}
         {wallet.claimableRedeemAssets > 0n && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <Figure
@@ -693,7 +803,13 @@ function ClaimsCard({ vault, state, context }: { vault: VaultSnapshot; state: Us
   );
 }
 
-export default function UsdPrimeVaultActions({ entry, vault }: { entry: VaultEntry; vault: VaultSnapshot }) {
+export default function UsdPrimeVaultActions({
+  entry,
+  vault,
+}: {
+  entry: VaultEntry;
+  vault: VaultSnapshot;
+}) {
   const client = usePublicClient({ chainId: chain.id });
   const state = vault.requests?.kind === 'usd-prime' ? vault.requests.usdPrime : undefined;
   if (state == null) {
@@ -715,9 +831,12 @@ export default function UsdPrimeVaultActions({ entry, vault }: { entry: VaultEnt
           shareSymbol: vault.symbol,
           assetSymbol: vault.assetSymbol,
         };
-  const inAsset = (value: bigint) => formatUnitsWithSymbol(value, vault.assetDecimals, vault.assetSymbol);
+  const inAsset = (value: bigint) =>
+    formatUnitsWithSymbol(value, vault.assetDecimals, vault.assetSymbol);
   const percent = (wad: bigint) => `${formatUnits(wad * 100n, 18)}%`;
-  const openRequests = wallet?.requests.filter((request) => ['screening', 'queued', 'frozen'].includes(request.status));
+  const openRequests = wallet?.requests.filter((request) =>
+    ['screening', 'queued', 'frozen'].includes(request.status)
+  );
 
   return (
     <div className={s.section} style={{ gap: 24 }} data-testid="usd-prime-actions">
@@ -731,29 +850,34 @@ export default function UsdPrimeVaultActions({ entry, vault }: { entry: VaultEnt
         />
         {wallet?.isFrozen && (
           <p className={s.crit} data-testid="usd-prime-frozen">
-            This wallet is frozen at this vault for compliance. It can’t move its shares, make or cancel requests, or
-            collect anything until DiversiFi unfreezes it. Nothing it holds can be taken from it.
+            This wallet is frozen at this vault for compliance. It can’t move its shares, make or
+            cancel requests, or collect anything until DiversiFi unfreezes it. Nothing it holds can
+            be taken from it.
           </p>
         )}
         {state.venueUnreadable && (
           <p className={s.crit} data-testid="usd-prime-venue-unreadable">
-            The vault can’t read its balance at Aave right now, so the value and share price on this page count that
-            money as zero and read far too low. Nothing is lost: DiversiFi settles no deposit or withdrawal until the
-            balance reads again, so nobody is paid at the wrong price.
+            The vault can’t read its balance at Aave right now, so the value and share price on this
+            page count that money as zero and read far too low. Nothing is lost: DiversiFi settles
+            no deposit or withdrawal until the balance reads again, so nobody is paid at the wrong
+            price.
           </p>
         )}
         {!state.depositsOpen && (
           <p className={s.warn} data-testid="usd-prime-deposits-closed">
-            Deposits are switched off at this vault right now: DiversiFi keeps them off before launch and while it
-            writes a loss into the share price, and switches them on when it is ready to take money. Withdrawal requests
-            are open, and requests already made stay in their queue.
+            Deposits are switched off at this vault right now: DiversiFi keeps them off before
+            launch and while it writes a loss into the share price, and switches them on when it is
+            ready to take money. Withdrawal requests are open, and requests already made stay in
+            their queue.
           </p>
         )}
         <dl className={s.figures} data-testid="usd-prime-fees">
           <Figure
             label="Deposit fee"
             value={percent(state.fees.depositFeeWad)}
-            detail={state.fees.flatDepositFee > 0n ? `plus ${inAsset(state.fees.flatDepositFee)}` : null}
+            detail={
+              state.fees.flatDepositFee > 0n ? `plus ${inAsset(state.fees.flatDepositFee)}` : null
+            }
             testId="usd-prime-deposit-fee"
           />
           <Figure
@@ -782,8 +906,20 @@ export default function UsdPrimeVaultActions({ entry, vault }: { entry: VaultEnt
       </div>
 
       <div className={s.grid2}>
-        <UsdPrimeRequestForm entry={entry} vault={vault} state={state} context={context} direction="deposit" />
-        <UsdPrimeRequestForm entry={entry} vault={vault} state={state} context={context} direction="withdrawal" />
+        <UsdPrimeRequestForm
+          entry={entry}
+          vault={vault}
+          state={state}
+          context={context}
+          direction="deposit"
+        />
+        <UsdPrimeRequestForm
+          entry={entry}
+          vault={vault}
+          state={state}
+          context={context}
+          direction="withdrawal"
+        />
       </div>
 
       {context != null && <ClaimsCard vault={vault} state={state} context={context} />}
@@ -811,7 +947,9 @@ export default function UsdPrimeVaultActions({ entry, vault }: { entry: VaultEnt
                 />
               ))}
             </ul>
-            {!wallet.complete && <p className={s.small}>Only the most recent requests of each kind are listed.</p>}
+            {!wallet.complete && (
+              <p className={s.small}>Only the most recent requests of each kind are listed.</p>
+            )}
           </div>
         )}
       </Section>
