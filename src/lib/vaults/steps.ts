@@ -13,6 +13,7 @@ import { chain } from '@/constants/chain';
 import type { VaultKind } from '@/constants/vaults';
 
 import { queryClient } from '@/lib/queryClient';
+import { TransactionNotConfirmedError, waitForTransactionConfirmation } from '@/lib/transactionReceipts';
 
 /**
  * The wallet actions of the Vaults section, as steps the forms run one after another. Each step is simulated from
@@ -92,7 +93,7 @@ export const stepOf = ({
         chain,
         gas: withGasHeadroom(gasEstimate),
       } as unknown as Parameters<WalletClient['writeContract']>[0]);
-      const receipt = await client.waitForTransactionReceipt({ hash });
+      const receipt = await waitForTransactionConfirmation({ client, hash, description });
       if (receipt.status !== 'success') {
         // Passed its simulation and still reverted: replayed at its block, its refusal is named.
         try {
@@ -171,6 +172,7 @@ export const VAULT_REFUSAL_SENTENCE: Record<string, string> = {
 
 /** A failed vault transaction, in the sentence written for it. */
 export const vaultFailureMessage = (error: unknown) => {
+  if (error instanceof TransactionNotConfirmedError) return error.message;
   if (isWalletRejection(error)) return 'You declined the request in your wallet, so nothing was sent.';
   const refusal = contractRevertName(error);
   if (refusal != null) {
