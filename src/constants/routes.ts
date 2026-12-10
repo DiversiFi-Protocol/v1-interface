@@ -1,6 +1,6 @@
 export enum PageRoutes {
   Home = '/',
-  Reserves = '/reserves',
+  DFiUSD = '/dfiusd',
   Account = '/account',
   Vaults = '/vaults',
   VaultPage = '/vaults/:vaultAddress',

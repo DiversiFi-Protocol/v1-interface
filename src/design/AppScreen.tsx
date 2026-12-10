@@ -1,7 +1,8 @@
 // The DiversiFi app screen from diversifi.tech/app (web/components/AppFlow.tsx), moved here as the front end only.
-// Everything that touches money is the client's own code, unchanged: quotes, approvals and transactions come from
-// src/hooks/BackingPool (swapHook, mintHook, burnHook), balances from useAssetBalances, reserve figures from
-// usePoolReserves/useAssets, and wallets from the existing Wagmi + ConnectKit setup. The step runner below repeats
+// Everything that touches money is the client's own code: quotes, approvals and transactions come from
+// src/hooks/BackingPool (swapHook, mintHook, burnHook) where the reserve is the v1 BackingPool, and from
+// src/hooks/ReserveManager (routerHooks) where it is the v2 reserve manager; balances from useAssetBalances, reserve
+// figures from usePoolReserves/useAssets, and wallets from the existing Wagmi + ConnectKit setup. The step runner below repeats
 // the one in the client's SwapForm/MintForm/BurnForm. Screens for features the client app doesn't have (one-coin
 // rebalance, our own terms step, activity history, market price) are left out.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -9,11 +10,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useModal } from 'connectkit';
 import { toast } from 'sonner';
 import { type WalletClient } from 'viem';
+import { hardhat } from 'viem/chains';
 import { useAccount, useDisconnect, useSwitchChain, useWalletClient } from 'wagmi';
 
-import { chainId as APP_CHAIN_ID } from '@/constants/chain';
+import { chainId as APP_CHAIN_ID, EXPLORER_URL, NETWORK_SENTENCE_NAME } from '@/constants/chain';
+import { RESERVE_MANAGER_IS_V2 } from '@/constants/contracts';
 import { EMPTY_ARR } from '@/constants/objects';
-import { BACKED_TOKEN, SUPPORTED_RESERVE_ASSETS, type SupportedAsset } from '@/constants/tokens';
+import { BACKED_TOKEN, type SupportedAsset } from '@/constants/tokens';
 
 import {
   useBurnSteps,
@@ -21,8 +24,16 @@ import {
   useSimulateBurn,
 } from '@/hooks/BackingPool/burnHook';
 import { useMintDepositAmounts, useMintSteps, useSimulateMint } from '@/hooks/BackingPool/mintHook';
-import { useGetSwapQuote, useSwapSteps } from '@/hooks/BackingPool/swapHook';
+import { plannedSwapFee, useGetSwapQuote, useSwapSteps } from '@/hooks/BackingPool/swapHook';
 import { useGetAssetParamsForAllAssets } from '@/hooks/BackingPool/useAssets';
+import {
+  useRouterBurnSteps,
+  useRouterBurnWithdrawalAmounts,
+  useRouterMintDepositAmounts,
+  useRouterMintSteps,
+  useRouterSimulateBurn,
+  useRouterSimulateMint,
+} from '@/hooks/ReserveManager/routerHooks';
 import { useAssetBalances } from '@/hooks/useAssetBalances';
 import { useDebounce } from '@/hooks/useDebounce';
 
@@ -31,7 +42,7 @@ import { objectFromEntries } from '@/lib/objectHelpers';
 
 import { ReserveBar } from './ReserveBar';
 import s from './app.module.css';
-import { COINS, ETHERSCAN, SITE, f2, hhmm } from './coinData';
+import { type Coin, SITE, f2, hhmm } from './coinData';
 import { Mark, MiniBar, TokenIcon } from './coins';
 import { useReserveReading } from './useReserveReading';
 import { useOnWalletButtonDisconnect } from './walletButtonDisconnect';
@@ -52,8 +63,38 @@ const CHAIN_NAMES: Record<number, string> = {
   8453: 'Base',
   42161: 'Arbitrum One',
   43114: 'Avalanche',
+  31337: 'DiversiFi devnet',
   11155111: 'Sepolia',
 };
+/**
+ * Mint and redeem go through the v2 mint-burn router, with a limit per coin and a deadline, where the reserve is the
+ * v2 reserve manager, and straight to the BackingPool on v1. `RESERVE_MANAGER_IS_V2` is fixed when the app is built,
+ * so each name below is one hook for the app's whole life and the rules of hooks hold.
+ */
+const useMintDepositAmountsHere = RESERVE_MANAGER_IS_V2
+  ? useRouterMintDepositAmounts
+  : useMintDepositAmounts;
+const useSimulateMintHere = RESERVE_MANAGER_IS_V2 ? useRouterSimulateMint : useSimulateMint;
+const useMintStepsHere = RESERVE_MANAGER_IS_V2 ? useRouterMintSteps : useMintSteps;
+const useBurnWithdrawalAmountsHere = RESERVE_MANAGER_IS_V2
+  ? useRouterBurnWithdrawalAmounts
+  : useBurnWithdrawalAmounts;
+const useSimulateBurnHere = RESERVE_MANAGER_IS_V2 ? useRouterSimulateBurn : useSimulateBurn;
+const useBurnStepsHere = RESERVE_MANAGER_IS_V2 ? useRouterBurnSteps : useBurnSteps;
+
+const ON_DEVNET = APP_CHAIN_ID === hardhat.id;
+const NETWORK_ONLY = `${NETWORK_SENTENCE_NAME[0].toUpperCase()}${NETWORK_SENTENCE_NAME.slice(1)} only.`;
+const SWITCH_LABEL = ON_DEVNET ? 'switch to the devnet' : 'switch to Ethereum';
+const NO_COINS: Coin[] = [];
+
+/** The swap's pool fee in words: one pool on Ethereum, one or two recorded pools on the devnet. */
+const poolFeeWords = (fee: { feePercent: number; poolCount: number } | undefined) =>
+  fee == null
+    ? 'no Uniswap route'
+    : fee.poolCount === 1
+      ? `${fee.feePercent}% Uniswap pool fee`
+      : `${fee.feePercent}% across ${fee.poolCount} Uniswap pools`;
+
 const STEP_LABELS: Record<string, string> = {
   network: 'switch network',
   approve: 'approve',
@@ -246,6 +287,11 @@ const FlipIcon = () => (
 
 export default function AppScreen() {
   const { reading, mode } = useReserveReading();
+  // The basket in the reserve bar's order: the fixed list on v1, the reserve manager's own list on v2.
+  const basketCoins = useMemo(
+    () => (reading.coins.length ? reading.coins.map((c) => c.coin) : NO_COINS),
+    [reading.coins]
+  );
   const { address, isConnected, chainId } = useAccount();
   const { disconnect } = useDisconnect();
   const { switchChain } = useSwitchChain();
@@ -301,17 +347,19 @@ export default function AppScreen() {
   const isRedeem = tab === 'contribute' && dir === 'redeem';
 
   /* ---------- swap (client swapHook) ---------- */
-  const richest = COINS.reduce(
-    (best, c, i) => (balOf(c.asset) > balOf(COINS[best].asset) ? i : best),
+  const richest = basketCoins.reduce(
+    (best, c, i) => (balOf(c.asset) > balOf(basketCoins[best].asset) ? i : best),
     0
   );
-  const sIdx = swapIdx ?? richest;
-  const sCoin = COINS[sIdx];
-  const assetIn = side === 'buy' ? sCoin.asset : BACKED_TOKEN;
-  const assetOut = side === 'buy' ? BACKED_TOKEN : sCoin.asset;
-  const inT = side === 'buy' ? sCoin.t : 'DFiUSD';
-  const outT = side === 'buy' ? 'DFiUSD' : sCoin.t;
-  const swapAmount = isSwap ? debounced : '';
+  const sIdx = swapIdx != null && swapIdx < basketCoins.length ? swapIdx : richest;
+  // Until a v2 basket is read there is no coin to pick: the swap quotes nothing (empty amount) meanwhile.
+  const sCoin: Coin | undefined = basketCoins[sIdx];
+  const swapCoin = sCoin?.asset ?? BACKED_TOKEN;
+  const assetIn = side === 'buy' ? swapCoin : BACKED_TOKEN;
+  const assetOut = side === 'buy' ? BACKED_TOKEN : swapCoin;
+  const inT = side === 'buy' ? (sCoin?.t ?? '') : 'DFiUSD';
+  const outT = side === 'buy' ? 'DFiUSD' : (sCoin?.t ?? '');
+  const swapAmount = isSwap && sCoin != null ? debounced : '';
   const swapQuote = useGetSwapQuote({ assetIn, assetOut, amount: swapAmount });
   const { amountOutBigInt, amountOut = '' } = swapQuote?.data ?? {};
   const swapSteps = useSwapSteps({
@@ -329,42 +377,46 @@ export default function AppScreen() {
   const rateText =
     swapOut !== null && amt > 0
       ? side === 'buy'
-        ? `1 ${sCoin.t} = ${(swapOut / amt).toFixed(4)} DFiUSD`
-        : `1 DFiUSD = ${(swapOut / amt).toFixed(4)} ${sCoin.t}`
+        ? `1 ${inT} = ${(swapOut / amt).toFixed(4)} DFiUSD`
+        : `1 DFiUSD = ${(swapOut / amt).toFixed(4)} ${outT}`
       : '—';
+  const poolFee = poolFeeWords(swapQuote.data ?? plannedSwapFee(assetIn, assetOut));
   const swapValid =
     isSwap && ready && amt > 0 && swapOut !== null && !swapErr && (swapSteps.data?.length ?? 0) > 0;
 
   /* ---------- full-basket mint (client mintHook) ---------- */
   const mintAmount = isMint ? debounced : '';
-  const mintDeposits = useMintDepositAmounts({ amount: mintAmount });
-  const mintSim = useSimulateMint({ amount: mintAmount });
-  const mintSteps = useMintSteps({ amount: mintAmount });
+  const mintDeposits = useMintDepositAmountsHere({ amount: mintAmount });
+  const mintSim = useSimulateMintHere({ amount: mintAmount });
+  const mintSteps = useMintStepsHere({ amount: mintAmount });
   const depositBy = new Map(
     (mintDeposits ?? []).map((d) => [d.address.toLowerCase(), num(d.depositAmount)])
   );
   // Same rule as the client's MintForm: every deposit must be covered by the wallet balance.
-  const hasTokensForMint = SUPPORTED_RESERVE_ASSETS.every((asset) => {
+  const hasTokensForMint = basketCoins.every(({ asset }) => {
     const d = mintDeposits?.find((a) => a.address.toLowerCase() === asset.address.toLowerCase());
     if (d == null) return true;
     return MustBigNumber(balBy[asset.address.toLowerCase()]?.balance).gte(d.depositAmount);
   });
-  const params = useGetAssetParamsForAllAssets();
+  const basketAssets = useMemo(() => basketCoins.map((c) => c.asset), [basketCoins]);
+  const params = useGetAssetParamsForAllAssets(basketAssets);
   // "You can mint up to": the smallest balance ÷ target share across the basket (display only).
   const maxMint = useMemo(() => {
-    const caps = SUPPORTED_RESERVE_ASSETS.map((a, i) => {
-      const t = params.data?.[i]?.targetAllocation ?? 0;
-      return t > 0 ? balOf(a) / t : Infinity;
-    }).filter(Number.isFinite);
+    const caps = basketAssets
+      .map((a, i) => {
+        const t = params.data?.[i]?.targetAllocation ?? 0;
+        return t > 0 ? balOf(a) / t : Infinity;
+      })
+      .filter(Number.isFinite);
     return caps.length ? Math.max(0, down2(Math.min(...caps)) - 0.01) : 0;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [params.data, balBy]);
+  }, [basketAssets, params.data, balBy]);
 
   /* ---------- full-basket redeem (client burnHook) ---------- */
   const burnAmount = isRedeem ? debounced : '';
-  const withdrawals = useBurnWithdrawalAmounts({ burnAmount });
-  const burnSim = useSimulateBurn({ amount: burnAmount });
-  const burnSteps = useBurnSteps({ amount: burnAmount });
+  const withdrawals = useBurnWithdrawalAmountsHere({ burnAmount });
+  const burnSim = useSimulateBurnHere({ amount: burnAmount });
+  const burnSteps = useBurnStepsHere({ amount: burnAmount });
   const withdrawBy = new Map(
     (withdrawals ?? []).map((w) => [w.address.toLowerCase(), num(w.withdrawalAmount)])
   );
@@ -395,11 +447,11 @@ export default function AppScreen() {
     basketQuoted &&
     !error &&
     (basketSteps.data?.length ?? 0) > 0;
-  const redeemNet = COINS.reduce(
+  const redeemNet = basketCoins.reduce(
     (t, c) => t + (withdrawBy.get(c.asset.address.toLowerCase()) ?? 0),
     0
   );
-  const depositTotal = COINS.reduce(
+  const depositTotal = basketCoins.reduce(
     (t, c) => t + (depositBy.get(c.asset.address.toLowerCase()) ?? 0),
     0
   );
@@ -526,7 +578,7 @@ export default function AppScreen() {
   );
   const MixList = () => (
     <div className={s.boxMix}>
-      {COINS.map((c, i) => {
+      {basketCoins.map((c, i) => {
         const key = c.asset.address.toLowerCase();
         const dep = depositBy.get(key) ?? 0;
         const low = isMint && ready && dep > balOf(c.asset);
@@ -585,7 +637,7 @@ export default function AppScreen() {
               >
                 connect wallet
               </button>
-              <p className="foot">Ethereum mainnet only. Connecting doesn&apos;t move any funds.</p>
+              <p className="foot">{NETWORK_ONLY} Connecting doesn&apos;t move any funds.</p>
             </div>
           )}
 
@@ -602,8 +654,8 @@ export default function AppScreen() {
               </div>
               <p className="h3">your wallet is on another network.</p>
               <p className="dim pretty">
-                DFiUSD and the reserve contract are on Ethereum mainnet. Switch networks in your
-                wallet to continue.
+                DFiUSD and the reserve contract are on {NETWORK_SENTENCE_NAME}. Switch networks in
+                your wallet to continue.
               </p>
               <dl className={s.dl}>
                 <div>
@@ -632,7 +684,7 @@ export default function AppScreen() {
                   style={{ flex: 2 }}
                   onClick={() => switchChain({ chainId: APP_CHAIN_ID })}
                 >
-                  switch to Ethereum
+                  {SWITCH_LABEL}
                 </button>
               </div>
             </div>
@@ -681,7 +733,7 @@ export default function AppScreen() {
                             label="pay with"
                             value={String(sIdx)}
                             onChange={(v) => setSwapIdx(Number(v))}
-                            options={COINS.map((c, i) => ({
+                            options={basketCoins.map((c, i) => ({
                               value: String(i),
                               label: c.t,
                               color: c.color,
@@ -726,7 +778,7 @@ export default function AppScreen() {
                             label="receive"
                             value={String(sIdx)}
                             onChange={(v) => setSwapIdx(Number(v))}
-                            options={COINS.map((c, i) => ({
+                            options={basketCoins.map((c, i) => ({
                               value: String(i),
                               label: c.t,
                               color: c.color,
@@ -748,8 +800,8 @@ export default function AppScreen() {
                       <dt>fee</dt>
                       <dd className="mono">
                         {swapQuote.data && swapOut !== null
-                          ? `$${swapQuote.data.fee} · 0.01% Uniswap pool fee`
-                          : '0.01% Uniswap pool fee'}
+                          ? `$${swapQuote.data.fee} · ${poolFee}`
+                          : poolFee}
                       </dd>
                     </div>
                     <div>
@@ -843,7 +895,7 @@ export default function AppScreen() {
                         <dd className="mono">
                           {valid
                             ? approvalsNeeded
-                              ? `${approvalsNeeded} of ${COINS.length} coins`
+                              ? `${approvalsNeeded} of ${basketCoins.length} coins`
                               : 'none needed'
                             : '—'}
                         </dd>
@@ -887,9 +939,7 @@ export default function AppScreen() {
                   <div>
                     <dt>fee</dt>
                     <dd className="mono">
-                      {swapQuote.data
-                        ? `$${swapQuote.data.fee} · 0.01% Uniswap pool fee`
-                        : '0.01% Uniswap pool fee'}
+                      {swapQuote.data ? `$${swapQuote.data.fee} · ${poolFee}` : poolFee}
                     </dd>
                   </div>
                 )}
@@ -904,7 +954,7 @@ export default function AppScreen() {
               </dl>
               {isRedeem && (
                 <div className={s.mix}>
-                  {COINS.map((c) => (
+                  {basketCoins.map((c) => (
                     <div key={c.t} className={s.mixRow}>
                       <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                         <i className="sw" style={{ background: c.color }} />
@@ -992,29 +1042,33 @@ export default function AppScreen() {
                     {done.sumOut}
                   </dd>
                 </div>
-                <div>
-                  <dt>transactions</dt>
-                  <dd>
-                    <a
-                      href={`${ETHERSCAN}/address/${address}`}
-                      target="_blank"
-                      rel="noopener"
-                      className="mono"
-                      style={{ fontSize: 14 }}
-                    >
-                      {short(address)} · etherscan ↗
-                    </a>
-                  </dd>
-                </div>
+                {EXPLORER_URL != null && (
+                  <div>
+                    <dt>transactions</dt>
+                    <dd>
+                      <a
+                        href={`${EXPLORER_URL}/address/${address}`}
+                        target="_blank"
+                        rel="noopener"
+                        className="mono"
+                        style={{ fontSize: 14 }}
+                      >
+                        {short(address)} · etherscan ↗
+                      </a>
+                    </dd>
+                  </div>
+                )}
               </dl>
               <div className={s.btnRow}>
-                <a
-                  href={`${SITE}/#reserve`}
-                  className={`btn btn-secondary ${s.b52}`}
-                  style={{ flex: 1 }}
-                >
-                  check the reserve
-                </a>
+                {!ON_DEVNET && (
+                  <a
+                    href={`${SITE}/#reserve`}
+                    className={`btn btn-secondary ${s.b52}`}
+                    style={{ flex: 1 }}
+                  >
+                    check the reserve
+                  </a>
+                )}
                 <button
                   type="button"
                   className={`btn btn-primary ${s.b52}`}
@@ -1046,9 +1100,12 @@ export default function AppScreen() {
             every DFiUSD is backed by the whole basket.
           </p>
           <ReserveBar reading={reading} mode={mode} size="md" readout showTotal={false} status />
-          <a href={`${SITE}/#reserve`} style={{ fontSize: 15 }}>
-            check the reserve →
-          </a>
+          {/* The site's reserve page reads Ethereum, so the devnet has no page to send people to. */}
+          {!ON_DEVNET && (
+            <a href={`${SITE}/#reserve`} style={{ fontSize: 15 }}>
+              check the reserve →
+            </a>
+          )}
         </aside>
       </main>
 

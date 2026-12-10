@@ -3,6 +3,7 @@ import { Address, Abi, Chain, Hex } from 'viem';
 export const Commands = { V4_SWAP: 0x10 };
 export const Actions = {
   SWAP_EXACT_IN_SINGLE: 0x06,
+  SWAP_EXACT_IN: 0x07,
   SWAP_EXACT_OUT_SINGLE: 0x08,
   SETTLE_ALL: 0x0c,
   TAKE_ALL: 0x0f,
@@ -14,6 +15,22 @@ export type PoolKey = {
   fee: number; // uint24
   tickSpacing: number; // int24
   hooks: Address;
+};
+
+/** One hop of a multi-pool route: the pool to the next currency, named by its fee, tick spacing and hooks. */
+export type PathKey = {
+  intermediateCurrency: Address;
+  fee: number; // uint24
+  tickSpacing: number; // int24
+  hooks: Address;
+  hookData: Hex;
+};
+
+export type PathQuoteCall = {
+  address: Address;
+  abi: Abi;
+  functionName: 'quoteExactInput';
+  args: { exactCurrency: Address; path: PathKey[]; exactAmount: bigint }[];
 };
 
 export type SingleQuoteCall = {

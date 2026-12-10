@@ -14,7 +14,7 @@ import s from './AppShell.module.css';
 import { FOOTNOTE, SITE } from './coinData';
 import { Mark, Wordmark } from './coins';
 import './design.css';
-import { type AppSection, SHOWN_SECTIONS } from './sections';
+import { type AppSection, SHOWN_SECTION_GROUPS } from './sections';
 import {
   WalletButtonDisconnectContext,
   type WalletButtonDisconnectListeners,
@@ -157,37 +157,41 @@ export default function AppShell() {
           </div>
 
           <nav aria-label="sections" className={s.sections}>
-            <ul>
-              {SHOWN_SECTIONS.map((section, index) => {
-                const current = isCurrentSection(section, pathname);
-                return (
-                  <li key={section.id}>
-                    <Link
-                      to={section.path}
-                      aria-current={current ? 'page' : undefined}
-                      aria-describedby={`section-caption-${section.id}`}
-                      className={current ? s.sectionCurrent : s.section}
-                      data-testid={`section-link-${section.id}`}
-                    >
-                      <span className={s.sectionIndex} aria-hidden="true">
-                        {String(index + 1).padStart(2, '0')}
-                      </span>
-                      <span className={s.sectionText}>
-                        <span className={s.sectionTitle}>{section.title}</span>
-                        {/* The link's description, not part of its name. */}
-                        <span
-                          id={`section-caption-${section.id}`}
-                          className={s.sectionCaption}
-                          aria-hidden="true"
+            {SHOWN_SECTION_GROUPS.map(({ group, sections }) => (
+              <div key={group} className={s.group}>
+                <h2 className={s.groupHeading} id={`section-group-${group.replace(/ /g, '-')}`}>
+                  {group}
+                </h2>
+                <ul aria-labelledby={`section-group-${group.replace(/ /g, '-')}`}>
+                  {sections.map((section) => {
+                    const current = isCurrentSection(section, pathname);
+                    return (
+                      <li key={section.id}>
+                        <Link
+                          to={section.path}
+                          aria-current={current ? 'page' : undefined}
+                          aria-describedby={`section-caption-${section.id}`}
+                          className={current ? s.sectionCurrent : s.section}
+                          data-testid={`section-link-${section.id}`}
                         >
-                          {section.caption}
-                        </span>
-                      </span>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
+                          <span className={s.sectionText}>
+                            <span className={s.sectionTitle}>{section.title}</span>
+                            {/* The link's description, not part of its name. */}
+                            <span
+                              id={`section-caption-${section.id}`}
+                              className={s.sectionCaption}
+                              aria-hidden="true"
+                            >
+                              {section.caption}
+                            </span>
+                          </span>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))}
           </nav>
 
           <div className={s.menuFoot}>

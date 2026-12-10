@@ -1,6 +1,6 @@
 // The brand marks of the app screens, copied from diversifi.tech (web/components/brand.tsx). Their data and helpers
 // are in coinData.ts.
-import { COINS } from './coinData';
+import { useBasketCoins } from './useBasketCoins';
 
 // Ring mark. Arc lengths encode the 30/15/15/10/10/10/10 split on r=40 (circumference 251.33).
 const ARCS = [
@@ -79,9 +79,10 @@ export function MiniBar({
   radius?: number;
   width?: number;
 }) {
+  const coins = useBasketCoins() ?? [];
   return (
     <span aria-hidden="true" className="minibar" style={{ height, gap, width, display: 'flex' }}>
-      {COINS.map((c) => (
+      {coins.map((c) => (
         <i key={c.t} style={{ flex: `${c.s} 1 0`, background: c.color, borderRadius: radius }} />
       ))}
     </span>

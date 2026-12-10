@@ -27,7 +27,7 @@ function App() {
             <Route key={path} path={path} element={<Page />} />
           ))
         )}
-        {/* A network without the DFiUSD pool, such as the local devnet, opens on a notice that says so. */}
+        {/* A network without a reserve manager opens on a notice that says so. */}
         {!LANDING_IN_A_SECTION && <Route path={PageRoutes.Home} element={<PoolNotOnChain />} />}
         <Route path={PageRoutes.NotFound} element={<NotFound />} />
       </Route>

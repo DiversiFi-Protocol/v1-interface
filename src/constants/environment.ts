@@ -6,6 +6,7 @@ class EnvVar {
   private APP_ENV = import.meta.env.VITE_APP_ENV;
   private LOCAL_RPC_URL = import.meta.env.VITE_LOCAL_RPC_URL;
   private LOCAL_VAULTS = import.meta.env.VITE_LOCAL_VAULTS;
+  private LOCAL_DEPLOYMENT = import.meta.env.VITE_LOCAL_DEPLOYMENT;
 
   get walletConnectProjectId() {
     return this.WALLETCONNECT_PROJECT_ID;
@@ -40,6 +41,15 @@ class EnvVar {
    */
   get localVaultList(): string | undefined {
     return this.LOCAL_VAULTS || undefined;
+  }
+
+  /**
+   * The local chain's deployment record, as JSON in the shape `parseLocalDeployment` reads (the DiversiFi world's
+   * `deployment.json`), or undefined when unset. Only the local chain reads it; a public network's DFiUSD addresses
+   * are fixed in `constants/contracts.ts` and `constants/tokens.ts`.
+   */
+  get localDeploymentRecord(): string | undefined {
+    return this.LOCAL_DEPLOYMENT || undefined;
   }
 }
 

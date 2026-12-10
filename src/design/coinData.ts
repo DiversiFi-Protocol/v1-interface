@@ -1,7 +1,8 @@
 // Display data for the app screens, copied from diversifi.tech (web/lib/coins.ts, web/components/brand.tsx).
 // Colours, display names and issuers only: amounts, addresses and decimals always come from the client's
-// constants and hooks (SUPPORTED_RESERVE_ASSETS, BACKED_TOKEN), matched here by address.
-import { BACKING_POOL_ADDRESS } from '@/constants/contracts';
+// constants and hooks (SUPPORTED_RESERVE_ASSETS, BACKED_TOKEN, and the live basket on v2), matched here by address.
+import { EXPLORER_URL } from '@/constants/chain';
+import { RESERVE_MANAGER_ADDRESS } from '@/constants/contracts';
 import { SUPPORTED_RESERVE_ASSETS, type SupportedAsset } from '@/constants/tokens';
 
 type Style = { t: string; s: number; color: string; issuer: string };
@@ -70,10 +71,35 @@ export const COINS: Coin[] = (() => {
     }));
 })();
 
+/**
+ * A live v2 basket (`useBasketCoins`), in the reserve manager's own order. A devnet stand-in coin takes the colour of
+ * the coin it stands in for (mUSDC is drawn as USDC); every coin is its own issuer, because the app knows nothing
+ * about who issues a coin it did not ship with. `s` is the coin's target share, which the bar shows until the
+ * reserve's own figures arrive.
+ */
+export const liveBasketCoins = (
+  assets: readonly (SupportedAsset & { targetAllocation: number })[]
+): Coin[] => {
+  const colorBySymbol = new Map(STYLE.map(([, style]) => [style.t.toUpperCase(), style.color]));
+  return assets.map((asset, i) => ({
+    asset: { address: asset.address, symbol: asset.symbol, decimals: asset.decimals },
+    t: asset.symbol,
+    s: asset.targetAllocation * 100,
+    color:
+      colorBySymbol.get(asset.symbol.toUpperCase()) ??
+      colorBySymbol.get(asset.symbol.replace(/^m(?=[A-Z])/, '').toUpperCase()) ??
+      FALLBACK_COLORS[i % FALLBACK_COLORS.length],
+    issuer: asset.symbol,
+  }));
+};
+
 export const ETHERSCAN = 'https://etherscan.io';
 export const SITE = 'https://diversifi.tech';
+/** A coin's balance in the reserve on the explorer, or undefined on a network without one. */
 export const coinUrl = (c: Coin) =>
-  `${ETHERSCAN}/token/${c.asset.address}?a=${BACKING_POOL_ADDRESS}`;
+  EXPLORER_URL == null
+    ? undefined
+    : `${EXPLORER_URL}/token/${c.asset.address}?a=${RESERVE_MANAGER_ADDRESS}`;
 // No allocation date: the split shown in the app is read live from the reserve contract.
 export const FOOTNOTE =
   'Diversification reduces single-issuer exposure; it does not eliminate risk.';

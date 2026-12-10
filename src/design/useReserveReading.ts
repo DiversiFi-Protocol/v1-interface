@@ -1,8 +1,6 @@
 // The live reserve reading behind the reserve bar (src/design/ReserveBar.tsx), from the client's read-only hooks
-// (usePoolReserves, useAssets).
+// (usePoolReserves, useAssets) over the basket `useBasketCoins` names.
 import { useEffect, useMemo, useState } from 'react';
-
-import { SUPPORTED_RESERVE_ASSETS } from '@/constants/tokens';
 
 import { useGetAssetParamsForAllAssets } from '@/hooks/BackingPool/useAssets';
 import {
@@ -10,20 +8,28 @@ import {
   useGetTotalScaledReserves,
 } from '@/hooks/BackingPool/usePoolReserves';
 
-import { COINS, largestRemainder } from './coinData';
+import { type Coin, largestRemainder } from './coinData';
+import { useBasketCoins } from './useBasketCoins';
 
 export type ReserveMode = 'loading' | 'live' | 'unavailable';
 export type ReserveReading = {
-  coins: { t: string; held: number; target: number; current: number }[];
+  coins: { coin: Coin; t: string; held: number; target: number; current: number }[];
   total: number;
   readAt: number;
 };
 
-/** Per-coin held dollars, current and target shares (one decimal, totalling 100), in brand order. */
+const NO_COINS: Coin[] = [];
+
+/**
+ * Per-coin held dollars, current and target shares (one decimal, totalling 100), in the basket's order: brand order
+ * on the v1 BackingPool, the reserve manager's own order on v2. Empty while a v2 basket is still being read.
+ */
 export function useReserveReading(): { reading: ReserveReading; mode: ReserveMode } {
-  const { scaledReserves, isError } = useAllAssetScaledReserves();
+  const coins = useBasketCoins() ?? NO_COINS;
+  const assets = useMemo(() => coins.map((c) => c.asset), [coins]);
+  const { scaledReserves, isError } = useAllAssetScaledReserves(assets);
   const { totalScaledReserves } = useGetTotalScaledReserves();
-  const params = useGetAssetParamsForAllAssets();
+  const params = useGetAssetParamsForAllAssets(assets);
   const [readAt, setReadAt] = useState(() => Date.now());
   useEffect(() => setReadAt(Date.now()), [scaledReserves, totalScaledReserves]);
 
@@ -32,20 +38,18 @@ export function useReserveReading(): { reading: ReserveReading; mode: ReserveMod
       (scaledReserves ?? []).map((r) => [r.address.toLowerCase(), Number(r.amount) || 0])
     );
     const targetBy = new Map(
-      SUPPORTED_RESERVE_ASSETS.map((a, i) => [
-        a.address.toLowerCase(),
-        params.data?.[i]?.targetAllocation ?? 0,
-      ])
+      assets.map((a, i) => [a.address.toLowerCase(), params.data?.[i]?.targetAllocation ?? 0])
     );
-    const held = COINS.map((c) => heldBy.get(c.asset.address.toLowerCase()) ?? 0);
+    const held = coins.map((c) => heldBy.get(c.asset.address.toLowerCase()) ?? 0);
     const current = largestRemainder(held);
     const target = largestRemainder(
-      COINS.map((c) => targetBy.get(c.asset.address.toLowerCase()) ?? 0)
+      coins.map((c) => targetBy.get(c.asset.address.toLowerCase()) ?? 0)
     );
     const loaded = !!scaledReserves && held.some((h) => h > 0);
     return {
       reading: {
-        coins: COINS.map((c, i) => ({
+        coins: coins.map((c, i) => ({
+          coin: c,
           t: c.t,
           held: held[i],
           target: target[i],
@@ -56,5 +60,5 @@ export function useReserveReading(): { reading: ReserveReading; mode: ReserveMod
       },
       mode: loaded ? 'live' : isError ? 'unavailable' : 'loading',
     };
-  }, [scaledReserves, totalScaledReserves, params.data, isError, readAt]);
+  }, [coins, assets, scaledReserves, totalScaledReserves, params.data, isError, readAt]);
 }

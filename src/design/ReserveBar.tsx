@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import s from './ReserveBar.module.css';
-import { COINS, coinUrl, fmtK, hhmm } from './coinData';
+import { coinUrl, fmtK, hhmm } from './coinData';
 import type { ReserveMode, ReserveReading } from './useReserveReading';
 
 type Props = {
@@ -90,6 +90,7 @@ export function ReserveBar({
   }, [animate, loading]);
 
   const data = reading.coins;
+  const coins = data.map((c) => c.coin);
   const minCol = ((w - 12) * Math.min(...data.map((c) => c.current))) / 100;
   const stagger = size !== 'sm' && minCol < (size === 'lg' ? 64 : 52);
   const tickerFs = minCol < 36 ? 11 : size === 'lg' ? 13 : 12;
@@ -97,14 +98,14 @@ export function ReserveBar({
   const asOf = hhmm(reading.readAt) + ' UTC';
   // Balanced when every coin is within 0.05 percentage points of its target; issuers counted from the coin list (DAI and USDS share one).
   const balanced = data.every((c) => Math.abs(c.current - c.target) < 0.05);
-  const issuers = new Set(COINS.map((c) => c.issuer)).size;
+  const issuers = new Set(coins.map((c) => c.issuer)).size;
 
   const h = hover >= 0 && !loading ? hover : -1;
   const hc = h >= 0 ? data[h] : null;
   const rd = hc
     ? {
         label: hc.t,
-        color: COINS[h].color,
+        color: coins[h].color,
         value: hc.current.toFixed(1) + '%',
         scope:
           (showTotal ? fmtK(hc.held) + ' held · ' : '') +
@@ -160,13 +161,13 @@ export function ReserveBar({
         className={s.bar}
         style={{ height: BAR_H[size], transform: shown || loading ? 'scaleX(1)' : 'scaleX(0)' }}
       >
-        {COINS.map((c, i) => (
+        {coins.map((c, i) => (
           <a
             key={c.t}
             href={coinUrl(c)}
             target="_blank"
             rel="noopener"
-            aria-label={`${c.t}, ${data[i].current.toFixed(1)} percent of the reserve. Opens its balance on Etherscan.`}
+            aria-label={`${c.t}, ${data[i].current.toFixed(1)} percent of the reserve.${coinUrl(c) ? ' Opens its balance on Etherscan.' : ''}`}
             onMouseEnter={() => !loading && setHover(i)}
             onFocus={() => !loading && setHover(i)}
             onBlur={() => setHover(-1)}
@@ -182,7 +183,7 @@ export function ReserveBar({
       </div>
       {size !== 'sm' && (
         <div className={s.labels} aria-hidden="true">
-          {COINS.map((c, i) => (
+          {coins.map((c, i) => (
             <div
               key={c.t}
               onMouseEnter={() => !loading && setHover(i)}
@@ -196,7 +197,7 @@ export function ReserveBar({
               <i className={s.stem} style={{ height: stagger && i % 2 ? 44 : 14 }} />
               <div
                 className={s.lab}
-                style={{ alignSelf: stagger && i === COINS.length - 1 ? 'flex-end' : 'flex-start' }}
+                style={{ alignSelf: stagger && i === coins.length - 1 ? 'flex-end' : 'flex-start' }}
               >
                 <span style={{ fontSize: tickerFs }} className={s.ticker}>
                   {c.t}

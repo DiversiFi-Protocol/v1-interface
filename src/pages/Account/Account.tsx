@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 
-import { COINS } from '@/design/coinData';
 import { TokenIcon } from '@/design/coins';
+import { useBasketCoins } from '@/design/useBasketCoins';
 import BigNumber from 'bignumber.js';
 import { useModal } from 'connectkit';
 import { useAccount } from 'wagmi';
 
 import { chain } from '@/constants/chain';
-import { DFIUSD_POOL_ON_CHAIN } from '@/constants/contracts';
+import { RESERVE_MANAGER_AVAILABLE } from '@/constants/contracts';
 import { BACKED_TOKEN } from '@/constants/tokens';
 import { LISTED_VAULTS, VAULTS_SECTION_SHOWN } from '@/constants/vaults';
 
@@ -28,11 +28,12 @@ const formatBalance = (balance: string | undefined) =>
 /** DFiUSD and each reserve coin the connected wallet holds, read from the chain. */
 function DfiUsdBalances() {
   const { balances, isError } = useAssetBalances();
+  const coins = useBasketCoins() ?? [];
   const balanceOf = (address: string) =>
     balances?.find((asset) => asset.address.toLowerCase() === address.toLowerCase())?.balance;
   const rows = [
     { symbol: BACKED_TOKEN.symbol, address: BACKED_TOKEN.address, swatch: <TokenIcon size={12} /> },
-    ...COINS.map((coin) => ({
+    ...coins.map((coin) => ({
       symbol: coin.t,
       address: coin.asset.address,
       swatch: <i className="sw" style={{ background: coin.color }} />,
@@ -110,7 +111,7 @@ export default function Account() {
         )}
       </section>
 
-      {DFIUSD_POOL_ON_CHAIN && connected && (
+      {RESERVE_MANAGER_AVAILABLE && connected && (
         <section aria-labelledby="account-dfiusd" className={s.panel}>
           <h2 id="account-dfiusd" className={s.panelTitle}>
             DFiUSD and the reserve coins

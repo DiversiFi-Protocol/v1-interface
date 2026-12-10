@@ -7,7 +7,7 @@ import { useAccount, useChainId, usePublicClient, useReadContracts } from 'wagmi
 
 import IBackingPool from '@/abi/IBackingPool';
 import { chain, chainId } from '@/constants/chain';
-import { BACKING_POOL_ADDRESS } from '@/constants/contracts';
+import { RESERVE_MANAGER_ADDRESS } from '@/constants/contracts';
 import { EMPTY_ARR } from '@/constants/objects';
 import { BACKED_TOKEN, SUPPORTED_RESERVE_ASSETS } from '@/constants/tokens';
 
@@ -42,7 +42,7 @@ export function useBurnSteps({ amount }: { amount: string }) {
       address: asset.address,
       abi: erc20Abi,
       functionName: 'allowance',
-      args: [address, BACKING_POOL_ADDRESS],
+      args: [address, RESERVE_MANAGER_ADDRESS],
     }));
   }, [address]);
 
@@ -140,7 +140,7 @@ export function useBurnSteps({ amount }: { amount: string }) {
                 address: asset.address,
                 abi: erc20Abi,
                 functionName: 'approve',
-                args: [BACKING_POOL_ADDRESS, allowMaxApproval ? maxUint256 : amountNeededBigInt],
+                args: [RESERVE_MANAGER_ADDRESS, allowMaxApproval ? maxUint256 : amountNeededBigInt],
                 chain,
                 account: address,
               });
@@ -191,7 +191,7 @@ export function useBurnSteps({ amount }: { amount: string }) {
         try {
           // Execute the burn
           const txHash = await signer.writeContract({
-            address: BACKING_POOL_ADDRESS,
+            address: RESERVE_MANAGER_ADDRESS,
             abi: IBackingPool,
             functionName: 'burn',
             args: [amountBigInt, false, '0x'],
@@ -257,7 +257,7 @@ export function useSimulateBurn({ amount }: { amount: string }) {
     const amountBigInt = parseUnits(amount, BACKED_TOKEN.decimals);
 
     const gas = await client.estimateContractGas({
-      address: BACKING_POOL_ADDRESS,
+      address: RESERVE_MANAGER_ADDRESS,
       abi: IBackingPool,
       functionName: 'burn',
       args: [amountBigInt, false, '0x'],
