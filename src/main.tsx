@@ -1,6 +1,5 @@
 import { StrictMode } from 'react';
 
-import { devnetWalletEnabled } from '@/devnet/devnetWallet';
 import { Loader2 } from 'lucide-react';
 import { createRoot } from 'react-dom/client';
 import { Provider } from 'react-redux';
@@ -11,7 +10,6 @@ import { Toaster } from 'sonner';
 import { store, persistor } from '@/state/store';
 
 import App from './App.tsx';
-import DevnetWalletPicker from './devnet/DevnetWalletPicker.tsx';
 import './index.css';
 import { ChainProvider } from './providers/ChainProvider.tsx';
 import { ComplianceProvider } from './providers/ComplianceProvider.tsx';
@@ -39,8 +37,6 @@ createRoot(document.getElementById('root')!).render(
                 <BrowserRouter>
                   <App />
                   <Toaster richColors />
-                  {/* Only in a devnet build with the devnet wallet (devnet/devnetWallet.ts). */}
-                  {devnetWalletEnabled && <DevnetWalletPicker />}
                 </BrowserRouter>
               </ComplianceProvider>
             </ChainProvider>

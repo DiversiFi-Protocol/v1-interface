@@ -152,11 +152,14 @@ const request = async (page: Page, testId: string, amount: string, maxFee?: stri
 
 const requestRows = (page: Page) => page.getByTestId('usd-prime-request');
 
-test('the Vaults section is in every nav and lists USD Prime, whose card opens its page', async ({
+test('the Vaults section is in the side menu and lists USD Prime, whose card opens its page', async ({
   page,
 }) => {
   await page.goto('/');
-  await page.getByRole('navigation', { name: 'app' }).getByRole('link', { name: 'vaults' }).click();
+  await page
+    .getByRole('navigation', { name: 'sections' })
+    .getByRole('link', { name: 'vaults', exact: true })
+    .click();
   await expect(page).toHaveURL(/\/vaults$/);
   const card = page.getByTestId('vault-card');
   await expect(card).toHaveCount(1);
@@ -180,18 +183,6 @@ test('the Vaults section is in every nav and lists USD Prime, whose card opens i
   // A link to a vault the list does not name is refused rather than read.
   await page.goto(`/vaults/0x000000000000000000000000000000000000dEaD`);
   await expect(page.getByTestId('unknown-vault')).toContainText('not listed on this network');
-
-  // The other layouts' navs list it too: the sidebar on a wide screen, and the top bar on a phone.
-  await page.goto('/account');
-  await page.getByRole('link', { name: 'All vaults' }).click();
-  await expect(page).toHaveURL(/\/vaults$/);
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/account');
-  await page.getByRole('link', { name: 'Vaults', exact: true }).click();
-  await expect(page).toHaveURL(/\/vaults$/);
-  await expect(
-    page.getByRole('navigation', { name: 'app' }).getByRole('link', { name: 'vaults' })
-  ).toBeVisible();
 });
 
 test('a whitelisted deposit request is settled by the operator and claimed as shares', async ({

@@ -8,9 +8,10 @@ import { expect, test } from './test';
  * The devnet wallet, the way Stephen uses it from a phone or a laptop without a wallet extension: the app served with
  * `VITE_DEVNET_WALLET=true` and opened over plain http on a host that is not localhost (`PLAIN_HTTP_HOST`), as on the
  * Tailscale address, with the RPC on that host too. Nothing is injected into the page: the wallet is the app's own,
- * connected through "connect wallet", with its account chosen from the menu in the corner, and anvil signs.
+ * connected through "connect wallet", with its account chosen from the menu at the foot of the side menu, and anvil
+ * signs.
  *
- * Plain version: this opens the test site the way another device does, picks a test account from the corner menu,
+ * Plain version: this opens the test site the way another device does, picks a test account from the side menu,
  * connects, asks to put money into USD Prime and collects the shares, all with the wallet built into the test site.
  */
 const vault = USD_PRIME.vault;
@@ -52,8 +53,7 @@ test('over plain http, the devnet wallet connects, requests a whitelisted deposi
     await expect(page.getByTestId('dfiusd-not-on-chain')).toContainText(
       'DFiUSD is not on this network.'
     );
-    const appNav = page.getByRole('navigation', { name: 'app' });
-    await expect(appNav).toContainText('DEVNET');
+    await expect(page.getByRole('banner')).toContainText('DEVNET');
 
     // The picker lists the labelled roles first, and starts on the first of them.
     const picker = page.getByLabel('Devnet wallet account');
@@ -101,7 +101,7 @@ test('over plain http, the devnet wallet connects, requests a whitelisted deposi
     expect(await balanceOf(vault, whitelistedHolder)).toBe(claimable);
     await expect(row).toContainText('Claimed.');
 
-    // Choosing another account in the corner reaches the app at once, and the choice outlives a reload.
+    // Choosing another account in the side menu reaches the app at once, and the choice outlives a reload.
     await page.getByLabel('Devnet wallet account').selectOption(screenedHolder);
     await expect(connectedAs(page, screenedHolder)).toBeVisible();
     await expect(page.getByTestId('usd-prime-route')).toHaveAttribute('data-route', 'screened');
@@ -128,9 +128,9 @@ test('the devnet wallet refuses to connect when its RPC is not the devnet', asyn
   await page.goto('/');
   await connectDevnetWallet(page);
   await expect(page.getByRole('heading', { name: 'Connection Failed' })).toBeVisible();
-  await expect(
-    page.getByRole('navigation', { name: 'app' }).getByRole('button', { name: /connected as/ })
-  ).toHaveCount(0);
+  await expect(page.getByRole('banner').getByRole('button', { name: /connected as/ })).toHaveCount(
+    0
+  );
 });
 
 test('the devnet wallet asks its RPC again after the RPC could not be reached', async ({

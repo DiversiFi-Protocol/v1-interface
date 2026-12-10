@@ -441,3 +441,20 @@
     gap: 2px;
   }
 }
+
+/* the wallet's position in one vault, on the Account page (VaultPositionRow) */
+.positionRow {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+}
+.positionRow:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.positionLink {
+  margin-left: auto;
+  font-size: 15px;
+}

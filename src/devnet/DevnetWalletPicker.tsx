@@ -8,11 +8,11 @@ import { devnetWallet } from './devnetWallet';
 const shortAddress = (address: string) => `${address.slice(0, 6)}…${address.slice(-4)}`;
 
 /**
- * Chooses which of anvil's accounts the devnet wallet (`devnetWallet.ts`) is, from the bottom-left corner of every
- * page. Mount it only when `devnetWalletEnabled`. Connect it like any wallet, through "connect wallet" and "Devnet
+ * Chooses which of anvil's accounts the devnet wallet (`devnetWallet.ts`) is, from the foot of the app shell's
+ * side menu. Mount it only when `devnetWalletEnabled`. Connect it like any wallet, through "connect wallet" and "Devnet
  * wallet"; a change of account here reaches the app at once.
  *
- * Plain version: a small menu in the corner of the test site picks which test account you are.
+ * Plain version: a small menu at the bottom of the test site's side menu picks which test account you are.
  */
 export default function DevnetWalletPicker() {
   const wallet = devnetWallet();
