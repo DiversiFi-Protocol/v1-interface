@@ -4,6 +4,7 @@ import {
   type Address,
   BaseError,
   ContractFunctionRevertedError,
+  ContractFunctionZeroDataError,
   type PublicClient,
   type WalletClient,
   UserRejectedRequestError,
@@ -31,6 +32,11 @@ import {
 
 export type VaultStepType =
   | 'approve'
+  | 'deposit'
+  | 'redeem'
+  | 'withdraw'
+  | 'request-withdrawal'
+  | 'claim-withdrawal'
   | 'request-deposit'
   | 'request-redeem'
   | 'claim-deposit'
@@ -65,6 +71,10 @@ export const refreshVaultReads = () =>
  */
 const withGasHeadroom = (estimate: bigint) => (estimate * 125n) / 100n;
 
+const returnedNoData = (error: unknown) =>
+  error instanceof BaseError &&
+  error.walk((cause) => cause instanceof ContractFunctionZeroDataError) != null;
+
 export const stepOf = ({
   type,
   call,
@@ -87,9 +97,14 @@ export const stepOf = ({
     try {
       if (client == null) throw new Error('No connection to the network.');
       // Simulated first, from the sender, so a refusal is named before the wallet is asked.
-      await client.simulateContract({ ...call, account } as unknown as Parameters<
-        PublicClient['simulateContract']
-      >[0]);
+      try {
+        await client.simulateContract({ ...call, account } as unknown as Parameters<
+          PublicClient['simulateContract']
+        >[0]);
+      } catch (error) {
+        // A token such as USDT answers `approve` with no data. The call did not revert, so it passed.
+        if (!returnedNoData(error)) throw error;
+      }
       const gasEstimate = await client.estimateContractGas({
         ...call,
         account,
@@ -161,8 +176,9 @@ export const isWalletRejection = (error: unknown) => {
 };
 
 /**
- * Plain-English sentences for the refusals the USD Prime core vault and its screening contracts raise, by custom
- * error name.
+ * Plain-English sentences for the refusals the vaults' contracts raise, by custom error name: the USD Prime core vault
+ * and its screening contracts, and the queued-withdrawal kind's contract (stRAIL). The standard kinds refuse with
+ * whatever their own contract says.
  */
 export const VAULT_REFUSAL_SENTENCE: Record<string, string> = {
   NotWhitelisted:
@@ -184,6 +200,10 @@ export const VAULT_REFUSAL_SENTENCE: Record<string, string> = {
   InvalidAmount: 'This amount isn’t valid here, so nothing was sent.',
   Unauthorized: 'This wallet isn’t allowed to do that here, so nothing was sent.',
   InexactTransfer: 'The token did not move exactly the amount asked for, so nothing was sent.',
+  ZeroAmount: 'This amount is too small, so nothing was sent.',
+  FirstDepositTooSmall: 'The vault’s first deposit must be larger, so nothing was sent.',
+  WithdrawalNotFunded: 'This withdrawal isn’t payable yet, so nothing was sent.',
+  WithdrawalAlreadyClaimed: 'This withdrawal has already been claimed, so nothing was sent.',
 };
 
 /** A failed vault transaction, in the sentence written for it. */

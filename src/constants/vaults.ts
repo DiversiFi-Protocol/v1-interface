@@ -16,11 +16,15 @@ import { envVar } from './environment';
  * How a vault is entered and left, which decides the adapter the app reads and sends through. There is one adapter
  * per kind and never one per vault; a vault of a new shape gets a new kind.
  *
+ * - `erc4626`: deposit and redeem at once (ERC-4626, or a synchronous ERC-7575 vault).
+ * - `erc7540`: deposits and redemptions are requested, settled by the vault, then claimed (ERC-7540). The app drives
+ *   both sides as requests.
+ * - `queued-withdrawal`: deposit at once and queue a withdrawal that is paid later (stRAIL).
  * - `usd-prime`: the USD Prime Vault. Every deposit and withdrawal is an ERC-7540 request the operator settles, with a
  *   maximum fee on each. A whitelisted wallet requests at the core vault; every other wallet requests at the deposit
  *   or withdrawal screening contract, which the operator screens first. Claims always happen at the core vault.
  */
-export const VAULT_KINDS = ['usd-prime'] as const;
+export const VAULT_KINDS = ['erc4626', 'erc7540', 'queued-withdrawal', 'usd-prime'] as const;
 export type VaultKind = (typeof VAULT_KINDS)[number];
 
 const isVaultKind = (kind: unknown): kind is VaultKind =>
@@ -39,7 +43,8 @@ export type VaultEntry = {
   link?: string;
   /**
    * Optional: how long after a request is made we estimate the vault settles it, in whole seconds. The standard has no
-   * settlement time, so this is our number, and the page always calls it our estimate, never a promise.
+   * settlement time, so this is our number, and the page always calls it our estimate, never a promise. Only the
+   * request kinds (`erc7540`, `usd-prime`) have one.
    */
   estimatedReadySeconds?: number;
   /**
@@ -73,8 +78,9 @@ const isWebLink = (value: string) => {
  *
  * An entry is left out, with its reason, when its address is not an address, its kind has no adapter in this app, its
  * description is missing, it is a `usd-prime` vault that does not name both screening contracts, or it repeats an
- * address already listed. A link that is not an http(s) address, and a ready estimate that is not a whole number of
- * seconds above zero, are dropped and the entry kept. A list not in this shape at all throws.
+ * address already listed. A link that is not an http(s) address, a ready estimate that is not a whole number of
+ * seconds above zero or sits on a kind with no requests, and screening contracts named on any kind but `usd-prime`
+ * are dropped and the entry kept. A list not in this shape at all throws.
  */
 export const parseVaultList = (parsed: unknown): VaultList => {
   const vaults = (parsed as { vaults?: unknown } | null)?.vaults;
@@ -110,7 +116,14 @@ export const parseVaultList = (parsed: unknown): VaultList => {
     }
     const isContractAddress = (value: unknown): value is string =>
       typeof value === 'string' && isAddress(value, { strict: false });
-    if (!isContractAddress(depositScreener) || !isContractAddress(withdrawalScreener)) {
+    const screeners =
+      isContractAddress(depositScreener) && isContractAddress(withdrawalScreener)
+        ? {
+            depositScreener: getAddress(depositScreener),
+            withdrawalScreener: getAddress(withdrawalScreener),
+          }
+        : undefined;
+    if (kind === 'usd-prime' && screeners == null) {
       list.skipped.push({ position, reason: 'it does not name both of its screening contracts' });
       return;
     }
@@ -125,13 +138,13 @@ export const parseVaultList = (parsed: unknown): VaultList => {
       kind,
       description: description.trim(),
       ...(typeof link === 'string' && isWebLink(link) ? { link } : {}),
-      ...(typeof estimatedReadySeconds === 'number' &&
+      ...((kind === 'erc7540' || kind === 'usd-prime') &&
+      typeof estimatedReadySeconds === 'number' &&
       Number.isSafeInteger(estimatedReadySeconds) &&
       estimatedReadySeconds > 0
         ? { estimatedReadySeconds }
         : {}),
-      depositScreener: getAddress(depositScreener),
-      withdrawalScreener: getAddress(withdrawalScreener),
+      ...(kind === 'usd-prime' ? screeners : {}),
     });
   });
   return list;

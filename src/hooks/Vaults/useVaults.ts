@@ -8,12 +8,18 @@ import type { VaultEntry } from '@/constants/vaults';
 import { VAULT_ADAPTERS } from '@/lib/vaults/adapters';
 import { findCreationBlock, measureYearlyRate } from '@/lib/vaults/history';
 import { readVaultOverview, type VaultOverview } from '@/lib/vaults/overview';
+import { readQueueTiming } from '@/lib/vaults/queueTiming';
+import {
+  type AsyncVaultRequests,
+  type QueuedWithdrawals,
+  readAsyncVaultRequests,
+  readQueuedWithdrawals,
+} from '@/lib/vaults/requests';
 import { VAULT_QUERY_SCOPE } from '@/lib/vaults/steps';
 import { readUsdPrimeState, type UsdPrimeState } from '@/lib/vaults/usdPrime';
 
 /**
- * The chain reads of the Vaults section, ported from v2-interface's `hooks/MiscVaults/useMiscVaults.ts` (the parts the
- * `usd-prime` kind uses). Every read sits under `VAULT_QUERY_SCOPE`, so a confirmed transaction refreshes them all.
+ * The chain reads of the Vaults section, ported from v2-interface's `hooks/MiscVaults/useMiscVaults.ts`. Every read sits under `VAULT_QUERY_SCOPE`, so a confirmed transaction refreshes them all.
  */
 
 /** How often a vault's figures and the wallet's requests are read again. */
@@ -33,7 +39,10 @@ export const findListedVault = (vaults: VaultEntry[], address: string | undefine
         }
       });
 
-export type VaultRequests = { kind: 'usd-prime'; usdPrime: UsdPrimeState };
+export type VaultRequests =
+  | { kind: 'erc7540'; requests: AsyncVaultRequests }
+  | { kind: 'queued-withdrawal'; withdrawals: QueuedWithdrawals }
+  | { kind: 'usd-prime'; usdPrime: UsdPrimeState };
 
 export type VaultSnapshot = VaultOverview & {
   blockNumber: bigint;
@@ -48,14 +57,28 @@ export type VaultSnapshot = VaultOverview & {
 export function useVaultSnapshot(entry: VaultEntry | undefined) {
   const { address: account } = useAccount();
   const client = usePublicClient({ chainId: chain.id });
-  return useQuery(vaultSnapshotQueryOptions(client, entry, account));
+  // The kinds whose requests are found in the vault's logs, from the block it was created in.
+  const creation = useVaultCreationBlock(
+    entry?.kind === 'erc7540' || entry?.kind === 'queued-withdrawal' ? entry.address : undefined
+  );
+  const snapshot = useQuery(
+    vaultSnapshotQueryOptions(client, entry, account, creation.data?.block)
+  );
+  return {
+    ...snapshot,
+    isError: snapshot.isError || (account != null && creation.isError),
+    error: snapshot.error ?? (account != null ? creation.error : null),
+  };
 }
 
 export function vaultSnapshotQueryOptions(
   client: PublicClient | undefined,
   entry: VaultEntry | undefined,
-  account: Address | undefined
+  account: Address | undefined,
+  creationBlock: bigint | undefined
 ) {
+  const scansLogs =
+    account != null && (entry?.kind === 'erc7540' || entry?.kind === 'queued-withdrawal');
   return queryOptions<VaultSnapshot>({
     placeholderData: (previous, previousQuery) => {
       if (previous == null || previousQuery == null) return undefined;
@@ -76,23 +99,39 @@ export function vaultSnapshotQueryOptions(
     queryFn: async ({ signal }): Promise<VaultSnapshot> => {
       if (client == null || entry == null) throw new Error('No vault to read.');
       const block = await client.getBlock();
-      if (block.number == null) throw new Error('The latest block came back without a number.');
-      const head = { number: block.number, timestamp: block.timestamp };
-      // USD Prime's fees, switch and screeners show before a wallet connects too.
-      const [overview, usdPrime] = await Promise.all([
+      if (block.number == null || block.hash == null) {
+        throw new Error('The latest block came back without a number or a hash.');
+      }
+      const head = { number: block.number, hash: block.hash, timestamp: block.timestamp };
+      const readRequests = async (): Promise<VaultRequests | undefined> => {
+        // USD Prime's fees, switch and screeners show before a wallet connects too.
+        if (entry.kind === 'usd-prime') {
+          return {
+            kind: 'usd-prime',
+            usdPrime: await readUsdPrimeState({
+              client,
+              entry,
+              account,
+              blockNumber: head.number,
+              chainTime: head.timestamp,
+            }),
+          };
+        }
+        if (account == null || entry.kind === 'erc4626') return undefined;
+        if (creationBlock == null) throw new Error('The vault creation block is not available.');
+        const args = { client, vault: entry.address, account, creationBlock, head, signal };
+        return entry.kind === 'erc7540'
+          ? { kind: 'erc7540', requests: await readAsyncVaultRequests(args) }
+          : { kind: 'queued-withdrawal', withdrawals: await readQueuedWithdrawals(args) };
+      };
+      const [overview, requests] = await Promise.all([
         readVaultOverview({ client, entry, account, blockNumber: head.number }),
-        readUsdPrimeState({
-          client,
-          entry,
-          account,
-          blockNumber: head.number,
-          chainTime: head.timestamp,
-        }),
+        readRequests(),
       ]);
       signal.throwIfAborted();
-      return { ...overview, blockNumber: head.number, requests: { kind: 'usd-prime', usdPrime } };
+      return { ...overview, blockNumber: head.number, requests };
     },
-    enabled: client != null && entry != null,
+    enabled: client != null && entry != null && (!scansLogs || creationBlock != null),
     refetchInterval: VAULT_POLL_MS,
     staleTime: VAULT_POLL_MS,
     refetchIntervalInBackground: false,
@@ -159,4 +198,23 @@ export function useMeasuredRate(entry: VaultEntry | undefined, shareDecimals: nu
   });
   // A creation lookup that failed is the rate not measured, not a rate still on its way.
   return { data: rate.data, isError: rate.isError || creation.isError };
+}
+
+/**
+ * When a withdrawal requested now at a queued-withdrawal vault can be paid, and where its asset is, read without a
+ * wallet so it shows before anyone deposits. Nothing for a vault of another kind.
+ */
+export function useQueueTiming(entry: VaultEntry | undefined) {
+  const client = usePublicClient({ chainId: chain.id });
+  return useQuery({
+    queryKey: [VAULT_QUERY_SCOPE, 'queueTiming', chain.id, entry?.address],
+    queryFn: () => {
+      if (client == null || entry == null) throw new Error('No vault to read.');
+      return readQueueTiming(client, entry.address);
+    },
+    enabled: client != null && entry?.kind === 'queued-withdrawal',
+    refetchInterval: VAULT_POLL_MS,
+    staleTime: VAULT_POLL_MS,
+    refetchIntervalInBackground: false,
+  });
 }

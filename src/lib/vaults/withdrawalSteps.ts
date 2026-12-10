@@ -1,10 +1,14 @@
-import { describeWait } from './amounts';
+import type { VaultKind } from '@/constants/vaults';
+
+import { describeWait, formatChainMoment } from './amounts';
+import type { QueueTiming } from './queueTiming';
+import type { QueuedWithdrawal } from './requests';
 
 /**
  * The step picture of a slow withdrawal: the four steps money takes back to the wallet when it cannot leave at once,
  * who acts at each one, where the holder is, how long the wait typically is and at worst, whether the amount still
  * earns while it waits, and whether the request can be cancelled. Ported from v2-interface's `lib/withdrawalSteps.ts`
- * (the request-then-claim and USD Prime pictures only). Every sentence says what the contracts do, and a time nobody
+ * (the Vaults page's pictures; its savings fund pictures belong to other sections). Every sentence says what the contracts do, and a time nobody
  * publishes is said to be unpublished rather than guessed.
  *
  * Plain version: when getting money back takes time, this lists the steps, marks the one you are on, and says how
@@ -185,4 +189,137 @@ export const usdPrimeWithdrawal = ({
       ? 'You can cancel until DiversiFi has checked the request, and get your shares back whole.'
       : 'You can cancel until the request is settled, and get your shares back whole.',
   };
+};
+
+/**
+ * A withdrawal at a queued-withdrawal vault (stRAIL), from `requestWithdrawal` and `claimWithdrawal`.
+ *
+ * A request burns the shares for a fixed amount, which joins the queue; it is payable from the
+ * start of the epoch after the one it was made in, once the vault's liquid asset covers it and
+ * every request ahead of it (`isWithdrawalClaimable`). When liquid asset is short, anyone may
+ * unlock staked asset, which Railgun holds for its lock time before anyone may claim it back.
+ * Anyone may send the claim, and it always pays the request's receiver.
+ *
+ * The typical wait runs to the next epoch's start (or the holder's own oldest waiting request's
+ * earliest payout), and the worst case adds the unlock time, which is still a floor: an unlock
+ * nobody starts or claims back takes longer.
+ */
+export const queuedVaultWithdrawal = ({
+  assetSymbol,
+  shareSymbol,
+  timing,
+  chainTime,
+  withdrawals,
+}: {
+  assetSymbol: string;
+  shareSymbol: string;
+  timing: QueueTiming | undefined;
+  chainTime: bigint | undefined;
+  /** The holder's unclaimed requests, or undefined while they are not read or no wallet is on. */
+  withdrawals: QueuedWithdrawal[] | undefined;
+}): WithdrawalPicture => {
+  const waiting = (withdrawals ?? []).filter((withdrawal) => !withdrawal.isClaimable);
+  const ready = (withdrawals ?? []).filter((withdrawal) => withdrawal.isClaimable);
+  const here: WithdrawalStepKey[] = [];
+  if (waiting.length > 0) here.push('settlement');
+  if (ready.length > 0) here.push('claim');
+
+  // The holder's own oldest waiting request decides the wait; without one, a request made now.
+  const payableFrom =
+    waiting.length > 0
+      ? waiting.reduce(
+          (earliest, withdrawal) =>
+            withdrawal.earliestPayableAt < earliest ? withdrawal.earliestPayableAt : earliest,
+          waiting[0].earliestPayableAt
+        )
+      : timing?.nextEpochStartsAt;
+  const whose = waiting.length > 0 ? 'Your request is' : 'A request made now is';
+  const typicalWait =
+    payableFrom == null || chainTime == null
+      ? 'The vault’s epoch dates could not be read right now. They are read again shortly.'
+      : payableFrom > chainTime
+        ? `${capitalised(describeWait(Number(payableFrom - chainTime)))}. ${whose} payable from ${formatChainMoment(payableFrom)}, when ${waiting.length > 0 ? 'its' : 'the next'} epoch starts, if the vault’s free ${assetSymbol} covers it then.`
+        : `${whose} past its epoch’s start, so payable once the vault holds the ${assetSymbol}.`;
+  const worstWait =
+    timing == null || payableFrom == null || chainTime == null
+      ? `When staked ${assetSymbol} must be unlocked, Railgun’s unlock time adds to the wait.`
+      : `${capitalised(
+          describeWait(
+            Number((payableFrom > chainTime ? payableFrom - chainTime : 0n) + timing.unlockSeconds)
+          )
+        )}, if staked ${assetSymbol} must be unlocked to pay it.`;
+
+  return {
+    steps: [
+      {
+        key: 'request',
+        title: 'Request',
+        actor: 'You',
+        timing: 'One transaction',
+        detail: `Your ${shareSymbol} shares are burned now for a fixed amount of ${assetSymbol}, which joins the queue.`,
+        cancellable: false,
+      },
+      {
+        key: 'settlement',
+        title: 'Waiting in the queue',
+        actor: `Anyone, if ${assetSymbol} must be unlocked`,
+        timing:
+          payableFrom == null
+            ? 'Until the next epoch'
+            : chainTime != null && payableFrom <= chainTime
+              ? `Until the vault holds the ${assetSymbol}`
+              : `Until ${formatChainMoment(payableFrom)}`,
+        detail: `It waits for the next epoch, or longer if staked ${assetSymbol} must be unlocked.`,
+        cancellable: false,
+      },
+      {
+        key: 'settled',
+        title: 'Payable',
+        actor: 'Nobody: it happens on its own',
+        timing: `Once the vault holds the ${assetSymbol}`,
+        detail: `Payable once the epoch has started and the vault's free ${assetSymbol} covers this request and every one ahead of it.`,
+      },
+      {
+        key: 'claim',
+        title: 'Claim',
+        actor: 'Anyone, paid to you',
+        timing: 'One transaction, any time',
+        detail: `Anyone may send the claim, and the ${assetSymbol} always goes to you. You can claim it on this page.`,
+      },
+    ],
+    here: here.length === 0 ? ['request'] : here,
+    typicalWait,
+    worstWait,
+    earning: `Nothing. The ${assetSymbol} amount is fixed when you request, and it earns nothing more while it waits.`,
+    cancelling: 'Can’t be cancelled: your shares are burned when you ask.',
+  };
+};
+
+/** The wait in time units for the badge on a `erc4626`, `erc7540` or `queued-withdrawal` vault's card. */
+export const withdrawalWaitBadge = ({
+  kind,
+  assetSymbol,
+  estimatedReadySeconds,
+  timing,
+}: {
+  kind: Exclude<VaultKind, 'usd-prime'>;
+  assetSymbol: string;
+  estimatedReadySeconds?: number;
+  timing?: QueueTiming;
+}): string => {
+  if (kind === 'erc4626') return 'Withdraw at once';
+  if (kind === 'erc7540') {
+    return estimatedReadySeconds == null
+      ? 'Withdrawal wait not published'
+      : `Withdrawal ready in ${describeWait(estimatedReadySeconds)} (our estimate)`;
+  }
+  if (timing == null) return 'Queued withdrawal';
+  const typical =
+    timing.nextEpochStartsAt > timing.chainTime
+      ? Number(timing.nextEpochStartsAt - timing.chainTime)
+      : 0;
+  const worst = describeWait(typical + Number(timing.unlockSeconds));
+  return typical <= 0
+    ? `Withdrawal payable when funded, ${worst} or longer if ${assetSymbol} must unlock`
+    : `Withdrawal in ${describeWait(typical)}, ${worst} or longer if ${assetSymbol} must unlock`;
 };

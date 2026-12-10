@@ -24,7 +24,11 @@ export default function VaultPositionRow({ entry }: { entry: VaultEntry }) {
   const snapshot = useVaultSnapshot(entry);
   const vault = snapshot.data;
   const name = vault?.name ?? truncateAddress(entry.address);
-  const { position, waitingLines, leftOutNote } = describeWalletPosition(vault, isConnected);
+  const { position, waitingLines, leftOutNote } = describeWalletPosition(
+    entry.kind,
+    vault,
+    isConnected
+  );
   const lines = leftOutNote == null ? waitingLines : [...waitingLines, leftOutNote];
 
   return (

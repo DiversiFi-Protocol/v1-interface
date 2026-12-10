@@ -4,13 +4,21 @@ import { useAccount } from 'wagmi';
 import { PageRoutes } from '@/constants/routes';
 import { LISTED_VAULTS } from '@/constants/vaults';
 
-import { findListedVault, useMeasuredRate, useVaultSnapshot } from '@/hooks/Vaults/useVaults';
+import {
+  findListedVault,
+  useMeasuredRate,
+  useQueueTiming,
+  useVaultSnapshot,
+} from '@/hooks/Vaults/useVaults';
 
 import { VAULT_ADAPTERS } from '@/lib/vaults/adapters';
 import { formatDollars, formatUnitsWithSymbol } from '@/lib/vaults/amounts';
 import { NoVaultContractError } from '@/lib/vaults/overview';
 
 import Figure from './Figure';
+import InstantVaultActions from './InstantVaultActions';
+import QueuedWithdrawalActions from './QueuedWithdrawalActions';
+import RequestVaultActions from './RequestVaultActions';
 import UsdPrimeVaultActions from './UsdPrimeVaultActions';
 import { describeRate, isDollarAsset } from './vaultFigures';
 import s from './vaults.module.css';
@@ -19,8 +27,7 @@ import s from './vaults.module.css';
  * One listed vault's page, at `/vaults/<vault address>`: its figures, its reviewed description, and the actions its
  * kind has. A vault the list does not name is refused rather than read, so a link can never put an arbitrary
  * contract's buttons on the page. Ported from v2-interface's `pages/Vaults/VaultPage.tsx`, without the history
- * indexer's share-price history and activity table (v1 has no indexer; the wallet's own requests are listed from the
- * contracts by `UsdPrimeVaultActions`).
+ * indexer's share-price history and activity table (v1 has no indexer).
  *
  * Plain version: the page for one vault, where you put money in and take it out the way that vault works.
  */
@@ -32,6 +39,8 @@ export default function VaultPage() {
   const { address: account } = useAccount();
   const rate = useMeasuredRate(entry, vault?.shareDecimals);
   const isDollar = isDollarAsset(vault?.asset);
+  // What withdrawals already requested are owed, which a queued-withdrawal vault's total leaves out.
+  const queueTiming = useQueueTiming(entry).data;
 
   const back = (
     <Link to={PageRoutes.Vaults} className={s.back}>
@@ -126,7 +135,18 @@ export default function VaultPage() {
                   vault.assetDecimals,
                   vault.assetSymbol
                 )}
-                detail={isDollar ? formatDollars(vault.totalAssets, vault.assetDecimals) : null}
+                detail={
+                  [
+                    isDollar ? formatDollars(vault.totalAssets, vault.assetDecimals) : null,
+                    entry.kind !== 'queued-withdrawal'
+                      ? null
+                      : queueTiming == null
+                        ? 'Not counting what queued withdrawals are owed.'
+                        : `Not counting the ${formatUnitsWithSymbol(queueTiming.owedToQueue, vault.assetDecimals, vault.assetSymbol)} owed to queued withdrawals.`,
+                  ]
+                    .filter((part) => part != null)
+                    .join(' ') || null
+                }
                 testId="vault-page-tvl"
               />
               <Figure
@@ -163,7 +183,15 @@ export default function VaultPage() {
             </dl>
           </div>
 
-          <UsdPrimeVaultActions entry={entry} vault={vault} />
+          {entry.kind === 'usd-prime' ? (
+            <UsdPrimeVaultActions entry={entry} vault={vault} />
+          ) : entry.kind === 'erc4626' ? (
+            <InstantVaultActions entry={entry} vault={vault} />
+          ) : entry.kind === 'erc7540' ? (
+            <RequestVaultActions entry={entry} vault={vault} />
+          ) : (
+            <QueuedWithdrawalActions entry={entry} vault={vault} />
+          )}
         </>
       )}
     </main>

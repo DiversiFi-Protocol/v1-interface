@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import { type Address, formatUnits, parseUnits } from 'viem';
 import { useAccount, usePublicClient, useWalletClient } from 'wagmi';
@@ -17,7 +17,6 @@ import {
   formatHeldAmount,
   formatUnitsWithSymbol,
   parseAmountInput,
-  type ParsedAmountInput,
 } from '@/lib/vaults/amounts';
 import { type VaultStep, type VaultStepContext, vaultFailureMessage } from '@/lib/vaults/steps';
 import {
@@ -39,7 +38,9 @@ import {
 } from '@/lib/vaults/usdPrimeSteps';
 import { usdPrimeWithdrawal } from '@/lib/vaults/withdrawalSteps';
 
+import AmountReading from './AmountReading';
 import Figure from './Figure';
+import Section from './Section';
 import WithdrawalSteps from './WithdrawalSteps';
 import s from './vaults.module.css';
 
@@ -55,25 +56,6 @@ import s from './vaults.module.css';
  * what you are owed here. Each ask says the most you are willing to pay in fees, and is given back untouched if fees
  * went higher.
  */
-
-/** A titled block of the page, with the design's rail heading. */
-function Section({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <section className={s.section} aria-label={label}>
-      <div className="rail">
-        <span>{label.toUpperCase()}</span>
-      </div>
-      {children}
-    </section>
-  );
-}
-
-/** How an amount field's text was read, or why it is not an amount. */
-function AmountReading({ parsed }: { parsed: ParsedAmountInput }) {
-  if (parsed.problem != null) return <p className={s.smallCrit}>{parsed.problem}</p>;
-  if (parsed.reading != null) return <p className={s.small}>{parsed.reading}</p>;
-  return null;
-}
 
 /** One-press action (claim, cancel, requeue), with its own failure line. */
 function VaultActionButton({

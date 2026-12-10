@@ -36,6 +36,8 @@ export type VaultOverview = {
     assetBalance: bigint;
     /** The asset the wallet has approved the vault to take. */
     assetAllowance: bigint;
+    /** An instant vault only: the most asset it lets the wallet withdraw now (ERC-4626 `maxWithdraw`). */
+    maxWithdrawAssets?: bigint;
   };
 };
 
@@ -108,7 +110,7 @@ export async function readVaultOverview({
 
   let wallet: VaultOverview['wallet'];
   if (account != null) {
-    const [shares, assetBalance, assetAllowance] = await Promise.all([
+    const [shares, assetBalance, assetAllowance, maxWithdrawAssets] = await Promise.all([
       token(shareToken).balanceOf(account),
       token(asset).balanceOf(account),
       client.readContract({
@@ -118,6 +120,15 @@ export async function readVaultOverview({
         args: [account, vault],
         blockNumber,
       }),
+      entry.kind === 'erc4626'
+        ? (client.readContract({
+            address: vault,
+            abi: adapter.abi,
+            functionName: 'maxWithdraw',
+            args: [account],
+            blockNumber,
+          }) as Promise<bigint>)
+        : undefined,
     ]);
     wallet = {
       account,
@@ -125,6 +136,7 @@ export async function readVaultOverview({
       sharesInAssets: shares === 0n ? 0n : await convertToAssets(shares),
       assetBalance,
       assetAllowance,
+      maxWithdrawAssets,
     };
   }
 

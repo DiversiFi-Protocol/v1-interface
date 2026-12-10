@@ -1,6 +1,7 @@
 import type { Address } from 'viem';
 
 import { BACKED_TOKEN, SUPPORTED_RESERVE_ASSETS } from '@/constants/tokens';
+import type { VaultKind } from '@/constants/vaults';
 
 import type { VaultSnapshot } from '@/hooks/Vaults/useVaults';
 import { waitingPosition } from '@/hooks/Vaults/waitingPosition';
@@ -53,11 +54,15 @@ export const describeRate = (rate: MeasuredRate | undefined, isError: boolean) =
 
 /**
  * The wallet's position in a vault, as the vault card and the Account page say it: the headline figure, one line per
- * part of it still waiting in a request, and a note when the newest requests read may leave some out. A request
- * still belongs to the holder, so it counts.
+ * part of it still waiting in a request, and a note when the requests read may leave some out. A request still belongs
+ * to the holder, so it counts.
  */
-export const describeWalletPosition = (vault: VaultSnapshot | undefined, isConnected: boolean) => {
-  const { waiting, mayLeaveSomeOut } = waitingPosition(vault?.requests);
+export const describeWalletPosition = (
+  kind: VaultKind,
+  vault: VaultSnapshot | undefined,
+  isConnected: boolean
+) => {
+  const { waiting, mayLeaveSomeOut } = waitingPosition(kind, vault?.requests);
   const wallet = vault?.wallet;
   const inAsset = (units: bigint) =>
     formatUnitsWithSymbol(units, vault?.assetDecimals, vault?.assetSymbol);
@@ -69,30 +74,46 @@ export const describeWalletPosition = (vault: VaultSnapshot | undefined, isConne
       : `${inShares(wallet.shares)} ≈ ${inAsset(wallet.sharesInAssets)}`;
   const position = !isConnected
     ? 'Connect a wallet'
-    : wallet == null || mayLeaveSomeOut
+    : wallet == null || mayLeaveSomeOut || (waiting != null && waiting.inAssets == null)
       ? 'Unavailable'
-      : waiting != null
+      : waiting?.inAssets != null
         ? `≈ ${inAsset(wallet.sharesInAssets + waiting.inAssets)}`
         : (heldShares ?? 'None');
+  const waitingParts =
+    waiting == null
+      ? []
+      : waiting.kind === 'queued-withdrawal'
+        ? [
+            `In ${waiting.count} withdrawal${waiting.count === 1 ? '' : 's'} waiting: ${inAsset(waiting.inAssets)}${waiting.readyCount > 0 ? `, ${waiting.readyCount} ready to claim` : ''}`,
+          ]
+        : [
+            waiting.redeemClaimLimited &&
+              `Settled withdrawal: ${inShares(waiting.settledRedeemShares)}, not claimable in full right now.`,
+            waiting.depositClaimLimited &&
+              `Settled deposit: ${inAsset(waiting.settledDepositAssets)}, not claimable in full right now.`,
+            waiting.pendingRedeemShares > 0n &&
+              `Withdrawal waiting to settle: ${inShares(waiting.pendingRedeemShares)} ≈ ${inAsset(waiting.pendingRedeemSharesInAssets)}`,
+            waiting.claimableRedeemAssets > 0n &&
+              `Withdrawal ready to claim: ${inAsset(waiting.claimableRedeemAssets)}`,
+            waiting.pendingDepositAssets > 0n &&
+              `Deposit waiting to settle: ${inAsset(waiting.pendingDepositAssets)}`,
+            waiting.claimableDepositShares > 0n &&
+              `Deposit ready to claim: ${inShares(waiting.claimableDepositShares)} ≈ ${inAsset(waiting.claimableDepositSharesInAssets)}`,
+            waiting.returnedAssets > 0n &&
+              `Returned to you, ready to collect: ${inAsset(waiting.returnedAssets)}`,
+          ];
   const waitingLines =
     waiting == null
       ? []
-      : [
-          heldShares != null && `In your wallet: ${heldShares}`,
-          waiting.pendingRedeemShares > 0n &&
-            `Withdrawal waiting to settle: ${inShares(waiting.pendingRedeemShares)} ≈ ${inAsset(waiting.pendingRedeemSharesInAssets)}`,
-          waiting.claimableRedeemAssets > 0n &&
-            `Withdrawal ready to claim: ${inAsset(waiting.claimableRedeemAssets)}`,
-          waiting.pendingDepositAssets > 0n &&
-            `Deposit waiting to settle: ${inAsset(waiting.pendingDepositAssets)}`,
-          waiting.claimableDepositShares > 0n &&
-            `Deposit ready to claim: ${inShares(waiting.claimableDepositShares)} ≈ ${inAsset(waiting.claimableDepositSharesInAssets)}`,
-          waiting.returnedAssets > 0n &&
-            `Returned to you, ready to collect: ${inAsset(waiting.returnedAssets)}`,
-        ].filter((line): line is string => typeof line === 'string');
+      : [heldShares != null && `In your wallet: ${heldShares}`, ...waitingParts].filter(
+          (line): line is string => typeof line === 'string'
+        );
+  // USD Prime reads a wallet's newest requests from the contracts; the other kinds find them in the vault's logs.
   const leftOutNote =
-    mayLeaveSomeOut && wallet != null
-      ? 'Only your most recent requests are read, so this may leave some out.'
-      : null;
+    !mayLeaveSomeOut || wallet == null
+      ? null
+      : kind === 'usd-prime'
+        ? 'Only your most recent requests are read, so this may leave some out.'
+        : 'Your requests here did not all read, so this may leave some out.';
   return { position, waitingLines, leftOutNote };
 };
