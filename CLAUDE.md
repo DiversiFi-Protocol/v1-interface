@@ -1,7 +1,7 @@
 # DiversiFi v1-interface
 
 ## Stack
-React 19 + TypeScript 5.7 + Vite 6 | Wagmi 2 + Viem + ConnectKit | TanStack Query 5 + Redux Toolkit + URQL | TailwindCSS 3 + Radix UI | React Router v7 | pnpm
+React 19 + TypeScript 5.7 + Vite 6 | Wagmi 2 + Viem + ConnectKit | TanStack Query 5 + Redux Toolkit | TailwindCSS 3 + Radix UI | React Router v7 | pnpm
 
 ## Source Tree
 
@@ -10,20 +10,18 @@ src/
 ├── App.tsx              # Router + lazy page imports + responsive layout switch
 ├── main.tsx             # Provider nesting order (see Providers below)
 ├── pages/
-│   ├── Pool/            # Main DeFi UI — Swap/Mint/Burn via dialogs, asset cards, charts
 │   ├── Account/         # Settings: theme toggle, language
 │   ├── Rewards/         # Merkl rewards claim interface
 │   ├── Terms/           # Legal pages
 │   └── Blocked.tsx      # Geo-compliance block
 ├── components/
-│   ├── ui/              # Radix UI wrappers: Button, Dialog, Tabs, Tooltip, Popover, etc.
+│   ├── ui/              # Radix UI wrappers: Button, Tooltip, Popover, etc.
 │   ├── AppSidebar/      # Desktop sidebar nav
 │   └── Navbar/          # Mobile/tablet top nav
 ├── layouts/             # RootLayout (navbar+footer) | SidebarLayout | SingleColumnLayout
 ├── hooks/
 │   ├── BackingPool/     # usePoolReserves, useAssets, mintHook, burnHook, swapHook
-│   ├── MerklHooks/      # useCampaigns — Merkl rewards data
-│   └── UniswapGraphHooks/
+│   └── MerklHooks/      # useCampaigns — Merkl rewards data
 ├── lib/
 │   ├── numbers.ts       # formatNumber(), BigNumber helpers
 │   ├── queryClient.ts   # React Query client (10s staleTime/refetchInterval)
@@ -51,7 +49,6 @@ src/
 |-------|------|---------|
 | On-chain reads | `useReadContract` / `useReadContracts` (Wagmi) | 10s staleTime + 10s refetchInterval |
 | REST | `useQuery` (React Query) | ETH price from AWS API Gateway |
-| GraphQL | URQL client | Uniswap subgraph |
 | Merkl | `@merkl/api` SDK | React Query hooks in `hooks/MerklHooks/` |
 
 All fetching is abstracted into hooks returning `{ data, isLoading, isError, isFetching }`.
@@ -60,7 +57,10 @@ All fetching is abstracted into hooks returning `{ data, isLoading, isError, isF
 - React Router v7 with `lazy()` + `Suspense` (per-page code splitting)
 - Layout: desktop → `SidebarLayout`; tablet/mobile (`< 1024px`) → `RootLayout`
 - Route enums in `src/constants/routes.ts`
-- Main routes: `/` Pool/Swap · `/account` · `/rewards` · `/blocked` · `/terms/*`
+- Main routes: `/` app screen (swap, mint and redeem DFiUSD) · `/account` · `/blocked` · `/terms/*`
+
+## Tests
+- `pnpm test:browser`: Playwright end-to-end tests in `browser-e2e/`. They build the mainnet bundle, serve it on `127.0.0.1:4173` and open each page in Chromium. Install the browser once with `pnpm exec playwright install chromium`.
 
 ## Self-Improvement Rules
 - When the user overrides a suggested edit, appends corrections, or rejects an approach — update this file immediately with the design decision and reasoning. Apply that decision in all future edits without being asked again.
