@@ -234,8 +234,9 @@
 .infoText {
   position: absolute;
   top: calc(100% + 8px);
-  left: 0;
-  right: 0;
+  /* past the form's edges by the amount field's focus ring, so the ring never shows beside the open text */
+  left: -8px;
+  right: -8px;
   z-index: 10;
   display: flex;
   flex-direction: column;
