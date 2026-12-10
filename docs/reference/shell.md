@@ -17,11 +17,11 @@ Decided in: `docs/decisions/2026-12-09-one-app-shell-with-a-section-config.md`.
 - `SHOWN_SECTIONS` is the list with every section this network does not have left out; the menu and the routes are both built from it, so a hidden section has neither a menu entry nor a route.
 - `LANDING_IN_A_SECTION` says whether a shown section owns `/`; where none does, `/` is `PoolNotOnChain`.
 
-| Section | Menu path | Routes | Shown when |
-| --- | --- | --- | --- |
-| `reserves` | `/reserves` | `/`, `/reserves` (`AppScreen`) | `DFIUSD_POOL_ON_CHAIN` (mainnet and Sepolia) |
-| `vaults` | `/vaults` | `/vaults`, `/vaults/:vaultAddress` | `VAULTS_SECTION_SHOWN` (the network's vault list is not empty) |
-| `account` | `/account` | `/account` | always |
+| Section    | Menu path   | Routes                             | Shown when                                                     |
+| ---------- | ----------- | ---------------------------------- | -------------------------------------------------------------- |
+| `reserves` | `/reserves` | `/`, `/reserves` (`AppScreen`)     | `DFIUSD_POOL_ON_CHAIN` (mainnet and Sepolia)                   |
+| `vaults`   | `/vaults`   | `/vaults`, `/vaults/:vaultAddress` | `VAULTS_SECTION_SHOWN` (the network's vault list is not empty) |
+| `account`  | `/account`  | `/account`                         | always                                                         |
 
 - Shown today: mainnet and Sepolia, Reserves and Account; the local chain with a vault list, Vaults and Account; the local chain without one, Account alone.
 - **Adding a section** (v2-interface's Savings at `/savings`, Claims at `/claims`, a portfolio): add its route to `PageRoutes` in `src/constants/routes.ts` and one entry to `APP_SECTIONS` with its page and its gate.

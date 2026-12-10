@@ -32,15 +32,15 @@ Decided in: `docs/decisions/2026-12-09-devnet-wallet-in-devnet-builds-only.md`.
 
 A devnet build needs, in the environment or an env file of the Vite mode it is served in:
 
-| Variable | Value |
-| --- | --- |
-| `VITE_CHAIN_ID` | `31337` |
-| `VITE_LOCAL_RPC_URL` | the devnet's RPC as the other device reaches it, e.g. `http://100.68.115.70:8555` (not `127.0.0.1`, which is the phone itself) |
-| `VITE_LOCAL_VAULTS` | the vault list, `{"vaults":[...]}`, as dfi-vaults' `script/usd-prime-devnet.sh` writes it (`USD_PRIME_MISC_VAULTS_PATH`) |
-| `VITE_DEVNET_WALLET` | `true` |
-| `VITE_DEVNET_WALLET_LABELS` | `5=Whitelisted depositor;7=Screened depositor;1=Operator` |
-| `VITE_APP_ENV` | `development` (optional) |
-| `VITE_WALLETCONNECT_PROJECT_ID` | optional; empty works for the devnet wallet |
+| Variable                        | Value                                                                                                                          |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `VITE_CHAIN_ID`                 | `31337`                                                                                                                        |
+| `VITE_LOCAL_RPC_URL`            | the devnet's RPC as the other device reaches it, e.g. `http://100.68.115.70:8555` (not `127.0.0.1`, which is the phone itself) |
+| `VITE_LOCAL_VAULTS`             | the vault list, `{"vaults":[...]}`, as dfi-vaults' `script/usd-prime-devnet.sh` writes it (`USD_PRIME_MISC_VAULTS_PATH`)       |
+| `VITE_DEVNET_WALLET`            | `true`                                                                                                                         |
+| `VITE_DEVNET_WALLET_LABELS`     | `5=Whitelisted depositor;7=Screened depositor;1=Operator`                                                                      |
+| `VITE_APP_ENV`                  | `development` (optional)                                                                                                       |
+| `VITE_WALLETCONNECT_PROJECT_ID` | optional; empty works for the devnet wallet                                                                                    |
 
 Serve it with the dev server bound to every address, in a mode other than `mainnet` or `testnet` (the default `development` mode reads `.env.development`, `.env.development.local` and `.env.local`, none of which are committed):
 
