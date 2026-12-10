@@ -40,6 +40,7 @@ import { usdPrimeWithdrawal } from '@/lib/vaults/withdrawalSteps';
 
 import AmountReading from './AmountReading';
 import Figure from './Figure';
+import InfoTip from './InfoTip';
 import Section from './Section';
 import WithdrawalSteps from './WithdrawalSteps';
 import s from './vaults.module.css';
@@ -173,8 +174,9 @@ const requestRefusal = (state: UsdPrimeState, direction: 'deposit' | 'withdrawal
 };
 
 /**
- * One request form: an amount, the fees it is expected to pay at today's settings, and the most the wallet accepts in
- * fees, set automatically a little above the expected fee and shown as subtext, with a Modify link to change it.
+ * One request form: an amount, the fee it is expected to pay at today's settings, and the most the wallet accepts in
+ * fees, set automatically to twice the expected fee, with a Modify button to change it. The form carries no
+ * explanatory sentences: they sit behind the info icon beside its title.
  */
 function UsdPrimeRequestForm({
   entry,
@@ -215,7 +217,6 @@ function UsdPrimeRequestForm({
   const [amount, setAmount] = useState('');
   const [maxFeeText, setMaxFeeText] = useState('');
   const [maxFeeEdited, setMaxFeeEdited] = useState(false);
-  // The maximum fee is set automatically and shown as a line of subtext; its field opens only on Modify.
   const [maxFeeOpen, setMaxFeeOpen] = useState(false);
   const { address } = useAccount();
   const signer = useWalletClient();
@@ -285,9 +286,9 @@ function UsdPrimeRequestForm({
                   : feeQuote.quote.total >= feeQuote.quote.grossAssets
                     ? 'This request is worth no more than its fees, so enter a larger amount.'
                     : maxFee == null
-                      ? 'Enter the most you accept in fees.'
+                      ? 'Enter a max fee.'
                       : maxFee < feeQuote.quote.total
-                        ? 'Your maximum fee is below today’s expected fee, so this request would be handed straight back. Raise it.'
+                        ? 'Your max fee is below today’s expected fee.'
                         : null;
 
   const target: Address = screened
@@ -340,18 +341,40 @@ function UsdPrimeRequestForm({
 
   return (
     <div className={s.panel} data-testid={testId}>
-      <p className={s.formTitle}>
-        {isDeposit
-          ? `Request a deposit of ${vault.assetSymbol}`
-          : `Request a withdrawal to ${vault.assetSymbol}`}
-      </p>
-      <p className={s.small}>
-        {isDeposit
-          ? `DiversiFi settles deposits in order, at the share price of that moment, and you then claim your ${vault.symbol} shares here.`
-          : `DiversiFi settles withdrawals in order, at the share price of that moment, so your shares keep sharing gains and losses until then. You then claim the ${vault.assetSymbol} here.`}
-        {entry.estimatedReadySeconds != null &&
-          ` We estimate a request is ready to claim ${describeWait(entry.estimatedReadySeconds)} after it is made; that is our estimate, not a promise.`}
-      </p>
+      <div className={s.formTitleRow}>
+        <p className={s.formTitle}>
+          {isDeposit
+            ? `Request a deposit of ${vault.assetSymbol}`
+            : `Request a withdrawal to ${vault.assetSymbol}`}
+        </p>
+        <InfoTip
+          label={isDeposit ? 'How a deposit request works' : 'How a withdrawal request works'}
+          testId={`${testId}-info`}
+        >
+          <span>
+            {isDeposit
+              ? `DiversiFi settles deposits in order, at the share price of that moment, and you then claim your ${vault.symbol} shares here.`
+              : `DiversiFi settles withdrawals in order, at the share price of that moment, so your shares keep sharing gains and losses until then. You then claim the ${vault.assetSymbol} here.`}
+            {entry.estimatedReadySeconds != null &&
+              ` We estimate a request is ready to claim ${describeWait(entry.estimatedReadySeconds)} after it is made; that is our estimate, not a promise.`}
+          </span>
+          <span>
+            The minimum is {shownMinimum}: {minimumReason}.
+          </span>
+          <span>
+            The expected fee is the vault’s fee at today’s settings
+            {screened
+              ? ', plus a screening fee that is kept even if the request is turned down'
+              : ''}
+            . If the fees due when your request is processed are higher than your max fee, your
+            whole request is handed back to you, untouched
+            {screened
+              ? ' and with no screening fee. The same happens if, after the screening fee, it would be under the vault’s minimum when it is checked'
+              : ''}
+            .
+          </span>
+        </InfoTip>
+      </div>
       <div className={s.fieldHead}>
         <span>Amount in {tokenSymbol}</span>
         <span>
@@ -394,7 +417,7 @@ function UsdPrimeRequestForm({
       <AmountReading parsed={typed} />
       {againstHeld.note != null && <p className={s.small}>{againstHeld.note}</p>}
       <p className={s.small} data-testid={`${testId}-minimum`}>
-        At least {shownMinimum}: {minimumReason}.
+        Minimum {shownMinimum}
       </p>
       {units != null && feeQuote.quote != null && (
         <dl className={s.fees} data-testid={`${testId}-fees`}>
@@ -404,82 +427,56 @@ function UsdPrimeRequestForm({
               <dd>about {inAsset(feeQuote.quote.grossAssets)}</dd>
             </div>
           )}
-          {screened && (
-            <div>
-              <dt>Screening fee, kept even if turned down</dt>
-              <dd data-testid={`${testId}-screening-fee`}>
-                {inAsset(feeQuote.quote.screeningFee)}
-              </dd>
-            </div>
-          )}
           <div>
-            <dt>Vault fee, at today’s settings</dt>
-            <dd>{inAsset(feeQuote.quote.vaultFee)}</dd>
-          </div>
-          <div className={s.total}>
             <dt>Expected fee</dt>
             <dd data-testid={`${testId}-expected-fee`}>{inAsset(feeQuote.quote.total)}</dd>
           </div>
+          <div>
+            <dt>
+              Max fee
+              {!maxFeeOpen && (
+                <button
+                  type="button"
+                  className={s.textButton}
+                  onClick={() => setMaxFeeOpen(true)}
+                  disabled={busy}
+                  aria-label={`${actionLabel}: modify the max fee`}
+                  data-testid={`${testId}-max-fee-modify`}
+                >
+                  Modify
+                </button>
+              )}
+            </dt>
+            <dd data-testid={`${testId}-max-fee-value`}>
+              {maxFeeOpen ? (
+                <span
+                  className={`${s.inputRow} ${s.feeInput}`}
+                  data-invalid={typedMaxFee.problem != null}
+                >
+                  <input
+                    inputMode="decimal"
+                    autoComplete="off"
+                    value={maxFeeText}
+                    onChange={(event) => {
+                      flow.dismissFailure();
+                      setMaxFeeEdited(true);
+                      setMaxFeeText(event.target.value);
+                    }}
+                    disabled={busy}
+                    aria-invalid={typedMaxFee.problem != null}
+                    aria-label={`${actionLabel}: max fee in ${vault.assetSymbol}`}
+                    data-testid={`${testId}-max-fee`}
+                  />
+                  <span className={s.feeInputUnit}>{vault.assetSymbol}</span>
+                </span>
+              ) : (
+                inAsset(maxFee)
+              )}
+            </dd>
+          </div>
         </dl>
       )}
-      {maxFeeOpen ? (
-        <>
-          <label className={s.labelled}>
-            <span>Most you accept in fees, in {vault.assetSymbol}</span>
-            <span
-              className={`${s.inputRow} ${s.feeInput}`}
-              data-invalid={typedMaxFee.problem != null}
-            >
-              <input
-                inputMode="decimal"
-                autoComplete="off"
-                placeholder={suggestedMaxFee == null ? 'Type an amount first' : undefined}
-                value={maxFeeText}
-                onChange={(event) => {
-                  flow.dismissFailure();
-                  setMaxFeeEdited(true);
-                  setMaxFeeText(event.target.value);
-                }}
-                disabled={busy}
-                aria-invalid={typedMaxFee.problem != null}
-                aria-label={`${actionLabel}: maximum fee in ${vault.assetSymbol}`}
-                data-testid={`${testId}-max-fee`}
-              />
-            </span>
-          </label>
-          <AmountReading parsed={typedMaxFee} />
-          <p className={s.subtext} data-testid={`${testId}-max-fee-note`}>
-            Fees can change before your request is processed. If the fees due then are higher than
-            this maximum, your whole request is handed back to you, untouched
-            {screened
-              ? ' and with no screening fee. The same happens if, after the screening fee, it would be under the vault’s minimum when it is checked'
-              : ''}
-            .
-          </p>
-        </>
-      ) : (
-        units != null &&
-        maxFee != null && (
-          <p className={s.subtext} data-testid={`${testId}-max-fee-summary`}>
-            Max fee accepted:{' '}
-            <span className={s.mono} data-testid={`${testId}-max-fee-value`}>
-              {inAsset(maxFee)}
-            </span>
-            , set automatically. If fees are higher when it is processed, the request is handed back
-            to you, untouched{screened ? ' and with no screening fee' : ''}.{' '}
-            <button
-              type="button"
-              className={s.textButton}
-              onClick={() => setMaxFeeOpen(true)}
-              disabled={busy}
-              aria-label={`${actionLabel}: modify the maximum fee`}
-              data-testid={`${testId}-max-fee-modify`}
-            >
-              Modify
-            </button>
-          </p>
-        )
-      )}
+      {maxFeeOpen && <AmountReading parsed={typedMaxFee} />}
       {network.isWrongNetwork && (
         <p className={s.small}>
           Your wallet is on another network. Switch it to {network.appChainName} to{' '}

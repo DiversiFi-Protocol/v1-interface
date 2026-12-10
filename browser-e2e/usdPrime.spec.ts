@@ -211,12 +211,10 @@ test('a whitelisted deposit request is settled by the operator and claimed as sh
     await expect(deposit.getByTestId('usd-prime-deposit-expected-fee')).toHaveText(
       inUsdc(expectedFee)
     );
-    await expect(deposit.getByTestId('usd-prime-deposit-screening-fee')).toHaveCount(0);
-    // The maximum fee is set automatically and shown as subtext, not as a field: the expected fee plus at least one
-    // whole USDC, so 1 USDC expected gives 2 USDC.
+    // The max fee is set automatically to twice the expected fee and shown as a figure, not as a field.
     await expect(deposit.getByTestId('usd-prime-deposit-max-fee')).toHaveCount(0);
     await expect(deposit.getByTestId('usd-prime-deposit-max-fee-value')).toHaveText(
-      inUsdc(expectedFee + usdc('1'))
+      inUsdc(expectedFee * 2n)
     );
     await expect(deposit.getByTestId('usd-prime-deposit-approval')).toContainText(
       'approves exactly 600.0000 USDC'
@@ -281,9 +279,12 @@ test('a screened deposit shows its screening fee and maximum fee, and once appro
       abi: screenerAbi,
       functionName: 'screeningFee',
     });
-    // The smallest checked deposit is the vault's minimum plus the screening fee.
-    await expect(form.getByTestId('usd-prime-deposit-minimum')).toContainText(
-      `At least ${inUsdc(usdc('100') + screeningFee)}: the vault’s minimum of 100.0000 USDC plus the screening fee`
+    // The smallest checked deposit is the vault's minimum plus the screening fee; the reason is behind the info icon.
+    await expect(form.getByTestId('usd-prime-deposit-minimum')).toHaveText(
+      `Minimum ${inUsdc(usdc('100') + screeningFee)}`
+    );
+    await expect(form.getByTestId('usd-prime-deposit-info-text')).toContainText(
+      'the vault’s minimum of 100.0000 USDC plus the screening fee'
     );
     await form.getByTestId('usd-prime-deposit-amount').fill('100');
     await expect(form.getByTestId('usd-prime-deposit-blocker')).toContainText('Deposits start at');
@@ -295,16 +296,13 @@ test('a screened deposit shows its screening fee and maximum fee, and once appro
       functionName: 'quoteDepositFee',
       args: [usdc('400') - screeningFee],
     });
-    await expect(form.getByTestId('usd-prime-deposit-screening-fee')).toHaveText(
-      inUsdc(screeningFee)
-    );
     await expect(form.getByTestId('usd-prime-deposit-expected-fee')).toHaveText(
       inUsdc(screeningFee + vaultFee)
     );
-    await expect(form.getByTestId('usd-prime-deposit-max-fee-summary')).toContainText(
+    await expect(form.getByTestId('usd-prime-deposit-info-text')).toContainText(
       'handed back to you, untouched and with no screening fee'
     );
-    // Modify opens the maximum fee's field. A maximum below today's fee would only be handed straight back, so it is
+    // Modify opens the max fee's field. A max fee below today's fee would only be handed straight back, so it is
     // refused.
     await form.getByTestId('usd-prime-deposit-max-fee-modify').click();
     await form.getByTestId('usd-prime-deposit-max-fee').fill('1');
@@ -431,7 +429,7 @@ test('a screened withdrawal approves its shares to the screener, then is settled
 
     const withdrawal = page.getByTestId('usd-prime-withdrawal');
     await withdrawal.getByRole('button', { name: 'Max' }).click();
-    await expect(withdrawal.getByTestId('usd-prime-withdrawal-screening-fee')).toBeVisible();
+    await expect(withdrawal.getByTestId('usd-prime-withdrawal-expected-fee')).toBeVisible();
     await expect(withdrawal.getByTestId('usd-prime-withdrawal-approval')).toContainText(
       'the screening contract'
     );

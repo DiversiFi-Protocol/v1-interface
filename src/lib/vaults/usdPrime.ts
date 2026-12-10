@@ -555,15 +555,13 @@ export async function readUsdPrimeState({
 }
 
 /**
- * The maximum fee a form offers before the wallet edits it: the expected fee plus a quarter, and at
- * least one whole USDC more, rounded up to a cent, so an ordinary fee change before settlement does
- * not hand the request back, while a large one still does.
+ * The maximum fee a form offers before the wallet edits it: twice the expected fee, rounded up to a
+ * cent, so an ordinary fee change before settlement does not hand the request back, while a large
+ * one still does.
  */
 export const defaultMaxFee = (expected: bigint, assetDecimals: number) => {
-  const oneUnit = 10n ** BigInt(assetDecimals);
-  const margin = expected / 4n > oneUnit ? expected / 4n : oneUnit;
-  // Rounded up to a hundredth of a unit (a cent of USDC), so the field reads as an ordinary amount.
+  // Rounded up to a hundredth of a unit (a cent of USDC), so it reads as an ordinary amount.
   const hundredth = assetDecimals >= 2 ? 10n ** BigInt(assetDecimals - 2) : 1n;
-  const raw = expected + margin;
+  const raw = expected * 2n;
   return ((raw + hundredth - 1n) / hundredth) * hundredth;
 };
