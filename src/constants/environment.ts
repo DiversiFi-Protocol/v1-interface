@@ -4,6 +4,8 @@ export class EnvVar {
   private WALLETCONNECT_PROJECT_ID = import.meta.env.VITE_WALLETCONNECT_PROJECT_ID;
   private CHAIN_ID = import.meta.env.VITE_CHAIN_ID;
   private APP_ENV = import.meta.env.VITE_APP_ENV;
+  private LOCAL_RPC_URL = import.meta.env.VITE_LOCAL_RPC_URL;
+  private LOCAL_VAULTS = import.meta.env.VITE_LOCAL_VAULTS;
 
   get walletConnectProjectId() {
     return this.WALLETCONNECT_PROJECT_ID;
@@ -26,6 +28,40 @@ export class EnvVar {
   get appEnv() {
     return this.APP_ENV;
   }
+
+  /** The local chain's (31337) RPC address; the hardhat default when unset. */
+  get localRpcUrl(): string {
+    return this.LOCAL_RPC_URL || 'http://127.0.0.1:8545/';
+  }
+
+  /**
+   * The local chain's vault list, as JSON in the shape `parseVaultList` reads, or undefined when unset. Only the
+   * local chain reads it; a public network's list is fixed in `constants/vaults.ts`.
+   */
+  get localVaultList(): string | undefined {
+    return this.LOCAL_VAULTS || undefined;
+  }
 }
 
 export const envVar = new EnvVar();
+
+/**
+ * Whether this build carries the devnet wallet (`src/devnet/devnetWallet.ts`): only a build for the local chain
+ * (31337) with `VITE_DEVNET_WALLET=true`, and never one in the mainnet or testnet mode, whatever its environment says.
+ *
+ * Read from `import.meta.env` here rather than through `envVar`, because Vite writes these values into the bundle as
+ * literals: on every other build this is the constant `false`, and the bundler drops the wallet's code altogether.
+ */
+export const DEVNET_WALLET_IN_BUILD =
+  import.meta.env.MODE !== 'mainnet' &&
+  import.meta.env.MODE !== 'testnet' &&
+  import.meta.env.VITE_CHAIN_ID === '31337' &&
+  import.meta.env.VITE_DEVNET_WALLET === 'true';
+
+/**
+ * The devnet wallet's account roles, `index=label;index=label` (`src/devnet/devnetWallet.ts`), read only in a build
+ * that carries the wallet, so no other bundle holds them; empty when unset.
+ */
+export const DEVNET_WALLET_LABELS: string = DEVNET_WALLET_IN_BUILD
+  ? (import.meta.env.VITE_DEVNET_WALLET_LABELS ?? '')
+  : '';

@@ -1,0 +1,665 @@
+import type { Page } from '@playwright/test';
+import { type Address, erc20Abi, parseAbi, parseUnits } from 'viem';
+
+import { formatUnitsWithSymbol } from '../src/lib/vaults/amounts';
+import {
+  ACCOUNTS,
+  balanceOf,
+  onSnapshot,
+  publicClient,
+  sendAs,
+  testClient,
+  USD_PRIME,
+} from './chain';
+import { expect, test } from './test';
+import { openConnected, rejectNextTransaction } from './wallet';
+
+/**
+ * The Vaults section and the USD Prime Vault's page, the way a depositor meets them, on a private chain where
+ * dfi-vaults' own deploy and devnet scripts put the real contracts (`pnpm e2e:chain`). A wallet on DiversiFi's approved
+ * list requests at the vault; any other wallet goes through the screening contracts, sees the screening fee, the
+ * expected fee and the most it accepts in fees on each request, and can cancel until a request is checked. The
+ * operator's side (screen, settle, freeze, the deposit switch) is played from the test by the devnet's operator
+ * account, and every step is checked on the page and on the chain. Ported from v2-interface's
+ * `browser-e2e/usdPrime.spec.ts`.
+ *
+ * Plain version: this opens the USD Prime page as a saver, asks to put money in and take it out through the page,
+ * plays DiversiFi approving and settling the requests, and checks that the page and the blockchain agree at every
+ * step.
+ */
+const vault = USD_PRIME.vault;
+const operator = ACCOUNTS.operator;
+const whitelistedHolder = ACCOUNTS.whitelistedDepositor;
+const screenedHolder = ACCOUNTS.screenedDepositor;
+const vaultPath = `/vaults/${vault}`;
+
+const coreAbi = parseAbi([
+  'function setWhitelisted(address account, bool whitelisted)',
+  'function setFrozen(address account, bool frozen)',
+  'function setDepositsOpen(bool open)',
+  'function setAsideFrozen(uint8 queue, uint256 requestId)',
+  'function settleDeposits(uint256 maxRequests) returns (uint256)',
+  'function settleRedemptions(uint256 maxRequests) returns (uint256)',
+  'function quoteDepositFee(uint256 assets) view returns (uint256)',
+  'function maxMint(address controller) view returns (uint256)',
+  'function maxDeposit(address controller) view returns (uint256)',
+  'function maxWithdraw(address controller) view returns (uint256)',
+  'function requestDeposit(uint256 assets, address controller, address owner, uint256 maxFee) returns (uint256)',
+  'function deposit(uint256 assets, address receiver, address controller) returns (uint256)',
+  'function depositRequestsOf(address controller, uint256 start, uint256 count) view returns (uint256[] ids, uint256 total)',
+]);
+const screenerAbi = parseAbi([
+  'function approve(uint256 requestId) returns (uint256)',
+  'function reject(uint256 requestId)',
+  'function screeningFee() view returns (uint256)',
+  'function requestsOf(address controller, uint256 start, uint256 count) view returns (uint256[] ids, uint256 total)',
+]);
+const mintableAbi = parseAbi(['function mint(address to, uint256 amount)']);
+
+const usdc = (whole: string) => parseUnits(whole, 6);
+const inUsdc = (units: bigint) => formatUnitsWithSymbol(units, 6, 'USDC');
+const asOperator = (call: Parameters<typeof sendAs>[1]) => sendAs(operator, call);
+const settleDeposits = () =>
+  asOperator({ address: vault, abi: coreAbi, functionName: 'settleDeposits', args: [10n] });
+const settleRedemptions = () =>
+  asOperator({ address: vault, abi: coreAbi, functionName: 'settleRedemptions', args: [10n] });
+const setWhitelisted = (account: Address, whitelisted: boolean) =>
+  asOperator({
+    address: vault,
+    abi: coreAbi,
+    functionName: 'setWhitelisted',
+    args: [account, whitelisted],
+  });
+
+/** The holder's newest request id at a screener. */
+const newestScreenerRequest = async (screener: Address, holder: Address) => {
+  const [, total] = await publicClient.readContract({
+    address: screener,
+    abi: screenerAbi,
+    functionName: 'requestsOf',
+    args: [holder, 0n, 0n],
+  });
+  const [ids] = await publicClient.readContract({
+    address: screener,
+    abi: screenerAbi,
+    functionName: 'requestsOf',
+    args: [holder, total - 1n, 1n],
+  });
+  return ids[0];
+};
+
+/** The holder's newest deposit request id at the core vault. */
+const newestVaultDepositRequest = async (holder: Address) => {
+  const [, total] = await publicClient.readContract({
+    address: vault,
+    abi: coreAbi,
+    functionName: 'depositRequestsOf',
+    args: [holder, 0n, 0n],
+  });
+  const [ids] = await publicClient.readContract({
+    address: vault,
+    abi: coreAbi,
+    functionName: 'depositRequestsOf',
+    args: [holder, total - 1n, 1n],
+  });
+  return ids[0];
+};
+
+/** Gives `holder` vault shares worth about `whole` USDC, through the vault's own request, settlement and claim. */
+const giveShares = async (holder: Address, whole: string) => {
+  const wasWhitelisted = holder === whitelistedHolder;
+  if (!wasWhitelisted) await setWhitelisted(holder, true);
+  await sendAs(holder, {
+    address: USD_PRIME.usdc,
+    abi: erc20Abi,
+    functionName: 'approve',
+    args: [vault, usdc(whole)],
+  });
+  await sendAs(holder, {
+    address: vault,
+    abi: coreAbi,
+    functionName: 'requestDeposit',
+    args: [usdc(whole), holder, holder, usdc('10')],
+  });
+  await settleDeposits();
+  const claimable = await publicClient.readContract({
+    address: vault,
+    abi: coreAbi,
+    functionName: 'maxDeposit',
+    args: [holder],
+  });
+  await sendAs(holder, {
+    address: vault,
+    abi: coreAbi,
+    functionName: 'deposit',
+    args: [claimable, holder, holder],
+  });
+  if (!wasWhitelisted) await setWhitelisted(holder, false);
+};
+
+/** Fills a request form and sends it, leaving the maximum fee at its suggestion unless one is given. */
+const request = async (page: Page, testId: string, amount: string, maxFee?: string) => {
+  const form = page.getByTestId(testId);
+  await form.getByTestId(`${testId}-amount`).fill(amount);
+  await expect(form.getByTestId(`${testId}-expected-fee`)).toBeVisible();
+  if (maxFee != null) await form.getByTestId(`${testId}-max-fee`).fill(maxFee);
+  const submit = form.getByTestId(`${testId}-submit`);
+  await expect(submit).toBeEnabled();
+  await submit.click();
+  await expect(form.getByTestId(`${testId}-amount`)).toHaveValue('', { timeout: 60_000 });
+  await expect(form.getByTestId(`${testId}-failure`)).toHaveCount(0);
+};
+
+const requestRows = (page: Page) => page.getByTestId('usd-prime-request');
+
+test('the Vaults section is in every nav and lists USD Prime, whose card opens its page', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.getByRole('navigation', { name: 'app' }).getByRole('link', { name: 'vaults' }).click();
+  await expect(page).toHaveURL(/\/vaults$/);
+  const card = page.getByTestId('vault-card');
+  await expect(card).toHaveCount(1);
+  await expect(card.getByTestId('vault-card-name')).toHaveText('USD Prime Vault');
+  await expect(card.getByTestId('vault-card-kind')).toHaveText('Request, then claim');
+  await expect(card.getByTestId('vault-card-tvl')).toContainText('USDC');
+  await expect(card.getByTestId('vault-card-position')).toHaveText('Connect a wallet');
+
+  await card.getByRole('link').click();
+  await expect(page).toHaveURL(new RegExp(`/vaults/${vault}$`));
+  await expect(page.getByTestId('vault-page-name')).toContainText('USD Prime Vault');
+  await expect(page.getByTestId('vault-page-name')).toContainText('DFiPRIMEUSD');
+  // A fresh deployment's seed sets the price at one dollar, read from the chain.
+  await expect(page.getByTestId('vault-page-share-price')).toHaveText('1.0000 USDC');
+  await expect(page.getByTestId('usd-prime-route')).toHaveText(
+    'Connect a wallet to see how your requests are handled.'
+  );
+  await expect(page.getByTestId('usd-prime-deposit-fee')).toHaveText('0%');
+  await expect(page.getByTestId('usd-prime-fees')).toContainText(`plus ${inUsdc(usdc('1'))}`);
+
+  // A link to a vault the list does not name is refused rather than read.
+  await page.goto(`/vaults/0x000000000000000000000000000000000000dEaD`);
+  await expect(page.getByTestId('unknown-vault')).toContainText('not listed on this network');
+
+  // The other layouts' navs list it too: the sidebar on a wide screen, and the top bar on a phone.
+  await page.goto('/account');
+  await page.getByRole('link', { name: 'All vaults' }).click();
+  await expect(page).toHaveURL(/\/vaults$/);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/account');
+  await page.getByRole('link', { name: 'Vaults', exact: true }).click();
+  await expect(page).toHaveURL(/\/vaults$/);
+  await expect(
+    page.getByRole('navigation', { name: 'app' }).getByRole('link', { name: 'vaults' })
+  ).toBeVisible();
+});
+
+test('a whitelisted deposit request is settled by the operator and claimed as shares', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await openConnected(page, vaultPath, whitelistedHolder);
+    await expect(page.getByTestId('usd-prime-route')).toHaveAttribute('data-route', 'vault');
+
+    const deposit = page.getByTestId('usd-prime-deposit');
+    // Dust is refused before anything is sent: one unit is under the vault's minimum.
+    await deposit.getByTestId('usd-prime-deposit-amount').fill('0.000001');
+    await expect(deposit.getByTestId('usd-prime-deposit-blocker')).toContainText(
+      'Deposits start at 100.0000 USDC'
+    );
+    await expect(deposit.getByTestId('usd-prime-deposit-submit')).toBeDisabled();
+
+    // The expected fee is the vault's own quote, and the approval is for exactly the amount, said first.
+    await deposit.getByTestId('usd-prime-deposit-amount').fill('600');
+    const expectedFee = await publicClient.readContract({
+      address: vault,
+      abi: coreAbi,
+      functionName: 'quoteDepositFee',
+      args: [usdc('600')],
+    });
+    await expect(deposit.getByTestId('usd-prime-deposit-expected-fee')).toHaveText(
+      inUsdc(expectedFee)
+    );
+    await expect(deposit.getByTestId('usd-prime-deposit-screening-fee')).toHaveCount(0);
+    expect(
+      parseUnits(await deposit.getByTestId('usd-prime-deposit-max-fee').inputValue(), 6)
+    ).toBeGreaterThan(expectedFee);
+    await expect(deposit.getByTestId('usd-prime-deposit-approval')).toContainText(
+      'approves exactly 600.0000 USDC'
+    );
+    await expect(deposit.getByTestId('usd-prime-deposit-submit')).toHaveText(
+      'Approve and request deposit'
+    );
+
+    const usdcBefore = await balanceOf(USD_PRIME.usdc, whitelistedHolder);
+    await request(page, 'usd-prime-deposit', '600');
+    expect(await balanceOf(USD_PRIME.usdc, whitelistedHolder)).toBe(usdcBefore - usdc('600'));
+    // The approval was exactly what the request spent.
+    expect(
+      await publicClient.readContract({
+        address: USD_PRIME.usdc,
+        abi: erc20Abi,
+        functionName: 'allowance',
+        args: [whitelistedHolder, vault],
+      })
+    ).toBe(0n);
+    const row = requestRows(page).first();
+    await expect(row).toHaveAttribute('data-status', 'queued');
+    await expect(row.getByTestId('usd-prime-request-status')).toHaveText(
+      'Waiting in the vault’s queue'
+    );
+
+    await settleDeposits();
+    await expect(row).toHaveAttribute('data-status', 'settled', { timeout: 45_000 });
+    await expect(row).toContainText('Claim it below.');
+    const claimable = await publicClient.readContract({
+      address: vault,
+      abi: coreAbi,
+      functionName: 'maxMint',
+      args: [whitelistedHolder],
+    });
+    expect(claimable).toBeGreaterThan(0n);
+    await expect(page.getByTestId('usd-prime-claimable-shares')).toHaveText(
+      formatUnitsWithSymbol(claimable, 18, 'DFiPRIMEUSD')
+    );
+    await page.getByTestId('usd-prime-claim-shares').click();
+    await expect(page.getByTestId('usd-prime-claim-shares')).toHaveCount(0, { timeout: 60_000 });
+    expect(await balanceOf(vault, whitelistedHolder)).toBe(claimable);
+    await expect(row).toContainText('Claimed.');
+    await expect(page.getByTestId('vault-page-position')).toHaveText(
+      formatUnitsWithSymbol(claimable, 18, 'DFiPRIMEUSD')
+    );
+  });
+});
+
+test('a screened deposit shows its screening fee and maximum fee, and once approved is settled and claimed at the vault', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await openConnected(page, vaultPath, screenedHolder);
+    const route = page.getByTestId('usd-prime-route');
+    await expect(route).toHaveAttribute('data-route', 'screened');
+    await expect(route).toContainText('taken even if the request is turned down');
+
+    const form = page.getByTestId('usd-prime-deposit');
+    const screeningFee = await publicClient.readContract({
+      address: USD_PRIME.depositScreener,
+      abi: screenerAbi,
+      functionName: 'screeningFee',
+    });
+    // The smallest checked deposit is the vault's minimum plus the screening fee.
+    await expect(form.getByTestId('usd-prime-deposit-minimum')).toContainText(
+      `At least ${inUsdc(usdc('100') + screeningFee)}: the vault’s minimum of 100.0000 USDC plus the screening fee`
+    );
+    await form.getByTestId('usd-prime-deposit-amount').fill('100');
+    await expect(form.getByTestId('usd-prime-deposit-blocker')).toContainText('Deposits start at');
+
+    await form.getByTestId('usd-prime-deposit-amount').fill('400');
+    const vaultFee = await publicClient.readContract({
+      address: vault,
+      abi: coreAbi,
+      functionName: 'quoteDepositFee',
+      args: [usdc('400') - screeningFee],
+    });
+    await expect(form.getByTestId('usd-prime-deposit-screening-fee')).toHaveText(
+      inUsdc(screeningFee)
+    );
+    await expect(form.getByTestId('usd-prime-deposit-expected-fee')).toHaveText(
+      inUsdc(screeningFee + vaultFee)
+    );
+    await expect(form.getByTestId('usd-prime-deposit-max-fee-note')).toContainText(
+      'handed back to you, untouched'
+    );
+    // A maximum fee below today's fee would only be handed straight back, so it is refused.
+    await form.getByTestId('usd-prime-deposit-max-fee').fill('1');
+    await expect(form.getByTestId('usd-prime-deposit-blocker')).toContainText(
+      'below today’s expected fee'
+    );
+    await expect(form.getByTestId('usd-prime-deposit-submit')).toBeDisabled();
+
+    await request(page, 'usd-prime-deposit', '400', '20');
+    const row = requestRows(page).first();
+    await expect(row).toHaveAttribute('data-status', 'screening');
+    await expect(row.getByTestId('usd-prime-request-status')).toHaveText('Waiting to be checked');
+    await expect(row.getByTestId('usd-prime-request-ahead')).toHaveText(
+      'Nothing is ahead of it: it is the next to be checked.'
+    );
+    await expect(row).toContainText(`Most it accepts in fees: ${inUsdc(usdc('20'))}`);
+
+    await asOperator({
+      address: USD_PRIME.depositScreener,
+      abi: screenerAbi,
+      functionName: 'approve',
+      args: [await newestScreenerRequest(USD_PRIME.depositScreener, screenedHolder)],
+    });
+    // Approved, it waits in the vault's queue, can no longer be cancelled, and reads as the wallet made it.
+    await expect(row).toHaveAttribute('data-status', 'queued', { timeout: 45_000 });
+    await expect(row.getByTestId('usd-prime-request-cancel')).toHaveCount(0);
+    await expect(row).toContainText('Deposit of 400.0000 USDC, checked');
+    await expect(row.getByTestId('usd-prime-request-screening')).toContainText(
+      `a screening fee of ${inUsdc(screeningFee)} was kept, and ${inUsdc(usdc('400') - screeningFee)} entered the vault’s queue`
+    );
+
+    await settleDeposits();
+    await expect(row).toHaveAttribute('data-status', 'settled', { timeout: 45_000 });
+    await expect(row).toContainText('and the screening fee above');
+    const claimable = await publicClient.readContract({
+      address: vault,
+      abi: coreAbi,
+      functionName: 'maxMint',
+      args: [screenedHolder],
+    });
+    await page.getByTestId('usd-prime-claim-shares').click();
+    await expect(page.getByTestId('usd-prime-claim-shares')).toHaveCount(0, { timeout: 60_000 });
+    expect(await balanceOf(vault, screenedHolder)).toBe(claimable);
+  });
+});
+
+test('a screened deposit the operator rejects keeps only the screening fee', async ({ page }) => {
+  await onSnapshot(async () => {
+    await openConnected(page, vaultPath, screenedHolder);
+    const before = await balanceOf(USD_PRIME.usdc, screenedHolder);
+    await request(page, 'usd-prime-deposit', '200');
+    await asOperator({
+      address: USD_PRIME.depositScreener,
+      abi: screenerAbi,
+      functionName: 'reject',
+      args: [await newestScreenerRequest(USD_PRIME.depositScreener, screenedHolder)],
+    });
+    const screeningFee = await publicClient.readContract({
+      address: USD_PRIME.depositScreener,
+      abi: screenerAbi,
+      functionName: 'screeningFee',
+    });
+    const row = requestRows(page).first();
+    await expect(row).toHaveAttribute('data-status', 'rejected', { timeout: 45_000 });
+    await expect(row.getByTestId('usd-prime-request-status')).toHaveText(
+      'Turned down at screening; the screening fee was kept'
+    );
+    await expect(row.getByTestId('usd-prime-request-rejected')).toHaveText(
+      `Screening fee kept: ${inUsdc(screeningFee)}. The rest was returned to you.`
+    );
+    expect(await balanceOf(USD_PRIME.usdc, screenedHolder)).toBe(before - screeningFee);
+  });
+});
+
+test('a whitelisted withdrawal request is settled by the operator and claimed as USDC', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await giveShares(whitelistedHolder, '800');
+    await openConnected(page, vaultPath, whitelistedHolder);
+    const steps = page.getByTestId('withdrawal-steps');
+    await expect(steps.locator('[data-step="request"]')).toHaveAttribute('data-here', 'true');
+
+    const withdrawal = page.getByTestId('usd-prime-withdrawal');
+    await withdrawal.getByRole('button', { name: 'Max' }).click();
+    await expect(withdrawal.getByTestId('usd-prime-withdrawal-expected-fee')).toBeVisible();
+    // The owner requests its own shares at the vault, so no approval is asked for.
+    await expect(withdrawal.getByTestId('usd-prime-withdrawal-approval')).toHaveCount(0);
+    await withdrawal.getByTestId('usd-prime-withdrawal-submit').click();
+    await expect(withdrawal.getByTestId('usd-prime-withdrawal-amount')).toHaveValue('', {
+      timeout: 60_000,
+    });
+    expect(await balanceOf(vault, whitelistedHolder)).toBe(0n);
+    const row = requestRows(page).first();
+    await expect(row).toContainText('Withdrawal of');
+    await expect(row).toHaveAttribute('data-status', 'queued');
+    await expect(steps.locator('[data-step="settlement"]')).toHaveAttribute('data-here', 'true');
+
+    await settleRedemptions();
+    await expect(row).toHaveAttribute('data-status', 'settled', { timeout: 45_000 });
+    await expect(steps.locator('[data-step="claim"]')).toHaveAttribute('data-here', 'true');
+    const claimable = await publicClient.readContract({
+      address: vault,
+      abi: coreAbi,
+      functionName: 'maxWithdraw',
+      args: [whitelistedHolder],
+    });
+    await expect(page.getByTestId('usd-prime-claimable-assets')).toHaveText(inUsdc(claimable));
+    const usdcBefore = await balanceOf(USD_PRIME.usdc, whitelistedHolder);
+    await page.getByTestId('usd-prime-claim-assets').click();
+    await expect(page.getByTestId('usd-prime-claim-assets')).toHaveCount(0, { timeout: 60_000 });
+    expect(await balanceOf(USD_PRIME.usdc, whitelistedHolder)).toBe(usdcBefore + claimable);
+  });
+});
+
+test('a screened withdrawal approves its shares to the screener, then is settled and claimed at the vault', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await giveShares(screenedHolder, '800');
+    await openConnected(page, vaultPath, screenedHolder);
+    await expect(page.getByTestId('usd-prime-route')).toHaveAttribute('data-route', 'screened');
+
+    const withdrawal = page.getByTestId('usd-prime-withdrawal');
+    await withdrawal.getByRole('button', { name: 'Max' }).click();
+    await expect(withdrawal.getByTestId('usd-prime-withdrawal-screening-fee')).toBeVisible();
+    await expect(withdrawal.getByTestId('usd-prime-withdrawal-approval')).toContainText(
+      'the screening contract'
+    );
+    await withdrawal.getByTestId('usd-prime-withdrawal-submit').click();
+    await expect(withdrawal.getByTestId('usd-prime-withdrawal-amount')).toHaveValue('', {
+      timeout: 60_000,
+    });
+    expect(
+      await publicClient.readContract({
+        address: vault,
+        abi: erc20Abi,
+        functionName: 'allowance',
+        args: [screenedHolder, USD_PRIME.withdrawalScreener],
+      })
+    ).toBe(0n);
+    const row = requestRows(page).first();
+    await expect(row).toHaveAttribute('data-status', 'screening');
+
+    await asOperator({
+      address: USD_PRIME.withdrawalScreener,
+      abi: screenerAbi,
+      functionName: 'approve',
+      args: [await newestScreenerRequest(USD_PRIME.withdrawalScreener, screenedHolder)],
+    });
+    await expect(row).toHaveAttribute('data-status', 'queued', { timeout: 45_000 });
+    await settleRedemptions();
+    await expect(row).toHaveAttribute('data-status', 'settled', { timeout: 45_000 });
+    const usdcBefore = await balanceOf(USD_PRIME.usdc, screenedHolder);
+    await page.getByTestId('usd-prime-claim-assets').click();
+    await expect(page.getByTestId('usd-prime-claim-assets')).toHaveCount(0, { timeout: 60_000 });
+    expect(await balanceOf(USD_PRIME.usdc, screenedHolder)).toBeGreaterThan(usdcBefore);
+  });
+});
+
+test('a screened deposit can be cancelled until it is checked, and comes back whole', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await openConnected(page, vaultPath, screenedHolder);
+    const before = await balanceOf(USD_PRIME.usdc, screenedHolder);
+    await request(page, 'usd-prime-deposit', '300');
+    const row = requestRows(page).first();
+    await expect(row).toHaveAttribute('data-status', 'screening');
+    expect(await balanceOf(USD_PRIME.usdc, screenedHolder)).toBe(before - usdc('300'));
+    await row.getByTestId('usd-prime-request-cancel').click();
+    await expect(row).toHaveAttribute('data-status', 'cancelled', { timeout: 60_000 });
+    await expect(row.getByTestId('usd-prime-request-cancel')).toHaveCount(0);
+    expect(await balanceOf(USD_PRIME.usdc, screenedHolder)).toBe(before);
+  });
+});
+
+test('a whitelisted request can be cancelled until it is settled, and comes back whole', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await openConnected(page, vaultPath, whitelistedHolder);
+    const before = await balanceOf(USD_PRIME.usdc, whitelistedHolder);
+    await request(page, 'usd-prime-deposit', '150');
+    const row = requestRows(page).first();
+    await expect(row).toHaveAttribute('data-status', 'queued');
+    await row.getByTestId('usd-prime-request-cancel').click();
+    await expect(row).toHaveAttribute('data-status', 'cancelled', { timeout: 60_000 });
+    expect(await balanceOf(USD_PRIME.usdc, whitelistedHolder)).toBe(before);
+  });
+});
+
+test('a waiting request says what is ahead of it and how long it has waited, and the card counts it', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    // Another approved depositor's request is ahead in the vault's queue.
+    const otherDepositor = '0x23618e81E3f5cdF7f54C3d65f7FBc0aBf5B21E8f' as Address;
+    await setWhitelisted(otherDepositor, true);
+    await sendAs(otherDepositor, {
+      address: USD_PRIME.usdc,
+      abi: mintableAbi,
+      functionName: 'mint',
+      args: [otherDepositor, usdc('250')],
+    });
+    await sendAs(otherDepositor, {
+      address: USD_PRIME.usdc,
+      abi: erc20Abi,
+      functionName: 'approve',
+      args: [vault, usdc('250')],
+    });
+    await sendAs(otherDepositor, {
+      address: vault,
+      abi: coreAbi,
+      functionName: 'requestDeposit',
+      args: [usdc('250'), otherDepositor, otherDepositor, usdc('10')],
+    });
+
+    await openConnected(page, vaultPath, whitelistedHolder);
+    await request(page, 'usd-prime-deposit', '120');
+    const row = requestRows(page).first();
+    await expect(row.getByTestId('usd-prime-request-ahead')).toHaveText(
+      'Ahead of it: 250.0000 USDC in the vault’s queue.'
+    );
+    await expect(row).toContainText('waiting under a minute so far');
+
+    await testClient.increaseTime({ seconds: 2 * 60 * 60 + 30 });
+    await testClient.mine({ blocks: 1 });
+    await expect(row).toContainText('waiting 2 hours so far', { timeout: 45_000 });
+    await expect(
+      page.getByText('1 open. Requests are processed in the order they were made.')
+    ).toBeVisible();
+
+    await page.getByRole('link', { name: '← all vaults' }).click();
+    await expect(page.getByTestId('vault-card-waiting')).toContainText(
+      'Deposit waiting to settle: 120.0000 USDC'
+    );
+    await expect(page.getByTestId('vault-card-position')).toHaveText('≈ 120.0000 USDC');
+  });
+});
+
+test('a frozen wallet is told so, its waiting request is held aside, and once unfrozen it goes back to the queue', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await openConnected(page, vaultPath, whitelistedHolder);
+    await request(page, 'usd-prime-deposit', '200');
+    const row = requestRows(page).first();
+    await expect(row).toHaveAttribute('data-status', 'queued');
+    const requestId = await newestVaultDepositRequest(whitelistedHolder);
+
+    await asOperator({
+      address: vault,
+      abi: coreAbi,
+      functionName: 'setFrozen',
+      args: [whitelistedHolder, true],
+    });
+    await expect(page.getByTestId('usd-prime-frozen')).toContainText(
+      'This wallet is frozen at this vault',
+      {
+        timeout: 45_000,
+      }
+    );
+    await page.getByTestId('usd-prime-deposit-amount').fill('500');
+    await expect(page.getByTestId('usd-prime-deposit-blocker')).toContainText('frozen');
+    await expect(page.getByTestId('usd-prime-deposit-submit')).toBeDisabled();
+    await page.getByTestId('usd-prime-deposit-amount').fill('');
+    await expect(row.getByTestId('usd-prime-request-cancel')).toHaveCount(0);
+
+    // Anyone may set a frozen wallet's queued request aside, so it holds up no one.
+    await asOperator({
+      address: vault,
+      abi: coreAbi,
+      functionName: 'setAsideFrozen',
+      args: [0, requestId],
+    });
+    await expect(row).toHaveAttribute('data-status', 'frozen', { timeout: 45_000 });
+    await expect(row.getByTestId('usd-prime-request-status')).toHaveText(
+      'Held aside: this wallet is frozen'
+    );
+    await expect(row.getByTestId('usd-prime-request-frozen')).toContainText(
+      'Nothing can happen to it while this wallet is frozen'
+    );
+    await expect(row.getByTestId('usd-prime-request-requeue')).toHaveCount(0);
+
+    await asOperator({
+      address: vault,
+      abi: coreAbi,
+      functionName: 'setFrozen',
+      args: [whitelistedHolder, false],
+    });
+    await expect(page.getByTestId('usd-prime-frozen')).toHaveCount(0, { timeout: 45_000 });
+    await expect(row.getByTestId('usd-prime-request-frozen')).toContainText('no longer frozen');
+    await row.getByTestId('usd-prime-request-requeue').click();
+    // Requeued under a new id at the back of the queue; the old id reads as cancelled.
+    await expect(
+      page.locator('[data-testid="usd-prime-request"][data-status="queued"]')
+    ).toHaveCount(1, {
+      timeout: 60_000,
+    });
+    await expect(page.locator(`[data-request-key="vault-deposit-${requestId}"]`)).toHaveAttribute(
+      'data-status',
+      'cancelled'
+    );
+  });
+});
+
+test('deposits switched off are said in plain words and refuse a deposit request, while withdrawals stay open', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await giveShares(whitelistedHolder, '300');
+    await openConnected(page, vaultPath, whitelistedHolder);
+    await asOperator({
+      address: vault,
+      abi: coreAbi,
+      functionName: 'setDepositsOpen',
+      args: [false],
+    });
+    await expect(page.getByTestId('usd-prime-deposits-closed')).toContainText(
+      'Deposits are switched off at this vault right now',
+      { timeout: 45_000 }
+    );
+    await page.getByTestId('usd-prime-deposit-amount').fill('500');
+    await expect(page.getByTestId('usd-prime-deposit-blocker')).toContainText(
+      'Deposits are switched off at this vault right now'
+    );
+    await expect(page.getByTestId('usd-prime-deposit-submit')).toBeDisabled();
+    await page.getByTestId('usd-prime-withdrawal').getByRole('button', { name: 'Max' }).click();
+    await expect(page.getByTestId('usd-prime-withdrawal-submit')).toBeEnabled();
+  });
+});
+
+test('a request declined in the wallet is said in plain words, and nothing is sent', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await giveShares(whitelistedHolder, '300');
+    await openConnected(page, vaultPath, whitelistedHolder);
+    const withdrawal = page.getByTestId('usd-prime-withdrawal');
+    await withdrawal.getByRole('button', { name: 'Max' }).click();
+    await expect(withdrawal.getByTestId('usd-prime-withdrawal-expected-fee')).toBeVisible();
+    const shares = await balanceOf(vault, whitelistedHolder);
+    await rejectNextTransaction(page);
+    await withdrawal.getByTestId('usd-prime-withdrawal-submit').click();
+    await expect(withdrawal.getByTestId('usd-prime-withdrawal-failure')).toHaveText(
+      'You declined the request in your wallet, so nothing was sent.'
+    );
+    expect(await balanceOf(vault, whitelistedHolder)).toBe(shares);
+    // Only the setup's settled deposit is listed: no withdrawal request was made.
+    await expect(requestRows(page).filter({ hasText: 'Withdrawal of' })).toHaveCount(0);
+    await expect(withdrawal.getByTestId('usd-prime-withdrawal-submit')).toBeEnabled();
+  });
+});

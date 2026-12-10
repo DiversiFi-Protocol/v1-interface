@@ -11,6 +11,10 @@
     "run_worker_first": ["/*", "!/assets/*"]
   },
   "keep_vars": true,
+  // Both are the live values, written down so a deploy can never change them by default: every non-main branch gets
+  // a preview URL (gated by Cloudflare Access), and the worker answers only on its route, never on workers.dev.
+  "preview_urls": true,
+  "workers_dev": false,
   "routes": [
     {
       "pattern": "app.diversifi.tech/*",

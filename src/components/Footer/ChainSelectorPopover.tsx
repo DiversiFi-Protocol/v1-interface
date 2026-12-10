@@ -1,4 +1,4 @@
-import { useChainLocal } from '@/providers/ChainProvider';
+import { useChainLocal } from '@/providers/chainContext';
 
 import { Button } from '../ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';

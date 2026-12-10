@@ -2,6 +2,7 @@ import { ConnectKitButton } from 'connectkit';
 import { Link } from 'react-router-dom';
 
 import { PageRoutes } from '@/constants/routes';
+import { VAULTS_SECTION_SHOWN } from '@/constants/vaults';
 
 import { useBreakpoints } from '@/hooks/useBreakpoints';
 
@@ -26,6 +27,16 @@ export default function Navbar() {
               {logoImg}
             </Link>
           </li>
+          {VAULTS_SECTION_SHOWN && (
+            <li className="row">
+              <Link
+                to={PageRoutes.Vaults}
+                className="text-sm text-muted-foreground hover:text-foreground"
+              >
+                Vaults
+              </Link>
+            </li>
+          )}
         </ul>
 
         <div className="flex items-center gap-2 flex-1 justify-end">

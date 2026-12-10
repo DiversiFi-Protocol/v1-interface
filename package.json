@@ -12,7 +12,12 @@
     "deploy:testnet": "wrangler deploy --config wrangler.testnet.jsonc",
     "lint": "eslint . --ext .ts,.tsx",
     "lint:fix": "eslint . --ext .ts,.tsx --fix",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "e2e:chain": "./scripts/usd-prime-e2e-chain.sh up",
+    "e2e:chain:down": "./scripts/usd-prime-e2e-chain.sh down",
+    "e2e:chain:status": "./scripts/usd-prime-e2e-chain.sh status",
+    "test:browser": "playwright test",
+    "sync:usd-prime-abis": "node scripts/sync-usd-prime-abis.mjs"
   },
   "dependencies": {
     "@kodingdotninja/use-tailwind-breakpoint": "^1.0.0",
@@ -56,6 +61,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.19.0",
+    "@playwright/test": "1.63.0",
     "@types/node": "^22.13.5",
     "@types/react": "^19.0.8",
     "@types/react-dom": "^19.0.3",

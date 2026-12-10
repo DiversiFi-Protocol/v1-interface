@@ -1,0 +1,180 @@
+import AppChrome from '@/design/AppChrome';
+import { Link, useParams } from 'react-router-dom';
+import { useAccount } from 'wagmi';
+
+import { PageRoutes } from '@/constants/routes';
+import { LISTED_VAULTS } from '@/constants/vaults';
+
+import { findListedVault, useMeasuredRate, useVaultSnapshot } from '@/hooks/Vaults/useVaults';
+
+import { VAULT_ADAPTERS } from '@/lib/vaults/adapters';
+import { formatDollars, formatUnitsWithSymbol } from '@/lib/vaults/amounts';
+import { NoVaultContractError } from '@/lib/vaults/overview';
+
+import Figure from './Figure';
+import UsdPrimeVaultActions from './UsdPrimeVaultActions';
+import { describeRate, isDollarAsset } from './vaultFigures';
+import s from './vaults.module.css';
+
+/**
+ * One listed vault's page, at `/vaults/<vault address>`: its figures, its reviewed description, and the actions its
+ * kind has. A vault the list does not name is refused rather than read, so a link can never put an arbitrary
+ * contract's buttons on the page. Ported from v2-interface's `pages/Vaults/VaultPage.tsx`, without the history
+ * indexer's share-price history and activity table (v1 has no indexer; the wallet's own requests are listed from the
+ * contracts by `UsdPrimeVaultActions`).
+ *
+ * Plain version: the page for one vault, where you put money in and take it out the way that vault works.
+ */
+export default function VaultPage() {
+  const { vaultAddress } = useParams();
+  const entry = findListedVault(LISTED_VAULTS, vaultAddress);
+  const snapshot = useVaultSnapshot(entry);
+  const vault = snapshot.data;
+  const { address: account } = useAccount();
+  const rate = useMeasuredRate(entry, vault?.shareDecimals);
+  const isDollar = isDollarAsset(vault?.asset);
+
+  const back = (
+    <Link to={PageRoutes.Vaults} className={s.back}>
+      ← all vaults
+    </Link>
+  );
+
+  if (entry == null) {
+    return (
+      <AppChrome current="vaults">
+        <main className={s.main}>
+          {back}
+          <div className={s.panel} data-testid="unknown-vault">
+            <p className={s.crit}>This link names a vault that is not listed on this network.</p>
+            <p className={s.small} style={{ overflowWrap: 'anywhere' }}>
+              No listed vault has the address <span className={s.mono}>{vaultAddress}</span>.
+            </p>
+          </div>
+        </main>
+      </AppChrome>
+    );
+  }
+
+  const adapter = VAULT_ADAPTERS[entry.kind];
+  const rateText = describeRate(rate.data, rate.isError);
+
+  return (
+    <AppChrome current="vaults">
+      <main className={s.main} data-testid="vault-page" data-vault={entry.address.toLowerCase()}>
+        {back}
+        <div className={s.section} style={{ gap: 8 }}>
+          <h1 className={s.title} data-testid="vault-page-name">
+            {vault?.name ?? 'vault'}
+            {vault != null && (
+              <>
+                {' '}
+                <span className={s.symbol}>{vault.symbol}</span>
+              </>
+            )}
+          </h1>
+          <p className={s.lead} data-testid="vault-page-kind">
+            {adapter.label}. {adapter.explanation}
+          </p>
+          <span className={`${s.mono} ${s.small}`} style={{ overflowWrap: 'anywhere' }}>
+            vault address {entry.address}
+          </span>
+        </div>
+
+        <div className={s.panelPlain}>
+          <p className={s.noteFg} data-testid="vault-page-description">
+            {entry.description}
+          </p>
+          {entry.link != null && (
+            <a href={entry.link} target="_blank" rel="noopener noreferrer" className={s.small}>
+              About this vault
+            </a>
+          )}
+        </div>
+
+        {snapshot.isError && (
+          <p className={s.crit} data-testid="vault-page-unreadable">
+            {snapshot.error instanceof NoVaultContractError
+              ? snapshot.error.message
+              : vault == null
+                ? 'This vault did not answer. Its figures and actions will show when it does.'
+                : 'The latest read did not finish. Showing the figures from the block below.'}
+          </p>
+        )}
+        {vault == null ? (
+          !snapshot.isError && (
+            <p className={s.note} data-testid="vault-page-loading">
+              Reading the vault…
+            </p>
+          )
+        ) : (
+          <>
+            <div className={s.panel}>
+              <div className="rail">
+                <span>VAULT</span>
+                <span data-testid="vault-snapshot-block">
+                  BLOCK {vault.blockNumber.toLocaleString('en')}
+                </span>
+              </div>
+              <dl className={s.figures}>
+                <Figure
+                  label="Asset"
+                  value={vault.assetSymbol}
+                  detail={isDollar ? null : 'Shown in its own units, not dollars'}
+                  testId="vault-page-asset"
+                />
+                <Figure
+                  label="Value of all shares"
+                  value={formatUnitsWithSymbol(
+                    vault.totalAssets,
+                    vault.assetDecimals,
+                    vault.assetSymbol
+                  )}
+                  detail={isDollar ? formatDollars(vault.totalAssets, vault.assetDecimals) : null}
+                  testId="vault-page-tvl"
+                />
+                <Figure
+                  label="One share"
+                  value={formatUnitsWithSymbol(
+                    vault.assetsPerShare,
+                    vault.assetDecimals,
+                    vault.assetSymbol
+                  )}
+                  testId="vault-page-share-price"
+                />
+                <Figure
+                  label="Rate"
+                  value={rateText.value}
+                  detail={rateText.detail}
+                  testId="vault-page-rate"
+                />
+                <Figure
+                  label="Your shares"
+                  value={
+                    vault.wallet == null
+                      ? account == null
+                        ? 'Connect a wallet'
+                        : '-'
+                      : formatUnitsWithSymbol(
+                          vault.wallet.shares,
+                          vault.shareDecimals,
+                          vault.symbol
+                        )
+                  }
+                  detail={
+                    vault.wallet == null || vault.wallet.shares === 0n
+                      ? null
+                      : `≈ ${formatUnitsWithSymbol(vault.wallet.sharesInAssets, vault.assetDecimals, vault.assetSymbol)}`
+                  }
+                  testId="vault-page-position"
+                />
+              </dl>
+            </div>
+
+            <UsdPrimeVaultActions entry={entry} vault={vault} />
+          </>
+        )}
+      </main>
+    </AppChrome>
+  );
+}

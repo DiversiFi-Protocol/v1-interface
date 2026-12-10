@@ -1,0 +1,201 @@
+import { toast } from 'sonner';
+import {
+  type Abi,
+  type Address,
+  BaseError,
+  ContractFunctionRevertedError,
+  type PublicClient,
+  type WalletClient,
+  UserRejectedRequestError,
+} from 'viem';
+
+import { chain } from '@/constants/chain';
+import type { VaultKind } from '@/constants/vaults';
+
+import { queryClient } from '@/lib/queryClient';
+import {
+  TransactionNotConfirmedError,
+  waitForTransactionConfirmation,
+} from '@/lib/transactionReceipts';
+
+/**
+ * The wallet actions of the Vaults section, as steps the forms run one after another. Each step is simulated from
+ * the sender right before the wallet is asked, so a refusal is named before anything is signed, sent with gas to
+ * spare, followed until it confirms, and then every vault read is refreshed before it reports success, so the next
+ * step and the page see the state it left. Ported from v2-interface's `lib/miscVaults/steps.ts` and the helpers it
+ * sends through (`sendCheckedContractWrite`, `waitForTransactionConfirmation`, `refreshChainReads`).
+ *
+ * Plain version: each button on a vault page becomes one or two wallet requests (an approval, then the action), each
+ * checked first, then sent, then waited for.
+ */
+
+export type VaultStepType =
+  | 'approve'
+  | 'request-deposit'
+  | 'request-redeem'
+  | 'claim-deposit'
+  | 'claim-redeem'
+  | 'cancel-deposit'
+  | 'cancel-redeem'
+  | 'claim-returned'
+  | 'requeue';
+
+export type VaultStep = {
+  type: VaultStepType;
+  execute: (signer: WalletClient) => Promise<{ success: boolean; error?: unknown }>;
+};
+
+type VaultCall = {
+  address: Address;
+  abi: Abi;
+  functionName: string;
+  args: readonly unknown[];
+};
+
+/** Every vault read lives under this query-key scope, so one invalidation refreshes them all. */
+export const VAULT_QUERY_SCOPE = 'vaults';
+
+/** Refreshes every vault read and waits for the ones on screen to land. */
+export const refreshVaultReads = () =>
+  queryClient.invalidateQueries({ queryKey: [VAULT_QUERY_SCOPE] });
+
+/**
+ * The gas a vault call is sent with: the estimate and a quarter more, because a vault call's gas changes with the
+ * second it lands in, so a call estimated in one second and mined in the next could otherwise run out of gas.
+ */
+const withGasHeadroom = (estimate: bigint) => (estimate * 125n) / 100n;
+
+export const stepOf = ({
+  type,
+  call,
+  client,
+  account,
+  description,
+  succeeded,
+}: {
+  type: VaultStepType;
+  call: VaultCall;
+  client: PublicClient | undefined;
+  account: Address;
+  /** Names the transaction in the messages that follow it: "your DFiPRIMEUSD deposit request". */
+  description: string;
+  /** Said when it confirms. */
+  succeeded: string;
+}): VaultStep => ({
+  type,
+  execute: async (signer: WalletClient) => {
+    try {
+      if (client == null) throw new Error('No connection to the network.');
+      // Simulated first, from the sender, so a refusal is named before the wallet is asked.
+      await client.simulateContract({ ...call, account } as unknown as Parameters<
+        PublicClient['simulateContract']
+      >[0]);
+      const gasEstimate = await client.estimateContractGas({
+        ...call,
+        account,
+      } as unknown as Parameters<PublicClient['estimateContractGas']>[0]);
+      const hash = await signer.writeContract({
+        ...call,
+        account,
+        chain,
+        gas: withGasHeadroom(gasEstimate),
+      } as unknown as Parameters<WalletClient['writeContract']>[0]);
+      const receipt = await waitForTransactionConfirmation({ client, hash, description });
+      if (receipt.status !== 'success') {
+        // Passed its simulation and still reverted: replayed at its block, its refusal is named.
+        try {
+          await client.simulateContract({
+            ...call,
+            account,
+            blockNumber: receipt.blockNumber,
+          } as unknown as Parameters<PublicClient['simulateContract']>[0]);
+        } catch (replayRefusal) {
+          if (contractRevertName(replayRefusal) != null) throw replayRefusal;
+        }
+        throw new Error(`${description} reverted`);
+      }
+      await refreshVaultReads();
+      toast.success(succeeded);
+      return { success: true };
+    } catch (error) {
+      return { success: false, error };
+    }
+  },
+});
+
+/** The context every step of one vault is built in. */
+export type VaultStepContext = {
+  vault: Address;
+  kind: VaultKind;
+  account: Address;
+  client: PublicClient | undefined;
+  /** The vault share token's symbol, for the messages. */
+  shareSymbol: string;
+  assetSymbol: string;
+};
+
+/** The custom error a contract refused with, by name, or undefined when the failure was not a named refusal. */
+export const contractRevertName = (error: unknown): string | undefined => {
+  if (!(error instanceof BaseError)) return undefined;
+  const reverted = error.walk((cause) => cause instanceof ContractFunctionRevertedError);
+  if (reverted instanceof ContractFunctionRevertedError) return reverted.data?.errorName;
+  return undefined;
+};
+
+/** True when the person declined the request in their wallet. */
+export const isWalletRejection = (error: unknown) => {
+  if (
+    error instanceof BaseError &&
+    error.walk((cause) => cause instanceof UserRejectedRequestError) != null
+  ) {
+    return true;
+  }
+  for (
+    let cause = error as { code?: number; cause?: unknown } | undefined;
+    cause != null;
+    cause = cause.cause as typeof cause
+  ) {
+    if (cause.code === 4001) return true;
+  }
+  return false;
+};
+
+/**
+ * Plain-English sentences for the refusals the USD Prime core vault and its screening contracts raise, by custom
+ * error name.
+ */
+export const VAULT_REFUSAL_SENTENCE: Record<string, string> = {
+  NotWhitelisted:
+    'This wallet isn’t on the vault’s list of approved addresses, so nothing was sent.',
+  AddressFrozen: 'This wallet is frozen at this vault, so nothing was sent.',
+  DepositsClosed: 'Deposits are switched off at this vault right now, so nothing was sent.',
+  ControllerNotOwner:
+    'Checked requests are paid to the wallet that makes them, so nothing was sent.',
+  InvalidConfiguration:
+    'The vault can’t read the money it has lent out right now, so it isn’t pricing requests. Nothing was sent; try again later.',
+  BelowMinimum:
+    'This request is below the vault’s minimum (after the screening fee, for a checked request), so nothing was sent.',
+  FeesExceedRequest: 'This request is worth no more than its fees, so nothing was sent.',
+  RequestNotQueued: 'This request has already moved on, so it can’t be cancelled any more.',
+  NotHeadOfQueue: 'Requests are handled in order, and an earlier one comes first.',
+  StillFrozen: 'This request’s wallet is still frozen, so it can’t go back in the queue yet.',
+  RequestNotFrozen: 'This request isn’t held aside, so there is nothing to send back.',
+  UnknownRequest: 'The vault has no such request, so nothing was sent.',
+  InvalidAmount: 'This amount isn’t valid here, so nothing was sent.',
+  Unauthorized: 'This wallet isn’t allowed to do that here, so nothing was sent.',
+  InexactTransfer: 'The token did not move exactly the amount asked for, so nothing was sent.',
+};
+
+/** A failed vault transaction, in the sentence written for it. */
+export const vaultFailureMessage = (error: unknown) => {
+  if (error instanceof TransactionNotConfirmedError) return error.message;
+  if (isWalletRejection(error))
+    return 'You declined the request in your wallet, so nothing was sent.';
+  const refusal = contractRevertName(error);
+  if (refusal != null) {
+    return (
+      VAULT_REFUSAL_SENTENCE[refusal] ?? `The contract refused it (${refusal}), so nothing changed.`
+    );
+  }
+  return 'That didn’t go through. Nothing changed; you can try again.';
+};

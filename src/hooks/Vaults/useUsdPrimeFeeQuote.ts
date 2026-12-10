@@ -1,0 +1,85 @@
+// Ported from v2-interface (src/hooks/MiscVaults/useUsdPrimeFeeQuote.ts); behavior unchanged.
+import { useQuery } from '@tanstack/react-query';
+import { usePublicClient } from 'wagmi';
+
+import { usdPrimeVaultAbi } from '@/abi/usdPrimeVault';
+import { chain } from '@/constants/chain';
+import type { VaultEntry } from '@/constants/vaults';
+
+import { VAULT_QUERY_SCOPE } from '@/lib/vaults/steps';
+import type { UsdPrimeState } from '@/lib/vaults/usdPrime';
+
+/** How often a typed amount's fees are quoted again. */
+const FEE_QUOTE_POLL_MS = 5_000;
+
+export type UsdPrimeFeeQuote = {
+  /** The screening contract's flat fee, in USDC; 0 for a whitelisted wallet. */
+  screeningFee: bigint;
+  /** The vault's percentage and flat fee on what reaches it, in USDC, at today's settings. */
+  vaultFee: bigint;
+  total: bigint;
+  /** What the request is worth before fees, in USDC: the deposit itself, or the shares at today's
+   *  price. */
+  grossAssets: bigint;
+};
+
+/**
+ * The fees a request of `amount` is expected to pay, read from the vault's own quotes
+ * (`quoteDepositFee`, `quoteRedeemFee`) and the screener's flat fee, so the page never keeps a copy
+ * of the fee formula. A screened request reaches the vault less its screening fee: USDC for a
+ * deposit, and for a withdrawal the fee taken in shares at today's price. The vault charges at
+ * settlement and the screener at screening, so this is today's estimate; the request's maximum fee
+ * protects the wallet from a change before then.
+ *
+ * Plain version: this asks the vault how much a request this size would pay in fees today.
+ */
+export function useUsdPrimeFeeQuote(
+  entry: VaultEntry,
+  state: UsdPrimeState | undefined,
+  direction: 'deposit' | 'withdrawal',
+  amount: bigint | undefined,
+  screened: boolean
+) {
+  const client = usePublicClient({ chainId: chain.id });
+  const query = useQuery({
+    queryKey: [
+      VAULT_QUERY_SCOPE,
+      'usd-prime-fee-quote',
+      chain.id,
+      entry.address,
+      direction,
+      screened,
+      amount?.toString(),
+      state?.depositScreeningFee.toString(),
+      state?.withdrawalScreeningFeeShares.toString(),
+    ],
+    queryFn: async (): Promise<UsdPrimeFeeQuote> => {
+      if (client == null || amount == null || state == null) throw new Error('Nothing to quote.');
+      const read = (functionName: string, args: readonly unknown[]) =>
+        client.readContract({
+          address: entry.address,
+          abi: usdPrimeVaultAbi,
+          functionName,
+          args,
+        } as unknown as Parameters<typeof client.readContract>[0]) as Promise<bigint>;
+      if (direction === 'deposit') {
+        const screeningFee = screened ? state.depositScreeningFee : 0n;
+        const passed = amount > screeningFee ? amount - screeningFee : 0n;
+        const vaultFee = passed === 0n ? 0n : await read('quoteDepositFee', [passed]);
+        return { screeningFee, vaultFee, total: screeningFee + vaultFee, grossAssets: amount };
+      }
+      const feeShares = screened ? state.withdrawalScreeningFeeShares : 0n;
+      const passedShares = amount > feeShares ? amount - feeShares : 0n;
+      const [grossAssets, vaultFee] = await Promise.all([
+        read('convertToAssets', [amount]),
+        passedShares === 0n ? Promise.resolve(0n) : read('quoteRedeemFee', [passedShares]),
+      ]);
+      const screeningFee = screened ? state.withdrawalScreeningFee : 0n;
+      return { screeningFee, vaultFee, total: screeningFee + vaultFee, grossAssets };
+    },
+    enabled: client != null && state != null && amount != null && amount > 0n,
+    refetchInterval: FEE_QUOTE_POLL_MS,
+    staleTime: FEE_QUOTE_POLL_MS,
+  });
+  return { quote: query.data, isError: query.isError };
+}
