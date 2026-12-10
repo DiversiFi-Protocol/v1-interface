@@ -9,4 +9,8 @@ Plain version: find the topic here, then read its detail file.
   Status: implemented against dfi-vaults `d8c1124a`; mainnet and Sepolia list no vaults yet.
   Decisions: `2026-12-09-vaults-section-hidden-while-the-list-is-empty.md`, `2026-12-09-usd-prime-depositor-page-ported-from-v2.md`, `2026-12-09-vault-requests-read-from-the-contracts.md`, `2026-12-09-local-vault-list-fixed-at-build.md`.
   Global reference: [The Vaults section](../app.md#the-vaults-section), [The USD Prime depositor page](../app.md#the-usd-prime-depositor-page), [Testing](../app.md#testing).
+- [The devnet build](devnet.md): the devnet wallet (`devnetWallet`, `devnetWalletConnectors`, `devnetWalletEnabled`, `DevnetWalletPicker`, `DEVNET_WALLET_IN_BUILD`, `DEVNET_WALLET_LABELS`, `VITE_DEVNET_WALLET`, `VITE_DEVNET_WALLET_LABELS`, `initialChainId`), serving a devnet to other devices (`DEV_SERVER_ALLOWED_HOSTS`), plain http (`newTransactionToastId`, `PLAIN_HTTP_HOST`) and the app screen without the DFiUSD pool (`DFIUSD_POOL_ON_CHAIN`, `PoolNotOnChain`).
+  Status: implemented; offered on devnet builds only.
+  Decisions: `2026-12-09-devnet-wallet-in-devnet-builds-only.md`, `2026-12-09-app-screen-says-when-dfiusd-is-not-on-the-network.md`.
+  Global reference: [The devnet build](../app.md#the-devnet-build).
 - [Rejected proposals](rejected-proposals.md): one line per design ruled against, with the record that ruled it out.

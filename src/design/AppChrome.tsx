@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useState } from 'react';
 
 import { useModal } from 'connectkit';
 import { Link } from 'react-router-dom';
+import { hardhat } from 'viem/chains';
 import { useAccount, useDisconnect } from 'wagmi';
 
 import { chainId as APP_CHAIN_ID } from '@/constants/chain';
@@ -14,6 +15,9 @@ import { Wordmark } from './coins';
 import './design.css';
 
 export type AppSection = 'app' | 'vaults';
+
+/** The network pill's name for the app's network: the local chain is the devnet, every other one is Ethereum. */
+const NETWORK_NAME = APP_CHAIN_ID === hardhat.id ? 'DEVNET' : 'ETHEREUM';
 
 const shortAddress = (address?: string) =>
   address ? address.slice(0, 6) + '…' + address.slice(-4) : '';
@@ -73,7 +77,7 @@ export default function AppChrome({
               className={s.net}
               style={wrongNet ? { color: 'var(--warn)', borderColor: 'var(--warn)' } : undefined}
             >
-              {wrongNet ? 'WRONG NETWORK' : 'ETHEREUM'}
+              {wrongNet ? 'WRONG NETWORK' : NETWORK_NAME}
             </span>
             <button
               type="button"

@@ -1,0 +1,66 @@
+# The devnet build
+
+> **This file owns:** the devnet wallet (`src/devnet/devnetWallet.ts`, `src/devnet/DevnetWalletPicker.tsx`, `DEVNET_WALLET_IN_BUILD`, `DEVNET_WALLET_LABELS`) and when it is offered, the settings and command for serving the app on a local devnet to other devices, running it over plain http, and the app screen on a network without the DFiUSD pool (`DFIUSD_POOL_ON_CHAIN`, `PoolNotOnChain`).
+>
+> **This file does NOT own:** the vault list and `VITE_LOCAL_VAULTS` (`vaults.md`, "The vault list"), the browser tests' own injected wallet and their chain (`vaults.md`, "Browser end-to-end tests"), or the reasoning, which the decision records hold.
+>
+> **If you find a claim in this file's scope stated somewhere else, the other copy is the one to change.**
+
+Tier-1 anchor: `docs/app.md`, "The devnet build".
+
+## The devnet wallet
+
+Decided in: `docs/decisions/2026-12-09-devnet-wallet-in-devnet-builds-only.md`.
+
+- Ported from v2-interface's `src/devnet/` (origin/main `4b7316f`), the same wallet usd-prime-app copies, with its state built on first use (`devnetWallet()`) so a build without it drops all of it.
+- Offered only when `DEVNET_WALLET_IN_BUILD` (`src/constants/environment.ts`) holds: Vite mode neither `mainnet` nor `testnet`, `VITE_CHAIN_ID=31337` and `VITE_DEVNET_WALLET=true`.
+  Vite writes these as literals, so on every other build the gate is the constant `false`; `devnetWalletConnectors()` then adds nothing, `main.tsx` never mounts `DevnetWalletPicker`, and the bundler leaves the code out.
+  `browser-e2e/devnetWallet.mainnetBuild.spec.ts` checks the mainnet bundle for its names, its labels and anvil's last default account.
+- It is a wagmi connector, "Devnet wallet", ahead of ConnectKit's own (`src/providers/Web3Provider.tsx`), not an EIP-6963 announcement.
+- It answers `eth_requestAccounts`, `eth_accounts`, `eth_chainId` (`0x7a69`) and the permission calls itself, refuses a switch to any other chain (4902) and bundled calls (4200), and forwards everything else, transactions included, to `VITE_LOCAL_RPC_URL`, where anvil signs for its unlocked default accounts.
+  It holds no key.
+- Before any request it asks the RPC for its chain id, once, and refuses every request (4900, "is not the devnet") unless the answer is 31337.
+- `VITE_DEVNET_WALLET_LABELS` names roles as `index=label;index=label`, for example `5=Whitelisted depositor;7=Screened depositor;1=Operator` (the roles dfi-vaults' USD Prime devnet gives anvil's accounts).
+  Labelled accounts come first in the order listed, the rest follow as "Anvil #N", and the first is the default.
+- The picker is a menu in the bottom-left corner of every page, in the app design's tokens (`DevnetWalletPicker.module.css`); the chosen account and whether the wallet is connected are kept in `localStorage` (`devnet-wallet-account`, `devnet-wallet-connected`), so both outlive a reload.
+- ConnectKit connects every wallet straight onto the app's network (`initialChainId`), since the devnet wallet refuses a switch to mainnet, ConnectKit's first chain.
+- The app frame's network pill reads `DEVNET` on chain 31337 (`src/design/AppChrome.tsx`).
+
+## Serving a devnet to other devices
+
+A devnet build needs, in the environment or an env file of the Vite mode it is served in:
+
+| Variable | Value |
+| --- | --- |
+| `VITE_CHAIN_ID` | `31337` |
+| `VITE_LOCAL_RPC_URL` | the devnet's RPC as the other device reaches it, e.g. `http://100.68.115.70:8555` (not `127.0.0.1`, which is the phone itself) |
+| `VITE_LOCAL_VAULTS` | the vault list, `{"vaults":[...]}`, as dfi-vaults' `script/usd-prime-devnet.sh` writes it (`USD_PRIME_MISC_VAULTS_PATH`) |
+| `VITE_DEVNET_WALLET` | `true` |
+| `VITE_DEVNET_WALLET_LABELS` | `5=Whitelisted depositor;7=Screened depositor;1=Operator` |
+| `VITE_APP_ENV` | `development` (optional) |
+| `VITE_WALLETCONNECT_PROJECT_ID` | optional; empty works for the devnet wallet |
+
+Serve it with the dev server bound to every address, in a mode other than `mainnet` or `testnet` (the default `development` mode reads `.env.development`, `.env.development.local` and `.env.local`, none of which are committed):
+
+```bash
+VITE_CHAIN_ID=31337 VITE_LOCAL_RPC_URL=http://100.68.115.70:8555 VITE_LOCAL_VAULTS="$(jq -c . <vault list>)" \
+  VITE_DEVNET_WALLET=true VITE_DEVNET_WALLET_LABELS='5=Whitelisted depositor;7=Screened depositor;1=Operator' \
+  machine-resources run -m 2G -c 2 -d "v1-interface devnet app" -e 8h -- pnpm exec vite --host 0.0.0.0 --port 5180 --strictPort
+```
+
+Then open `http://100.68.115.70:5180`.
+Vite answers any IP address as the host; a host name other than localhost needs `DEV_SERVER_ALLOWED_HOSTS` (`vite.config.ts`), which the browser tests use.
+The RPC must accept requests from the app's origin; anvil answers any origin.
+
+## Plain http
+
+A page on a plain-http address other than localhost, such as the Tailscale address, is not a secure context, so `crypto.randomUUID` is undefined there.
+The vault page and the devnet wallet use none of the secure-context features; the mint, burn and swap toasts take their ids from a counter (`newTransactionToastId`, `src/lib/transactionToastId.ts`) instead of `crypto.randomUUID`, as in v2-interface.
+`browser-e2e/usdPrime.devnetWallet.spec.ts` runs on such a page (`PLAIN_HTTP_HOST`, `devnet.test` mapped to this computer) and checks `isSecureContext` is false and `crypto.randomUUID` is undefined before it connects, requests a whitelisted deposit and claims it.
+
+## A network without the DFiUSD pool
+
+Decided in: `docs/decisions/2026-12-09-app-screen-says-when-dfiusd-is-not-on-the-network.md`.
+
+- `DFIUSD_POOL_ON_CHAIN` (`src/constants/contracts.ts`) is false where `BACKING_POOL_ADDRESS` is the zero address, today only the local chain (31337).
+- There `/` renders `PoolNotOnChain` (`src/design/PoolNotOnChain.tsx`, test id `dfiusd-not-on-chain`): "DFiUSD is not on this network.", and "go to the vaults →" when the network lists vaults, in the app frame, instead of `AppScreen`, whose reading hooks are then never mounted.

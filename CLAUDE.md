@@ -45,7 +45,8 @@ src/
 │   └── environment.ts   # EnvVar class — validates VITE_ env vars, exposes chainId
 ├── state/               # Redux: theme + formSettings slices, persisted to localStorage
 ├── providers/           # Context providers (see Providers below)
-├── design/              # DiversiFi app design: AppChrome (shared nav + footer), AppScreen (swap/mint/redeem)
+├── design/              # DiversiFi app design: AppChrome (shared nav + footer), AppScreen (swap/mint/redeem), PoolNotOnChain
+├── devnet/              # Devnet wallet + account picker, devnet builds only (docs/reference/devnet.md)
 ├── abi/                 # Contract ABIs: IBackingPool, UniswapV4Router/Quoter, Permit2, usdPrime* (generated)
 ├── icons/               # SVG icon components
 └── styles/              # index.css (Tailwind + HSL CSS vars), reset.css, fonts.css
@@ -69,11 +70,12 @@ All fetching is abstracted into hooks returning `{ data, isLoading, isError, isF
 - React Router v7 with `lazy()` + `Suspense` (per-page code splitting)
 - Layout: desktop → `SidebarLayout`; tablet/mobile (`< 1024px`) → `RootLayout`
 - Route enums in `src/constants/routes.ts`
-- Main routes: `/` Pool/Swap · `/vaults` and `/vaults/:vaultAddress` (only when the chain's vault list is not empty) · `/account` · `/rewards` · `/blocked` · `/terms/*`
+- Main routes: `/` Pool/Swap (a "not on this network" notice where the DFiUSD pool is not deployed, `DFIUSD_POOL_ON_CHAIN`) · `/vaults` and `/vaults/:vaultAddress` (only when the chain's vault list is not empty) · `/account` · `/rewards` · `/blocked` · `/terms/*`
 - `/` and the Vaults pages use the app design frame (`src/design/AppChrome.tsx`) instead of the sidebar layouts.
 
 ## Testing
 - Browser end-to-end tests only: `pnpm e2e:chain` (needs a dfi-vaults checkout, `USD_PRIME_CONTRACTS_DIR`), then `pnpm test:browser`. See `docs/reference/vaults.md`, "Browser end-to-end tests".
+- Serving a devnet build to a phone (devnet wallet, Tailscale address): `docs/reference/devnet.md`.
 - `pnpm lint` and `pnpm exec tsc -b` must pass.
 
 ## Self-Improvement Rules
@@ -86,4 +88,4 @@ All fetching is abstracted into hooks returning `{ data, isLoading, isError, isF
 - **Class merging**: `cn()` = clsx + tailwind-merge; custom Tailwind utilities: `row`, `column`, `stack`, `flexCenter`
 - **Theming**: HSL CSS vars in `styles/index.css` (`:root` / `.dark`); Redux `theme` slice + `next-themes`
 - **Breakpoints**: `useBreakpoints()` — `isMobile` <640px, `isTablet` <1024px, `isDesktop` ≥1024px
-- **Env vars**: access via `envVar` instance from `constants/environment.ts` (not `import.meta.env` directly)
+- **Env vars**: access via `envVar` instance from `constants/environment.ts` (not `import.meta.env` directly); a build-time gate whose code must drop out of other bundles is a top-level constant there instead (`DEVNET_WALLET_IN_BUILD`)

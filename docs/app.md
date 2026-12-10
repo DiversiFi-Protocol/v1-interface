@@ -35,12 +35,25 @@ Decided in: `docs/decisions/2026-12-09-vaults-section-hidden-while-the-list-is-e
 The vault's page carries the depositor side of the USD Prime Vault, ported from v2-interface's reviewed page with the same rules, words and checks: the position and vault figures read from the chain at one block, deposit and withdrawal requests with the expected fee and the most the wallet accepts in fees, cancel where the contracts allow it, the waiting and frozen states, and the claims.
 A whitelisted wallet requests at the core vault; every other wallet goes through the deposit or withdrawal screening contract, and the page first checks on chain that each screener's `core()` is this vault and that the vault whitelists it.
 The wallet's requests are listed from the contracts' own per-wallet request lists, so the page needs no indexer; there is no vault-wide activity history.
-There are no operator, admin or borrower controls and no devnet tools.
+There are no operator, admin or borrower controls and no devnet tools beyond the devnet wallet below.
 
 Plain version: you ask to put money in or take it out, the page shows what it will cost and the most you agreed to pay, and you collect what you are owed once DiversiFi has processed the request.
 
 Detail: `docs/reference/vaults.md`, "The USD Prime page" and "Requests and their history".
 Decided in: `docs/decisions/2026-12-09-usd-prime-depositor-page-ported-from-v2.md`, `docs/decisions/2026-12-09-vault-requests-read-from-the-contracts.md`.
+
+## The devnet build
+
+A build for the local chain (31337) can be served to a phone or a laptop with no wallet extension, on any address that device reaches, such as the Tailscale address.
+With `VITE_DEVNET_WALLET=true` it offers a devnet wallet, ported from v2-interface: it holds no key, forwards signing to anvil's unlocked default accounts, refuses everything unless the RPC answers chain 31337, and a menu in the corner picks the account by its role.
+The gate is fixed when the app is built, so a mainnet or Sepolia build never offers it and its bundle holds none of its code.
+The local chain has no DFiUSD pool, so the swap, mint and redeem screen says DFiUSD is not on this network and points to the vaults instead.
+
+Plain version: on the test network, the app can offer a pretend wallet with test accounts that the test network signs for, so it can be used from a phone.
+The real website is built without it.
+
+Detail: `docs/reference/devnet.md`, "The devnet wallet", "Serving a devnet to other devices", "Plain http" and "A network without the DFiUSD pool".
+Decided in: `docs/decisions/2026-12-09-devnet-wallet-in-devnet-builds-only.md`, `docs/decisions/2026-12-09-app-screen-says-when-dfiusd-is-not-on-the-network.md`.
 
 ## Testing
 
@@ -49,4 +62,4 @@ There are no unit or integration tests.
 
 Plain version: the tests open the app in a browser and use it like a person would, on a test blockchain of their own.
 
-Detail: `docs/reference/vaults.md`, "Browser end-to-end tests".
+Detail: `docs/reference/vaults.md`, "Browser end-to-end tests"; the devnet wallet's own checks are in `docs/reference/devnet.md`.

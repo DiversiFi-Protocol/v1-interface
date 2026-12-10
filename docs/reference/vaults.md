@@ -59,7 +59,8 @@ What it does:
 - Cancel shows where the contracts allow it: a vault request the wallet owns while queued, a screener request while it waits to be checked, never while the wallet is frozen.
 - A frozen wallet is told so and its requests show as held aside; once unfrozen, a held-aside request offers "Send back to the queue" (`requeue`).
 - Claims: settled deposit shares, settled withdrawal USDC, returned deposits (`claimReturnedAssets`) and screening refunds (`claimRefund`).
-- Left out: v2's devnet wallet picker and devnet tools, every operator, admin and borrower control, and the history indexer's share-price history and vault activity table.
+- Left out: v2's devnet tools, every operator, admin and borrower control, and the history indexer's share-price history and vault activity table.
+  v2's devnet wallet came over for devnet builds only (`docs/reference/devnet.md`).
 
 ## Requests and their history
 
@@ -74,10 +75,11 @@ Decided in: `docs/decisions/2026-12-09-vault-requests-read-from-the-contracts.md
 
 - `pnpm e2e:chain` (`scripts/usd-prime-e2e-chain.sh up`) builds a dfi-vaults checkout (`USD_PRIME_CONTRACTS_DIR`, default `../dfi-vaults`) with `forge build --skip test`, starts anvil on `E2E_CHAIN_PORT` (default 8591), runs dfi-vaults' `script/usd-prime-devnet.sh` against it (`script/DeployUsdPrime.s.sol`, then the operator opens deposits), and writes `.env.e2e.local` (`VITE_LOCAL_RPC_URL`, `VITE_LOCAL_VAULTS`, `E2E_USD_PRIME_RECORD`).
   Every heavy command runs through `machine-resources`; `pnpm e2e:chain:down` stops the chain.
-- `pnpm test:browser` (`playwright.config.ts`) serves the app twice in Vite mode `e2e` (`.env.e2e`, chain 31337): with the chain's list on port 5191, and with `VITE_LOCAL_VAULTS` empty on 5192 for `*.emptyList.spec.ts`.
-- `browser-e2e/wallet.ts` injects an EIP-6963 test wallet that forwards transactions to anvil's unlocked accounts and connects through the app's own wallet list; `browser-e2e/test.ts` reverts every test's chain snapshot and blocks requests to outside services.
+- `pnpm test:browser` (`playwright.config.ts`) serves the app four times, each its own Playwright project: in Vite mode `e2e` (`.env.e2e`, chain 31337) with the chain's list on port 5191; the same with `VITE_LOCAL_VAULTS` empty on 5192 for `*.emptyList.spec.ts`; the same with the devnet wallet on 5193 for `*.devnetWallet.spec.ts`, opened as `http://devnet.test:5193` with its RPC on `devnet.test` too (`browser-e2e/servers.ts`, `PLAIN_HTTP_HOST`, mapped to 127.0.0.1 by Chromium's `--host-resolver-rules`); and a mainnet-mode production build given the devnet wallet's settings, written to `node_modules/.e2e-mainnet-build` and served by `vite preview` on 5194, for `*.mainnetBuild.spec.ts`.
+- `browser-e2e/wallet.ts` injects an EIP-6963 test wallet that forwards transactions to anvil's unlocked accounts and connects through the app's own wallet list; `browser-e2e/test.ts` reverts every test's chain snapshot and blocks requests to any host but 127.0.0.1, localhost and `PLAIN_HTTP_HOST`.
 - `browser-e2e/usdPrime.spec.ts` covers: the nav entries and the list, a whitelisted deposit settled and claimed, a screened deposit with its fees approved, settled and claimed, a screened deposit rejected, a whitelisted withdrawal and a screened withdrawal each settled and claimed, cancelling a screened and a whitelisted request, a waiting request with what is ahead and how long it waited, a frozen wallet held aside and requeued, deposits switched off, and a request declined in the wallet.
   `browser-e2e/vaultsHidden.emptyList.spec.ts` covers the hidden section.
+  `browser-e2e/usdPrime.devnetWallet.spec.ts` covers the devnet wallet over plain http (connect, a whitelisted deposit requested, settled and claimed, a change of account, a reload, and the refusal when the RPC is not the devnet), and `browser-e2e/devnetWallet.mainnetBuild.spec.ts` its absence from the mainnet build (`docs/reference/devnet.md`).
 - Accounts are dfi-vaults' devnet roles: anvil #1 the operator, #5 the whitelisted depositor and #7 the screened depositor.
 
 ## The ABIs

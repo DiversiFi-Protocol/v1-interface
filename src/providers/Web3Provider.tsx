@@ -1,5 +1,6 @@
 import { ReactNode } from 'react';
 
+import { devnetWalletConnectors } from '@/devnet/devnetWallet';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { ConnectKitProvider, getDefaultConfig } from 'connectkit';
 import { WagmiProvider, createConfig, http } from 'wagmi';
@@ -33,21 +34,32 @@ const wagmiConfig: Pick<Parameters<typeof createConfig>[0], 'chains' | 'transpor
       },
     };
 
-const config = createConfig(
-  getDefaultConfig({
-    appName: 'DiversiFi',
-    appDescription: 'Tokenized assets for DiversiFi-ing your portfolio',
-    appUrl: 'https://app.diversifi.tech',
-    walletConnectProjectId: envVar.walletConnectProjectId || '',
-    ...wagmiConfig,
-  })
-);
+const defaultConfig = getDefaultConfig({
+  appName: 'DiversiFi',
+  appDescription: 'Tokenized assets for DiversiFi-ing your portfolio',
+  appUrl: 'https://app.diversifi.tech',
+  walletConnectProjectId: envVar.walletConnectProjectId || '',
+  ...wagmiConfig,
+});
+
+const config = createConfig({
+  ...defaultConfig,
+  // The devnet wallet, in a devnet build with VITE_DEVNET_WALLET=true only (devnet/devnetWallet.ts).
+  connectors: [...devnetWalletConnectors(), ...(defaultConfig.connectors ?? [])],
+});
+
+/**
+ * Connects the wallet straight onto the app's network. ConnectKit otherwise asks the wallet to switch to the first
+ * configured chain, mainnet, as it connects, which the devnet wallet refuses, since it only knows the devnet; on mainnet
+ * builds the first chain already is the app's.
+ */
+const connectKitOptions = { initialChainId: envVar.chainId };
 
 export default function Web3Provider({ children }: { children: ReactNode }) {
   return (
     <WagmiProvider config={config}>
       <QueryClientProvider client={queryClient}>
-        <ConnectKitProvider>{children}</ConnectKitProvider>
+        <ConnectKitProvider options={connectKitOptions}>{children}</ConnectKitProvider>
       </QueryClientProvider>
     </WagmiProvider>
   );
