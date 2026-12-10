@@ -254,7 +254,6 @@ export default function AppShell() {
                   </a>
                 ))}
               </nav>
-              <span className="mono">proof, not promises.</span>
             </div>
           </footer>
         </div>
