@@ -22,14 +22,28 @@ Detail: `docs/reference/vaults.md`, "Deploys and previews".
 Every page renders in one frame in the diversifi.tech design: a side menu of the app's sections, a top bar with the network and the wallet button, and a footer with the terms and DiversiFi's links.
 On a wide screen the menu sits beside the page; below 1024px it folds into a drawer behind a menu button.
 The sections are one list in one config; each entry says whether the network has anything for it, and a section without is neither in the menu nor routed, so the app never shows an empty section and a new section (v2's Savings, Claims or a portfolio) is one more entry.
-Today there are three: Reserves (swap, mint and redeem DFiUSD, also the start page), Vaults, and Account (the wallet's own balances and vault positions, read from the chain, and the settings).
+The menu groups them under headings, in order: diversified tokens, diversified savings, other vaults and your money; a heading with nothing on the network is not drawn.
+Today there are three: DFiUSD (swap, mint and redeem DFiUSD, also the start page) under diversified tokens, Vaults under other vaults, and Account (the wallet's own balances and vault positions, read from the chain, and the settings) under your money.
 The terms pages and the blocked page stand alone, outside the frame.
 
 Plain version: every page has the same menu down the side, the same wallet button at the top and the same small print at the bottom.
-The menu only lists the parts of the app that have something to show on this network.
+The menu only lists the parts of the app that have something to show on this network, under a few headings.
 
 Detail: `docs/reference/shell.md`, "The section config", "Routes", "The shell" and "The Account section".
-Decided in: `docs/decisions/2026-12-09-one-app-shell-with-a-section-config.md`.
+Decided in: `docs/decisions/2026-12-09-one-app-shell-with-a-section-config.md`, `docs/decisions/2026-12-10-dfiusd-section-on-the-devnet-through-the-v2-reserve-manager.md`.
+
+## The DFiUSD section
+
+Swap one coin for DFiUSD or back through Uniswap, or mint and redeem DFiUSD against the whole basket.
+Ethereum and Sepolia read the v1 BackingPool, with the basket fixed in the build.
+The local chain reads DiversiFi's v2 contracts from the devnet's deployment record, passed in when the app is built: the reserve manager, whose basket the app reads while it runs, the mint-burn router, through which mint and redeem go with a limit per coin and a deadline, and the recorded Uniswap v4 pools, through which swaps go directly or in two hops.
+A network with no reserve manager has no DFiUSD section.
+
+Plain version: this is the page for getting or giving back DFiUSD.
+On the test network the app learns the DFiUSD contracts from the file that recorded them and asks the contract which coins back DFiUSD.
+
+Detail: `docs/reference/dfiusd.md`.
+Decided in: `docs/decisions/2026-12-10-dfiusd-section-on-the-devnet-through-the-v2-reserve-manager.md`.
 
 ## The Vaults section
 
@@ -62,13 +76,13 @@ Decided in: `docs/decisions/2026-12-09-usd-prime-depositor-page-ported-from-v2.m
 A build for the local chain (31337) can be served to a phone or a laptop with no wallet extension, on any address that device reaches, such as the Tailscale address.
 With `VITE_DEVNET_WALLET=true` it offers a devnet wallet, ported from v2-interface: it holds no key, forwards signing to anvil's unlocked default accounts, refuses everything unless the RPC answers chain 31337, and a menu at the foot of the side menu picks the account by its role.
 The gate is fixed when the app is built, so a mainnet or Sepolia build never offers it and its bundle holds none of its code.
-The local chain has no DFiUSD pool, so the Reserves section is not in the menu, and the start page says DFiUSD is not on this network and points to the vaults instead.
+A local build given the devnet's deployment record shows the DFiUSD section like any network; one without the record has no reserve manager, so the start page says DFiUSD is not on this network and points to the vaults instead.
 
 Plain version: on the test network, the app can offer a pretend wallet with test accounts that the test network signs for, so it can be used from a phone.
 The real website is built without it.
 
-Detail: `docs/reference/devnet.md`, "The devnet wallet", "Serving a devnet to other devices", "Plain http" and "A network without the DFiUSD pool".
-Decided in: `docs/decisions/2026-12-09-devnet-wallet-in-devnet-builds-only.md`, `docs/decisions/2026-12-09-app-screen-says-when-dfiusd-is-not-on-the-network.md`.
+Detail: `docs/reference/devnet.md`, "The devnet wallet", "Serving a devnet to other devices", "Plain http" and "A network without a reserve manager".
+Decided in: `docs/decisions/2026-12-09-devnet-wallet-in-devnet-builds-only.md`, `docs/decisions/2026-12-09-app-screen-says-when-dfiusd-is-not-on-the-network.md`, `docs/decisions/2026-12-10-dfiusd-section-on-the-devnet-through-the-v2-reserve-manager.md`.
 
 ## Testing
 

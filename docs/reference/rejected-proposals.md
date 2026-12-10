@@ -11,11 +11,16 @@ Tier-1 anchor: `docs/app.md`.
   REVERSED for the devnet wallet alone, in devnet builds only: `docs/decisions/2026-12-09-devnet-wallet-in-devnet-builds-only.md`.
 - A devnet wallet gate read at run time, which leaves its code in the public bundle: `docs/decisions/2026-12-09-devnet-wallet-in-devnet-builds-only.md`.
 - An EIP-6963 announcement for the devnet wallet instead of a wagmi connector: `docs/decisions/2026-12-09-devnet-wallet-in-devnet-builds-only.md`.
-- The swap, mint and redeem screen on a network without the DFiUSD pool: `docs/decisions/2026-12-09-app-screen-says-when-dfiusd-is-not-on-the-network.md`.
+- The swap, mint and redeem screen on a network without a reserve manager: `docs/decisions/2026-12-09-app-screen-says-when-dfiusd-is-not-on-the-network.md`.
 - A vault activity history scanned from events in the browser: `docs/decisions/2026-12-09-vault-requests-read-from-the-contracts.md`.
 - Fetching the local chain's vault list at run time: `docs/decisions/2026-12-09-local-vault-list-fixed-at-build.md`.
 - Keeping a top nav for the app's sections: `docs/decisions/2026-12-09-one-app-shell-with-a-section-config.md`.
 - v2-interface's layout and look for v1's sections: `docs/decisions/2026-12-09-one-app-shell-with-a-section-config.md`.
 - Keeping the old shadcn layouts beside the new frame: `docs/decisions/2026-12-09-one-app-shell-with-a-section-config.md`.
 - Routes and menu entries written out separately, each with its own flag: `docs/decisions/2026-12-09-one-app-shell-with-a-section-config.md`.
-- The Reserves section in the menu on a network without the DFiUSD pool: `docs/decisions/2026-12-09-one-app-shell-with-a-section-config.md`.
+- The DFiUSD section in the menu on a network without a reserve manager: `docs/decisions/2026-12-09-one-app-shell-with-a-section-config.md`.
+- Keeping the not-on-this-network notice on the devnet: `docs/decisions/2026-12-10-dfiusd-section-on-the-devnet-through-the-v2-reserve-manager.md`.
+- A devnet basket fixed in the build: `docs/decisions/2026-12-10-dfiusd-section-on-the-devnet-through-the-v2-reserve-manager.md`.
+- Minting and redeeming straight at the v2 reserve manager, without the router's limits: `docs/decisions/2026-12-10-dfiusd-section-on-the-devnet-through-the-v2-reserve-manager.md`.
+- Swapping through pools found on chain instead of the recorded ones: `docs/decisions/2026-12-10-dfiusd-section-on-the-devnet-through-the-v2-reserve-manager.md`.
+- One setting per devnet address instead of the whole deployment record: `docs/decisions/2026-12-10-dfiusd-section-on-the-devnet-through-the-v2-reserve-manager.md`.

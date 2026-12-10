@@ -1,6 +1,6 @@
 # The devnet build
 
-> **This file owns:** the devnet wallet (`src/devnet/devnetWallet.ts`, `src/devnet/DevnetWalletPicker.tsx`, `DEVNET_WALLET_IN_BUILD`, `DEVNET_WALLET_LABELS`) and when it is offered, the settings and command for serving the app on a local devnet to other devices, running it over plain http, and the app screen on a network without the DFiUSD pool (`DFIUSD_POOL_ON_CHAIN`, `PoolNotOnChain`).
+> **This file owns:** the devnet wallet (`src/devnet/devnetWallet.ts`, `src/devnet/DevnetWalletPicker.tsx`, `DEVNET_WALLET_IN_BUILD`, `DEVNET_WALLET_LABELS`) and when it is offered, the settings and command for serving the app on a local devnet to other devices, running it over plain http, and the app screen on a network without a reserve manager (`RESERVE_MANAGER_AVAILABLE`, `PoolNotOnChain`).
 >
 > **This file does NOT own:** the vault list and `VITE_LOCAL_VAULTS` (`vaults.md`, "The vault list"), the browser tests' own injected wallet and their chain (`vaults.md`, "Browser end-to-end tests"), or the reasoning, which the decision records hold.
 >
@@ -60,9 +60,9 @@ A page on a plain-http address other than localhost, such as the Tailscale addre
 The vault page and the devnet wallet use none of the secure-context features; the mint, burn and swap toasts take their ids from a counter (`newTransactionToastId`, `src/lib/transactionToastId.ts`) instead of `crypto.randomUUID`, as in v2-interface.
 `browser-e2e/usdPrime.devnetWallet.spec.ts` runs on such a page (`PLAIN_HTTP_HOST`, `devnet.test` mapped to this computer) and checks `isSecureContext` is false and `crypto.randomUUID` is undefined before it connects, requests a whitelisted deposit and claims it.
 
-## A network without the DFiUSD pool
+## A network without a reserve manager
 
-Decided in: `docs/decisions/2026-12-09-app-screen-says-when-dfiusd-is-not-on-the-network.md`.
+Decided in: `docs/decisions/2026-12-09-app-screen-says-when-dfiusd-is-not-on-the-network.md`, `docs/decisions/2026-12-10-dfiusd-section-on-the-devnet-through-the-v2-reserve-manager.md`.
 
-- `DFIUSD_POOL_ON_CHAIN` (`src/constants/contracts.ts`) is false where `BACKING_POOL_ADDRESS` is the zero address, today only the local chain (31337).
-- There the Reserves section is not shown (`shell.md`, "The section config"), and `/` renders `PoolNotOnChain` (`src/design/PoolNotOnChain.tsx`, test id `dfiusd-not-on-chain`): "DFiUSD is not on this network.", and "go to the vaults →" when the network lists vaults, in the app shell, instead of `AppScreen`, whose reading hooks are then never mounted; `/reserves` is not a page there.
+- `RESERVE_MANAGER_AVAILABLE` (`src/constants/contracts.ts`) is false where `RESERVE_MANAGER_ADDRESS` is the zero address, today only a local-chain build without the devnet's deployment record (`VITE_LOCAL_DEPLOYMENT`, `dfiusd.md`), such as the browser tests' private chain.
+- There the DFiUSD section is not shown (`shell.md`, "The section config"), and `/` renders `PoolNotOnChain` (`src/design/PoolNotOnChain.tsx`, test id `dfiusd-not-on-chain`): "DFiUSD is not on this network.", and "go to the vaults →" when the network lists vaults, in the app shell, instead of `AppScreen`, whose reading hooks are then never mounted; `/dfiusd` is not a page there.

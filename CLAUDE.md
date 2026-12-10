@@ -24,7 +24,8 @@ src/
 │   └── ui/              # Radix UI wrappers: Button, Tooltip, Popover, etc. (nothing imports them at present)
 ├── layouts/             # SingleColumnLayout (nothing imports it at present)
 ├── hooks/
-│   ├── BackingPool/     # usePoolReserves, useAssets, mintHook, burnHook, swapHook
+│   ├── BackingPool/     # usePoolReserves, useAssets, mintHook, burnHook, swapHook (v1 BackingPool; reads and swaps serve both)
+│   ├── ReserveManager/  # v2 reserve manager: useReserveAssets (live basket), mint and redeem through the router (routerHooks)
 │   └── Vaults/          # useVaultSnapshot, useVaultQuote, useVaultFlow, useUsdPrimeFeeQuote, useVaultTransaction
 ├── lib/
 │   ├── numbers.ts       # MustBigNumber(), BigNumber helpers
@@ -32,8 +33,9 @@ src/
 │   ├── uniswapUtils.ts  # Uniswap V4 quote/swap helpers
 │   └── vaults/          # Vault adapters and reads, transaction steps per kind, amount parsing and formatting
 ├── constants/
-│   ├── tokens.ts        # SUPPORTED_RESERVE_ASSETS, BACKED_TOKEN, token addresses
-│   ├── contracts.ts     # Contract addresses keyed by chainId
+│   ├── tokens.ts        # SUPPORTED_RESERVE_ASSETS (empty on the devnet, read live), BACKED_TOKEN, token addresses
+│   ├── contracts.ts     # Contract addresses keyed by chainId; RESERVE_MANAGER_IS_V2 (devnet)
+│   ├── localDeployment.ts # The devnet's deployment record, VITE_LOCAL_DEPLOYMENT
 │   ├── chain.ts         # Chain config: mainnet(1), sepolia(11155111), hardhat(31337)
 │   ├── routes.ts        # PageRoutes + TermsRoutes enums
 │   ├── vaults.ts        # Per-chain vault list; an empty list hides the Vaults section
@@ -42,7 +44,7 @@ src/
 ├── providers/           # Context providers (see Providers below)
 ├── design/              # DiversiFi app design: AppShell (the one frame: side menu, top bar, footer), sections.ts (the section config), AppScreen (swap/mint/redeem), PoolNotOnChain
 ├── devnet/              # Devnet wallet + account picker, devnet builds only (docs/reference/devnet.md)
-├── abi/                 # Contract ABIs: IBackingPool, UniswapV4Router/Quoter, Permit2, usdPrime* (generated)
+├── abi/                 # Contract ABIs: IBackingPool, reserveManager, mintBurnRouter, indexToken, UniswapV4Router/Quoter, Permit2, usdPrime* (generated)
 ├── icons/               # SVG icon components
 └── styles/              # index.css (Tailwind + HSL CSS vars), reset.css, fonts.css
 ```
@@ -65,8 +67,8 @@ All fetching is abstracted into hooks returning `{ data, isLoading, isError, isF
 - React Router v7 with `lazy()` + `Suspense` (per-page code splitting)
 - Layout: one frame, `src/design/AppShell.tsx`: a side menu at 1024px and wider, a drawer behind a menu button below (docs/reference/shell.md)
 - Route enums in `src/constants/routes.ts`
-- Sections are one list, `APP_SECTIONS` in `src/design/sections.ts`: each names its routes, pages and whether the network has it; a section the network does not have has no menu entry and no route. Add a section there and nowhere else.
-- Main routes: `/` and `/reserves` Reserves (where the DFiUSD pool is deployed, `DFIUSD_POOL_ON_CHAIN`; elsewhere `/` is a "not on this network" notice) · `/vaults` and `/vaults/:vaultAddress` (only when the chain's vault list is not empty) · `/account` · `/blocked` and `/terms/*` (outside the shell)
+- Sections are one list, `APP_SECTIONS` in `src/design/sections.ts`: each names its menu heading (`SECTION_GROUPS`: diversified tokens, diversified savings, other vaults, your money), routes, pages and whether the network has it; a section the network does not have has no menu entry and no route. Add a section there and nowhere else.
+- Main routes: `/` and `/dfiusd` DFiUSD (where the network has a reserve manager, `RESERVE_MANAGER_AVAILABLE`: the v1 BackingPool on mainnet and Sepolia, the v2 reserve manager from `VITE_LOCAL_DEPLOYMENT` on the devnet; elsewhere `/` is a "not on this network" notice, docs/reference/dfiusd.md) · `/vaults` and `/vaults/:vaultAddress` (only when the chain's vault list is not empty) · `/account` · `/blocked` and `/terms/*` (outside the shell)
 - A page in the shell draws only its own `<main>`, in the `src/design/design.css` tokens.
 
 ## Testing

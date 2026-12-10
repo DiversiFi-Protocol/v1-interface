@@ -1,6 +1,6 @@
 # The app screen says when DFiUSD is not on the network
 
-Status: decided.
+Status: superseded in part by `2026-12-10-dfiusd-section-on-the-devnet-through-the-v2-reserve-manager.md`: the devnet now has a reserve manager, so the notice shows only on a network without one.
 Decided by Stephen, 2026-12-09, in the brief for the devnet wallet in v1-interface ("a short 'not on this chain' state is enough").
 
 ## Question

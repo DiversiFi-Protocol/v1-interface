@@ -1,0 +1,67 @@
+# The DFiUSD section
+
+> **This file owns:** the swap, mint and redeem screen's two reserve contracts and how a network picks one (`RESERVE_MANAGER_ADDRESS`, `RESERVE_MANAGER_AVAILABLE`, `RESERVE_MANAGER_IS_V2`), the local deployment record (`VITE_LOCAL_DEPLOYMENT`, `LOCAL_DEPLOYMENT`, `parseLocalDeployment`), the basket the screen shows (`useBasketCoins`, `useReserveAssets`, `liveBasketCoins`, `useReserveReading`), mint and redeem through the v2 router (`src/hooks/ReserveManager/`), swaps through recorded pools (`RECORDED_SWAP_POOLS`, `recordedSwapRoute`, `plannedSwapFee`), and the screen's words per network.
+>
+> **This file does NOT own:** the section's place in the menu and its routes (`shell.md`), the devnet wallet and the notice on a network without a reserve manager (`devnet.md`), or the reasoning, which the decision record holds.
+>
+> **If you find a claim in this file's scope stated somewhere else, the other copy is the one to change.**
+
+Tier-1 anchor: `docs/app.md`, "The DFiUSD section".
+
+Decided in: `docs/decisions/2026-12-10-dfiusd-section-on-the-devnet-through-the-v2-reserve-manager.md`.
+
+## Which reserve a network has
+
+| Network          | `RESERVE_MANAGER_ADDRESS`                     | Contract           | Basket                                |
+| ---------------- | --------------------------------------------- | ------------------ | ------------------------------------- |
+| Ethereum (1)     | `0x8978F3A0227453Dd0821bC8A85e4bEF96DAF8327`  | v1 BackingPool     | `SUPPORTED_RESERVE_ASSETS`, fixed     |
+| Sepolia          | the same address                              | v1 BackingPool     | `SUPPORTED_RESERVE_ASSETS`, fixed     |
+| Local chain      | `reserveManager` from `VITE_LOCAL_DEPLOYMENT` | v2 reserve manager | read live (`useReserveAssets`)        |
+| Local, no record | the zero address                              | none               | none; `/` is the notice (`devnet.md`) |
+
+- `RESERVE_MANAGER_AVAILABLE` is false only where the address is the zero address; it gates the section (`shell.md`) and Account's DFiUSD balances.
+- `RESERVE_MANAGER_IS_V2` is true only on the local chain with a record.
+  It is fixed when the app is built, so `AppScreen` picks each mint and redeem hook once at module level and the rules of hooks hold.
+- Reads both contracts answer the same way, and that both paths share: `getAssetParams`, `getSpecificReservesScaled`, `getTotalReservesScaled`.
+  `getAvailableReservesScaled` is read on v2 only, for the redeem payout.
+
+## The local deployment record
+
+- `VITE_LOCAL_DEPLOYMENT` is the world's `deployment.json`, passed whole as compact JSON (`jq -c .`) when the dev server starts, read only when `VITE_CHAIN_ID` is 31337.
+- `parseLocalDeployment` (`src/constants/localDeployment.ts`) takes `contracts.reserveManager`, `contracts.indexToken` (DFiUSD), `contracts.mintBurnRouter` and `swapVenue` (`quoter`, `universalRouter`, `permit2`, `pools`).
+  It refuses a record for another chain id or without the reserve manager or DFiUSD; an incomplete swap venue becomes no venue, and a malformed pool is skipped.
+- A record that does not parse logs a warning and the build behaves as if it had none.
+- The devnet's start script (`.devnet/usd-prime/up.sh`, outside this repository) passes it to the v1 dev server on `:5188`.
+
+## The basket
+
+- `useBasketCoins` (`src/design/useBasketCoins.ts`) is the basket the screen, the reserve bar, the mini bar and Account show: `COINS` (brand order) on v1, and on v2 the reserve manager's `getCurrentAssetParams`, polled every 10 seconds, with each token's symbol read once and kept by address (`useReserveAssets`, ported from v2-interface).
+- `liveBasketCoins` gives a live coin the colour of the coin it stands in for (mUSDC is drawn as USDC, by its symbol without the leading `m`), else a fallback colour; each coin counts as its own issuer.
+- `useReserveReading` reads held amounts and targets for the coins `useBasketCoins` names; `useAssetBalances` reads the wallet's balance of DFiUSD and of the same coins.
+- On a network without an explorer (`EXPLORER_URL` null, the local chain) the reserve bar's coins link nowhere.
+
+## Mint and redeem on v2
+
+Ported from v2-interface's `src/hooks/ReserveManager` (`origin/main`), into `src/hooks/ReserveManager/`:
+
+- The quote is v2's exact integer arithmetic: `mintRequirement` (target params, the compounding mint fee, `DECIMAL_SCALE`) and `burnPayout` (the burn fee, available and specific reserves).
+- Mint: an approval to the router for each coin short of `mostToPay`, then `mint(amount, [], deadline)` as a dry run, then `mint(amount, mintMaxInputs, deadline)`.
+- Redeem: an approval of DFiUSD to the router if short, then `burn(amount, false, [], deadline)` as a dry run, then `burn(amount, false, burnMinOutputs, deadline)`.
+- Limits allow 1% (`LIMIT_TOLERANCE_PERCENT`) above the quote paid or below the quote received; the deadline is the chain's latest block time plus 1200 seconds (`deadlineFromChainTime`).
+- Each send simulates, estimates gas with 25% headroom, waits for the receipt and fails on a reverted status; errors decode with `routerCallAbi` (the router's, the reserve manager's and DFiUSD's errors).
+
+## Swaps
+
+- Ethereum: each coin trades in its own 0.01% pool against DFiUSD (`prepareSwapExactInputSingle`), unchanged.
+- The local chain: only the record's pools (`RECORDED_SWAP_POOLS`).
+  `recordedSwapRoute` takes the pair's own pool, else two pools through a coin both sides trade against (on the devnet, mUSDC), else no route.
+  One pool quotes with `quoteExactInputSingle` and swaps with `SWAP_EXACT_IN_SINGLE`; two quote with `quoteExactInput` and swap with `SWAP_EXACT_IN`.
+- The minimum output is the quote, on both.
+  The swap deadline and the Permit2 expiry use the chain's time on the local chain (whose clock can lag the wall clock), with a 30-day Permit2 approval; Ethereum keeps the browser's time and one year.
+- The fee line names the route's pools: "0.01% Uniswap pool fee" for one pool, "0.02% across 2 Uniswap pools" for two (`plannedSwapFee` before a quote).
+
+## Words per network
+
+- `NETWORK_SENTENCE_NAME` (`src/constants/chain.ts`): "Ethereum mainnet", or "the DiversiFi devnet" on the local chain; the connect note and the wrong-network text use it.
+- The wrong-network button says "switch to Ethereum", or "switch to the devnet".
+- Without an explorer the done screen leaves out the transactions link, and on the local chain the screen leaves out the "check the reserve" links, whose page reads Ethereum.
