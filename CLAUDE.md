@@ -1,10 +1,12 @@
 # DiversiFi v1-interface
 
 ## Documentation
+
 - `docs/app.md` is the global reference document; read it first, then only the `docs/reference/` files its "Detail:" lines name (index: `docs/reference/README.md`). Design decisions are in `docs/decisions/`.
 - Docs follow the `documentation` skill (`~/.agents/skills/documentation/SKILL.md`).
 
 ## Stack
+
 React 19 + TypeScript 5.7 + Vite 6 | Wagmi 2 + Viem + ConnectKit | TanStack Query 5 + Redux Toolkit + URQL | TailwindCSS 3 + Radix UI | React Router v7 | pnpm
 
 ## Source Tree
@@ -48,19 +50,21 @@ src/
 ```
 
 ## Providers (nesting order in main.tsx)
+
 `Redux` → `PersistGate` → `ThemeProvider` → `Web3Provider` (Wagmi + QueryClient + ConnectKit) → `ChainProvider` (auto-switch to default chain) → `ComplianceProvider` (geo-block) → `BrowserRouter`
 
 ## Networking
 
-| Layer | Tool | Pattern |
-|-------|------|---------|
+| Layer          | Tool                                           | Pattern                             |
+| -------------- | ---------------------------------------------- | ----------------------------------- |
 | On-chain reads | `useReadContract` / `useReadContracts` (Wagmi) | 10s staleTime + 10s refetchInterval |
-| REST | `useQuery` (React Query) | ETH price from AWS API Gateway |
-| GraphQL | URQL client | Uniswap subgraph |
+| REST           | `useQuery` (React Query)                       | ETH price from AWS API Gateway      |
+| GraphQL        | URQL client                                    | Uniswap subgraph                    |
 
 All fetching is abstracted into hooks returning `{ data, isLoading, isError, isFetching }`.
 
 ## Routing
+
 - React Router v7 with `lazy()` + `Suspense` (per-page code splitting)
 - Layout: one frame, `src/design/AppShell.tsx`: a side menu at 1024px and wider, a drawer behind a menu button below (docs/reference/shell.md)
 - Route enums in `src/constants/routes.ts`
@@ -69,15 +73,18 @@ All fetching is abstracted into hooks returning `{ data, isLoading, isError, isF
 - A page in the shell draws only its own `<main>`, in the `src/design/design.css` tokens.
 
 ## Testing
+
 - Browser end-to-end tests only: `pnpm e2e:chain` (needs a dfi-vaults checkout, `USD_PRIME_CONTRACTS_DIR`), then `pnpm test:browser`. See `docs/reference/vaults.md`, "Browser end-to-end tests".
 - Serving a devnet build to a phone (devnet wallet, Tailscale address): `docs/reference/devnet.md`.
 - `pnpm lint` and `pnpm exec tsc -b` must pass.
 
 ## Self-Improvement Rules
+
 - When the user overrides a suggested edit, appends corrections, or rejects an approach — update this file immediately with the design decision and reasoning. Apply that decision in all future edits without being asked again.
 - After any feature change, update the relevant section(s) of this file to reflect the current state. This file should always describe how the app actually works, not how it used to work.
 
 ## Key Conventions
+
 - **Multi-chain maps**: all addresses/tokens typed as `Record<chainId, ...>` — supports 1, 11155111, 31337
 - **Financial math**: BigNumber.js everywhere; display via `formatNumber()` in `lib/numbers.ts`
 - **Class merging**: `cn()` = clsx + tailwind-merge; custom Tailwind utilities: `row`, `column`, `stack`, `flexCenter`
