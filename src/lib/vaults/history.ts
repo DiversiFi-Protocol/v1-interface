@@ -1,4 +1,4 @@
-// Ported unchanged from v2-interface (src/lib/miscVaults/history.ts).
+// Ported from v2-interface (src/lib/miscVaults/history.ts), unchanged but for how `measureYearlyRate` reads block 0.
 import type { Abi, Address, PublicClient } from 'viem';
 
 /**
@@ -180,7 +180,10 @@ export async function measureYearlyRate({
       abi,
       functionName: 'convertToAssets',
       args: [oneShare],
-      blockNumber,
+      // This app's viem (2.23) sends a call at `blockNumber: 0n` as a call at the latest block, which would make the
+      // window's start price today's and the rate 0%. Block 0 is the window's start when the node no longer holds the
+      // vault's early state (`creation.exact` false on a chain under 30 days old), so it is asked for by name.
+      ...(blockNumber === 0n ? { blockTag: 'earliest' as const } : { blockNumber }),
     }) as Promise<bigint>;
   let startPrice: bigint;
   let endPrice: bigint;
