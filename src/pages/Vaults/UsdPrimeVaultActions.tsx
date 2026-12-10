@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
+import InfoTip from '@/design/InfoTip';
 import { type Address, formatUnits, parseUnits } from 'viem';
 import { useAccount, usePublicClient, useWalletClient } from 'wagmi';
 
@@ -40,7 +41,6 @@ import { usdPrimeWithdrawal } from '@/lib/vaults/withdrawalSteps';
 
 import AmountReading from './AmountReading';
 import Figure from './Figure';
-import InfoTip from './InfoTip';
 import Section from './Section';
 import WithdrawalSteps from './WithdrawalSteps';
 import s from './vaults.module.css';

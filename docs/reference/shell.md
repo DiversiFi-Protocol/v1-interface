@@ -1,6 +1,6 @@
 # The app shell and its sections
 
-> **This file owns:** the one frame every page renders in (`AppShell`), its side menu, drawer, top bar and footer, the section config (`APP_SECTIONS`) and which section each network shows, the routes the shell builds from it, the Account section, and the shell's browser tests.
+> **This file owns:** the one frame every page renders in (`AppShell`), its side menu, drawer, top bar and footer, the section config (`APP_SECTIONS`) and which section each network shows, the routes the shell builds from it, the info icon every form shares (`InfoTip`), the Account section, and the shell's browser tests.
 >
 > **This file does NOT own:** what the Vaults pages show (`vaults.md`), the devnet wallet itself and the notice on a network without a reserve manager (`devnet.md`), the swap, mint and redeem screen's own behavior (`dfiusd.md`), or the reasoning, which the decision records hold.
 >
@@ -45,6 +45,9 @@ Decided in: `docs/decisions/2026-12-09-one-app-shell-with-a-section-config.md`, 
 - **Widths**: at 1024px and wider the menu is a sticky 256px column beside the page.
   Below 1024px (`NARROW_SCREEN_QUERY`) it is a drawer from the left, hidden and `inert` until the menu button opens it; it closes on a route change, on Escape (focus returns to the menu button), on the close button and on a tap on the backdrop, and locks the page's scroll while open.
   Below 480px the network pill leaves the top bar and the network shows in the menu instead.
+- **Info icon** (`src/design/InfoTip.tsx`, `InfoTip.module.css`): every form's explanations sit behind this small "i" instead of in sentences on the form.
+  Its text shows on hover, on keyboard focus and on a tap (a tap focuses the button), and is the button's description, so a screen reader reads it with the button.
+  The text is placed against the nearest positioned ancestor, so a form gives its title row `position: relative` and the text spans the form's width; each use names a test id, and the text carries it with `-text`.
 - **Disconnect**: the wallet button tells the open page through `useOnWalletButtonDisconnect` (`src/design/walletButtonDisconnect.ts`); the swap screen uses it to start over, as it did with the old top nav's `onDisconnect`.
 
 ## The Account section

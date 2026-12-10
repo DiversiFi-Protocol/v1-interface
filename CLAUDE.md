@@ -90,4 +90,4 @@ All fetching is abstracted into hooks returning `{ data, isLoading, isError, isF
 - **Theming**: HSL CSS vars in `styles/index.css` (`:root` / `.dark`); Redux `theme` slice + `next-themes`
 - **Breakpoints**: the shell's drawer below 1024px (`NARROW_SCREEN_QUERY` in `AppShell.tsx`, matched in `AppShell.module.css`)
 - **Env vars**: access via `envVar` instance from `constants/environment.ts` (not `import.meta.env` directly); a build-time gate whose code must drop out of other bundles is a top-level constant there instead (`DEVNET_WALLET_IN_BUILD`)
-- **Minimal interface text**: no long explanatory sentences on forms; put an explanation behind a small info icon shown on hover (`src/pages/Vaults/InfoTip.tsx`). Asked for on the USD Prime forms: show only the figures a person acts on, such as the expected fee and the max fee.
+- **Minimal interface text**: no long explanatory sentences on forms; put an explanation behind a small info icon shown on hover (`src/design/InfoTip.tsx`, shared by every form). Asked for on the USD Prime forms: show only the figures a person acts on, such as the expected fee and the max fee.
