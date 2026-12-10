@@ -112,14 +112,22 @@ const createDevnetWallet = () => {
   };
 
   /**
-   * Whether the RPC answers chain 31337, asked once. Every request waits for this answer and is refused when the RPC
-   * is any other chain or does not answer.
+   * Whether the RPC answers chain 31337. Every request waits for this answer and is refused when the RPC is any other
+   * chain. An answer is kept for the life of the page; an RPC that cannot be reached refuses that request and is asked
+   * again on the next one.
    */
   let rpcIsDevnet: Promise<boolean> | undefined;
   const checkRpcIsDevnet = () =>
-    (rpcIsDevnet ??= forward('eth_chainId', [])
-      .then((rpcChainId) => rpcChainId === DEVNET_CHAIN_ID_HEX)
-      .catch(() => false));
+    (rpcIsDevnet ??= forward('eth_chainId', []).then(
+      (rpcChainId) => rpcChainId === DEVNET_CHAIN_ID_HEX,
+      (error) => {
+        rpcIsDevnet = undefined;
+        throw Object.assign(new Error(`${localRpcUrl} could not be reached.`), {
+          code: 4900,
+          cause: error,
+        });
+      }
+    ));
 
   const provider = {
     async request({ method, params }: { method: string; params?: unknown[] }) {

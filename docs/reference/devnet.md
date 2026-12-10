@@ -19,7 +19,9 @@ Decided in: `docs/decisions/2026-12-09-devnet-wallet-in-devnet-builds-only.md`.
 - It is a wagmi connector, "Devnet wallet", ahead of ConnectKit's own (`src/providers/Web3Provider.tsx`), not an EIP-6963 announcement.
 - It answers `eth_requestAccounts`, `eth_accounts`, `eth_chainId` (`0x7a69`) and the permission calls itself, refuses a switch to any other chain (4902) and bundled calls (4200), and forwards everything else, transactions included, to `VITE_LOCAL_RPC_URL`, where anvil signs for its unlocked default accounts.
   It holds no key.
-- Before any request it asks the RPC for its chain id, once, and refuses every request (4900, "is not the devnet") unless the answer is 31337.
+- Before any request it asks the RPC for its chain id and refuses every request (4900, "is not the devnet") unless the answer is 31337.
+  It keeps the first answer for the life of the page.
+  When the RPC cannot be reached it keeps nothing, refuses that request (4900, "could not be reached") and asks again on the next one.
 - `VITE_DEVNET_WALLET_LABELS` names roles as `index=label;index=label`, for example `5=Whitelisted depositor;7=Screened depositor;1=Operator` (the roles dfi-vaults' USD Prime devnet gives anvil's accounts).
   Labelled accounts come first in the order listed, the rest follow as "Anvil #N", and the first is the default.
 - The picker is a menu in the bottom-left corner of every page, in the app design's tokens (`DevnetWalletPicker.module.css`); the chosen account and whether the wallet is connected are kept in `localStorage` (`devnet-wallet-account`, `devnet-wallet-connected`), so both outlive a reload.
