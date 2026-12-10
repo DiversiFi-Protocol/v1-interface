@@ -7,6 +7,7 @@ import type { VaultEntry } from '@/constants/vaults';
 import { useVaultSnapshot } from '@/hooks/Vaults/useVaults';
 
 import { truncateAddress } from '@/lib/addressUtils';
+import { NoVaultContractError } from '@/lib/vaults/overview';
 
 import Figure from './Figure';
 import { describeWalletPosition } from './vaultFigures';
@@ -41,7 +42,9 @@ export default function VaultPositionRow({ entry }: { entry: VaultEntry }) {
       </div>
       {snapshot.isError && vault == null && (
         <p className={s.smallCrit}>
-          This vault did not answer. Its figures will show when it does.
+          {snapshot.error instanceof NoVaultContractError
+            ? snapshot.error.message
+            : 'This vault did not answer. Its figures will show when it does.'}
         </p>
       )}
       <dl className={s.figures}>
