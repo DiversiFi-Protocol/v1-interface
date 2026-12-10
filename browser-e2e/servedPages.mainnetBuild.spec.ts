@@ -12,7 +12,7 @@ import { expect, test } from '@playwright/test';
  */
 const SERVED_PAGES: { address: string; heading: string }[] = [
   { address: '/', heading: 'swap, mint and redeem DFiUSD' },
-  { address: '/reserves', heading: 'swap, mint and redeem DFiUSD' },
+  { address: '/dfiusd', heading: 'swap, mint and redeem DFiUSD' },
   { address: '/account', heading: 'account.' },
   { address: '/terms/GeneralTerms', heading: 'Terms and Conditions' },
   { address: '/terms/DFiUSDTerms', heading: 'DFIUSD Terms and Conditions' },

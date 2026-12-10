@@ -20,15 +20,15 @@ test('on mainnet, where DFiUSD is and no vault is listed yet, the side menu list
     .evaluateAll((links) =>
       links.map((link) => link.getAttribute('data-testid')!.replace('section-link-', ''))
     );
-  expect(listed).toEqual(['reserves', 'account']);
-  // `/` is the Reserves section, also at its own address.
-  await expect(menu.getByTestId('section-link-reserves')).toHaveAttribute('aria-current', 'page');
+  expect(listed).toEqual(['dfiusd', 'account']);
+  // `/` is the DFiUSD section, also at its own address.
+  await expect(menu.getByTestId('section-link-dfiusd')).toHaveAttribute('aria-current', 'page');
   await menu.getByRole('link', { name: 'account', exact: true }).click();
   await expect(page.getByTestId('account-page')).toBeVisible();
-  await menu.getByRole('link', { name: 'reserves', exact: true }).click();
-  await expect(page).toHaveURL(/\/reserves$/);
+  await menu.getByRole('link', { name: 'DFiUSD', exact: true }).click();
+  await expect(page).toHaveURL(/\/dfiusd$/);
   await expect(swapScreen).toBeVisible();
-  await expect(menu.getByTestId('section-link-reserves')).toHaveAttribute('aria-current', 'page');
+  await expect(menu.getByTestId('section-link-dfiusd')).toHaveAttribute('aria-current', 'page');
 
   await page.goto('/vaults');
   await expect(page.getByTestId('not-found')).toBeVisible();

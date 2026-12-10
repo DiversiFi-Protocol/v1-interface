@@ -46,10 +46,11 @@ test('on a network with vaults and no DFiUSD pool, the side menu lists Vaults an
   expect(await listedSections(page)).toEqual(['vaults', 'account']);
   await expect(sectionsMenu(page).getByRole('link', { name: 'vaults', exact: true })).toBeVisible();
 
-  // Reserves has nothing to show without the pool, so it has no route either.
-  await page.goto('/reserves');
+  // The test chain is built without a deployment record, so it has no reserve manager: DFiUSD has nothing to show
+  // and no route either.
+  await page.goto('/dfiusd');
   await expect(page.getByTestId('not-found')).toBeVisible();
-  await expect(page.getByTestId('section-link-reserves')).toHaveCount(0);
+  await expect(page.getByTestId('section-link-dfiusd')).toHaveCount(0);
 });
 
 for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {

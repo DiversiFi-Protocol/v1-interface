@@ -31,7 +31,7 @@ test('with an empty vault list there is no Vaults entry in the side menu and no 
   await expect(page.getByTestId('dfiusd-not-on-chain')).toBeVisible();
   await expect(page.getByRole('link', { name: 'go to the vaults →' })).toHaveCount(0);
 
-  for (const path of ['/vaults', `/vaults/${USD_PRIME.vault}`, '/reserves']) {
+  for (const path of ['/vaults', `/vaults/${USD_PRIME.vault}`, '/dfiusd']) {
     await page.goto(path);
     await expect(page.getByText('Page not found')).toBeVisible();
     await expect(page.getByTestId('vault-list')).toHaveCount(0);
