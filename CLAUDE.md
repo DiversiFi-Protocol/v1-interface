@@ -6,6 +6,7 @@
 - Docs follow the `documentation` skill (`~/.agents/skills/documentation/SKILL.md`).
 
 ## Stack
+
 React 19 + TypeScript 5.7 + Vite 6 | Wagmi 2 + Viem + ConnectKit | TanStack Query 5 + Redux Toolkit | TailwindCSS 3 + Radix UI | React Router v7 | pnpm
 
 ## Source Tree
@@ -17,19 +18,19 @@ src/
 ├── pages/
 │   ├── Account/         # Account section: the wallet, its balances and vault positions, settings (docs/reference/shell.md)
 │   ├── Terms/           # Legal pages
-│   ├── Vaults/          # Vaults section: list, vault page, USD Prime depositor actions (docs/reference/vaults.md)
+│   ├── Vaults/          # Vaults section: list, vault page, one actions component per vault kind (docs/reference/vaults.md)
 │   └── Blocked.tsx      # Geo-compliance block
 ├── components/
 │   └── ui/              # Radix UI wrappers: Button, Tooltip, Popover, etc. (nothing imports them at present)
 ├── layouts/             # SingleColumnLayout (nothing imports it at present)
 ├── hooks/
 │   ├── BackingPool/     # usePoolReserves, useAssets, mintHook, burnHook, swapHook
-│   └── Vaults/          # useVaultSnapshot, useUsdPrimeFeeQuote, useVaultTransaction
+│   └── Vaults/          # useVaultSnapshot, useVaultQuote, useVaultFlow, useUsdPrimeFeeQuote, useVaultTransaction
 ├── lib/
 │   ├── numbers.ts       # MustBigNumber(), BigNumber helpers
 │   ├── queryClient.ts   # React Query client (10s staleTime/refetchInterval)
 │   ├── uniswapUtils.ts  # Uniswap V4 quote/swap helpers
-│   └── vaults/          # Vault reads, USD Prime state and steps, amount parsing and formatting
+│   └── vaults/          # Vault adapters and reads, transaction steps per kind, amount parsing and formatting
 ├── constants/
 │   ├── tokens.ts        # SUPPORTED_RESERVE_ASSETS, BACKED_TOKEN, token addresses
 │   ├── contracts.ts     # Contract addresses keyed by chainId

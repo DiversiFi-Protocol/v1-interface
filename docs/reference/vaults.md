@@ -1,6 +1,6 @@
 # The Vaults section
 
-> **This file owns:** the vault list and its per-network config, the routes and nav entries of the Vaults section, the USD Prime depositor page as v1 implements it (what it reads, routes and sends, and what it leaves out), how the wallet's requests are listed, the browser end-to-end tests and their chain, the ABI sync, and the Cloudflare deploy and preview settings.
+> **This file owns:** the vault list and its per-network config, the routes and nav entries of the Vaults section, the USD Prime depositor page as v1 implements it (what it reads, routes and sends, and what it leaves out), the pages of the other vault kinds, how the wallet's requests are listed, the browser end-to-end tests and their chain, the ABI sync, and the Cloudflare deploy and preview settings.
 >
 > **This file does NOT own:** the USD Prime contracts' rules (dfi-vaults' `docs/usd-prime-vault.md` and its `docs/reference/usd-prime-*.md`), or the reasoning behind the page's design, which v2-interface's docs and this repository's decision records hold.
 >
@@ -10,10 +10,10 @@ Tier-1 anchor: `docs/app.md`, "The Vaults section", "The USD Prime depositor pag
 
 ## The vault list
 
-- `src/constants/vaults.ts` owns the list: `VAULT_KINDS` (today only `usd-prime`), `VaultEntry`, `parseVaultList`, `LISTED_VAULTS` and `VAULTS_SECTION_SHOWN`.
-- An entry holds only what the chain cannot say: `address`, `kind`, a reviewed `description`, an optional http(s) `link`, an optional `estimatedReadySeconds`, and the `depositScreener` and `withdrawalScreener` a `usd-prime` vault requires.
+- `src/constants/vaults.ts` owns the list: `VAULT_KINDS` (`erc4626`, `erc7540`, `queued-withdrawal`, `usd-prime`), `VaultEntry`, `parseVaultList`, `LISTED_VAULTS` and `VAULTS_SECTION_SHOWN`.
+- An entry holds only what the chain cannot say: `address`, `kind`, a reviewed `description`, an optional http(s) `link`, an optional `estimatedReadySeconds` (kept for `erc7540` and `usd-prime`), and the `depositScreener` and `withdrawalScreener` a `usd-prime` vault requires.
   Name, symbol, asset, decimals and every figure are read from the chain.
-- `parseVaultList` reads the shared shape `{ "vaults": [...] }` that dfi-vaults' `script/usd-prime-devnet.sh` writes, and leaves out, with a logged reason, an entry whose address is not an address, whose kind has no adapter, which has no description or does not name both screeners, or which repeats an address.
+- `parseVaultList` reads the shared shape `{ "vaults": [...] }` that dfi-vaults' `script/usd-prime-devnet.sh` writes, and leaves out, with a logged reason, an entry whose address is not an address, whose kind has no adapter, which has no description, which is `usd-prime` and does not name both screeners, or which repeats an address.
 - Public networks: `VAULTS_BY_PUBLIC_CHAIN` in `src/constants/vaults.ts`, empty for mainnet (1) and Sepolia (11155111).
   **Listing USD Prime on mainnet is one entry in its `[mainnet.id]` list**: `{ address, kind: 'usd-prime', description, depositScreener, withdrawalScreener }`, with the description reviewed for what the vault invests in and how it can lose money.
 - The local chain (31337): `VITE_LOCAL_VAULTS`, the list as JSON, read when the app is built or served; unset or unreadable is an empty list.
@@ -65,7 +65,21 @@ What it does:
 - Left out: v2's devnet tools, every operator, admin and borrower control, and the history indexer's share-price history and vault activity table.
   v2's devnet wallet came over for devnet builds only (`docs/reference/devnet.md`).
 
+## The other vault kinds
+
+Decided in: `docs/decisions/2026-12-10-other-vault-kinds-ported-from-v2.md`.
+
+- `erc4626` (`InstantVaultActions.tsx`): deposit, and withdraw by shares (`redeem`) or by an amount of the asset (`withdraw`, capped by `maxWithdraw`), quoted with the vault's `preview*` calls.
+- `erc7540` (`RequestVaultActions.tsx`): deposit and withdrawal requests, claims once settled, each waiting request with when it was made, and a ready time only where the list sets `estimatedReadySeconds`.
+- `queued-withdrawal` (`QueuedWithdrawalActions.tsx`): instant deposit, a withdrawal request paid from the next epoch once the vault holds the asset, the claim, and where the vault's asset is (`queueTiming.ts`).
+- The `erc7540` and `queued-withdrawal` pages draw a withdrawal as four steps with the wallet's current step (`withdrawalSteps.ts`), and the cards of the three kinds name the withdrawal wait.
+- Transactions run through a store outside the page (`transactionFlows.ts`, `useVaultFlow`), so leaving a page and returning keeps the form busy until the transaction ends.
+- Approvals are for exactly the amount sent, and an amount that comes to no shares or no asset is refused before it is sent.
+- Waiting requests are found from the vault's event logs from its creation block (`requests.ts`, `logScan.ts`), with the scan's progress kept in the browser's local storage.
+
 ## Requests and their history
+
+The `usd-prime` kind:
 
 Decided in: `docs/decisions/2026-12-09-vault-requests-read-from-the-contracts.md`.
 

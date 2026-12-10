@@ -34,15 +34,16 @@ Decided in: `docs/decisions/2026-12-09-one-app-shell-with-a-section-config.md`.
 ## The Vaults section
 
 A section of vault products beside DFiUSD, each read from the chain and listed by a per-network config of reviewed entries.
-Today it has one kind, `usd-prime`, the USD Prime Vault from dfi-vaults; each kind has one adapter, so a new kind is one more adapter, never code for one vault.
+It has four kinds: `usd-prime` (the USD Prime Vault from dfi-vaults), `erc4626` (deposit and withdraw at once), `erc7540` (request, then claim) and `queued-withdrawal` (deposit at once, withdraw through a queue, as stRAIL does).
+Each kind has one adapter, so a new kind is one more adapter, never code for one vault.
 The section exists only on a network whose list is not empty: with an empty list there is no entry in the side menu and no route, so the app never shows an empty Vaults page.
 Mainnet and Sepolia list nothing yet; the local chain reads its list from the build's environment.
 
 Plain version: a page of vaults you can put money in.
 It only appears once at least one vault is listed for the network the app runs on.
 
-Detail: `docs/reference/vaults.md`, "The vault list" and "Routes and navigation".
-Decided in: `docs/decisions/2026-12-09-vaults-section-hidden-while-the-list-is-empty.md`, `docs/decisions/2026-12-09-local-vault-list-fixed-at-build.md`.
+Detail: `docs/reference/vaults.md`, "The vault list", "Routes and navigation" and "The other vault kinds".
+Decided in: `docs/decisions/2026-12-10-other-vault-kinds-ported-from-v2.md`, `docs/decisions/2026-12-09-vaults-section-hidden-while-the-list-is-empty.md`, `docs/decisions/2026-12-09-local-vault-list-fixed-at-build.md`.
 
 ## The USD Prime depositor page
 
