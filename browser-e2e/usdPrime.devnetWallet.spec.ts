@@ -132,3 +132,24 @@ test('the devnet wallet refuses to connect when its RPC is not the devnet', asyn
     page.getByRole('navigation', { name: 'app' }).getByRole('button', { name: /connected as/ })
   ).toHaveCount(0);
 });
+
+test('the devnet wallet asks its RPC again after the RPC could not be reached', async ({
+  page,
+}) => {
+  // The RPC cannot be reached at first, as while anvil starts or the Tailscale link drops for a moment.
+  let rpcReachable = false;
+  await page.route(/:\d+\/?$/, async (route) => {
+    const request = route.request();
+    const body = request.method() === 'POST' ? request.postDataJSON() : undefined;
+    if (body?.method !== 'eth_chainId' || rpcReachable) return route.fallback();
+    await route.abort('connectionrefused');
+  });
+  await page.goto('/');
+  await connectDevnetWallet(page);
+  await expect(page.getByRole('heading', { name: 'Connection Failed' })).toBeVisible();
+
+  // Once the RPC answers, connecting again works without a reload.
+  rpcReachable = true;
+  await page.getByRole('button', { name: 'Retry' }).click();
+  await expect(connectedAs(page, whitelistedHolder)).toBeVisible();
+});
