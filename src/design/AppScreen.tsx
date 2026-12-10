@@ -40,6 +40,7 @@ import { useDebounce } from '@/hooks/useDebounce';
 import { MustBigNumber } from '@/lib/numbers';
 import { objectFromEntries } from '@/lib/objectHelpers';
 
+import InfoTip from './InfoTip';
 import { ReserveBar } from './ReserveBar';
 import s from './app.module.css';
 import { type Coin, SITE, f2, hhmm } from './coinData';
@@ -652,11 +653,13 @@ export default function AppScreen() {
                 </span>
                 <span>{short(address)}</span>
               </div>
-              <p className="h3">your wallet is on another network.</p>
-              <p className="dim pretty">
-                DFiUSD and the reserve contract are on {NETWORK_SENTENCE_NAME}. Switch networks in
-                your wallet to continue.
-              </p>
+              <div className={s.titleRow}>
+                <p className="h3">your wallet is on another network.</p>
+                <InfoTip label="about switching networks" testId="dfiusd-network-info">
+                  DFiUSD and the reserve contract are on {NETWORK_SENTENCE_NAME}. Switch networks in
+                  your wallet to continue.
+                </InfoTip>
+              </div>
               <dl className={s.dl}>
                 <div>
                   <dt>wallet network</dt>
@@ -692,34 +695,42 @@ export default function AppScreen() {
 
           {view === 'amount' && (
             <div className={s.col}>
-              <div role="tablist" aria-label="mode" className={s.tabs}>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === 'swap'}
-                  className={tab === 'swap' ? s.tabOn : undefined}
-                  onClick={() => goTab('swap')}
+              <div className={s.tabRow}>
+                <div role="tablist" aria-label="mode" className={s.tabs}>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={tab === 'swap'}
+                    className={tab === 'swap' ? s.tabOn : undefined}
+                    onClick={() => goTab('swap')}
+                  >
+                    swap
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={tab === 'contribute'}
+                    className={tab === 'contribute' ? s.tabOn : undefined}
+                    onClick={() => goTab('contribute')}
+                  >
+                    mint &amp; redeem
+                  </button>
+                </div>
+                <InfoTip
+                  label={isSwap ? 'about swapping' : isMint ? 'about minting' : 'about redeeming'}
+                  testId="dfiusd-mode-info"
                 >
-                  swap
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === 'contribute'}
-                  className={tab === 'contribute' ? s.tabOn : undefined}
-                  onClick={() => goTab('contribute')}
-                >
-                  mint &amp; redeem
-                </button>
+                  {isSwap
+                    ? 'Trade one coin for DFiUSD, or back, in one step, through the DFiUSD pools on Uniswap.'
+                    : isMint
+                      ? 'Deposit every basket coin at the target split, and get DFiUSD 1:1.'
+                      : 'Give DFiUSD and receive the current mix of every basket coin.'}
+                </InfoTip>
               </div>
 
               {/* ---------- SWAP: one coin in or out at market, like a DEX ---------- */}
               {tab === 'swap' && (
                 <>
-                  <p className={s.lead}>
-                    Trade one coin for DFiUSD, or back, in one step, through the DFiUSD pools on
-                    Uniswap.
-                  </p>
                   <div className={s.pair}>
                     <div className={s.box} style={inputStyle(!!swapErr)}>
                       <label htmlFor="amount" className={s.flabel}>
@@ -836,11 +847,6 @@ export default function AppScreen() {
               {/* ---------- MINT & REDEEM: the full basket, laid out like swap ---------- */}
               {tab === 'contribute' && (
                 <>
-                  <p className={s.lead}>
-                    {isMint
-                      ? 'Deposit every basket coin at the target split, and get DFiUSD 1:1.'
-                      : 'Give DFiUSD and receive the current mix of every basket coin.'}
-                  </p>
                   <div className={s.pair}>
                     <div className={s.box} style={inputStyle(!!error)}>
                       <label htmlFor="amount" className={s.flabel}>
@@ -921,7 +927,15 @@ export default function AppScreen() {
                 <span>REVIEW · {isSwap ? 'SWAP' : isMint ? 'MINT' : 'REDEEM'}</span>
                 <span>STEP 2 OF 2</span>
               </div>
-              <p className="h3">{summary.title}</p>
+              <div className={s.titleRow}>
+                <p className="h3">{summary.title}</p>
+                <InfoTip label="about this request" testId="dfiusd-review-info">
+                  {isSwap
+                    ? 'Swaps run through the DFiUSD pools on Uniswap.'
+                    : 'Amounts are worked out from the reserve contract.'}{' '}
+                  Your wallet will ask you to confirm each request.
+                </InfoTip>
+              </div>
               <dl className={s.dl}>
                 <div>
                   <dt>{isSwap ? 'you pay' : isMint ? 'you deposit' : 'you redeem'}</dt>
@@ -977,12 +991,6 @@ export default function AppScreen() {
                   that step didn’t go through. you can try it again.
                 </p>
               )}
-              <p className="foot">
-                {isSwap
-                  ? 'Swaps run through the DFiUSD pools on Uniswap.'
-                  : 'Amounts are worked out from the reserve contract.'}{' '}
-                Your wallet will ask you to confirm each request.
-              </p>
               <div className={s.btnRow}>
                 <button
                   type="button"

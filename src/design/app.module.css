@@ -395,11 +395,15 @@
 }
 
 /* ---------- swap | mint & redeem ---------- */
-.lead {
-  font-size: 14px;
-  line-height: 1.5;
-  color: var(--dim);
-  max-width: 34em;
+/* A tab bar or a title with its info icon at the right edge; the icon's text (InfoTip.tsx) is placed against this row,
+   so it spans the form's width. */
+.tabRow,
+.titleRow {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 /* flip between paying a coin and paying DFiUSD */
 .pair {
