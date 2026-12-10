@@ -211,11 +211,14 @@ test('a whitelisted deposit request is settled by the operator and claimed as sh
     await expect(deposit.getByTestId('usd-prime-deposit-expected-fee')).toHaveText(
       inUsdc(expectedFee)
     );
-    // The max fee is set automatically to twice the expected fee and shown as a figure, not as a field.
-    await expect(deposit.getByTestId('usd-prime-deposit-max-fee')).toHaveCount(0);
+    // The max fee is set automatically to twice the expected fee and sits in the expected fee's info pop-up, not on
+    // the form.
+    await expect(deposit.getByTestId('usd-prime-deposit-max-fee-value')).toBeHidden();
+    await deposit.getByTestId('usd-prime-deposit-fee-info').click();
     await expect(deposit.getByTestId('usd-prime-deposit-max-fee-value')).toHaveText(
       inUsdc(expectedFee * 2n)
     );
+    await expect(deposit.getByTestId('usd-prime-deposit-max-fee')).toHaveCount(0);
     await expect(deposit.getByTestId('usd-prime-deposit-approval')).toContainText(
       'approves exactly 600.0000 USDC'
     );
@@ -299,11 +302,12 @@ test('a screened deposit shows its screening fee and maximum fee, and once appro
     await expect(form.getByTestId('usd-prime-deposit-expected-fee')).toHaveText(
       inUsdc(screeningFee + vaultFee)
     );
-    await expect(form.getByTestId('usd-prime-deposit-info-text')).toContainText(
+    await form.getByTestId('usd-prime-deposit-fee-info').click();
+    await expect(form.getByTestId('usd-prime-deposit-fee-info-text')).toContainText(
       'handed back to you, untouched and with no screening fee'
     );
-    // Modify opens the max fee's field. A max fee below today's fee would only be handed straight back, so it is
-    // refused.
+    // Modify, in the pop-up, opens the max fee's field. A max fee below today's fee would only be handed straight
+    // back, so it is refused.
     await form.getByTestId('usd-prime-deposit-max-fee-modify').click();
     await form.getByTestId('usd-prime-deposit-max-fee').fill('1');
     await expect(form.getByTestId('usd-prime-deposit-blocker')).toContainText(

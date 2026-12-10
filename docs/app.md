@@ -61,7 +61,7 @@ Decided in: `docs/decisions/2026-12-10-other-vault-kinds-ported-from-v2.md`, `do
 
 ## The USD Prime depositor page
 
-The vault's page carries the depositor side of the USD Prime Vault, ported from v2-interface's reviewed page with the same rules, words and checks: the position and vault figures read from the chain at one block, deposit and withdrawal requests showing only the expected fee and a max fee of twice that, which a small Modify button opens for editing, with the forms' explanations behind an info icon beside each title, cancel where the contracts allow it, the waiting and frozen states, and the claims.
+The vault's page carries the depositor side of the USD Prime Vault, ported from v2-interface's reviewed page with the same rules, words and checks: the position and vault figures read from the chain at one block, deposit and withdrawal requests showing only the expected fee, whose info pop-up holds the max fee (twice the expected fee) and a Modify button, with the forms' other explanations behind an info icon beside each title, cancel where the contracts allow it, the waiting and frozen states, and the claims.
 A whitelisted wallet requests at the core vault; every other wallet goes through the deposit or withdrawal screening contract, and the page first checks on chain that each screener's `core()` is this vault and that the vault whitelists it.
 The wallet's requests are listed from the contracts' own per-wallet request lists, so the page needs no indexer; there is no vault-wide activity history.
 There are no operator, admin or borrower controls and no devnet tools beyond the devnet wallet below.

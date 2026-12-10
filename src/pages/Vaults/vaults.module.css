@@ -310,7 +310,25 @@
   border-bottom: 1px solid var(--line);
 }
 .fees dt {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   color: var(--dim);
+}
+/* the expected fee's info pop-up is placed against its row, spanning the form's width */
+.fees > div.feeRowWithTip {
+  position: relative;
+}
+.tipMaxFee {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  color: var(--fg);
+}
+.tipMaxFee .textButton {
+  margin-left: auto;
 }
 .fees dd {
   margin: 0;

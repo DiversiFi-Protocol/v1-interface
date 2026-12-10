@@ -174,9 +174,9 @@ const requestRefusal = (state: UsdPrimeState, direction: 'deposit' | 'withdrawal
 };
 
 /**
- * One request form: an amount, the fee it is expected to pay at today's settings, and the most the wallet accepts in
- * fees, set automatically to twice the expected fee, with a Modify button to change it. The form carries no
- * explanatory sentences: they sit behind the info icon beside its title.
+ * One request form: an amount and the fee it is expected to pay at today's settings. The most the wallet accepts in
+ * fees is set automatically to twice the expected fee and sits, with a Modify button, in the expected fee's info
+ * pop-up. The form carries no explanatory sentences: they sit behind its info icons.
  */
 function UsdPrimeRequestForm({
   entry,
@@ -360,18 +360,8 @@ function UsdPrimeRequestForm({
           </span>
           <span>
             The minimum is {shownMinimum}: {minimumReason}.
-          </span>
-          <span>
-            The expected fee is the vault’s fee at today’s settings
-            {screened
-              ? ', plus a screening fee that is kept even if the request is turned down'
-              : ''}
-            . If the fees due when your request is processed are higher than your max fee, your
-            whole request is handed back to you, untouched
-            {screened
-              ? ' and with no screening fee. The same happens if, after the screening fee, it would be under the vault’s minimum when it is checked'
-              : ''}
-            .
+            {screened &&
+              ' A request that would be under the vault’s minimum after the screening fee is handed back whole when it is checked.'}
           </span>
         </InfoTip>
       </div>
@@ -427,56 +417,73 @@ function UsdPrimeRequestForm({
               <dd>about {inAsset(feeQuote.quote.grossAssets)}</dd>
             </div>
           )}
-          <div>
-            <dt>Expected fee</dt>
-            <dd data-testid={`${testId}-expected-fee`}>{inAsset(feeQuote.quote.total)}</dd>
-          </div>
-          <div>
+          <div className={s.feeRowWithTip}>
             <dt>
-              Max fee
-              {!maxFeeOpen && (
-                <button
-                  type="button"
-                  className={s.textButton}
-                  onClick={() => setMaxFeeOpen(true)}
-                  disabled={busy}
-                  aria-label={`${actionLabel}: modify the max fee`}
-                  data-testid={`${testId}-max-fee-modify`}
-                >
-                  Modify
-                </button>
-              )}
-            </dt>
-            <dd data-testid={`${testId}-max-fee-value`}>
-              {maxFeeOpen ? (
-                <span
-                  className={`${s.inputRow} ${s.feeInput}`}
-                  data-invalid={typedMaxFee.problem != null}
-                >
-                  <input
-                    inputMode="decimal"
-                    autoComplete="off"
-                    value={maxFeeText}
-                    onChange={(event) => {
-                      flow.dismissFailure();
-                      setMaxFeeEdited(true);
-                      setMaxFeeText(event.target.value);
-                    }}
-                    disabled={busy}
-                    aria-invalid={typedMaxFee.problem != null}
-                    aria-label={`${actionLabel}: max fee in ${vault.assetSymbol}`}
-                    data-testid={`${testId}-max-fee`}
-                  />
-                  <span className={s.feeInputUnit}>{vault.assetSymbol}</span>
+              Expected fee
+              <InfoTip
+                label="About the expected fee and your max fee"
+                testId={`${testId}-fee-info`}
+                interactive
+              >
+                <span>
+                  Fees can rise before your request is settled, so the fee at settlement may be
+                  higher. If it is above your max fee, your whole request is handed back to you,
+                  untouched{screened ? ' and with no screening fee' : ''}.
                 </span>
-              ) : (
-                inAsset(maxFee)
-              )}
-            </dd>
+                {screened && (
+                  <span>
+                    Includes a {inAsset(feeQuote.quote.screeningFee)} screening fee, kept even if
+                    the request is turned down.
+                  </span>
+                )}
+                <span className={s.tipMaxFee}>
+                  <span>Max fee</span>
+                  {maxFeeOpen ? (
+                    <span
+                      className={`${s.inputRow} ${s.feeInput}`}
+                      data-invalid={typedMaxFee.problem != null}
+                    >
+                      <input
+                        inputMode="decimal"
+                        autoComplete="off"
+                        value={maxFeeText}
+                        onChange={(event) => {
+                          flow.dismissFailure();
+                          setMaxFeeEdited(true);
+                          setMaxFeeText(event.target.value);
+                        }}
+                        disabled={busy}
+                        aria-invalid={typedMaxFee.problem != null}
+                        aria-label={`${actionLabel}: max fee in ${vault.assetSymbol}`}
+                        data-testid={`${testId}-max-fee`}
+                      />
+                      <span className={s.feeInputUnit}>{vault.assetSymbol}</span>
+                    </span>
+                  ) : (
+                    <>
+                      <span className={s.mono} data-testid={`${testId}-max-fee-value`}>
+                        {inAsset(maxFee)}
+                      </span>
+                      <button
+                        type="button"
+                        className={s.textButton}
+                        onClick={() => setMaxFeeOpen(true)}
+                        disabled={busy}
+                        aria-label={`${actionLabel}: modify the max fee`}
+                        data-testid={`${testId}-max-fee-modify`}
+                      >
+                        Modify
+                      </button>
+                    </>
+                  )}
+                </span>
+                {maxFeeOpen && <AmountReading parsed={typedMaxFee} />}
+              </InfoTip>
+            </dt>
+            <dd data-testid={`${testId}-expected-fee`}>{inAsset(feeQuote.quote.total)}</dd>
           </div>
         </dl>
       )}
-      {maxFeeOpen && <AmountReading parsed={typedMaxFee} />}
       {network.isWrongNetwork && (
         <p className={s.small}>
           Your wallet is on another network. Switch it to {network.appChainName} to{' '}
