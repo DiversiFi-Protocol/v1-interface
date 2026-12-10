@@ -1,0 +1,145 @@
+// Ported from v2-interface (src/lib/miscVaults/overview.ts); names shortened, behavior unchanged.
+import { type Address, erc20Abi, isAddressEqual, type PublicClient } from 'viem';
+
+import type { VaultEntry } from '@/constants/vaults';
+
+import { VAULT_ADAPTERS } from './adapters';
+
+/**
+ * A listed vault as the chain describes it: its share token's name, symbol and decimals, its
+ * asset's symbol and decimals, how much of the asset it holds and what one share is worth in it,
+ * and, with a wallet, that wallet's shares and asset balance. Nothing here is taken from the list
+ * except the address, the kind and the description.
+ *
+ * Plain version: everything the vault card shows, asked from the vault and its tokens.
+ */
+export type VaultOverview = {
+  entry: VaultEntry;
+  shareToken: Address;
+  /** The vault is its own share token (plain ERC-4626), rather than naming one in `share()`. */
+  shareIsVault: boolean;
+  name: string;
+  symbol: string;
+  shareDecimals: number;
+  asset: Address;
+  assetSymbol: string;
+  assetDecimals: number;
+  /** Everything the vault holds or is owed for its holders, in the asset's smallest unit. */
+  totalAssets: bigint;
+  /** What one whole share converts to now, in the asset's smallest unit. */
+  assetsPerShare: bigint;
+  wallet?: {
+    account: Address;
+    shares: bigint;
+    /** What those shares convert to now, in the asset's smallest unit. */
+    sharesInAssets: bigint;
+    assetBalance: bigint;
+    /** The asset the wallet has approved the vault to take. */
+    assetAllowance: bigint;
+  };
+};
+
+/** The vault has no contract at its address on this chain: a list from another chain, or a typo. */
+export class NoVaultContractError extends Error {
+  constructor(vault: Address) {
+    super(`There is no contract at ${vault} on this network.`);
+    this.name = 'NoVaultContractError';
+  }
+}
+
+export async function readVaultOverview({
+  client,
+  entry,
+  account,
+  blockNumber,
+}: {
+  client: PublicClient;
+  entry: VaultEntry;
+  account?: Address;
+  /** One block for every read, so the figures agree with each other. */
+  blockNumber: bigint;
+}): Promise<VaultOverview> {
+  const vault = entry.address;
+  const code = await client.getCode({ address: vault, blockNumber });
+  if (code == null || code === '0x') throw new NoVaultContractError(vault);
+
+  const adapter = VAULT_ADAPTERS[entry.kind];
+  const { asset, shareToken } = await adapter.readTokenAddresses(client, vault, blockNumber);
+  const token = (address: Address) =>
+    ({
+      name: () =>
+        client.readContract({ address, abi: erc20Abi, functionName: 'name', blockNumber }),
+      symbol: () =>
+        client.readContract({ address, abi: erc20Abi, functionName: 'symbol', blockNumber }),
+      decimals: () =>
+        client.readContract({ address, abi: erc20Abi, functionName: 'decimals', blockNumber }),
+      balanceOf: (owner: Address) =>
+        client.readContract({
+          address,
+          abi: erc20Abi,
+          functionName: 'balanceOf',
+          args: [owner],
+          blockNumber,
+        }),
+    }) as const;
+
+  const [name, symbol, shareDecimals, assetSymbol, assetDecimals, totalAssets] = await Promise.all([
+    token(shareToken).name(),
+    token(shareToken).symbol(),
+    token(shareToken).decimals(),
+    token(asset).symbol(),
+    token(asset).decimals(),
+    client.readContract({
+      address: vault,
+      abi: adapter.abi,
+      functionName: 'totalAssets',
+      blockNumber,
+    }) as Promise<bigint>,
+  ]);
+  const convertToAssets = (shares: bigint) =>
+    client.readContract({
+      address: vault,
+      abi: adapter.abi,
+      functionName: 'convertToAssets',
+      args: [shares],
+      blockNumber,
+    }) as Promise<bigint>;
+  const assetsPerShare = await convertToAssets(10n ** BigInt(shareDecimals));
+
+  let wallet: VaultOverview['wallet'];
+  if (account != null) {
+    const [shares, assetBalance, assetAllowance] = await Promise.all([
+      token(shareToken).balanceOf(account),
+      token(asset).balanceOf(account),
+      client.readContract({
+        address: asset,
+        abi: erc20Abi,
+        functionName: 'allowance',
+        args: [account, vault],
+        blockNumber,
+      }),
+    ]);
+    wallet = {
+      account,
+      shares,
+      sharesInAssets: shares === 0n ? 0n : await convertToAssets(shares),
+      assetBalance,
+      assetAllowance,
+    };
+  }
+
+  return {
+    entry,
+    shareToken,
+    shareIsVault: isAddressEqual(shareToken, vault),
+    name,
+    symbol,
+    shareDecimals,
+    asset,
+    assetSymbol,
+    assetDecimals,
+    totalAssets,
+    assetsPerShare,
+    wallet,
+  };
+}

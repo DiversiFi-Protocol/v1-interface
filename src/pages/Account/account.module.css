@@ -1,0 +1,96 @@
+/* The Account section in the DiversiFi app design (src/design/design.css tokens). */
+.main {
+  flex: 1;
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: clamp(40px, 6vw, 80px) var(--gutter);
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.main > * {
+  max-width: 880px;
+}
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.title {
+  font-weight: 400;
+  font-size: clamp(28px, 3vw, 40px);
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+}
+.lead {
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--dim);
+}
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  padding: 24px;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.panelTitle {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+.walletLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+.address {
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.note {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--dim);
+}
+.balances {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+}
+.balanceRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  font-size: 15px;
+}
+.balanceRow:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.balanceRow dt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.balanceRow dd {
+  margin: 0;
+  font-weight: 600;
+}
+.rows {
+  display: flex;
+  flex-direction: column;
+}

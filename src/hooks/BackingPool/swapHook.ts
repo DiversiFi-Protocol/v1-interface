@@ -21,10 +21,8 @@ import { selectShouldAllowMaxApprovals } from '@/state/formSettingsSelector';
 
 import { MustBigNumber } from '@/lib/numbers';
 import { sleep } from '@/lib/sleep';
-import {
-  prepareQuoteExactInputSingle,
-  prepareSwapExactInputSingle,
-} from '@/lib/uniswapUtils';
+import { newTransactionToastId } from '@/lib/transactionToastId';
+import { prepareQuoteExactInputSingle, prepareSwapExactInputSingle } from '@/lib/uniswapUtils';
 
 import { useEthereumPrice } from '../useEthereumPrice';
 
@@ -55,7 +53,7 @@ export function useSwapSteps({
 
   async function getStepsForSwap() {
     const steps: SwapStep[] = [];
-    const notifId = crypto.randomUUID();
+    const notifId = newTransactionToastId('swap');
 
     if (!address) {
       throw new Error('swapHook: No account address found');
@@ -170,7 +168,7 @@ export function useSwapSteps({
       args: [address, assetInAddress, UNISWAP_V4_ROUTER_ADDRESS],
     });
 
-    const [permit2Amount, expiration ] = permit2Allowance;
+    const [permit2Amount, expiration] = permit2Allowance;
 
     const nowSeconds = Date.now() / 1000;
     const yearInSeconds = 365 * 24 * 60 * 60;
@@ -187,10 +185,7 @@ export function useSwapSteps({
 
     const amountUint160 = BigInt.asUintN(160, amountBigInt);
 
-    if (
-      expiration < nowSeconds ||
-      permit2Amount < amountUint160
-    ) {
+    if (expiration < nowSeconds || permit2Amount < amountUint160) {
       steps.push({
         type: 'approve-permit2',
         execute: async (signer: WalletClient) => {

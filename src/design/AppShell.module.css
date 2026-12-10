@@ -1,0 +1,303 @@
+/* The app's one frame (AppShell.tsx) in the DiversiFi app design (design.css tokens): a side menu beside the page on a
+   wide screen, a drawer behind the top bar's menu button below 1024px (NARROW_SCREEN_QUERY in AppShell.tsx). */
+.shell {
+  display: grid;
+  grid-template-columns: 256px minmax(0, 1fr);
+  min-height: 100vh;
+  font-size: 16px;
+}
+
+/* side menu */
+.menu {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  padding: 20px 16px 20px 20px;
+  border-right: 1px solid var(--line);
+  background: var(--bg);
+}
+.menuHead {
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.logo,
+.logo:hover,
+.topLogo,
+.topLogo:hover {
+  color: var(--fg);
+  text-decoration: none;
+}
+.sections ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.section,
+.sectionCurrent {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  text-decoration: none;
+  transition:
+    background-color 160ms,
+    border-color 160ms;
+}
+.section,
+.section:hover {
+  color: var(--fg);
+  text-decoration: none;
+}
+.section:hover {
+  background: var(--raised);
+}
+.sectionCurrent,
+.sectionCurrent:hover {
+  color: var(--fg);
+  text-decoration: none;
+  background: var(--raised);
+  border-color: var(--line);
+}
+.sectionIndex {
+  padding-top: 3px;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--dim);
+}
+.sectionCurrent .sectionIndex {
+  color: var(--signal);
+}
+.sectionText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.sectionTitle {
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+.sectionCaption {
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--dim);
+}
+.menuFoot {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.menuNetwork {
+  display: none;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--dim);
+}
+
+/* page column */
+.content {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 100vh;
+}
+.top {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  min-height: 72px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 var(--gutter);
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+}
+.topLeft {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.walletControl {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.network {
+  display: inline-flex;
+  align-items: center;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--dim);
+}
+.networkWrong {
+  color: var(--warn);
+  border-color: var(--warn);
+}
+.walletOff {
+  padding: 0 16px;
+}
+.walletOn {
+  display: inline-flex;
+  align-items: center;
+  height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--fg);
+  font-family: var(--mono);
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.walletOn:hover {
+  border-color: var(--strong);
+}
+.loading {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 50vh;
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--dim);
+}
+
+/* footer */
+.footer {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px var(--gutter);
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--dim);
+}
+.footnote {
+  max-width: 64em;
+}
+.footLinks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 32px;
+}
+.footLinks > :last-child {
+  margin-left: auto;
+}
+.linkGroup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+/* menu and close buttons, for the drawer only */
+.menuButton,
+.closeButton {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--fg);
+  cursor: pointer;
+}
+.menuButton:hover,
+.closeButton:hover {
+  border-color: var(--strong);
+}
+.topLogo {
+  display: none;
+}
+.backdrop {
+  display: none;
+}
+
+@media (max-width: 1023.98px) {
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .menu {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 50;
+    width: min(320px, 86vw);
+    height: auto;
+    padding: 14px 16px 20px;
+    transform: translateX(-100%);
+    visibility: hidden;
+    transition:
+      transform 240ms var(--ease),
+      visibility 0s linear 240ms;
+  }
+  .shell[data-menu-open] .menu {
+    transform: none;
+    visibility: visible;
+    transition: transform 240ms var(--ease);
+  }
+  .backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    background: rgba(0, 0, 0, 0.6);
+  }
+  .menuButton,
+  .closeButton {
+    display: inline-flex;
+  }
+  .topLogo {
+    display: block;
+  }
+  .top {
+    min-height: 64px;
+  }
+  .footLinks > :last-child {
+    margin-left: 0;
+  }
+}
+
+/* A phone: the network moves from the top bar into the menu, so the wallet button keeps its room. */
+@media (max-width: 479.98px) {
+  .network {
+    display: none;
+  }
+  .menuNetwork {
+    display: block;
+  }
+}

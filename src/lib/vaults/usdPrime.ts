@@ -1,0 +1,569 @@
+// Ported from v2-interface (src/lib/miscVaults/usdPrime.ts); only the vault entry type is renamed.
+import {
+  type Address,
+  erc20Abi,
+  isAddressEqual,
+  parseAbi,
+  type PublicClient,
+  zeroAddress,
+} from 'viem';
+
+import { usdPrimeDepositScreenerAbi } from '@/abi/usdPrimeDepositScreener';
+import { usdPrimeVaultAbi } from '@/abi/usdPrimeVault';
+import { usdPrimeWithdrawalScreenerAbi } from '@/abi/usdPrimeWithdrawalScreener';
+import type { VaultEntry } from '@/constants/vaults';
+
+/** The one read of dfi-vaults' `ILiquidityVenue` this page needs: whether the vault's venue balance can be read. */
+const venueAbi = parseAbi(['function balance() view returns (uint256)']);
+
+/**
+ * Everything the USD Prime page shows about one wallet, read at one block from the core vault and
+ * its two screening contracts. Nothing is scanned from logs: the contracts list each controller's
+ * request ids (`depositRequestsOf`, `redeemRequestsOf`, `requestsOf`) and every request's record,
+ * so a wallet's requests are complete whenever it has at most `REQUESTS_SHOWN` of each kind.
+ *
+ * Routing: a whitelisted wallet requests at the core vault; every other wallet requests at a
+ * screening contract, which is used only once the chain confirms it belongs to this vault (its
+ * `core()` is the vault and the vault whitelists it). A screened request that the operator
+ * approved becomes a core request whose owner is the screener and whose controller is the wallet,
+ * so it is listed once, from the core vault, and it can no longer be cancelled. Claims of shares
+ * and USDC always happen at the core vault.
+ *
+ * Plain version: this reads, for one wallet, what it can do at USD Prime and every request it has
+ * made there, from the vault and the two checking contracts, all at the same moment.
+ */
+
+/** How many of a wallet's most recent requests of each kind are read and listed. */
+export const REQUESTS_SHOWN = 25n;
+
+export type UsdPrimeRequestStatus =
+  | 'screening'
+  | 'queued'
+  | 'settled'
+  | 'cancelled'
+  | 'returned'
+  | 'rejected'
+  | 'frozen';
+
+/** Where a request lives, which decides which contract cancels or requeues it. */
+export type UsdPrimeRequestPlace = 'vault' | 'deposit-screener' | 'withdrawal-screener';
+
+export type UsdPrimeRequest = {
+  place: UsdPrimeRequestPlace;
+  direction: 'deposit' | 'withdrawal';
+  id: bigint;
+  /** USDC for a deposit, shares for a withdrawal. */
+  amount: bigint;
+  maxFee: bigint;
+  status: UsdPrimeRequestStatus;
+  requestedAt: bigint;
+  /** True when the request came through a screening contract. */
+  screened: boolean;
+  /** Shares issued (deposit) or USDC set aside (withdrawal), once settled. */
+  result: bigint;
+  /** Fee charged so far, in USDC: the vault's at settlement, or a screener's at screening. */
+  feePaid: bigint;
+  /** What is queued ahead of it (USDC or shares), while it waits in a queue. */
+  ahead: bigint | undefined;
+  canCancel: boolean;
+  /**
+   * While it waits (to be checked, in the queue or held aside), what it is worth in USDC now: a
+   * deposit its USDC, a withdrawal its shares at today's price (`convertToAssets`).
+   */
+  valueInAssets: bigint | undefined;
+  /**
+   * For a vault request a screener passed in, what the wallet asked the screener for: the amount
+   * requested (USDC or shares), the screening fee kept from it (USDC for a deposit, shares for a
+   * withdrawal) and the most it accepted in fees in all. The vault's own record holds only what was
+   * left after the fee, and the maximum left for the vault's fee. Undefined when the screener's
+   * record is not among those read.
+   */
+  screening?: { requested: bigint; fee: bigint; maxFee: bigint };
+};
+
+/** Where a request stands, in the words the vault page uses. */
+export const USD_PRIME_STATUS_WORDS: Record<UsdPrimeRequestStatus, string> = {
+  screening: 'Waiting to be checked',
+  queued: 'Waiting in the vault’s queue',
+  settled: 'Settled',
+  cancelled: 'Cancelled',
+  // The reason depends on where it was handed back; the request's row says which.
+  returned: 'Handed back whole, with no fee',
+  rejected: 'Turned down at screening; the screening fee was kept',
+  frozen: 'Held aside: this wallet is frozen',
+};
+
+export type UsdPrimeFees = {
+  depositFeeWad: bigint;
+  withdrawalFeeWad: bigint;
+  flatDepositFee: bigint;
+  flatWithdrawalFee: bigint;
+  performanceFeeWad: bigint;
+};
+
+export type UsdPrimeState = {
+  depositScreener: Address;
+  withdrawalScreener: Address;
+  /** Both screening contracts point at this vault and are whitelisted by it. */
+  screenersVerified: boolean;
+  depositsOpen: boolean;
+  /**
+   * The vault has a venue whose `balance()` read fails. Its views then value the venue at zero, so the share price
+   * and everything built on it read far too low, and it refuses to settle until the read works again.
+   */
+  venueUnreadable: boolean;
+  fees: UsdPrimeFees;
+  sharePriceWad: bigint;
+  depositScreeningFee: bigint;
+  /** The vault's smallest deposit request, in USDC (`minDeposit`); a screened one must leave it after
+   *  the screening fee. */
+  minimumDeposit: bigint;
+  /** The vault's smallest withdrawal request, in shares (`minRedeemShares`); a screened one must leave
+   *  it after the screening fee in shares. */
+  minimumRedeemShares: bigint;
+  withdrawalScreeningFee: bigint;
+  /** The withdrawal screening fee in shares at today's price, rounded up. */
+  withdrawalScreeningFeeShares: bigint;
+  chainTime: bigint;
+  wallet?: UsdPrimeWalletState;
+};
+
+export type UsdPrimeWalletState = {
+  account: Address;
+  isWhitelisted: boolean;
+  isFrozen: boolean;
+  claimableDepositAssets: bigint;
+  claimableDepositShares: bigint;
+  claimableRedeemShares: bigint;
+  claimableRedeemAssets: bigint;
+  /** USDC from returned deposits whose direct transfer failed, to pull from the vault. */
+  returnedAssets: bigint;
+  /** USDC from rejected or returned screened deposits whose direct transfer failed. */
+  refundable: bigint;
+  /** What the wallet has approved: USDC to the vault and to the deposit screener, shares to the
+   *  withdrawal screener. */
+  assetAllowanceToVault: bigint;
+  assetAllowanceToDepositScreener: bigint;
+  shareAllowanceToWithdrawalScreener: bigint;
+  requests: UsdPrimeRequest[];
+  /** False when the wallet has more requests of some kind than are read. */
+  complete: boolean;
+  /** Totals over the open requests listed: waiting to be screened, queued, or held aside. */
+  pendingDepositAssets: bigint;
+  pendingRedeemShares: bigint;
+  /** Those shares, and the shares ready to claim, at today's price (`convertToAssets`). */
+  pendingRedeemSharesInAssets: bigint;
+  claimableDepositSharesInAssets: bigint;
+};
+
+/** The statuses of a request still waiting on something: a check, the queue, or an unfreeze. */
+export const OPEN_STATUSES: readonly UsdPrimeRequestStatus[] = ['screening', 'queued', 'frozen'];
+
+const CORE_STATUS: Record<number, UsdPrimeRequestStatus> = {
+  1: 'queued',
+  2: 'settled',
+  3: 'cancelled',
+  4: 'returned',
+  5: 'rejected',
+  6: 'frozen',
+};
+
+/** A screener's `Approved` request is listed from the vault, so it has no status of its own here. */
+const SCREENER_STATUS: Record<number, UsdPrimeRequestStatus | 'approved'> = {
+  1: 'screening',
+  2: 'approved',
+  3: 'rejected',
+  4: 'cancelled',
+  5: 'returned',
+  6: 'frozen',
+};
+
+type CoreRecord = {
+  controller: Address;
+  owner: Address;
+  amount: bigint;
+  maxFee: bigint;
+  result: bigint;
+  feePaid: bigint;
+  requestedAt: bigint;
+  status: number;
+};
+
+type ScreenerRecord = {
+  controller: Address;
+  owner: Address;
+  maxFee: bigint;
+  /** The screening fee kept, in USDC (deposit screener) or shares (withdrawal screener). */
+  screeningFeePaid?: bigint;
+  screeningFeeShares?: bigint;
+  coreRequestId: bigint;
+  requestedAt: bigint;
+  status: number;
+};
+
+/** The newest `REQUESTS_SHOWN` ids of a paged id list, and whether that is all of them. */
+async function newestIds(
+  read: (start: bigint, count: bigint) => Promise<readonly [readonly bigint[], bigint]>
+): Promise<{ ids: readonly bigint[]; complete: boolean }> {
+  const [, total] = await read(0n, 0n);
+  const start = total > REQUESTS_SHOWN ? total - REQUESTS_SHOWN : 0n;
+  const [ids] = await read(start, REQUESTS_SHOWN);
+  return { ids, complete: total <= REQUESTS_SHOWN };
+}
+
+export async function readUsdPrimeState({
+  client,
+  entry,
+  account,
+  blockNumber,
+  chainTime,
+}: {
+  client: PublicClient;
+  entry: VaultEntry;
+  account?: Address;
+  blockNumber: bigint;
+  chainTime: bigint;
+}): Promise<UsdPrimeState> {
+  const vault = entry.address;
+  const depositScreener = entry.depositScreener;
+  const withdrawalScreener = entry.withdrawalScreener;
+  if (depositScreener == null || withdrawalScreener == null) {
+    throw new Error('The vault list does not name this vault’s screening contracts.');
+  }
+  const core = <T>(functionName: string, args: readonly unknown[] = []) =>
+    client.readContract({
+      address: vault,
+      abi: usdPrimeVaultAbi,
+      functionName,
+      args,
+      blockNumber,
+    } as unknown as Parameters<typeof client.readContract>[0]) as Promise<T>;
+  const depositScreen = <T>(functionName: string, args: readonly unknown[] = []) =>
+    client.readContract({
+      address: depositScreener,
+      abi: usdPrimeDepositScreenerAbi,
+      functionName,
+      args,
+      blockNumber,
+    } as unknown as Parameters<typeof client.readContract>[0]) as Promise<T>;
+  const withdrawalScreen = <T>(functionName: string, args: readonly unknown[] = []) =>
+    client.readContract({
+      address: withdrawalScreener,
+      abi: usdPrimeWithdrawalScreenerAbi,
+      functionName,
+      args,
+      blockNumber,
+    } as unknown as Parameters<typeof client.readContract>[0]) as Promise<T>;
+
+  const [
+    depositsOpen,
+    feeConfig,
+    sharePriceWad,
+    depositScreeningFee,
+    minimumDeposit,
+    minimumRedeemShares,
+    withdrawalScreeningFee,
+    withdrawalScreeningFeeShares,
+    depositScreenerCore,
+    withdrawalScreenerCore,
+    depositScreenerListed,
+    withdrawalScreenerListed,
+    venue,
+  ] = await Promise.all([
+    core<boolean>('depositsOpen'),
+    core<UsdPrimeFees>('feeConfig'),
+    core<bigint>('sharePrice'),
+    depositScreen<bigint>('screeningFee'),
+    core<bigint>('minDeposit'),
+    core<bigint>('minRedeemShares'),
+    withdrawalScreen<bigint>('screeningFee'),
+    withdrawalScreen<bigint>('screeningFeeShares'),
+    depositScreen<Address>('core'),
+    withdrawalScreen<Address>('core'),
+    core<boolean>('isWhitelisted', [depositScreener]),
+    core<boolean>('isWhitelisted', [withdrawalScreener]),
+    core<Address>('venue'),
+  ]);
+  const venueUnreadable =
+    !isAddressEqual(venue, zeroAddress) &&
+    (await client
+      .readContract({ address: venue, abi: venueAbi, functionName: 'balance', blockNumber })
+      .then(
+        () => false,
+        () => true
+      ));
+  const screenersVerified =
+    isAddressEqual(depositScreenerCore, vault) &&
+    isAddressEqual(withdrawalScreenerCore, vault) &&
+    depositScreenerListed &&
+    withdrawalScreenerListed;
+
+  const state: UsdPrimeState = {
+    depositScreener,
+    withdrawalScreener,
+    screenersVerified,
+    depositsOpen,
+    venueUnreadable,
+    fees: {
+      depositFeeWad: feeConfig.depositFeeWad,
+      withdrawalFeeWad: feeConfig.withdrawalFeeWad,
+      flatDepositFee: feeConfig.flatDepositFee,
+      flatWithdrawalFee: feeConfig.flatWithdrawalFee,
+      performanceFeeWad: feeConfig.performanceFeeWad,
+    },
+    sharePriceWad,
+    depositScreeningFee,
+    minimumDeposit,
+    minimumRedeemShares,
+    withdrawalScreeningFee,
+    withdrawalScreeningFeeShares,
+    chainTime,
+  };
+  if (account == null) return state;
+
+  const asset = await core<Address>('asset');
+  const [
+    isWhitelisted,
+    isFrozen,
+    claimableDepositAssets,
+    claimableDepositShares,
+    claimableRedeemShares,
+    claimableRedeemAssets,
+    returnedAssets,
+    refundable,
+    assetAllowanceToVault,
+    assetAllowanceToDepositScreener,
+    shareAllowanceToWithdrawalScreener,
+    coreDeposits,
+    coreRedeems,
+    screenedDeposits,
+    screenedRedeems,
+  ] = await Promise.all([
+    core<boolean>('isWhitelisted', [account]),
+    core<boolean>('isFrozen', [account]),
+    // The controller's totals by ERC-7540's request id 0, which answer while it is frozen, when
+    // `maxDeposit` and `maxRedeem` read zero; `maxMint` and `maxWithdraw` stay zero then.
+    core<bigint>('claimableDepositRequest', [0n, account]),
+    core<bigint>('maxMint', [account]),
+    core<bigint>('claimableRedeemRequest', [0n, account]),
+    core<bigint>('maxWithdraw', [account]),
+    core<bigint>('returnedAssets', [account]),
+    depositScreen<bigint>('refundable', [account]),
+    client.readContract({
+      address: asset,
+      abi: erc20Abi,
+      functionName: 'allowance',
+      args: [account, vault],
+      blockNumber,
+    }),
+    client.readContract({
+      address: asset,
+      abi: erc20Abi,
+      functionName: 'allowance',
+      args: [account, depositScreener],
+      blockNumber,
+    }),
+    client.readContract({
+      address: vault,
+      abi: erc20Abi,
+      functionName: 'allowance',
+      args: [account, withdrawalScreener],
+      blockNumber,
+    }),
+    newestIds((start, count) =>
+      core<readonly [readonly bigint[], bigint]>('depositRequestsOf', [account, start, count])
+    ),
+    newestIds((start, count) =>
+      core<readonly [readonly bigint[], bigint]>('redeemRequestsOf', [account, start, count])
+    ),
+    newestIds((start, count) =>
+      depositScreen<readonly [readonly bigint[], bigint]>('requestsOf', [account, start, count])
+    ),
+    newestIds((start, count) =>
+      withdrawalScreen<readonly [readonly bigint[], bigint]>('requestsOf', [account, start, count])
+    ),
+  ]);
+
+  const screeningOf = new Map<string, NonNullable<UsdPrimeRequest['screening']>>();
+  const isScreener = (owner: Address) =>
+    isAddressEqual(owner, depositScreener) || isAddressEqual(owner, withdrawalScreener);
+
+  const openValue = async (
+    direction: 'deposit' | 'withdrawal',
+    status: UsdPrimeRequestStatus,
+    amount: bigint
+  ) =>
+    !OPEN_STATUSES.includes(status)
+      ? undefined
+      : direction === 'deposit' || amount === 0n
+        ? amount
+        : core<bigint>('convertToAssets', [amount]);
+
+  const coreRequest = async (direction: 'deposit' | 'withdrawal', id: bigint) => {
+    const record = await core<CoreRecord>(
+      direction === 'deposit' ? 'depositRequest' : 'redeemRequest',
+      [id]
+    );
+    const status = CORE_STATUS[record.status];
+    if (status == null) return null;
+    const ahead =
+      status === 'queued'
+        ? await core<bigint>(direction === 'deposit' ? 'depositAssetsAhead' : 'redeemSharesAhead', [
+            id,
+          ])
+        : undefined;
+    const screened = isScreener(record.owner);
+    const request: UsdPrimeRequest = {
+      place: 'vault',
+      direction,
+      id,
+      amount: record.amount,
+      maxFee: record.maxFee,
+      status,
+      requestedAt: record.requestedAt,
+      screened,
+      result: record.result,
+      feePaid: record.feePaid,
+      ahead,
+      // Only the owner cancels at the vault, so a request passed in by a screener cannot be.
+      canCancel: status === 'queued' && !screened && isAddressEqual(record.owner, account),
+      valueInAssets: await openValue(direction, status, record.amount),
+      screening: screened
+        ? screeningOf.get(
+            `${direction === 'deposit' ? 'deposit-screener' : 'withdrawal-screener'}-${id}`
+          )
+        : undefined,
+    };
+    return request;
+  };
+
+  const screenerRequest = async (place: 'deposit-screener' | 'withdrawal-screener', id: bigint) => {
+    const read = place === 'deposit-screener' ? depositScreen : withdrawalScreen;
+    const record = await read<ScreenerRecord & { assets?: bigint; shares?: bigint }>(
+      'screeningRequest',
+      [id]
+    );
+    const status = SCREENER_STATUS[record.status];
+    // Approved requests are listed from the vault, where they now wait or were settled; what was asked
+    // for and the screening fee are kept for that listing.
+    if (status === 'approved') {
+      screeningOf.set(`${place}-${record.coreRequestId}`, {
+        requested: (place === 'deposit-screener' ? record.assets : record.shares) ?? 0n,
+        fee:
+          (place === 'deposit-screener' ? record.screeningFeePaid : record.screeningFeeShares) ??
+          0n,
+        maxFee: record.maxFee,
+      });
+    }
+    if (status == null || status === 'approved') return null;
+    const ahead =
+      status === 'screening'
+        ? await read<bigint>(place === 'deposit-screener' ? 'assetsAhead' : 'sharesAhead', [id])
+        : undefined;
+    // USDC for a deposit; a rejected withdrawal pays its screening fee in shares, which `screening` carries.
+    const fee = place === 'deposit-screener' ? (record.screeningFeePaid ?? 0n) : 0n;
+    const request: UsdPrimeRequest = {
+      place,
+      direction: place === 'deposit-screener' ? 'deposit' : 'withdrawal',
+      id,
+      amount: (place === 'deposit-screener' ? record.assets : record.shares) ?? 0n,
+      maxFee: record.maxFee,
+      status,
+      requestedAt: record.requestedAt,
+      screened: true,
+      result: 0n,
+      feePaid: fee,
+      ahead,
+      canCancel:
+        status === 'screening' &&
+        (isAddressEqual(record.owner, account) || isAddressEqual(record.controller, account)),
+      valueInAssets: await openValue(
+        place === 'deposit-screener' ? 'deposit' : 'withdrawal',
+        status,
+        (place === 'deposit-screener' ? record.assets : record.shares) ?? 0n
+      ),
+      screening:
+        place === 'withdrawal-screener' && status === 'rejected'
+          ? {
+              requested: record.shares ?? 0n,
+              fee: record.screeningFeeShares ?? 0n,
+              maxFee: record.maxFee,
+            }
+          : undefined,
+    };
+    return request;
+  };
+
+  // The screeners' records first, so the vault requests they passed in can name what was asked for.
+  const screenerRequests = await Promise.all([
+    ...screenedDeposits.ids.map((id) => screenerRequest('deposit-screener', id)),
+    ...screenedRedeems.ids.map((id) => screenerRequest('withdrawal-screener', id)),
+  ]);
+  const requests = [
+    ...(await Promise.all([
+      ...coreDeposits.ids.map((id) => coreRequest('deposit', id)),
+      ...coreRedeems.ids.map((id) => coreRequest('withdrawal', id)),
+    ])),
+    ...screenerRequests,
+  ]
+    .filter((request): request is UsdPrimeRequest => request != null)
+    .sort((left, right) =>
+      left.requestedAt === right.requestedAt
+        ? Number(right.id - left.id)
+        : Number(right.requestedAt - left.requestedAt)
+    );
+
+  const open = requests.filter((request) => OPEN_STATUSES.includes(request.status));
+  const pendingDepositAssets = open
+    .filter((request) => request.direction === 'deposit')
+    .reduce((total, request) => total + request.amount, 0n);
+  const pendingRedeemShares = open
+    .filter((request) => request.direction === 'withdrawal')
+    .reduce((total, request) => total + request.amount, 0n);
+  const [pendingRedeemSharesInAssets, claimableDepositSharesInAssets] = await Promise.all([
+    pendingRedeemShares === 0n ? 0n : core<bigint>('convertToAssets', [pendingRedeemShares]),
+    claimableDepositShares === 0n ? 0n : core<bigint>('convertToAssets', [claimableDepositShares]),
+  ]);
+
+  return {
+    ...state,
+    wallet: {
+      pendingDepositAssets,
+      pendingRedeemShares,
+      pendingRedeemSharesInAssets,
+      claimableDepositSharesInAssets,
+      account,
+      isWhitelisted,
+      isFrozen,
+      claimableDepositAssets,
+      claimableDepositShares,
+      claimableRedeemShares,
+      claimableRedeemAssets,
+      returnedAssets,
+      refundable,
+      assetAllowanceToVault,
+      assetAllowanceToDepositScreener,
+      shareAllowanceToWithdrawalScreener,
+      requests,
+      complete:
+        coreDeposits.complete &&
+        coreRedeems.complete &&
+        screenedDeposits.complete &&
+        screenedRedeems.complete,
+    },
+  };
+}
+
+/**
+ * The maximum fee a form offers before the wallet edits it: the expected fee plus a quarter, and at
+ * least one whole USDC more, rounded up to a cent, so an ordinary fee change before settlement does
+ * not hand the request back, while a large one still does.
+ */
+export const defaultMaxFee = (expected: bigint, assetDecimals: number) => {
+  const oneUnit = 10n ** BigInt(assetDecimals);
+  const margin = expected / 4n > oneUnit ? expected / 4n : oneUnit;
+  // Rounded up to a hundredth of a unit (a cent of USDC), so the field reads as an ordinary amount.
+  const hundredth = assetDecimals >= 2 ? 10n ** BigInt(assetDecimals - 2) : 1n;
+  const raw = expected + margin;
+  return ((raw + hundredth - 1n) / hundredth) * hundredth;
+};

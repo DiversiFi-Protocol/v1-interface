@@ -34,3 +34,9 @@ export const PERMIT2_ADDRESS: Address = (
     [hardhat.id]: zeroAddress,
   } satisfies Record<number, Address>
 )[envVar.chainId];
+
+/**
+ * Whether the DFiUSD pool is deployed on the app's network. The local chain (31337) has no pool, so its addresses
+ * above are the zero address and the app screen says DFiUSD is not on this network instead of reading them.
+ */
+export const DFIUSD_POOL_ON_CHAIN = BACKING_POOL_ADDRESS !== zeroAddress;

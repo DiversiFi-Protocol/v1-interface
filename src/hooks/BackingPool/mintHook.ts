@@ -18,6 +18,7 @@ import { isTruthy } from '@/lib/isTruthy';
 import { MustBigNumber } from '@/lib/numbers';
 import { queryClient } from '@/lib/queryClient';
 import { sleep } from '@/lib/sleep';
+import { newTransactionToastId } from '@/lib/transactionToastId';
 
 import { useEthereumPrice } from '../useEthereumPrice';
 import { useGetAssetParamsForAllAssets } from './useAssets';
@@ -63,7 +64,7 @@ export function useMintSteps({ amount }: { amount: string }) {
 
   async function getStepsForMint() {
     const steps: MintStep[] = [];
-    const notifId = crypto.randomUUID();
+    const notifId = newTransactionToastId('mint');
 
     if (!address) {
       throw new Error('mintHook: No account address found');

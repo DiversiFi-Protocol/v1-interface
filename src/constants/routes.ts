@@ -1,6 +1,9 @@
 export enum PageRoutes {
   Home = '/',
+  Reserves = '/reserves',
   Account = '/account',
+  Vaults = '/vaults',
+  VaultPage = '/vaults/:vaultAddress',
   Blocked = '/blocked',
   NotFound = '*',
 
@@ -14,3 +17,6 @@ export enum TermsRoutes {
   DFiUSDTerms = '/terms/DFiUSDTerms',
   DFiUSDMintUserTerms = '/terms/DFiUSDMintUserTerms',
 }
+
+/** One listed vault's page. */
+export const vaultPagePath = (vaultAddress: string) => `${PageRoutes.Vaults}/${vaultAddress}`;

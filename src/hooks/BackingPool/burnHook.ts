@@ -18,6 +18,7 @@ import { isTruthy } from '@/lib/isTruthy';
 import { MustBigNumber } from '@/lib/numbers';
 import { queryClient } from '@/lib/queryClient';
 import { sleep } from '@/lib/sleep';
+import { newTransactionToastId } from '@/lib/transactionToastId';
 
 import { useEthereumPrice } from '../useEthereumPrice';
 import { useAllAssetScaledReserves, useGetTotalScaledReserves } from './usePoolReserves';
@@ -59,7 +60,7 @@ export function useBurnSteps({ amount }: { amount: string }) {
 
   async function getStepsForBurn() {
     const steps: BurnStep[] = [];
-    const notifId = crypto.randomUUID();
+    const notifId = newTransactionToastId('burn');
 
     if (!address) {
       throw new Error('burnHook: No account address found');
