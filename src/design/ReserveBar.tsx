@@ -9,8 +9,8 @@ import { SUPPORTED_RESERVE_ASSETS } from '@/constants/tokens';
 import s from './ReserveBar.module.css';
 import { COINS, coinUrl, fmtK, hhmm, largestRemainder } from './coins';
 
-export type ReserveMode = 'loading' | 'live' | 'unavailable';
-export type ReserveReading = {
+type ReserveMode = 'loading' | 'live' | 'unavailable';
+type ReserveReading = {
   coins: { t: string; held: number; target: number; current: number }[];
   total: number;
   readAt: number;

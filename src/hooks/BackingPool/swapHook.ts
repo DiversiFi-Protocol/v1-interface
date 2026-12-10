@@ -28,7 +28,7 @@ import {
 
 import { useEthereumPrice } from '../useEthereumPrice';
 
-export type SwapStep = {
+type SwapStep = {
   type: 'network' | 'approve' | 'approve-permit2' | 'swap';
   execute: (signer: WalletClient) => Promise<{ success: boolean; error?: unknown }>;
 };

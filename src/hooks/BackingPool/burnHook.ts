@@ -22,7 +22,7 @@ import { sleep } from '@/lib/sleep';
 import { useEthereumPrice } from '../useEthereumPrice';
 import { useAllAssetScaledReserves, useGetTotalScaledReserves } from './usePoolReserves';
 
-export type BurnStep = {
+type BurnStep = {
   type: 'network' | 'approve' | 'burn';
   execute: (signer: WalletClient) => Promise<{ success: boolean; error?: unknown }>;
 };

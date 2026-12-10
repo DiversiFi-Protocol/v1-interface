@@ -22,7 +22,7 @@ import { sleep } from '@/lib/sleep';
 import { useEthereumPrice } from '../useEthereumPrice';
 import { useGetAssetParamsForAllAssets } from './useAssets';
 
-export type MintStep = {
+type MintStep = {
   type: 'network' | 'approve' | 'mint';
   execute: (signer: WalletClient) => Promise<{ success: boolean; error?: unknown }>;
 };

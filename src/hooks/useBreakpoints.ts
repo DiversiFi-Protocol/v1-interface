@@ -6,7 +6,7 @@ import { create } from '@kodingdotninja/use-tailwind-breakpoint';
  * @description Use breakpoints to determine the current screen size
  * @url https://tailwindcss.com/docs/responsive-design#working-mobile-first
  */
-export const { useBreakpoint, useBreakpointValue } = create({
+const { useBreakpointValue } = create({
   none: '0rem',
   sm: '40rem',
   md: '48rem',

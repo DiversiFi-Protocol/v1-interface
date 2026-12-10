@@ -23,7 +23,7 @@ src/
 │   ├── BackingPool/     # usePoolReserves, useAssets, mintHook, burnHook, swapHook
 │   └── MerklHooks/      # useCampaigns — Merkl rewards data
 ├── lib/
-│   ├── numbers.ts       # formatNumber(), BigNumber helpers
+│   ├── numbers.ts       # MustBigNumber(), BigNumber helpers
 │   ├── queryClient.ts   # React Query client (10s staleTime/refetchInterval)
 │   ├── uniswapUtils.ts  # Uniswap V4 quote/swap helpers
 │   └── merkl.ts         # Merkl API helpers
@@ -68,7 +68,7 @@ All fetching is abstracted into hooks returning `{ data, isLoading, isError, isF
 
 ## Key Conventions
 - **Multi-chain maps**: all addresses/tokens typed as `Record<chainId, ...>` — supports 1, 11155111, 31337
-- **Financial math**: BigNumber.js everywhere; display via `formatNumber()` in `lib/numbers.ts`
+- **Financial math**: BigNumber.js everywhere; build amounts with `MustBigNumber()` in `lib/numbers.ts`
 - **Class merging**: `cn()` = clsx + tailwind-merge; custom Tailwind utilities: `row`, `column`, `stack`, `flexCenter`
 - **Theming**: HSL CSS vars in `styles/index.css` (`:root` / `.dark`); Redux `theme` slice + `next-themes`
 - **Breakpoints**: `useBreakpoints()` — `isMobile` <640px, `isTablet` <1024px, `isDesktop` ≥1024px

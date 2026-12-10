@@ -18,7 +18,7 @@ const STYLE: [string, Style][] = [
 ];
 const FALLBACK_COLORS = ['var(--usdc)', 'var(--dai)', 'var(--usds)', 'var(--usdt)', 'var(--gho)', 'var(--fdusd)', 'var(--frxusd)'];
 
-export type Coin = Style & { asset: SupportedAsset };
+type Coin = Style & { asset: SupportedAsset };
 
 /** The client's reserve assets, in brand order, with display styling. Unknown assets keep their own symbol. */
 export const COINS: Coin[] = (() => {

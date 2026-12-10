@@ -1,6 +1,6 @@
 import { hardhat, mainnet, sepolia } from 'viem/chains';
 
-export class EnvVar {
+class EnvVar {
   private WALLETCONNECT_PROJECT_ID = import.meta.env.VITE_WALLETCONNECT_PROJECT_ID;
   private CHAIN_ID = import.meta.env.VITE_CHAIN_ID;
   private APP_ENV = import.meta.env.VITE_APP_ENV;
