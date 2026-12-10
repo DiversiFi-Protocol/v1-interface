@@ -17,11 +17,25 @@ Plain version: this is the website where people trade DFiUSD and, once vaults la
 
 Detail: `docs/reference/vaults.md`, "Deploys and previews".
 
+## The app shell and its sections
+
+Every page renders in one frame in the diversifi.tech design: a side menu of the app's sections, a top bar with the network and the wallet button, and a footer with the terms and DiversiFi's links.
+On a wide screen the menu sits beside the page; below 1024px it folds into a drawer behind a menu button.
+The sections are one list in one config; each entry says whether the network has anything for it, and a section without is neither in the menu nor routed, so the app never shows an empty section and a new section (v2's Savings, Claims or a portfolio) is one more entry.
+Today there are three: Reserves (swap, mint and redeem DFiUSD, also the start page), Vaults, and Account (the wallet's own balances and vault positions, read from the chain, and the settings).
+The terms pages and the blocked page stand alone, outside the frame.
+
+Plain version: every page has the same menu down the side, the same wallet button at the top and the same small print at the bottom.
+The menu only lists the parts of the app that have something to show on this network.
+
+Detail: `docs/reference/shell.md`, "The section config", "Routes", "The shell" and "The Account section".
+Decided in: `docs/decisions/2026-12-09-one-app-shell-with-a-section-config.md`.
+
 ## The Vaults section
 
 A section of vault products beside DFiUSD, each read from the chain and listed by a per-network config of reviewed entries.
 Today it has one kind, `usd-prime`, the USD Prime Vault from dfi-vaults; each kind has one adapter, so a new kind is one more adapter, never code for one vault.
-The section exists only on a network whose list is not empty: with an empty list there is no nav entry in any layout and no route, so the app never shows an empty Vaults page.
+The section exists only on a network whose list is not empty: with an empty list there is no entry in the side menu and no route, so the app never shows an empty Vaults page.
 Mainnet and Sepolia list nothing yet; the local chain reads its list from the build's environment.
 
 Plain version: a page of vaults you can put money in.
@@ -45,9 +59,9 @@ Decided in: `docs/decisions/2026-12-09-usd-prime-depositor-page-ported-from-v2.m
 ## The devnet build
 
 A build for the local chain (31337) can be served to a phone or a laptop with no wallet extension, on any address that device reaches, such as the Tailscale address.
-With `VITE_DEVNET_WALLET=true` it offers a devnet wallet, ported from v2-interface: it holds no key, forwards signing to anvil's unlocked default accounts, refuses everything unless the RPC answers chain 31337, and a menu in the corner picks the account by its role.
+With `VITE_DEVNET_WALLET=true` it offers a devnet wallet, ported from v2-interface: it holds no key, forwards signing to anvil's unlocked default accounts, refuses everything unless the RPC answers chain 31337, and a menu at the foot of the side menu picks the account by its role.
 The gate is fixed when the app is built, so a mainnet or Sepolia build never offers it and its bundle holds none of its code.
-The local chain has no DFiUSD pool, so the swap, mint and redeem screen says DFiUSD is not on this network and points to the vaults instead.
+The local chain has no DFiUSD pool, so the Reserves section is not in the menu, and the start page says DFiUSD is not on this network and points to the vaults instead.
 
 Plain version: on the test network, the app can offer a pretend wallet with test accounts that the test network signs for, so it can be used from a phone.
 The real website is built without it.
@@ -62,4 +76,4 @@ There are no unit or integration tests.
 
 Plain version: the tests open the app in a browser and use it like a person would, on a test blockchain of their own.
 
-Detail: `docs/reference/vaults.md`, "Browser end-to-end tests"; the devnet wallet's own checks are in `docs/reference/devnet.md`.
+Detail: `docs/reference/vaults.md`, "Browser end-to-end tests"; the shell's checks are in `docs/reference/shell.md`, "Browser end-to-end tests", and the devnet wallet's in `docs/reference/devnet.md`.

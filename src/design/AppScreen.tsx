@@ -29,12 +29,12 @@ import { useDebounce } from '@/hooks/useDebounce';
 import { MustBigNumber } from '@/lib/numbers';
 import { objectFromEntries } from '@/lib/objectHelpers';
 
-import AppChrome from './AppChrome';
 import { ReserveBar } from './ReserveBar';
 import s from './app.module.css';
 import { COINS, ETHERSCAN, SITE, f2, hhmm } from './coinData';
 import { Mark, MiniBar, TokenIcon } from './coins';
 import { useReserveReading } from './useReserveReading';
+import { useOnWalletButtonDisconnect } from './walletButtonDisconnect';
 
 type View = 'amount' | 'review' | 'done';
 type Tab = 'swap' | 'contribute';
@@ -454,6 +454,8 @@ export default function AppScreen() {
       5000
     );
   });
+  // The shell's wallet button disconnecting the wallet starts the screen over.
+  useOnWalletButtonDisconnect(reset);
   const confirm = () => runner.start(activeSteps);
   const rejected = runner.error != null && isRejection(runner.error);
   const failed = runner.error != null && !rejected;
@@ -566,7 +568,7 @@ export default function AppScreen() {
   };
 
   return (
-    <AppChrome current="app" onDisconnect={reset}>
+    <>
       <main className={s.main}>
         <h1 className="sr-only">swap, mint and redeem DFiUSD</h1>
         <section aria-label="swap, mint and redeem" className={s.flow}>
@@ -1059,6 +1061,6 @@ export default function AppScreen() {
           </span>
         </div>
       )}
-    </AppChrome>
+    </>
   );
 }

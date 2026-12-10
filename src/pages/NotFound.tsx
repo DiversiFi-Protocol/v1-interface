@@ -1,13 +1,19 @@
 import { Link } from 'react-router-dom';
 
+import { PageRoutes } from '@/constants/routes';
+
+/** Any address the app has no page for, in the app shell. */
 export default function NotFound() {
   return (
-    <div className="p-4 text-center">
-      <h1 className="text-4xl font-bold mb-4">404</h1>
-      <p className="mb-4">Page not found</p>
-      <Link to="/" className="text-blue-500 hover:text-blue-700">
-        Go back home
-      </Link>
-    </div>
+    <main className="shell-page" data-testid="not-found">
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16, maxWidth: '36em' }}>
+        <p className="mono dim small">404</p>
+        <h1 className="h3">Page not found</h1>
+        <p className="small dim pretty">This address is not a page of the app on this network.</p>
+        <Link to={PageRoutes.Home} className="small">
+          go to the start →
+        </Link>
+      </div>
+    </main>
   );
 }
