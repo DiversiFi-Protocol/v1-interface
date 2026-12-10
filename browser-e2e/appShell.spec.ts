@@ -1,0 +1,155 @@
+import type { Page } from '@playwright/test';
+
+import { ACCOUNTS, USD_PRIME } from './chain';
+import { expect, test } from './test';
+import { openConnected } from './wallet';
+
+/**
+ * The app shell (`src/design/AppShell.tsx`) on the e2e chain, a network that lists USD Prime and has no DFiUSD pool:
+ * the side menu lists the sections this network has (`src/design/sections.ts`), every page opens inside the shell on
+ * a wide screen and on a phone, where the menu is a drawer, and the wallet button is in reach on every page.
+ *
+ * Plain version: this checks the menu shows the right parts of the app, that each part opens with the menu and the
+ * wallet button around it, on a computer and on a phone, and that the wallet can be connected from every part.
+ */
+const vaultPath = `/vaults/${USD_PRIME.vault}`;
+const VIEWPORTS = {
+  desktop: { width: 1440, height: 1000 },
+  phone: { width: 390, height: 844 },
+} as const;
+
+/** Every page of the shell on this network: its address, the section it belongs to and the page's test id. */
+const SHELL_PAGES = [
+  // `/` on a network without the DFiUSD pool is the notice that says so, outside every section.
+  { path: '/', section: null, pageTestId: 'dfiusd-not-on-chain' },
+  { path: '/vaults', section: 'vaults', pageTestId: 'vault-list' },
+  { path: vaultPath, section: 'vaults', pageTestId: 'vault-page' },
+  { path: '/account', section: 'account', pageTestId: 'account-page' },
+  { path: '/no-such-page', section: null, pageTestId: 'not-found' },
+] as const;
+
+const sectionsMenu = (page: Page) => page.getByRole('navigation', { name: 'sections' });
+
+/** The ids of the sections the side menu lists, in order. */
+const listedSections = (page: Page) =>
+  page
+    .getByTestId(/^section-link-/)
+    .evaluateAll((links) =>
+      links.map((link) => link.getAttribute('data-testid')!.replace('section-link-', ''))
+    );
+
+test('on a network with vaults and no DFiUSD pool, the side menu lists Vaults and Account', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await expect(sectionsMenu(page)).toBeVisible();
+  expect(await listedSections(page)).toEqual(['vaults', 'account']);
+  await expect(sectionsMenu(page).getByRole('link', { name: 'vaults', exact: true })).toBeVisible();
+
+  // Reserves has nothing to show without the pool, so it has no route either.
+  await page.goto('/reserves');
+  await expect(page.getByTestId('not-found')).toBeVisible();
+  await expect(page.getByTestId('section-link-reserves')).toHaveCount(0);
+});
+
+for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+  test(`every page opens inside the shell on a ${viewportName}, with the connect control in reach`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    for (const { path, section, pageTestId } of SHELL_PAGES) {
+      await page.goto(path);
+      await expect(page.getByTestId(pageTestId)).toBeVisible();
+
+      // The side menu: beside the page on a wide screen, behind the menu button on a phone.
+      const menu = sectionsMenu(page);
+      if (viewportName === 'phone') {
+        await expect(menu).toBeHidden();
+        await page.getByRole('button', { name: 'menu', exact: true }).click();
+      }
+      await expect(menu).toBeVisible();
+      expect(await listedSections(page)).toEqual(['vaults', 'account']);
+      if (section == null) {
+        await expect(menu.locator('[aria-current="page"]')).toHaveCount(0);
+      } else {
+        await expect(menu.getByTestId(`section-link-${section}`)).toHaveAttribute(
+          'aria-current',
+          'page'
+        );
+      }
+      if (viewportName === 'phone') {
+        await page.keyboard.press('Escape');
+        await expect(menu).toBeHidden();
+      }
+
+      // The wallet button is in the top bar of every page, and opens the wallet list.
+      const connect = page.getByRole('banner').getByRole('button', { name: 'connect wallet' });
+      await expect(connect).toBeInViewport();
+      await connect.click();
+      await expect(page.getByRole('button', { name: 'MetaMask' })).toBeVisible();
+    }
+  });
+}
+
+test('on a phone the menu moves between sections and folds away after each choice', async ({
+  page,
+}) => {
+  await page.setViewportSize(VIEWPORTS.phone);
+  await page.goto('/account');
+  const menu = sectionsMenu(page);
+  const menuButton = page.getByRole('button', { name: 'menu', exact: true });
+  await expect(menuButton).toHaveAttribute('aria-expanded', 'false');
+
+  await menuButton.click();
+  await expect(menuButton).toHaveAttribute('aria-expanded', 'true');
+  await menu.getByRole('link', { name: 'vaults', exact: true }).click();
+  await expect(page).toHaveURL(/\/vaults$/);
+  await expect(page.getByTestId('vault-list')).toBeVisible();
+  await expect(menu).toBeHidden();
+
+  await menuButton.click();
+  await page.getByRole('button', { name: 'close menu' }).click();
+  await expect(menu).toBeHidden();
+
+  await menuButton.click();
+  await menu.getByRole('link', { name: 'account', exact: true }).click();
+  await expect(page).toHaveURL(/\/account$/);
+  await expect(page.getByTestId('account-page')).toBeVisible();
+  await expect(menu).toBeHidden();
+});
+
+test('a connected wallet stays connected across every section, and Account reads its position', async ({
+  page,
+}) => {
+  const holder = ACCOUNTS.whitelistedDepositor;
+  await openConnected(page, '/', holder);
+  const connected = page
+    .getByRole('banner')
+    .getByRole('button', { name: `connected as ${holder}. disconnect` });
+
+  await sectionsMenu(page).getByRole('link', { name: 'vaults', exact: true }).click();
+  await expect(page.getByTestId('vault-list')).toBeVisible();
+  await expect(connected).toBeVisible();
+  await expect(page.getByTestId('vault-card-position')).toHaveText('None');
+
+  await sectionsMenu(page).getByRole('link', { name: 'account', exact: true }).click();
+  await expect(page.getByTestId('account-page')).toBeVisible();
+  await expect(connected).toBeVisible();
+  await expect(page.getByTestId('account-address')).toHaveText(holder);
+  const position = page.getByTestId('account-vault');
+  await expect(position).toHaveAttribute('data-vault', USD_PRIME.vault.toLowerCase());
+  await expect(position.getByTestId('account-vault-position')).toHaveText('None');
+  // No DFiUSD on this network, so no DFiUSD balances either.
+  await expect(page.getByTestId('account-balances')).toHaveCount(0);
+
+  await position.getByRole('link', { name: 'open →' }).click();
+  await expect(page).toHaveURL(new RegExp(`${vaultPath}$`));
+  await expect(page.getByTestId('vault-page')).toBeVisible();
+  await expect(connected).toBeVisible();
+
+  // The wallet button disconnects from any section.
+  await connected.click();
+  await expect(
+    page.getByRole('banner').getByRole('button', { name: 'connect wallet' })
+  ).toBeVisible();
+});

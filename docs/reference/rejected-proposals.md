@@ -14,3 +14,8 @@ Tier-1 anchor: `docs/app.md`.
 - The swap, mint and redeem screen on a network without the DFiUSD pool: `docs/decisions/2026-12-09-app-screen-says-when-dfiusd-is-not-on-the-network.md`.
 - A vault activity history scanned from events in the browser: `docs/decisions/2026-12-09-vault-requests-read-from-the-contracts.md`.
 - Fetching the local chain's vault list at run time: `docs/decisions/2026-12-09-local-vault-list-fixed-at-build.md`.
+- Keeping a top nav for the app's sections: `docs/decisions/2026-12-09-one-app-shell-with-a-section-config.md`.
+- v2-interface's layout and look for v1's sections: `docs/decisions/2026-12-09-one-app-shell-with-a-section-config.md`.
+- Keeping the old shadcn layouts beside the new frame: `docs/decisions/2026-12-09-one-app-shell-with-a-section-config.md`.
+- Routes and menu entries written out separately, each with its own flag: `docs/decisions/2026-12-09-one-app-shell-with-a-section-config.md`.
+- The Reserves section in the menu on a network without the DFiUSD pool: `docs/decisions/2026-12-09-one-app-shell-with-a-section-config.md`.

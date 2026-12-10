@@ -39,7 +39,7 @@ test('a mainnet build has no devnet wallet, in the page or in the bundle', async
   expect(found).toEqual([]);
 
   await page.goto('/');
-  await expect(page.getByRole('navigation', { name: 'app' })).toContainText('ETHEREUM');
+  await expect(page.getByRole('banner')).toContainText('ETHEREUM');
   await page.getByRole('button', { name: 'connect wallet', exact: true }).first().click();
   await expect(page.getByRole('button', { name: 'MetaMask' })).toBeVisible();
   await expect(page.getByRole('button', { name: /Devnet wallet/ })).toHaveCount(0);

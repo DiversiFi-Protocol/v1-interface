@@ -5,7 +5,6 @@ import { vaultPagePath } from '@/constants/routes';
 import type { VaultEntry } from '@/constants/vaults';
 
 import { useMeasuredRate, useVaultSnapshot } from '@/hooks/Vaults/useVaults';
-import { waitingPosition } from '@/hooks/Vaults/waitingPosition';
 
 import { truncateAddress } from '@/lib/addressUtils';
 import { VAULT_ADAPTERS } from '@/lib/vaults/adapters';
@@ -13,7 +12,7 @@ import { formatDollars, formatUnitsWithSymbol } from '@/lib/vaults/amounts';
 import { NoVaultContractError } from '@/lib/vaults/overview';
 
 import Figure from './Figure';
-import { describeRate, isDollarAsset } from './vaultFigures';
+import { describeRate, describeWalletPosition, isDollarAsset } from './vaultFigures';
 import s from './vaults.module.css';
 
 /**
@@ -33,46 +32,10 @@ export default function VaultCard({ entry }: { entry: VaultEntry }) {
   const vault = snapshot.data;
   const rate = useMeasuredRate(entry, vault?.shareDecimals);
   const isDollar = isDollarAsset(vault?.asset);
-  const { waiting, mayLeaveSomeOut } = waitingPosition(vault?.requests);
   const adapter = VAULT_ADAPTERS[entry.kind];
   const rateText = describeRate(rate.data, rate.isError);
 
-  const wallet = vault?.wallet;
-  const inAsset = (units: bigint) =>
-    formatUnitsWithSymbol(units, vault?.assetDecimals, vault?.assetSymbol);
-  const inShares = (units: bigint) =>
-    formatUnitsWithSymbol(units, vault?.shareDecimals, vault?.symbol);
-  const heldShares =
-    wallet == null || wallet.shares === 0n
-      ? null
-      : `${inShares(wallet.shares)} ≈ ${inAsset(wallet.sharesInAssets)}`;
-  const position = !isConnected
-    ? 'Connect a wallet'
-    : wallet == null || mayLeaveSomeOut
-      ? 'Unavailable'
-      : waiting != null
-        ? `≈ ${inAsset(wallet.sharesInAssets + waiting.inAssets)}`
-        : (heldShares ?? 'None');
-  const waitingLines =
-    waiting == null
-      ? []
-      : [
-          heldShares != null && `In your wallet: ${heldShares}`,
-          waiting.pendingRedeemShares > 0n &&
-            `Withdrawal waiting to settle: ${inShares(waiting.pendingRedeemShares)} ≈ ${inAsset(waiting.pendingRedeemSharesInAssets)}`,
-          waiting.claimableRedeemAssets > 0n &&
-            `Withdrawal ready to claim: ${inAsset(waiting.claimableRedeemAssets)}`,
-          waiting.pendingDepositAssets > 0n &&
-            `Deposit waiting to settle: ${inAsset(waiting.pendingDepositAssets)}`,
-          waiting.claimableDepositShares > 0n &&
-            `Deposit ready to claim: ${inShares(waiting.claimableDepositShares)} ≈ ${inAsset(waiting.claimableDepositSharesInAssets)}`,
-          waiting.returnedAssets > 0n &&
-            `Returned to you, ready to collect: ${inAsset(waiting.returnedAssets)}`,
-        ].filter((line): line is string => typeof line === 'string');
-  const leftOutNote =
-    mayLeaveSomeOut && wallet != null
-      ? 'Only your most recent requests are read, so this may leave some out.'
-      : null;
+  const { position, waitingLines, leftOutNote } = describeWalletPosition(vault, isConnected);
   const positionDetail =
     waitingLines.length > 0 ? (
       <span style={{ display: 'flex', flexDirection: 'column' }} data-testid="vault-card-waiting">
