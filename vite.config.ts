@@ -5,6 +5,9 @@ import svgr from 'vite-plugin-svgr';
 
 // https://vite.dev/config/
 export default defineConfig({
+  // The browser end-to-end tests run two dev servers at once; each keeps its prepared dependencies in a folder of its
+  // own (playwright.config.ts), so neither deletes the other's files mid-run.
+  cacheDir: process.env.DEV_SERVER_CACHE_DIR ?? 'node_modules/.vite',
   plugins: [
     react(),
     svgr({

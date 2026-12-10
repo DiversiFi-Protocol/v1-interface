@@ -1,6 +1,6 @@
 import { Moon, Sun } from 'lucide-react';
 
-import { useTheme } from '@/providers/ThemeProvider';
+import { useTheme } from '@/providers/themeContext';
 
 import { Button } from './ui/button';
 

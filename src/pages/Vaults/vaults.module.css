@@ -1,0 +1,81 @@
+/* The Vaults section in the DiversiFi app design (src/design/design.css tokens). */
+.main { flex: 1; width: 100%; max-width: 1200px; margin: 0 auto; padding: clamp(40px, 6vw, 80px) var(--gutter); display: flex; flex-direction: column; gap: 24px; }
+.title { font-weight: 400; font-size: clamp(28px, 3vw, 40px); line-height: 1.08; letter-spacing: -0.03em; }
+.symbol { margin-left: 8px; font-family: var(--mono); font-size: 16px; letter-spacing: 0; color: var(--dim); }
+.lead { font-size: 15px; line-height: 1.5; color: var(--dim); max-width: 44em; }
+.back { width: fit-content; font-size: 15px; }
+
+.panel { display: flex; flex-direction: column; gap: 16px; min-width: 0; padding: 24px; background: var(--raised); border: 1px solid var(--line); border-radius: 12px; }
+.panelPlain { display: flex; flex-direction: column; gap: 16px; min-width: 0; padding: 24px; border: 1px solid var(--line); border-radius: 12px; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 24px; align-items: start; }
+.section { display: flex; flex-direction: column; gap: 16px; }
+
+/* vault cards on the list */
+.cardList { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: 24px; }
+.card { display: flex; flex-direction: column; gap: 16px; padding: 24px; background: var(--raised); border: 1px solid var(--line); border-radius: 12px; transition: border-color 160ms; }
+.card:hover { border-color: var(--strong); }
+.cardLink, .cardLink:hover { display: flex; flex-direction: column; gap: 16px; color: var(--fg) !important; text-decoration: none !important; }
+.cardHead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.cardName { font-size: 20px; letter-spacing: -0.02em; }
+.badge { margin-left: auto; display: inline-flex; align-items: center; height: 28px; padding: 0 10px; border: 1px solid var(--line); border-radius: 6px; font-family: var(--mono); font-size: 12px; color: var(--dim); }
+
+/* labelled figures */
+.figures { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 16px 24px; }
+.figure { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.figure dt { font-family: var(--mono); font-size: 11px; letter-spacing: .04em; text-transform: uppercase; color: var(--dim); }
+.figure dd { margin: 0; font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.figure dd.detail { font-family: var(--sans); font-size: 13px; font-weight: 400; line-height: 1.4; color: var(--dim); }
+
+.note { font-size: 14px; line-height: 1.5; color: var(--dim); }
+.noteFg { font-size: 15px; line-height: 1.5; color: var(--fg); }
+.warn { font-size: 15px; line-height: 1.5; color: var(--warn); }
+.crit { font-size: 15px; line-height: 1.5; color: var(--crit); }
+.small { font-size: 13px; line-height: 1.45; color: var(--dim); }
+.smallCrit { font-size: 13px; line-height: 1.45; color: var(--crit); }
+.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+/* request forms */
+.formTitle { font-size: 17px; font-weight: 500; }
+.fieldHead { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 13px; color: var(--dim); }
+.inputRow { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 14px; border: 1px solid var(--strong); border-radius: 8px; background: var(--bg); transition: border-color 160ms; }
+.inputRow:focus-within { border-color: var(--fg); box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--signal); }
+.inputRow[data-invalid='true'] { border-color: var(--crit); }
+.inputRow input { flex: 1; min-width: 0; height: 44px; border: 0; outline: none; background: transparent; color: var(--fg); font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 22px; font-weight: 600; letter-spacing: -0.02em; }
+.inputRow input:disabled { color: var(--dim); }
+.inputRow input::placeholder { color: var(--strong); opacity: 1; }
+.feeInput input { font-size: 16px; height: 36px; }
+.maxButton { height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--signal); font-family: var(--mono); font-size: 13px; cursor: pointer; }
+.maxButton:disabled { color: var(--dim); cursor: default; }
+.fees { margin: 0; display: flex; flex-direction: column; border-top: 1px solid var(--line); font-size: 14px; }
+.fees > div { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.fees dt { color: var(--dim); }
+.fees dd { margin: 0; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.fees .total dt, .fees .total dd { color: var(--fg); font-weight: 600; }
+.labelled { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--dim); }
+.actionButton { width: 100%; height: 52px; }
+.smallButton { height: 40px; padding: 0 16px; font-size: 15px; width: fit-content; }
+
+/* the wallet's requests */
+.requests { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 12px; }
+.request { display: flex; flex-direction: column; gap: 6px; padding: 16px; border: 1px solid var(--line); border-radius: 8px; font-size: 14px; line-height: 1.5; }
+.requestHead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px 16px; flex-wrap: wrap; }
+.requestTitle { font-weight: 500; }
+.status { font-family: var(--mono); font-size: 12px; letter-spacing: .02em; color: var(--dim); }
+.request[data-status='queued'] .status, .request[data-status='screening'] .status { color: var(--signal); }
+.request[data-status='settled'] .status { color: var(--ok); }
+.request[data-status='frozen'] .status, .request[data-status='rejected'] .status { color: var(--warn); }
+
+/* how a withdrawal works */
+.steps { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 8px; }
+.step { display: flex; flex-direction: column; gap: 6px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; font-size: 13px; line-height: 1.45; }
+.step[data-here='true'] { border-color: var(--signal); background: color-mix(in srgb, var(--signal) 6%, transparent); }
+.stepTitle { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500; }
+.stepNumber { display: grid; place-items: center; width: 20px; height: 20px; border: 1px solid var(--line); border-radius: 50%; font-family: var(--mono); font-size: 11px; color: var(--dim); }
+.here { width: fit-content; padding: 2px 6px; border-radius: 4px; background: color-mix(in srgb, var(--signal) 18%, transparent); color: var(--signal); font-family: var(--mono); font-size: 11px; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.chip { padding: 1px 6px; border: 1px solid var(--line); border-radius: 4px; font-family: var(--mono); font-size: 11px; color: var(--dim); white-space: nowrap; }
+.facts { margin: 0; display: flex; flex-direction: column; gap: 8px; font-size: 13px; line-height: 1.45; }
+.facts > div { display: grid; grid-template-columns: minmax(0, 120px) minmax(0, 1fr); gap: 12px; }
+.facts dt { font-weight: 500; }
+.facts dd { margin: 0; color: var(--dim); }
+@media (max-width: 520px) { .facts > div { grid-template-columns: 1fr; gap: 2px; } }

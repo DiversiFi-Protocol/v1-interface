@@ -1,5 +1,9 @@
 # DiversiFi v1-interface
 
+## Documentation
+- `docs/app.md` is the global reference document; read it first, then only the `docs/reference/` files its "Detail:" lines name (index: `docs/reference/README.md`). Design decisions are in `docs/decisions/`.
+- Docs follow the `documentation` skill (`~/.agents/skills/documentation/SKILL.md`).
+
 ## Stack
 React 19 + TypeScript 5.7 + Vite 6 | Wagmi 2 + Viem + ConnectKit | TanStack Query 5 + Redux Toolkit + URQL | TailwindCSS 3 + Radix UI | React Router v7 | pnpm
 
@@ -14,6 +18,7 @@ src/
 │   ├── Account/         # Settings: theme toggle, language
 │   ├── Rewards/         # Merkl rewards claim interface
 │   ├── Terms/           # Legal pages
+│   ├── Vaults/          # Vaults section: list, vault page, USD Prime depositor actions (docs/reference/vaults.md)
 │   └── Blocked.tsx      # Geo-compliance block
 ├── components/
 │   ├── ui/              # Radix UI wrappers: Button, Dialog, Tabs, Tooltip, Popover, etc.
@@ -23,21 +28,25 @@ src/
 ├── hooks/
 │   ├── BackingPool/     # usePoolReserves, useAssets, mintHook, burnHook, swapHook
 │   ├── MerklHooks/      # useCampaigns — Merkl rewards data
+│   ├── Vaults/          # useVaultSnapshot, useUsdPrimeFeeQuote, useVaultTransaction
 │   └── UniswapGraphHooks/
 ├── lib/
 │   ├── numbers.ts       # formatNumber(), BigNumber helpers
 │   ├── queryClient.ts   # React Query client (10s staleTime/refetchInterval)
 │   ├── uniswapUtils.ts  # Uniswap V4 quote/swap helpers
-│   └── merkl.ts         # Merkl API helpers
+│   ├── merkl.ts         # Merkl API helpers
+│   └── vaults/          # Vault reads, USD Prime state and steps, amount parsing and formatting
 ├── constants/
 │   ├── tokens.ts        # SUPPORTED_RESERVE_ASSETS, BACKED_TOKEN, token addresses
 │   ├── contracts.ts     # Contract addresses keyed by chainId
 │   ├── chain.ts         # Chain config: mainnet(1), sepolia(11155111), hardhat(31337)
 │   ├── routes.ts        # PageRoutes + TermsRoutes enums
+│   ├── vaults.ts        # Per-chain vault list; an empty list hides the Vaults section
 │   └── environment.ts   # EnvVar class — validates VITE_ env vars, exposes chainId
 ├── state/               # Redux: theme + formSettings slices, persisted to localStorage
 ├── providers/           # Context providers (see Providers below)
-├── abi/                 # Contract ABIs: IBackingPool, UniswapV4Router/Quoter, Permit2
+├── design/              # DiversiFi app design: AppChrome (shared nav + footer), AppScreen (swap/mint/redeem)
+├── abi/                 # Contract ABIs: IBackingPool, UniswapV4Router/Quoter, Permit2, usdPrime* (generated)
 ├── icons/               # SVG icon components
 └── styles/              # index.css (Tailwind + HSL CSS vars), reset.css, fonts.css
 ```
@@ -60,7 +69,12 @@ All fetching is abstracted into hooks returning `{ data, isLoading, isError, isF
 - React Router v7 with `lazy()` + `Suspense` (per-page code splitting)
 - Layout: desktop → `SidebarLayout`; tablet/mobile (`< 1024px`) → `RootLayout`
 - Route enums in `src/constants/routes.ts`
-- Main routes: `/` Pool/Swap · `/account` · `/rewards` · `/blocked` · `/terms/*`
+- Main routes: `/` Pool/Swap · `/vaults` and `/vaults/:vaultAddress` (only when the chain's vault list is not empty) · `/account` · `/rewards` · `/blocked` · `/terms/*`
+- `/` and the Vaults pages use the app design frame (`src/design/AppChrome.tsx`) instead of the sidebar layouts.
+
+## Testing
+- Browser end-to-end tests only: `pnpm e2e:chain` (needs a dfi-vaults checkout, `USD_PRIME_CONTRACTS_DIR`), then `pnpm test:browser`. See `docs/reference/vaults.md`, "Browser end-to-end tests".
+- `pnpm lint` and `pnpm exec tsc -b` must pass.
 
 ## Self-Improvement Rules
 - When the user overrides a suggested edit, appends corrections, or rejects an approach — update this file immediately with the design decision and reasoning. Apply that decision in all future edits without being asked again.

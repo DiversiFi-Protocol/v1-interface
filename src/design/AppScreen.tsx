@@ -13,7 +13,6 @@ import { useAccount, useDisconnect, useSwitchChain, useWalletClient } from 'wagm
 
 import { chainId as APP_CHAIN_ID } from '@/constants/chain';
 import { EMPTY_ARR } from '@/constants/objects';
-import { TermsRoutes } from '@/constants/routes';
 import { BACKED_TOKEN, SUPPORTED_RESERVE_ASSETS, type SupportedAsset } from '@/constants/tokens';
 
 import { useBurnSteps, useBurnWithdrawalAmounts, useSimulateBurn } from '@/hooks/BackingPool/burnHook';
@@ -26,10 +25,12 @@ import { useDebounce } from '@/hooks/useDebounce';
 import { MustBigNumber } from '@/lib/numbers';
 import { objectFromEntries } from '@/lib/objectHelpers';
 
+import AppChrome from './AppChrome';
 import s from './app.module.css';
-import { COINS, ETHERSCAN, FOOTNOTE, SITE, f2, hhmm, Mark, MiniBar, TokenIcon, Wordmark } from './coins';
-import './design.css';
-import { ReserveBar, useReserveReading } from './ReserveBar';
+import { COINS, ETHERSCAN, SITE, f2, hhmm } from './coinData';
+import { Mark, MiniBar, TokenIcon } from './coins';
+import { ReserveBar } from './ReserveBar';
+import { useReserveReading } from './useReserveReading';
 
 type View = 'amount' | 'review' | 'done';
 type Tab = 'swap' | 'contribute';
@@ -383,27 +384,7 @@ export default function AppScreen() {
   };
 
   return (
-    <div className={`dfi-app ${s.page}`}>
-      <nav aria-label="app" className={s.nav}>
-        <div className={`wrap ${s.navIn}`}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 32 }}>
-            <a href={SITE} aria-label="DiversiFi home" className={s.logo}><Wordmark /></a>
-            <div className={s.navLinks}>
-              <span aria-current="page" className={s.current}>app</span>
-            </div>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-            <span className={s.net} style={wrongNet ? { color: 'var(--warn)', borderColor: 'var(--warn)' } : undefined}>{wrongNet ? 'WRONG NETWORK' : 'ETHEREUM'}</span>
-            <button
-              type="button"
-              className={connected ? s.walletOn : `btn btn-primary btn-nav ${s.walletOff}`}
-              onClick={() => (connected ? (disconnect(), reset()) : openWalletList())}
-              aria-label={connected ? `connected as ${address}. disconnect` : undefined}
-            >{connected ? short(address) : 'connect wallet'}</button>
-          </div>
-        </div>
-      </nav>
-
+    <AppChrome current="app" onDisconnect={reset}>
       <main className={s.main}>
         <h1 className="sr-only">swap, mint and redeem DFiUSD</h1>
         <section aria-label="swap, mint and redeem" className={s.flow}>
@@ -589,18 +570,6 @@ export default function AppScreen() {
           <span className={s.toastWord} style={{ color: toast_.color }}>{toast_.word}</span>
         </div>
       )}
-
-      <footer className={s.footer}>
-        <div className={`wrap ${s.footIn}`}>
-          <p style={{ maxWidth: '64em' }}>
-            {FOOTNOTE}{' '}
-            <a href={TermsRoutes.GeneralTerms} target="_blank" rel="noopener noreferrer">General Terms</a>{' · '}
-            <a href={TermsRoutes.DFiUSDTerms} target="_blank" rel="noopener noreferrer">DFiUSD Terms</a>{' · '}
-            <a href={TermsRoutes.DFiUSDMintUserTerms} target="_blank" rel="noopener noreferrer">Mint User Agreement</a>
-          </p>
-          <span className="mono">proof, not promises.</span>
-        </div>
-      </footer>
-    </div>
+    </AppChrome>
   );
 }

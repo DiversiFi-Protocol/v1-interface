@@ -1,0 +1,149 @@
+import { queryOptions, useQuery } from '@tanstack/react-query';
+import { type Address, isAddressEqual, type PublicClient } from 'viem';
+import { useAccount, usePublicClient } from 'wagmi';
+
+import { chain } from '@/constants/chain';
+import type { VaultEntry } from '@/constants/vaults';
+
+import { VAULT_ADAPTERS } from '@/lib/vaults/adapters';
+import { findCreationBlock, measureYearlyRate } from '@/lib/vaults/history';
+import { readVaultOverview, type VaultOverview } from '@/lib/vaults/overview';
+import { VAULT_QUERY_SCOPE } from '@/lib/vaults/steps';
+import { readUsdPrimeState, type UsdPrimeState } from '@/lib/vaults/usdPrime';
+
+/**
+ * The chain reads of the Vaults section, ported from v2-interface's `hooks/MiscVaults/useMiscVaults.ts` (the parts the
+ * `usd-prime` kind uses). Every read sits under `VAULT_QUERY_SCOPE`, so a confirmed transaction refreshes them all.
+ */
+
+/** How often a vault's figures and the wallet's requests are read again. */
+export const VAULT_POLL_MS = 10_000;
+/** How often a vault's rate is measured again. */
+const RATE_REFRESH_MS = 5 * 60_000;
+
+/** The listed vault at `address`, or undefined when the list does not name it. */
+export const findListedVault = (vaults: VaultEntry[], address: string | undefined) =>
+  address == null
+    ? undefined
+    : vaults.find((vault) => {
+        try {
+          return isAddressEqual(vault.address, address as Address);
+        } catch {
+          return false;
+        }
+      });
+
+export type VaultRequests = { kind: 'usd-prime'; usdPrime: UsdPrimeState };
+
+export type VaultSnapshot = VaultOverview & {
+  blockNumber: bigint;
+  requests?: VaultRequests;
+};
+
+/**
+ * One vault's figures and the connected wallet's position and requests, read at one block. While a wallet's first
+ * read is in flight, the same vault's last figures stand in, with the position left out when they were read for
+ * another wallet or none, so a wallet that connects does not empty the page or the forms under it.
+ */
+export function useVaultSnapshot(entry: VaultEntry | undefined) {
+  const { address: account } = useAccount();
+  const client = usePublicClient({ chainId: chain.id });
+  return useQuery(vaultSnapshotQueryOptions(client, entry, account));
+}
+
+export function vaultSnapshotQueryOptions(
+  client: PublicClient | undefined,
+  entry: VaultEntry | undefined,
+  account: Address | undefined
+) {
+  return queryOptions<VaultSnapshot>({
+    placeholderData: (previous, previousQuery) => {
+      if (previous == null || previousQuery == null) return undefined;
+      const [, , previousChainId, previousVault, previousKind, previousAccount] = previousQuery.queryKey;
+      if (previousChainId !== chain.id || previousVault !== entry?.address || previousKind !== entry?.kind) {
+        return undefined;
+      }
+      return previousAccount === account ? previous : { ...previous, wallet: undefined, requests: undefined };
+    },
+    queryKey: [VAULT_QUERY_SCOPE, 'overview', chain.id, entry?.address, entry?.kind, account],
+    queryFn: async ({ signal }): Promise<VaultSnapshot> => {
+      if (client == null || entry == null) throw new Error('No vault to read.');
+      const block = await client.getBlock();
+      if (block.number == null) throw new Error('The latest block came back without a number.');
+      const head = { number: block.number, timestamp: block.timestamp };
+      // USD Prime's fees, switch and screeners show before a wallet connects too.
+      const [overview, usdPrime] = await Promise.all([
+        readVaultOverview({ client, entry, account, blockNumber: head.number }),
+        readUsdPrimeState({ client, entry, account, blockNumber: head.number, chainTime: head.timestamp }),
+      ]);
+      signal.throwIfAborted();
+      return { ...overview, blockNumber: head.number, requests: { kind: 'usd-prime', usdPrime } };
+    },
+    enabled: client != null && entry != null,
+    refetchInterval: VAULT_POLL_MS,
+    staleTime: VAULT_POLL_MS,
+    refetchIntervalInBackground: false,
+  });
+}
+
+/**
+ * The block a vault's contract appeared in (or block 0, not exact, where the node no longer holds the state to say).
+ * An exact answer never changes, so it is kept for as long as the page is open; an inexact one is looked up again at
+ * the rate's pace.
+ */
+export function useVaultCreationBlock(vault: Address | undefined) {
+  const client = usePublicClient({ chainId: chain.id });
+  return useQuery({
+    queryKey: [VAULT_QUERY_SCOPE, 'creationBlock', chain.id, vault],
+    queryFn: async () => {
+      if (client == null || vault == null) throw new Error('No vault to read.');
+      return findCreationBlock(client, vault, await client.getBlockNumber({ cacheTime: 0 }));
+    },
+    enabled: client != null && vault != null,
+    staleTime: (query) => (query.state.data?.exact === false ? RATE_REFRESH_MS : Infinity),
+    gcTime: Infinity,
+    refetchInterval: (query) => {
+      if (query.state.status === 'error') return VAULT_POLL_MS;
+      return query.state.data?.exact === false ? RATE_REFRESH_MS : false;
+    },
+  });
+}
+
+/** A vault's yearly rate, measured from its share price, read again every few minutes. */
+export function useMeasuredRate(entry: VaultEntry | undefined, shareDecimals: number | undefined) {
+  const client = usePublicClient({ chainId: chain.id });
+  const creation = useVaultCreationBlock(entry?.address);
+  const creationBlock = creation.data;
+  const rate = useQuery({
+    queryKey: [
+      VAULT_QUERY_SCOPE,
+      'rate',
+      chain.id,
+      entry?.address,
+      entry?.kind,
+      creationBlock?.block.toString(),
+      creationBlock?.exact,
+      shareDecimals,
+    ],
+    queryFn: async () => {
+      if (client == null || entry == null || creationBlock == null || shareDecimals == null) {
+        throw new Error('No vault to read.');
+      }
+      const head = await client.getBlock();
+      if (head.number == null) throw new Error('The latest block came back without a number.');
+      return measureYearlyRate({
+        client,
+        vault: entry.address,
+        abi: VAULT_ADAPTERS[entry.kind].abi,
+        shareDecimals,
+        creation: creationBlock,
+        head: { number: head.number, timestamp: head.timestamp },
+      });
+    },
+    enabled: client != null && entry != null && creationBlock != null && shareDecimals != null,
+    staleTime: RATE_REFRESH_MS,
+    refetchInterval: RATE_REFRESH_MS,
+  });
+  // A creation lookup that failed is the rate not measured, not a rate still on its way.
+  return { data: rate.data, isError: rate.isError || creation.isError };
+}

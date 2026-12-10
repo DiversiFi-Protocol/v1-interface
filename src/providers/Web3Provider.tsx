@@ -3,13 +3,14 @@ import { ReactNode } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { ConnectKitProvider, getDefaultConfig } from 'connectkit';
 import { WagmiProvider, createConfig, http } from 'wagmi';
-import { mainnet, sepolia, hardhat } from 'wagmi/chains';
+import { hardhat, mainnet, sepolia } from 'wagmi/chains';
 
 import { envVar } from '@/constants/environment';
 
 import { queryClient } from '@/lib/queryClient';
 
-const showHardhat = import.meta.env.MODE === 'development';
+// The local chain is offered in development and whenever the app is built for it (the browser end-to-end tests).
+const showHardhat = import.meta.env.MODE === 'development' || envVar.chainId === hardhat.id;
 const alchemyApiKey = import.meta.env.VITE_ALCHEMY_API_KEY;
 
 const alchemyMainnet = `https://eth-mainnet.g.alchemy.com/v2/${alchemyApiKey}`;
@@ -19,13 +20,13 @@ const wagmiConfig: Pick<Parameters<typeof createConfig>[0], 'chains' | 'transpor
   ? {
       chains: [mainnet, sepolia, hardhat],
       transports: {
-        [hardhat.id]: http('http://127.0.0.1:8545/'),
+        [hardhat.id]: http(envVar.localRpcUrl),
         [sepolia.id]: http(alchemySepolia),
         [mainnet.id]: http(alchemyMainnet),
       },
     }
   : {
-      chains: [ mainnet, sepolia],
+      chains: [mainnet, sepolia],
       transports: {
         [sepolia.id]: http(alchemySepolia),
         [mainnet.id]: http(alchemyMainnet),

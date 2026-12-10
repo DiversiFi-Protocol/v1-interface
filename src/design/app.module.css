@@ -6,11 +6,13 @@
 .logo { text-decoration: none; color: var(--fg); }
 .logo:hover { color: var(--fg); }
 .navLinks { display: flex; align-items: center; gap: 24px; font-size: 15px; }
-.current { color: var(--fg); text-decoration: underline; text-underline-offset: 6px; }
+.current, .current:hover { color: var(--fg); text-decoration: underline; text-underline-offset: 6px; }
 .navLink { color: var(--dim); text-decoration: none; transition: color 160ms; }
 .navLink:hover { color: var(--fg); }
 .net { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 6px; font-family: var(--mono); font-size: 12px; font-weight: 500; letter-spacing: .02em; color: var(--dim); }
-@media (max-width: 759px) { .navLinks, .net { display: none; } }
+.navLeft { display: flex; align-items: center; gap: 32px; }
+/* On a phone the network pill hides and the section links stay, beside the logo. */
+@media (max-width: 759px) { .net { display: none; } .navLeft { gap: 20px; } .navLinks { gap: 16px; } }
 .walletOff { padding: 0 16px; }
 .walletOn { display: inline-flex; align-items: center; height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--fg); font-family: var(--mono); font-size: 15px; font-weight: 500; cursor: pointer; }
 .walletOn:hover { border-color: var(--strong); }

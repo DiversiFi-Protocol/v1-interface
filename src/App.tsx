@@ -4,6 +4,7 @@ import { Route, Routes } from 'react-router-dom';
 
 import LoadingSpinner from './components/LoadingSpinner';
 import { PageRoutes, TermsRoutes } from './constants/routes';
+import { VAULTS_SECTION_SHOWN } from './constants/vaults';
 import { useBreakpoints } from './hooks/useBreakpoints';
 import RootLayout from './layouts/RootLayout';
 import SidebarLayout from './layouts/SidebarLayout';
@@ -15,6 +16,8 @@ import GeneralTermsPage from './pages/Terms/GeneralTermsPage';
 const AppScreen = lazy(() => import('./design/AppScreen'));
 const Settings = lazy(() => import('./pages/Account/Settings'));
 const NotFound = lazy(() => import('./pages/NotFound'));
+const Vaults = lazy(() => import('./pages/Vaults/Vaults'));
+const VaultPage = lazy(() => import('./pages/Vaults/VaultPage'));
 
 function App() {
   const { isTablet } = useBreakpoints();
@@ -31,6 +34,27 @@ function App() {
           </Suspense>
         }
       />
+      {/* The Vaults section exists only on a network whose vault list is not empty (constants/vaults.ts). */}
+      {VAULTS_SECTION_SHOWN && (
+        <>
+          <Route
+            path={PageRoutes.Vaults}
+            element={
+              <Suspense fallback={<LoadingSpinner />}>
+                <Vaults />
+              </Suspense>
+            }
+          />
+          <Route
+            path={PageRoutes.VaultPage}
+            element={
+              <Suspense fallback={<LoadingSpinner />}>
+                <VaultPage />
+              </Suspense>
+            }
+          />
+        </>
+      )}
       <Route element={isTablet ? <RootLayout /> : <SidebarLayout />}>
         <Route
           path={PageRoutes.Account}

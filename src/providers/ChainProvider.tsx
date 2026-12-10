@@ -1,17 +1,10 @@
-import { createContext, useContext, useEffect } from 'react';
+import { useEffect } from 'react';
 
-import type { Chain } from 'viem';
 import { useChainId, useSwitchChain } from 'wagmi';
 
 import { envVar } from '@/constants/environment';
 
-type ChainContextType = {
-  chain: number;
-  supportedChains: readonly Chain[];
-  switchChain: ({ chainId }: { chainId: number }) => void;
-};
-
-const ChainContext = createContext<ChainContextType | undefined>(undefined);
+import { ChainContext } from './chainContext';
 
 const DEFAULT_CHAIN_ID = envVar.chainId;
 
@@ -30,13 +23,4 @@ export const ChainProvider = ({ children }: { children: React.ReactNode }) => {
       {children}
     </ChainContext.Provider>
   );
-};
-
-export const useChainLocal = () => {
-  const context = useContext(ChainContext);
-  if (!context) {
-    throw new Error('useChainLocal must be used within a ChainProvider');
-  }
-
-  return context;
 };

@@ -4,6 +4,8 @@ export class EnvVar {
   private WALLETCONNECT_PROJECT_ID = import.meta.env.VITE_WALLETCONNECT_PROJECT_ID;
   private CHAIN_ID = import.meta.env.VITE_CHAIN_ID;
   private APP_ENV = import.meta.env.VITE_APP_ENV;
+  private LOCAL_RPC_URL = import.meta.env.VITE_LOCAL_RPC_URL;
+  private LOCAL_VAULTS = import.meta.env.VITE_LOCAL_VAULTS;
 
   get walletConnectProjectId() {
     return this.WALLETCONNECT_PROJECT_ID;
@@ -25,6 +27,19 @@ export class EnvVar {
 
   get appEnv() {
     return this.APP_ENV;
+  }
+
+  /** The local chain's (31337) RPC address; the hardhat default when unset. */
+  get localRpcUrl(): string {
+    return this.LOCAL_RPC_URL || 'http://127.0.0.1:8545/';
+  }
+
+  /**
+   * The local chain's vault list, as JSON in the shape `parseVaultList` reads, or undefined when unset. Only the
+   * local chain reads it; a public network's list is fixed in `constants/vaults.ts`.
+   */
+  get localVaultList(): string | undefined {
+    return this.LOCAL_VAULTS || undefined;
   }
 }
 

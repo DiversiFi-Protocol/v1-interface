@@ -1,16 +1,11 @@
 // Context provider for theme
-import { createContext, useCallback, useContext, useEffect } from 'react';
+import { useCallback, useEffect } from 'react';
 
 import { useAppDispatch, useAppSelector } from '@/state/appTypes';
 import { setTheme } from '@/state/theme';
 import { selectTheme } from '@/state/themeSelector';
 
-type ThemeContextType = {
-  theme: 'light' | 'dark';
-  toggleTheme: (setTo: 'light' | 'dark') => void;
-};
-
-const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
+import { ThemeContext } from './themeContext';
 
 export const ThemeProvider = ({ children }: { children: React.ReactNode }) => {
   const theme = useAppSelector(selectTheme);
@@ -33,13 +28,4 @@ export const ThemeProvider = ({ children }: { children: React.ReactNode }) => {
   );
 
   return <ThemeContext.Provider value={{ theme, toggleTheme }}>{children}</ThemeContext.Provider>;
-};
-
-export const useTheme = () => {
-  const context = useContext(ThemeContext);
-  if (!context) {
-    throw new Error('useTheme must be used within a ThemeProvider');
-  }
-
-  return context;
 };

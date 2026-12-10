@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 
 import { PageRoutes } from '@/constants/routes';
+import { VAULTS_SECTION_SHOWN } from '@/constants/vaults';
 
 import {
   Sidebar,
@@ -55,6 +56,19 @@ export function AppSidebar() {
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               ))}
+
+              {VAULTS_SECTION_SHOWN && (
+                <>
+                  <span className="text-sm font-medium text-muted-foreground px-2 mt-4">Vaults</span>
+                  <SidebarMenuItem>
+                    <SidebarMenuButton asChild>
+                      <Link to={PageRoutes.Vaults} className="hover:no-underline">
+                        <span>All vaults</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                </>
+              )}
 
               <span className="text-sm font-medium text-muted-foreground px-2 mt-4">Account</span>
               {accountItems.map((item) => (
