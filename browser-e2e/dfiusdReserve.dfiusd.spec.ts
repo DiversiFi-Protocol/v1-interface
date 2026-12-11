@@ -17,6 +17,8 @@ const reserveAbi = parseAbi([
   'function getCurrentAssetParams() view returns ((address assetAddress, uint88 targetAllocationQ88, uint8 decimals)[])',
   'function getIsMintEnabled() view returns (bool)',
   'function setIsMintEnabled(bool)',
+  'function ADMIN_ROLE() view returns (bytes32)',
+  'function grantRole(bytes32 role, address account)',
   'function getBurnFeeQ96() view returns (uint256)',
   'function setBurnFeeQ96(uint256)',
   'event Mint(address indexed recipient, uint256 mintAmount, uint256 scaledReserves, uint256 feesPaid)',
@@ -34,6 +36,19 @@ const reserve = <T>(functionName: string, args?: readonly unknown[]) =>
     functionName,
     args,
   } as never) as Promise<T>;
+
+/** The saved world leaves its timelock without a role, so a test about the timelock first makes it an admin. */
+const makeTheTimelockAnAdmin = async () => {
+  const { admin, timelock, reserveManager } = world();
+  await testClient.impersonateAccount({ address: admin });
+  await testClient.setBalance({ address: admin, value: 10n ** 20n });
+  await sendAs(admin, {
+    address: reserveManager,
+    abi: reserveAbi,
+    functionName: 'grantRole',
+    args: [await reserve<`0x${string}`>('ADMIN_ROLE'), timelock],
+  });
+};
 
 const dollars = (scaled: bigint) =>
   new Intl.NumberFormat('en', { style: 'currency', currency: 'USD' }).format(Number(scaled) / 1e18);
@@ -143,6 +158,7 @@ test('a burn fee scheduled on the timelock is announced with when it can take ef
       abi: timelockAbi,
       functionName: 'getMinDelay',
     });
+    await makeTheTimelockAnAdmin();
     const current = await reserve<bigint>('getBurnFeeQ96');
     // Half of one percent, in the contract's fixed point.
     const proposed = (1n << 96n) / 200n;
@@ -211,28 +227,30 @@ test('protocol activity counts the mints and burns on the chain', async ({ page 
 test('Who runs DFiUSD is folded, and lists the accounts holding each role now', async ({
   page,
 }) => {
-  const { maintainer, allocator, timelock, governanceMultisig } = world();
-  const delay = await publicClient.readContract({
-    address: timelock,
-    abi: timelockAbi,
-    functionName: 'getMinDelay',
+  await onSnapshot(async () => {
+    const { admin, maintainer, timelock, governanceMultisig } = world();
+    const delay = await publicClient.readContract({
+      address: timelock,
+      abi: timelockAbi,
+      functionName: 'getMinDelay',
+    });
+    await makeTheTimelockAnAdmin();
+
+    await page.goto('/dfiusd');
+    const section = page.getByTestId('dfiusd-governance-section');
+    const holder = (account: Address, role: string) =>
+      section.locator(`[data-role="${role}"][data-account="${getAddress(account).toLowerCase()}"]`);
+    await expect(holder(maintainer, 'maintainer')).toBeHidden();
+
+    await section.getByRole('heading', { name: 'Who runs DFiUSD' }).click();
+    await expect(holder(maintainer, 'maintainer')).toBeVisible();
+    // On this chain the account that deployed the reserve also holds its allocator role.
+    await expect(holder(admin, 'allocator')).toBeVisible();
+    await expect(holder(timelock, 'governance-timelock')).toBeVisible();
+    await expect(holder(governanceMultisig, 'governance-proposer')).toBeVisible();
+    await expect(section.getByTestId('dfiusd-governance-delay').first()).toHaveAttribute(
+      'data-seconds',
+      `${delay}`
+    );
   });
-
-  await page.goto('/dfiusd');
-  const section = page.getByTestId('dfiusd-governance-section');
-  const holder = (account: Address) =>
-    section.locator(`[data-account="${getAddress(account).toLowerCase()}"]`);
-  await expect(holder(maintainer).first()).toBeHidden();
-
-  await section.getByRole('heading', { name: 'Who runs DFiUSD' }).click();
-  await expect(holder(maintainer).and(section.locator('[data-role="maintainer"]'))).toBeVisible();
-  await expect(holder(allocator).first()).toBeVisible();
-  await expect(
-    holder(timelock).and(section.locator('[data-role="governance-timelock"]'))
-  ).toBeVisible();
-  await expect(holder(governanceMultisig).first()).toBeVisible();
-  await expect(section.getByTestId('dfiusd-governance-delay').first()).toHaveAttribute(
-    'data-seconds',
-    `${delay}`
-  );
 });

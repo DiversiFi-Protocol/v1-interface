@@ -65,7 +65,7 @@ up() {
   mkdir -p "$STATE_DIR"
 
   log "building the USD Prime contracts in $CONTRACTS_DIR (tests skipped)"
-  (cd "$CONTRACTS_DIR" && machine-resources run -m 8G -c 4 -d "dfi-vaults build for v1-interface e2e (skip test)" -e 10m -- forge build --skip test)
+  (cd "$CONTRACTS_DIR" && machine-resources run --wait 2h -m 8G -c 4 -d "dfi-vaults build for v1-interface e2e (skip test)" -e 10m -- forge build --skip test)
 
   if chain_answers; then
     die "something already answers on $RPC_URL; stop it (./scripts/usd-prime-e2e-chain.sh down) or set E2E_CHAIN_PORT"
@@ -90,7 +90,7 @@ up() {
   rm -f "$vault_list"
   (cd "$CONTRACTS_DIR" &&
     USD_PRIME_DEVNET_RPC="$RPC_URL" USD_PRIME_MISC_VAULTS_PATH="$vault_list" \
-      machine-resources run -m 6G -c 4 -d "usd-prime deploy for v1-interface e2e" -e 5m -- ./script/usd-prime-devnet.sh)
+      machine-resources run --wait 2h -m 6G -c 4 -d "usd-prime deploy for v1-interface e2e" -e 5m -- ./script/usd-prime-devnet.sh)
   cp "$CONTRACTS_DIR/deployments/usd-prime-devnet.json" "$STATE_DIR/usd-prime-record.json"
 
   {

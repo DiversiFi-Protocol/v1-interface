@@ -72,8 +72,8 @@ export const world = () => {
     reserveManager: getAddress(deployment.contracts.reserveManager),
     indexToken: getAddress(deployment.contracts.indexToken),
     timelock: getAddress(deployment.contracts.timelock),
+    admin: getAddress(deployment.accounts.admin),
     maintainer: getAddress(deployment.accounts.maintainer),
-    allocator: getAddress(deployment.accounts.allocator),
     governanceMultisig: getAddress(deployment.accounts.governanceMultisig),
   };
 };
