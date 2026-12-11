@@ -62,6 +62,22 @@ export const USD_PRIME = {
   usdc: getAddress(record.usdc),
 };
 
+/** The DiversiFi world's contracts and role accounts on this chain, from the record the app is built with. */
+export const world = () => {
+  const deployment = JSON.parse(wiring.E2E_DIVERSIFI_DEPLOYMENT) as {
+    contracts: Record<string, string>;
+    accounts: Record<string, string>;
+  };
+  return {
+    reserveManager: getAddress(deployment.contracts.reserveManager),
+    indexToken: getAddress(deployment.contracts.indexToken),
+    timelock: getAddress(deployment.contracts.timelock),
+    maintainer: getAddress(deployment.accounts.maintainer),
+    allocator: getAddress(deployment.accounts.allocator),
+    governanceMultisig: getAddress(deployment.accounts.governanceMultisig),
+  };
+};
+
 /** The devnet's accounts, unlocked on anvil, in the roles dfi-vaults' deploy gives them. */
 export const ACCOUNTS = {
   operator: getAddress(record.operator),

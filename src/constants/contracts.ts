@@ -96,3 +96,23 @@ export const SWAP_VENUE_AVAILABLE =
  */
 export const RECORDED_SWAP_POOLS: PoolKey[] | null =
   envVar.chainId === hardhat.id ? (LOCAL_DEPLOYMENT?.swapVenue?.pools ?? []) : null;
+
+/** The governance timelock, known only on the local chain, where the deployment record names it. */
+export const TIMELOCK_ADDRESS: Address | null =
+  envVar.chainId === hardhat.id ? (LOCAL_DEPLOYMENT?.timelock ?? null) : null;
+
+/** Where scans of the DiversiFi contracts' logs start: the deploy's recorded block, else the first. */
+export const DEPLOY_BLOCK: bigint = LOCAL_DEPLOYMENT?.deployBlock ?? 0n;
+
+/**
+ * The pool DFiUSD's price is read from: the one recorded pool that holds DFiUSD (against mUSDC, the coin the local
+ * chain's pools are laid out around). Null where the record names none or several, and on Ethereum and Sepolia.
+ * Recorded rather than discovered: anyone can open a pool at any price.
+ */
+export const DFIUSD_PRICE_POOL: PoolKey | null = (() => {
+  const indexToken = LOCAL_DEPLOYMENT?.indexToken;
+  const pools = (RECORDED_SWAP_POOLS ?? []).filter(
+    (pool) => pool.currency0 === indexToken || pool.currency1 === indexToken
+  );
+  return pools.length === 1 ? pools[0] : null;
+})();

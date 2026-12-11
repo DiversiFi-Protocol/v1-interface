@@ -1,0 +1,238 @@
+import { type Address, encodeFunctionData, erc20Abi, getAddress, parseAbi, zeroHash } from 'viem';
+
+import { onSnapshot, publicClient, sendAs, testClient, world } from './chain';
+import { expect, test } from './test';
+
+/*
+ * DFiUSD's reserve figures under the swap panel, on the chain holding the DiversiFi world. Intent: the captain's ask
+ * that the new app include everything the main app shows for DFiUSD. Every expected figure is worked out here from the
+ * chain's own contracts.
+ */
+
+const reserveAbi = parseAbi([
+  'function getTotalReservesScaled() view returns (uint256)',
+  'function getAvailableReservesScaled() view returns (uint256)',
+  'function getSpecificReservesScaled(address) view returns (uint256)',
+  'function getSurplus() view returns (int256)',
+  'function getCurrentAssetParams() view returns ((address assetAddress, uint88 targetAllocationQ88, uint8 decimals)[])',
+  'function getIsMintEnabled() view returns (bool)',
+  'function setIsMintEnabled(bool)',
+  'function getBurnFeeQ96() view returns (uint256)',
+  'function setBurnFeeQ96(uint256)',
+  'event Mint(address indexed recipient, uint256 mintAmount, uint256 scaledReserves, uint256 feesPaid)',
+  'event Burn(address indexed recipient, uint256 burnAmount, uint256 scaledReserves, uint256 feesPaid)',
+]);
+const timelockAbi = parseAbi([
+  'function getMinDelay() view returns (uint256)',
+  'function schedule(address target, uint256 value, bytes data, bytes32 predecessor, bytes32 salt, uint256 delay)',
+]);
+
+const reserve = <T>(functionName: string, args?: readonly unknown[]) =>
+  publicClient.readContract({
+    address: world().reserveManager,
+    abi: reserveAbi,
+    functionName,
+    args,
+  } as never) as Promise<T>;
+
+const dollars = (scaled: bigint) =>
+  new Intl.NumberFormat('en', { style: 'currency', currency: 'USD' }).format(Number(scaled) / 1e18);
+const percent = (fraction: number) =>
+  new Intl.NumberFormat('en', {
+    style: 'percent',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(fraction);
+
+test('the reserve figures are the ones the chain holds, split against the coins held', async ({
+  page,
+}) => {
+  const [total, available, surplus, supply, basket] = await Promise.all([
+    reserve<bigint>('getTotalReservesScaled'),
+    reserve<bigint>('getAvailableReservesScaled'),
+    reserve<bigint>('getSurplus'),
+    publicClient.readContract({
+      address: world().indexToken,
+      abi: erc20Abi,
+      functionName: 'totalSupply',
+    }),
+    reserve<{ assetAddress: Address; targetAllocationQ88: bigint }[]>('getCurrentAssetParams'),
+  ]);
+  const coins = await Promise.all(
+    basket.map(async ({ assetAddress, targetAllocationQ88 }) => {
+      const held = await reserve<bigint>('getSpecificReservesScaled', [assetAddress]);
+      const symbol = await publicClient.readContract({
+        address: assetAddress,
+        abi: erc20Abi,
+        functionName: 'symbol',
+      });
+      return {
+        symbol,
+        share: Number(held) / Number(available),
+        target: Number(targetAllocationQ88) / 2 ** 88,
+      };
+    })
+  );
+
+  await page.goto('/dfiusd');
+  await expect(page.getByTestId('reserve-total')).toHaveText(dollars(total));
+  await expect(page.getByTestId('reserve-stat-collateralization')).toContainText(
+    percent(Number(total) / Number(supply))
+  );
+  await expect(page.getByTestId('reserve-stat-assets')).toContainText(`${basket.length}`);
+  await expect(page.getByTestId('reserve-stat-max-drift')).toContainText(
+    percent(Math.max(...coins.map(({ share, target }) => Math.abs(share - target))))
+  );
+  await expect(page.getByTestId('reserve-stat-surplus')).toContainText(dollars(surplus));
+  // What is not held as coins is lent out, and the sentence says how much is each.
+  await expect(page.getByTestId('reserves-draw-breakdown')).toContainText(
+    `${dollars(available)} in coins`
+  );
+  if (total > available) {
+    await expect(page.getByTestId('reserves-draw-breakdown')).toContainText(
+      dollars(total - available)
+    );
+  }
+
+  const bar = page.getByRole('complementary', { name: 'backing' });
+  for (const { symbol, share, target } of coins) {
+    const row = page.getByTestId('reserve-assets').locator(`tr[data-symbol="${symbol}"]`);
+    await expect(row.locator('[data-column="share"]')).toHaveText(percent(share));
+    await expect(row.locator('[data-column="target"]')).toHaveText(percent(target));
+    await expect(
+      page.getByTestId('reserve-composition').locator(`li[data-symbol="${symbol}"]`)
+    ).toContainText(percent(share));
+    // The backing bar shows the same split, to one decimal.
+    await expect(bar).toContainText(`${(share * 100).toFixed(1).slice(0, -1)}`);
+  }
+});
+
+test('the trust strip says when the maintainer pauses minting, and burning stays open', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await page.goto('/dfiusd');
+    const strip = page.getByTestId('dfiusd-trust-strip');
+    const valueOf = (item: string) =>
+      strip.locator(`[data-item="${item}"]`).getByTestId('trust-value');
+    await expect(valueOf('mint')).toHaveText('Open');
+    await expect(valueOf('price')).toHaveText(/^\d\.\d{4} mUSDC$/);
+    await expect(valueOf('audit')).toContainText('Not audited yet; Nethermind, August 2025');
+
+    await testClient.impersonateAccount({ address: world().maintainer });
+    await testClient.setBalance({ address: world().maintainer, value: 10n ** 20n });
+    await sendAs(world().maintainer, {
+      address: world().reserveManager,
+      abi: reserveAbi,
+      functionName: 'setIsMintEnabled',
+      args: [false],
+    });
+
+    await expect(valueOf('mint')).toHaveText('Paused by the maintainer');
+    await expect(valueOf('burn')).toHaveText('Always open');
+  });
+});
+
+test('a burn fee scheduled on the timelock is announced with when it can take effect', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    const { timelock, governanceMultisig, reserveManager } = world();
+    const delay = await publicClient.readContract({
+      address: timelock,
+      abi: timelockAbi,
+      functionName: 'getMinDelay',
+    });
+    const current = await reserve<bigint>('getBurnFeeQ96');
+    // Half of one percent, in the contract's fixed point.
+    const proposed = (1n << 96n) / 200n;
+
+    await testClient.impersonateAccount({ address: governanceMultisig });
+    await testClient.setBalance({ address: governanceMultisig, value: 10n ** 20n });
+    await sendAs(governanceMultisig, {
+      address: timelock,
+      abi: timelockAbi,
+      functionName: 'schedule',
+      args: [
+        reserveManager,
+        0n,
+        encodeFunctionData({ abi: reserveAbi, functionName: 'setBurnFeeQ96', args: [proposed] }),
+        zeroHash,
+        zeroHash,
+        delay,
+      ],
+    });
+
+    await page.goto('/dfiusd');
+    const change = page.getByTestId('pending-change').and(page.locator('[data-kind="burn-fee"]'));
+    const asPercent = (feeQ96: bigint) =>
+      new Intl.NumberFormat('en', {
+        style: 'percent',
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 4,
+      }).format(Number(feeQ96) / 2 ** 96);
+    await expect(change).toContainText(
+      `Burn fee from ${asPercent(current)} to ${asPercent(proposed)}`
+    );
+    await expect(change).toContainText('can take effect');
+  });
+});
+
+test('protocol activity counts the mints and burns on the chain', async ({ page }) => {
+  const events = (eventName: 'Mint' | 'Burn') =>
+    publicClient.getContractEvents({
+      address: world().reserveManager,
+      abi: reserveAbi,
+      eventName,
+      fromBlock: 0n,
+    });
+  const [mints, burns, latest] = await Promise.all([
+    events('Mint'),
+    events('Burn'),
+    publicClient.getBlock(),
+  ]);
+  const weekAgo = latest.timestamp - 7n * 24n * 60n * 60n;
+  const inWeek = async (logs: { blockNumber: bigint }[]) => {
+    const blocks = await Promise.all(
+      logs.map(({ blockNumber }) => publicClient.getBlock({ blockNumber }))
+    );
+    return blocks.filter(({ timestamp }) => timestamp >= weekAgo).length;
+  };
+  const counted = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
+
+  await page.goto('/dfiusd');
+  const tile = (label: string) =>
+    page.getByTestId('activity-tile').and(page.locator(`[data-label="${label}"]`));
+  await expect(tile('Minted')).toContainText(counted(await inWeek(mints), 'mint'));
+  await expect(tile('Burned')).toContainText(counted(await inWeek(burns), 'burn'));
+  await expect(page.getByTestId('activity-window')).toContainText(`to ${latest.number}`);
+});
+
+test('Who runs DFiUSD is folded, and lists the accounts holding each role now', async ({
+  page,
+}) => {
+  const { maintainer, allocator, timelock, governanceMultisig } = world();
+  const delay = await publicClient.readContract({
+    address: timelock,
+    abi: timelockAbi,
+    functionName: 'getMinDelay',
+  });
+
+  await page.goto('/dfiusd');
+  const section = page.getByTestId('dfiusd-governance-section');
+  const holder = (account: Address) =>
+    section.locator(`[data-account="${getAddress(account).toLowerCase()}"]`);
+  await expect(holder(maintainer).first()).toBeHidden();
+
+  await section.getByRole('heading', { name: 'Who runs DFiUSD' }).click();
+  await expect(holder(maintainer).and(section.locator('[data-role="maintainer"]'))).toBeVisible();
+  await expect(holder(allocator).first()).toBeVisible();
+  await expect(
+    holder(timelock).and(section.locator('[data-role="governance-timelock"]'))
+  ).toBeVisible();
+  await expect(holder(governanceMultisig).first()).toBeVisible();
+  await expect(section.getByTestId('dfiusd-governance-delay').first()).toHaveAttribute(
+    'data-seconds',
+    `${delay}`
+  );
+});

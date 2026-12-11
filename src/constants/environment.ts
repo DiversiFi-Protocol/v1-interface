@@ -7,6 +7,7 @@ class EnvVar {
   private LOCAL_RPC_URL = import.meta.env.VITE_LOCAL_RPC_URL;
   private LOCAL_VAULTS = import.meta.env.VITE_LOCAL_VAULTS;
   private LOCAL_DEPLOYMENT = import.meta.env.VITE_LOCAL_DEPLOYMENT;
+  private LOCAL_EXTRA_FUND_RECORDS = import.meta.env.VITE_LOCAL_EXTRA_FUND_RECORDS;
 
   get walletConnectProjectId() {
     return this.WALLETCONNECT_PROJECT_ID;
@@ -50,6 +51,14 @@ class EnvVar {
    */
   get localDeploymentRecord(): string | undefined {
     return this.LOCAL_DEPLOYMENT || undefined;
+  }
+
+  /**
+   * Further deployment records, each naming one more savings fund on the same reserve, as a JSON array; or
+   * undefined when unset. Only the local chain reads it.
+   */
+  get localExtraFundRecords(): string | undefined {
+    return this.LOCAL_EXTRA_FUND_RECORDS || undefined;
   }
 }
 

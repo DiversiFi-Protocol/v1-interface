@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# The private chain the browser end-to-end tests run against: a local anvil with the USD Prime Vault deployed by
-# dfi-vaults' own scripts, and the app's wiring for it written to .env.e2e.local.
+# The private chain the browser end-to-end tests run against: a local anvil holding a saved DiversiFi world (DFiUSD,
+# its reserve and savings funds) with the USD Prime Vault deployed on it by dfi-vaults' own scripts, and the app's
+# wiring for it written to .env.e2e.local.
 #
 #   ./scripts/usd-prime-e2e-chain.sh up       # build the contracts, start anvil, deploy USD Prime, write the wiring
 #   ./scripts/usd-prime-e2e-chain.sh down     # stop the chain this script started
@@ -12,6 +13,10 @@
 # its build output and deployment record inside that checkout as it always does. E2E_CHAIN_PORT (default 8591) is the
 # chain's port, never the shared devnet's 8546 or dfi-vaults' devnet 8555. Every heavy command runs through
 # machine-resources.
+#
+# DIVERSIFI_WORLD_DIR holds the saved world: pristine-anvil-state.json, which anvil loads (and never writes), and its
+# deployment records deployment.json and deployment.unleveraged.json (default ../.devnet/usd-prime/world beside this
+# repository). Only the tests of the DFiUSD section build the app with those records.
 #
 # Accounts are anvil's default mnemonic, in the roles dfi-vaults' devnet gives them: #1 the operator, #5 a whitelisted
 # depositor and #7 a screened depositor, each minted mock USDC by the deploy.
@@ -26,6 +31,7 @@ PORT="${E2E_CHAIN_PORT:-8591}"
 RPC_URL="http://127.0.0.1:$PORT"
 CONTRACTS_DIR="$(cd "${USD_PRIME_CONTRACTS_DIR:-$REPO_ROOT/../dfi-vaults}" 2>/dev/null && pwd || true)"
 WIRING="$REPO_ROOT/.env.e2e.local"
+WORLD_DIR="${DIVERSIFI_WORLD_DIR:-$REPO_ROOT/../.devnet/usd-prime/world}"
 PID_FILE="$STATE_DIR/anvil.pid"
 
 log() { printf '\033[1;35m[usd-prime-e2e-chain]\033[0m %s\n' "$*"; }
@@ -53,6 +59,9 @@ status() {
 up() {
   [ -n "$CONTRACTS_DIR" ] && [ -f "$CONTRACTS_DIR/script/usd-prime-devnet.sh" ] ||
     die "no dfi-vaults checkout with script/usd-prime-devnet.sh at ${USD_PRIME_CONTRACTS_DIR:-$REPO_ROOT/../dfi-vaults}; set USD_PRIME_CONTRACTS_DIR"
+  for world_file in pristine-anvil-state.json deployment.json deployment.unleveraged.json; do
+    [ -f "$WORLD_DIR/$world_file" ] || die "no $world_file in $WORLD_DIR; set DIVERSIFI_WORLD_DIR to the saved DiversiFi world"
+  done
   mkdir -p "$STATE_DIR"
 
   log "building the USD Prime contracts in $CONTRACTS_DIR (tests skipped)"
@@ -63,11 +72,19 @@ up() {
   fi
   # Detached, so the chain outlives this script; the reservation lasts as long as anvil runs.
   nohup machine-resources run -m 1G -c 1 -d "v1-interface e2e chain (anvil :$PORT)" -e 2h -- \
-    anvil --port "$PORT" --silent >"$STATE_DIR/anvil.log" 2>&1 </dev/null &
+    anvil --port "$PORT" --load-state "$WORLD_DIR/pristine-anvil-state.json" --silent >"$STATE_DIR/anvil.log" 2>&1 </dev/null &
   echo $! >"$PID_FILE"
   for _ in $(seq 1 100); do chain_answers && break; sleep 0.2; done
   chain_answers || die "anvil did not start on $RPC_URL (see $STATE_DIR/anvil.log)"
-  log "anvil on $RPC_URL (pid $(cat "$PID_FILE"))"
+  log "anvil on $RPC_URL (pid $(cat "$PID_FILE")), holding the DiversiFi world"
+
+  # A loaded chain whose newest block is ahead of the wall clock would mine its next block back in time.
+  local latest_timestamp
+  latest_timestamp="$(cast block --rpc-url "$RPC_URL" latest -f timestamp)"
+  if [ "$latest_timestamp" -ge "$(date +%s)" ]; then
+    cast rpc --rpc-url "$RPC_URL" evm_setNextBlockTimestamp "$((latest_timestamp + 1))" >/dev/null
+    cast rpc --rpc-url "$RPC_URL" evm_mine >/dev/null
+  fi
 
   local vault_list="$STATE_DIR/vaults.json"
   rm -f "$vault_list"
@@ -81,6 +98,8 @@ up() {
     echo "VITE_LOCAL_RPC_URL=$RPC_URL"
     echo "VITE_LOCAL_VAULTS=$(jq -c . "$vault_list")"
     echo "E2E_USD_PRIME_RECORD=$STATE_DIR/usd-prime-record.json"
+    echo "E2E_DIVERSIFI_DEPLOYMENT=$(jq -c . "$WORLD_DIR/deployment.json")"
+    echo "E2E_DIVERSIFI_EXTRA_FUNDS=$(jq -sc . "$WORLD_DIR/deployment.unleveraged.json")"
   } >"$WIRING"
   log "wrote $WIRING"
 }

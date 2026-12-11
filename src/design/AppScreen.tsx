@@ -45,6 +45,7 @@ import { ReserveBar } from './ReserveBar';
 import s from './app.module.css';
 import { type Coin, SITE, f2, hhmm } from './coinData';
 import { Mark, MiniBar, TokenIcon } from './coins';
+import ReservePage from './reserves/ReservePage';
 import { useReserveReading } from './useReserveReading';
 import { useOnWalletButtonDisconnect } from './walletButtonDisconnect';
 
@@ -1122,6 +1123,7 @@ export default function AppScreen() {
             </a>
           )}
         </aside>
+        <ReservePage />
       </main>
 
       {toast_ && (

@@ -37,12 +37,14 @@ Decided in: `docs/decisions/2026-12-09-one-app-shell-with-a-section-config.md`, 
 Swap one coin for DFiUSD or back through Uniswap, or mint and redeem DFiUSD against the whole basket.
 Ethereum and Sepolia read the v1 BackingPool, with the basket fixed in the build.
 The local chain reads DiversiFi's v2 contracts from the devnet's deployment record, passed in when the app is built: the reserve manager, whose basket the app reads while it runs, the mint-burn router, through which mint and redeem go with a limit per coin and a deadline, and the recorded Uniswap v4 pools, through which swaps go directly or in two hops.
+Under the screen the section shows the reserve: totals, assets against their targets and composition on every network, and on the v2 reserve manager also what savings funds have drawn, surplus, a trust strip, scheduled governance changes, protocol activity and who runs DFiUSD.
 A network with no reserve manager has no DFiUSD section.
 
 Plain version: this is the page for getting or giving back DFiUSD.
 On the test network the app learns the DFiUSD contracts from the file that recorded them and asks the contract which coins back DFiUSD.
+Below that it shows how much backs DFiUSD and who can change the rules.
 
-Detail: `docs/reference/dfiusd.md`.
+Detail: `docs/reference/dfiusd.md`, including "The reserve figures".
 Decided in: `docs/decisions/2026-12-10-dfiusd-section-on-the-devnet-through-the-v2-reserve-manager.md`.
 
 ## The Vaults section
@@ -88,6 +90,7 @@ Decided in: `docs/decisions/2026-12-09-devnet-wallet-in-devnet-builds-only.md`, 
 ## Testing
 
 The app is tested end to end in a real browser against a private anvil chain on which dfi-vaults' own deploy and devnet scripts put the real USD Prime contracts, with the operator's side played from the test.
+The same chain starts from a saved DiversiFi world, which the tests of the DFiUSD section read.
 There are no unit or integration tests.
 
 Plain version: the tests open the app in a browser and use it like a person would, on a test blockchain of their own.

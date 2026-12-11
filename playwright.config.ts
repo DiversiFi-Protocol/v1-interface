@@ -8,7 +8,9 @@ import { DEVNET_WALLET_LABELS, MAINNET_BUILD_DIR, PLAIN_HTTP_HOST } from './brow
  * driven the way a person drives it - typing into fields, reading what the page says, pressing buttons.
  *
  * They need `pnpm e2e:chain` first, which deploys that chain and writes the app's wiring to `.env.e2e.local`; the dev
- * servers below serve the app in the matching Vite mode. Four servers: the app with the chain's vault list; the same
+ * servers below serve the app in the matching Vite mode. Five servers: the app with the chain's vault list; the same
+ * app given the chain's DiversiFi deployment records too, for the specs of the DFiUSD section (`*.dfiusd.spec.ts`);
+ * the same
  * app built with an empty list, for the spec that checks the Vaults section is hidden then (`*.emptyList.spec.ts`);
  * the app with the devnet wallet, opened over plain http on a host that is not localhost, as a phone opens it on a
  * Tailscale address (`*.devnetWallet.spec.ts`); and a mainnet build, given the devnet wallet's settings, for the spec
@@ -26,6 +28,19 @@ const mainnetBuildAppPort = appPort + 3;
 const EMPTY_LIST_SPECS = '**/*.emptyList.spec.ts';
 const DEVNET_WALLET_SPECS = '**/*.devnetWallet.spec.ts';
 const MAINNET_BUILD_SPECS = '**/*.mainnetBuild.spec.ts';
+const dfiusdAppPort = appPort + 4;
+const DFIUSD_SPECS = '**/*.dfiusd.spec.ts';
+
+/** One line of the chain script's wiring, or nothing before the chain is up, so listing the tests still works. */
+const wired = (name: string) => {
+  try {
+    const wiring = readFileSync(new URL('./.env.e2e.local', import.meta.url), 'utf8');
+    const line = wiring.split('\n').find((candidate) => candidate.startsWith(`${name}=`));
+    return line?.slice(name.length + 1).trim() ?? '';
+  } catch {
+    return '';
+  }
+};
 
 /**
  * The chain's RPC as the plain-http page reaches it: the wiring's address, under `PLAIN_HTTP_HOST`, as the devnet's
@@ -33,15 +48,9 @@ const MAINNET_BUILD_SPECS = '**/*.mainnetBuild.spec.ts';
  * works before the chain is up.
  */
 const plainHttpRpcUrl = () => {
-  let wiring = '';
-  try {
-    wiring = readFileSync(new URL('./.env.e2e.local', import.meta.url), 'utf8');
-  } catch {
-    return '';
-  }
-  const rpcLine = wiring.split('\n').find((line) => line.startsWith('VITE_LOCAL_RPC_URL='));
-  if (rpcLine == null) return '';
-  const rpcUrl = new URL(rpcLine.slice('VITE_LOCAL_RPC_URL='.length).trim());
+  const wiredRpcUrl = wired('VITE_LOCAL_RPC_URL');
+  if (wiredRpcUrl === '') return '';
+  const rpcUrl = new URL(wiredRpcUrl);
   rpcUrl.hostname = PLAIN_HTTP_HOST;
   return rpcUrl.origin;
 };
@@ -65,7 +74,15 @@ export default defineConfig({
     launchOptions: { ignoreDefaultArgs: ['--disable-dev-shm-usage'] },
   },
   projects: [
-    { name: 'app', testIgnore: [EMPTY_LIST_SPECS, DEVNET_WALLET_SPECS, MAINNET_BUILD_SPECS] },
+    {
+      name: 'app',
+      testIgnore: [EMPTY_LIST_SPECS, DEVNET_WALLET_SPECS, MAINNET_BUILD_SPECS, DFIUSD_SPECS],
+    },
+    {
+      name: 'dfiusd',
+      testMatch: DFIUSD_SPECS,
+      use: { baseURL: `http://127.0.0.1:${dfiusdAppPort}` },
+    },
     {
       name: 'empty-list',
       testMatch: EMPTY_LIST_SPECS,
@@ -89,6 +106,17 @@ export default defineConfig({
     },
   ],
   webServer: [
+    {
+      command: `pnpm exec vite --mode e2e --port ${dfiusdAppPort} --strictPort --host 127.0.0.1`,
+      url: `http://127.0.0.1:${dfiusdAppPort}`,
+      reuseExistingServer: false,
+      timeout: 120_000,
+      env: {
+        VITE_LOCAL_DEPLOYMENT: wired('E2E_DIVERSIFI_DEPLOYMENT'),
+        VITE_LOCAL_EXTRA_FUND_RECORDS: wired('E2E_DIVERSIFI_EXTRA_FUNDS'),
+        DEV_SERVER_CACHE_DIR: viteCacheFor(dfiusdAppPort),
+      },
+    },
     {
       command: `pnpm exec vite --mode e2e --port ${appPort} --strictPort --host 127.0.0.1`,
       url: `http://127.0.0.1:${appPort}`,

@@ -101,3 +101,8 @@ export const BACKED_TOKEN = BACKED_TOKENS[chainId];
 
 export const ALL_SUPPORTED_TOKENS = [...SUPPORTED_RESERVE_ASSETS, BACKED_TOKEN];
 export const NORMALIZED_ASSET_DECIMALS = 18;
+
+/** DFiUSD under the name the code ported from v2-interface gives it. */
+export const INDEX_TOKEN = BACKED_TOKEN;
+/** The decimals every scaled reserve and vault figure is in, as v2-interface names it. */
+export const DECIMAL_SCALE = NORMALIZED_ASSET_DECIMALS;

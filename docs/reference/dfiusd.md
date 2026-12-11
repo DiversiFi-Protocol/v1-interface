@@ -1,6 +1,6 @@
 # The DFiUSD section
 
-> **This file owns:** the swap, mint and redeem screen's two reserve contracts and how a network picks one (`RESERVE_MANAGER_ADDRESS`, `RESERVE_MANAGER_AVAILABLE`, `RESERVE_MANAGER_IS_V2`), the local deployment record (`VITE_LOCAL_DEPLOYMENT`, `LOCAL_DEPLOYMENT`, `parseLocalDeployment`), the basket the screen shows (`useBasketCoins`, `useReserveAssets`, `liveBasketCoins`, `useReserveReading`), mint and redeem through the v2 router (`src/hooks/ReserveManager/`), swaps through recorded pools (`RECORDED_SWAP_POOLS`, `recordedSwapRoute`, `plannedSwapFee`), and the screen's words per network.
+> **This file owns:** the swap, mint and redeem screen's two reserve contracts and how a network picks one (`RESERVE_MANAGER_ADDRESS`, `RESERVE_MANAGER_AVAILABLE`, `RESERVE_MANAGER_IS_V2`), the local deployment record (`VITE_LOCAL_DEPLOYMENT`, `LOCAL_DEPLOYMENT`, `parseLocalDeployment`), the basket the screen shows (`useBasketCoins`, `useReserveAssets`, `liveBasketCoins`, `useReserveReading`), mint and redeem through the v2 router (`src/hooks/ReserveManager/`), swaps through recorded pools (`RECORDED_SWAP_POOLS`, `recordedSwapRoute`, `plannedSwapFee`), the screen's words per network, and the reserve figures under the screen (`src/design/reserves/`, `useReserveFigures`, `useDfiusdTrust`, `useProtocolActivity`, `src/hooks/Governance/`).
 >
 > **This file does NOT own:** the section's place in the menu and its routes (`shell.md`), the devnet wallet and the notice on a network without a reserve manager (`devnet.md`), or the reasoning, which the decision record holds.
 >
@@ -67,3 +67,34 @@ Ported from v2-interface's `src/hooks/ReserveManager` (`origin/main`), into `src
 - The forms carry no explanatory sentences: what swap, mint and redeem do, how the review's amounts are worked out and how to switch networks sit behind the shared info icon (`shell.md`, "The shell") beside the tabs (test id `dfiusd-mode-info`), the review title (`dfiusd-review-info`) and the wrong-network title (`dfiusd-network-info`).
   The connect note stays in view, because it says no funds move.
 - Without an explorer the done screen leaves out the transactions link, and on the local chain the screen leaves out the "check the reserve" links, whose page reads Ethereum.
+
+## The reserve figures
+
+`ReservePage` (`src/design/reserves/`) sits under the screen, ported from v2-interface's reserve page with the same rules and words, in v1's design.
+Plain version: below the buttons, the page shows what backs DFiUSD and who can change it.
+
+| Panel, in page order                                                    | v1 pool | v2 reserve manager |
+| ----------------------------------------------------------------------- | ------- | ------------------ |
+| Total reserves, collateralization, asset count, max drift               | yes     | yes                |
+| What each savings fund has drawn, and surplus                           | no      | yes                |
+| Trust strip: price now, mint open or paused, burn always open, audits   | no      | yes                |
+| Allocation change under way (folded)                                    | yes     | yes                |
+| Scheduled governance changes (basket, fees, never-freeze)               | no      | yes                |
+| Reserve assets with target and drift, and composition                   | yes     | yes                |
+| Protocol activity: mints, burns, volume and fees over 24 hours or 7 days | no      | yes                |
+| Who runs DFiUSD (folded)                                                | no      | yes                |
+
+- `useReserveFigures` reads totals, supply, surplus and each asset's holding in one batch.
+  An asset's share is of the coins held (`getAvailableReservesScaled`) on v2, the same measure the reserve bar uses, and of the total on v1.
+  On v2 the total also counts what savings funds have drawn, and `useReserveDraws` splits that by fund.
+- Surplus is the reserve manager's `getSurplus` (total reserves less DFiUSD supply).
+- `useDfiusdTrust` takes the price from the single recorded Uniswap pool holding DFiUSD (`DFIUSD_PRICE_POOL`); with none or several, no price is shown.
+- Protocol activity is read from the reserve manager's logs from the record's deploy block (`useProtocolActivity`).
+- Scheduled changes and roles come from the timelock named by the record (`TIMELOCK_ADDRESS`) and the contracts' role events (`src/hooks/Governance/`).
+- Savings funds are named from the deployment record and `VITE_LOCAL_EXTRA_FUND_RECORDS`, a JSON array of further records.
+
+## The reserve figures' tests
+
+`browser-e2e/dfiusdReserve.dfiusd.spec.ts` runs in the `dfiusd` Playwright project, whose server builds the app with the deployment records of the test chain.
+`scripts/usd-prime-e2e-chain.sh` loads the saved DiversiFi world (`DIVERSIFI_WORLD_DIR`) into its private anvil before deploying the USD Prime Vault on it.
+`browser-e2e/dfiusdReserve.mainnetBuild.spec.ts` checks which panels the Ethereum build has.
