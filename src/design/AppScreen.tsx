@@ -226,15 +226,16 @@ function CoinPick({
   options: { value: string; label: string; color: string; note?: string; disabled?: boolean }[];
   onChange: (v: string) => void;
 }) {
-  const cur = options.find((o) => o.value === value) ?? options[0];
+  // The basket can still be loading, so there may be no options yet: the pill then shows the basket bar and "…".
+  const cur = options.find((o) => o.value === value) ?? options.at(0);
   return (
     <span className={s.pick}>
-      {cur.color ? (
+      {cur?.color ? (
         <i className="sw" style={{ background: cur.color }} />
       ) : (
         <MiniBar width={22} height={8} gap={1} radius={1} />
       )}
-      <span>{cur.label}</span>
+      <span>{cur?.label ?? '…'}</span>
       <svg viewBox="0 0 12 12" width={10} height={10} aria-hidden="true">
         <path
           d="M2.5 4.5 6 8l3.5-3.5"
@@ -245,7 +246,13 @@ function CoinPick({
           strokeLinejoin="round"
         />
       </svg>
-      <select id={id} aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
+      <select
+        id={id}
+        aria-label={label}
+        value={value}
+        disabled={options.length === 0}
+        onChange={(e) => onChange(e.target.value)}
+      >
         {options.map((o) => (
           <option key={o.value} value={o.value} disabled={o.disabled}>
             {o.label}
