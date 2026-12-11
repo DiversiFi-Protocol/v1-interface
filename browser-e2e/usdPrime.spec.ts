@@ -43,6 +43,7 @@ const coreAbi = parseAbi([
   'function settleRedemptions(uint256 maxRequests) returns (uint256)',
   'function quoteDepositFee(uint256 assets) view returns (uint256)',
   'function convertToShares(uint256 assets) view returns (uint256)',
+  'function convertToAssets(uint256 shares) view returns (uint256)',
   'function maxMint(address controller) view returns (uint256)',
   'function maxDeposit(address controller) view returns (uint256)',
   'function maxWithdraw(address controller) view returns (uint256)',
@@ -251,9 +252,14 @@ test('a whitelisted deposit request is settled by the operator and claimed as sh
     await expect(page.getByTestId('usd-prime-claim-shares')).toHaveCount(0, { timeout: 60_000 });
     expect(await balanceOf(vault, whitelistedHolder)).toBe(claimable);
     await expect(row).toContainText('Claimed.');
-    await expect(page.getByTestId('vault-page-position')).toHaveText(
-      formatUnitsWithSymbol(claimable, 18, 'DFiPRIMEUSD')
-    );
+    // Your deposits shows what the claimed shares are worth in USDC.
+    const claimedSharesInUsdc = await publicClient.readContract({
+      address: vault,
+      abi: coreAbi,
+      functionName: 'convertToAssets',
+      args: [claimable],
+    });
+    await expect(page.getByTestId('vault-page-position')).toHaveText(inUsdc(claimedSharesInUsdc));
   });
 });
 

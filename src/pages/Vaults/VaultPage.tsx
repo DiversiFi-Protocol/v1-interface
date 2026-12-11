@@ -161,18 +161,17 @@ export default function VaultPage() {
                 testId="vault-page-rate"
               />
               <Figure
-                label="Your shares"
+                label="Your deposits"
                 value={
                   vault.wallet == null
                     ? account == null
                       ? 'Connect a wallet'
                       : '-'
-                    : formatUnitsWithSymbol(vault.wallet.shares, vault.shareDecimals, vault.symbol)
-                }
-                detail={
-                  vault.wallet == null || vault.wallet.shares === 0n
-                    ? null
-                    : `≈ ${formatUnitsWithSymbol(vault.wallet.sharesInAssets, vault.assetDecimals, vault.assetSymbol)}`
+                    : formatUnitsWithSymbol(
+                        vault.wallet.sharesInAssets,
+                        vault.assetDecimals,
+                        vault.assetSymbol
+                      )
                 }
                 testId="vault-page-position"
               />
