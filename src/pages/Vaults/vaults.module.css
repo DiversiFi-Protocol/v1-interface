@@ -95,6 +95,10 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
   gap: 16px 24px;
 }
+/* The Vault info bar stacks several figure lists; fixed-width tracks keep their columns lined up. */
+.infoFigures {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr));
+}
 .figure {
   display: flex;
   flex-direction: column;

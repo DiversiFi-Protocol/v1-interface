@@ -845,7 +845,7 @@ export function UsdPrimeVaultInfo({
   const percent = (wad: bigint) => `${formatUnits(wad * 100n, 18)}%`;
   return (
     <>
-      <dl className={s.figures} data-testid="usd-prime-fees">
+      <dl className={`${s.figures} ${s.infoFigures}`} data-testid="usd-prime-fees">
         <Figure
           label="Deposit fee"
           value={percent(state.fees.depositFeeWad)}

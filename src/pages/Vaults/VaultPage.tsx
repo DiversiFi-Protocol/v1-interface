@@ -117,15 +117,15 @@ export default function VaultPage() {
                 BLOCK {vault.blockNumber.toLocaleString('en')}
               </span>
             </div>
-            <dl className={s.figures}>
+            <dl className={`${s.figures} ${s.infoFigures}`}>
               <Figure
                 label="Asset"
                 value={vault.assetSymbol}
-                detail={isDollar ? null : 'Shown in its own units, not dollars'}
+                detail={`Share: ${vault.symbol}`}
                 testId="vault-page-asset"
               />
               <Figure
-                label="Value of all shares"
+                label="Total deposits"
                 value={formatUnitsWithSymbol(
                   vault.totalAssets,
                   vault.assetDecimals,
