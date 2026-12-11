@@ -323,6 +323,8 @@ test('a screened deposit shows its screening fee and maximum fee, and once appro
     await expect(form.getByTestId('usd-prime-deposit-submit')).toBeDisabled();
 
     await form.getByTestId('usd-prime-deposit-max-fee').fill('20');
+    // The pressed pop-up stays open over the submit button until Escape or a press outside it.
+    await page.keyboard.press('Escape');
     await request(page, 'usd-prime-deposit', '400');
     const row = requestRows(page).first();
     await expect(row).toHaveAttribute('data-status', 'screening');
