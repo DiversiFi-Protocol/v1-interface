@@ -12,7 +12,7 @@ export const SECTION_GROUPS = [
   'diversified tokens',
   'diversified savings',
   'other vaults',
-  'your money',
+  'my portfolio overview',
 ] as const;
 export type SectionGroup = (typeof SECTION_GROUPS)[number];
 
@@ -63,8 +63,8 @@ export const APP_SECTIONS: AppSection[] = [
   },
   {
     id: 'vaults',
-    title: 'vaults',
-    caption: 'vaults beside DFiUSD',
+    title: 'USD Prime',
+    caption: 'the USD Prime vault',
     group: 'other vaults',
     path: PageRoutes.Vaults,
     routes: [
@@ -77,7 +77,7 @@ export const APP_SECTIONS: AppSection[] = [
     id: 'account',
     title: 'account',
     caption: 'your wallet and settings',
-    group: 'your money',
+    group: 'my portfolio overview',
     path: PageRoutes.Account,
     routes: [{ path: PageRoutes.Account, page: Account }],
     availableOnThisNetwork: true,

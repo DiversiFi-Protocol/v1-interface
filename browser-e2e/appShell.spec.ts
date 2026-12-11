@@ -44,7 +44,9 @@ test('on a network with vaults and no DFiUSD pool, the side menu lists Vaults an
   await page.goto('/');
   await expect(sectionsMenu(page)).toBeVisible();
   expect(await listedSections(page)).toEqual(['vaults', 'account']);
-  await expect(sectionsMenu(page).getByRole('link', { name: 'vaults', exact: true })).toBeVisible();
+  await expect(
+    sectionsMenu(page).getByRole('link', { name: 'USD Prime', exact: true })
+  ).toBeVisible();
 
   // The test chain is built without a deployment record, so it has no reserve manager: DFiUSD has nothing to show
   // and no route either.
@@ -103,7 +105,7 @@ test('on a phone the menu moves between sections and folds away after each choic
 
   await menuButton.click();
   await expect(menuButton).toHaveAttribute('aria-expanded', 'true');
-  await menu.getByRole('link', { name: 'vaults', exact: true }).click();
+  await menu.getByRole('link', { name: 'USD Prime', exact: true }).click();
   await expect(page).toHaveURL(/\/vaults$/);
   await expect(page.getByTestId('vault-list')).toBeVisible();
   await expect(menu).toBeHidden();
@@ -128,7 +130,7 @@ test('a connected wallet stays connected across every section, and Account reads
     .getByRole('banner')
     .getByRole('button', { name: `connected as ${holder}. disconnect` });
 
-  await sectionsMenu(page).getByRole('link', { name: 'vaults', exact: true }).click();
+  await sectionsMenu(page).getByRole('link', { name: 'USD Prime', exact: true }).click();
   await expect(page.getByTestId('vault-list')).toBeVisible();
   await expect(connected).toBeVisible();
   await expect(page.getByTestId('vault-card-position')).toHaveText('None');

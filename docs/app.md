@@ -22,8 +22,8 @@ Detail: `docs/reference/vaults.md`, "Deploys and previews".
 Every page renders in one frame in the diversifi.tech design: a side menu of the app's sections, a top bar with the network and the wallet button, and a footer with the terms and DiversiFi's links.
 On a wide screen the menu sits beside the page; below 1024px it folds into a drawer behind a menu button.
 The sections are one list in one config; each entry says whether the network has anything for it, and a section without is neither in the menu nor routed, so the app never shows an empty section and a new section (v2's Savings, Claims or a portfolio) is one more entry.
-The menu groups them under headings, in order: diversified tokens, diversified savings, other vaults and your money; a heading with nothing on the network is not drawn.
-Today there are three: DFiUSD (swap, mint and redeem DFiUSD, also the start page) under diversified tokens, Vaults under other vaults, and Account (the wallet's own balances and vault positions, read from the chain, and the settings) under your money.
+The menu groups them under headings, in order: diversified tokens, diversified savings, other vaults and my portfolio overview; a heading with nothing on the network is not drawn.
+Today there are three: DFiUSD (swap, mint and redeem DFiUSD, also the start page) under diversified tokens, USD Prime (the Vaults section) under other vaults, and Account (the wallet's own balances and vault positions, read from the chain, and the settings) under my portfolio overview.
 The terms pages and the blocked page stand alone, outside the frame.
 
 Plain version: every page has the same menu down the side, the same wallet button at the top and the same small print at the bottom.

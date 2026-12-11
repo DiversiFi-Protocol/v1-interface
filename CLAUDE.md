@@ -68,7 +68,7 @@ All fetching is abstracted into hooks returning `{ data, isLoading, isError, isF
 - Each page renders inside `PageErrorBoundary` (keyed by address), so a page that throws shows its error in the shell rather than a black screen; on the dev server the error is also written to the server log as `[page error]` (docs/reference/shell.md)
 - Layout: one frame, `src/design/AppShell.tsx`: a side menu at 1024px and wider, a drawer behind a menu button below (docs/reference/shell.md)
 - Route enums in `src/constants/routes.ts`
-- Sections are one list, `APP_SECTIONS` in `src/design/sections.ts`: each names its menu heading (`SECTION_GROUPS`: diversified tokens, diversified savings, other vaults, your money), routes, pages and whether the network has it; a section the network does not have has no menu entry and no route. Add a section there and nowhere else.
+- Sections are one list, `APP_SECTIONS` in `src/design/sections.ts`: each names its menu heading (`SECTION_GROUPS`: diversified tokens, diversified savings, other vaults, my portfolio overview), routes, pages and whether the network has it; a section the network does not have has no menu entry and no route. Add a section there and nowhere else.
 - Main routes: `/` and `/dfiusd` DFiUSD (where the network has a reserve manager, `RESERVE_MANAGER_AVAILABLE`: the v1 BackingPool on mainnet and Sepolia, the v2 reserve manager from `VITE_LOCAL_DEPLOYMENT` on the devnet; elsewhere `/` is a "not on this network" notice, docs/reference/dfiusd.md) · `/vaults` and `/vaults/:vaultAddress` (only when the chain's vault list is not empty) · `/account` · `/blocked` and `/terms/*` (outside the shell)
 - A page in the shell draws only its own `<main>`, in the `src/design/design.css` tokens.
 

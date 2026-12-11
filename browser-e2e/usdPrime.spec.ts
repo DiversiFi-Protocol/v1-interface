@@ -158,7 +158,7 @@ test('the Vaults section is in the side menu and lists USD Prime, whose card ope
   await page.goto('/');
   await page
     .getByRole('navigation', { name: 'sections' })
-    .getByRole('link', { name: 'vaults', exact: true })
+    .getByRole('link', { name: 'USD Prime', exact: true })
     .click();
   await expect(page).toHaveURL(/\/vaults$/);
   const card = page.getByTestId('vault-card');
