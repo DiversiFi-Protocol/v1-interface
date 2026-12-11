@@ -1,4 +1,12 @@
-import { type Address, encodeFunctionData, erc20Abi, getAddress, parseAbi, zeroHash } from 'viem';
+import {
+  type Address,
+  encodeFunctionData,
+  erc20Abi,
+  getAddress,
+  maxUint256,
+  parseAbi,
+  zeroHash,
+} from 'viem';
 
 import { onSnapshot, publicClient, sendAs, testClient, world } from './chain';
 import { expect, test } from './test';
@@ -21,8 +29,6 @@ const reserveAbi = parseAbi([
   'function grantRole(bytes32 role, address account)',
   'function getBurnFeeQ96() view returns (uint256)',
   'function setBurnFeeQ96(uint256)',
-  'event Mint(address indexed recipient, uint256 mintAmount, uint256 scaledReserves, uint256 feesPaid)',
-  'event Burn(address indexed recipient, uint256 burnAmount, uint256 scaledReserves, uint256 feesPaid)',
 ]);
 const timelockAbi = parseAbi([
   'function getMinDelay() view returns (uint256)',
@@ -47,6 +53,52 @@ const makeTheTimelockAnAdmin = async () => {
     abi: reserveAbi,
     functionName: 'grantRole',
     args: [await reserve<`0x${string}`>('ADMIN_ROLE'), timelock],
+  });
+};
+
+const routerAbi = parseAbi([
+  'struct AssetAmount { address assetAddress; uint256 amount; }',
+  'function mint(uint256 mintAmount, AssetAmount[] maxInputs, uint256 deadline)',
+  'function burn(uint256 burnAmount, bool isUnsafe, AssetAmount[] minOutputs, uint256 deadline)',
+]);
+
+/** A holder mints 100 DFiUSD through the router and redeems 40, as the mint and redeem tabs do. */
+const mintAndRedeem = async () => {
+  const { holder, indexToken, mintBurnRouter } = world();
+  const basket = await reserve<{ assetAddress: Address }[]>('getCurrentAssetParams');
+  const approve = (token: Address) =>
+    sendAs(holder, {
+      address: token,
+      abi: erc20Abi,
+      functionName: 'approve',
+      args: [mintBurnRouter, maxUint256],
+    });
+  await testClient.impersonateAccount({ address: holder });
+  await testClient.setBalance({ address: holder, value: 10n ** 20n });
+  for (const token of [...basket.map(({ assetAddress }) => assetAddress), indexToken]) {
+    await approve(token);
+  }
+  const deadline = (await publicClient.getBlock()).timestamp + 1200n;
+  await sendAs(holder, {
+    address: mintBurnRouter,
+    abi: routerAbi,
+    functionName: 'mint',
+    args: [
+      100n * 10n ** 18n,
+      basket.map(({ assetAddress }) => ({ assetAddress, amount: maxUint256 })),
+      deadline,
+    ],
+  });
+  await sendAs(holder, {
+    address: mintBurnRouter,
+    abi: routerAbi,
+    functionName: 'burn',
+    args: [
+      40n * 10n ** 18n,
+      false,
+      basket.map(({ assetAddress }) => ({ assetAddress, amount: 0n })),
+      deadline,
+    ],
   });
 };
 
@@ -194,34 +246,19 @@ test('a burn fee scheduled on the timelock is announced with when it can take ef
   });
 });
 
-test('protocol activity counts the mints and burns on the chain', async ({ page }) => {
-  const events = (eventName: 'Mint' | 'Burn') =>
-    publicClient.getContractEvents({
-      address: world().reserveManager,
-      abi: reserveAbi,
-      eventName,
-      fromBlock: 0n,
-    });
-  const [mints, burns, latest] = await Promise.all([
-    events('Mint'),
-    events('Burn'),
-    publicClient.getBlock(),
-  ]);
-  const weekAgo = latest.timestamp - 7n * 24n * 60n * 60n;
-  const inWeek = async (logs: { blockNumber: bigint }[]) => {
-    const blocks = await Promise.all(
-      logs.map(({ blockNumber }) => publicClient.getBlock({ blockNumber }))
-    );
-    return blocks.filter(({ timestamp }) => timestamp >= weekAgo).length;
-  };
-  const counted = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
+test('protocol activity shows the mint and the redeem made on the chain', async ({ page }) => {
+  await onSnapshot(async () => {
+    await mintAndRedeem();
 
-  await page.goto('/dfiusd');
-  const tile = (label: string) =>
-    page.getByTestId('activity-tile').and(page.locator(`[data-label="${label}"]`));
-  await expect(tile('Minted')).toContainText(counted(await inWeek(mints), 'mint'));
-  await expect(tile('Burned')).toContainText(counted(await inWeek(burns), 'burn'));
-  await expect(page.getByTestId('activity-window')).toContainText(`to ${latest.number}`);
+    await page.goto('/dfiusd');
+    const tile = (label: string) =>
+      page.getByTestId('activity-tile').and(page.locator(`[data-label="${label}"]`));
+    // The saved world holds no other mint or burn.
+    await expect(tile('Minted')).toContainText('100.00 DFiUSD');
+    await expect(tile('Minted')).toContainText('1 mint');
+    await expect(tile('Burned')).toContainText('40.00 DFiUSD');
+    await expect(tile('Burned')).toContainText('1 burn');
+  });
 });
 
 test('Who runs DFiUSD is folded, and lists the accounts holding each role now', async ({

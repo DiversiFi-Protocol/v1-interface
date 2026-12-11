@@ -72,6 +72,8 @@ export const world = () => {
     reserveManager: getAddress(deployment.contracts.reserveManager),
     indexToken: getAddress(deployment.contracts.indexToken),
     timelock: getAddress(deployment.contracts.timelock),
+    mintBurnRouter: getAddress(deployment.contracts.mintBurnRouter),
+    holder: getAddress(deployment.accounts.userA),
     admin: getAddress(deployment.accounts.admin),
     maintainer: getAddress(deployment.accounts.maintainer),
     governanceMultisig: getAddress(deployment.accounts.governanceMultisig),
