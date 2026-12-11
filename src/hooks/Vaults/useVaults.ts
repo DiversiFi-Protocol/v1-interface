@@ -141,8 +141,9 @@ export function vaultSnapshotQueryOptions(
 
 /**
  * The projected rate of a vault the list names a lens for, read at the block the page shows, apart from the snapshot so
- * the forms and balances never wait for it. The last block's rate stands in while the next is read. Null when the lens
- * did not answer or belongs to another vault; undefined before the first answer.
+ * the forms and balances never wait for it. The last block's rate stands in, marked as updating, while the next is
+ * read. Null when the lens did not answer or belongs to another vault; undefined before the first answer. A read that
+ * failed is tried again at the vault's pace, so it recovers on a chain that mines nothing.
  */
 export function useProjectedRate(entry: VaultEntry | undefined, blockNumber: bigint | undefined) {
   const client = usePublicClient({ chainId: chain.id });
@@ -174,8 +175,11 @@ export function useProjectedRate(entry: VaultEntry | undefined, blockNumber: big
     enabled: client != null && entry?.lens != null && blockNumber != null,
     placeholderData: keepPreviousData,
     staleTime: Infinity,
+    refetchInterval: (query) => (query.state.status === 'error' ? VAULT_POLL_MS : false),
   });
-  return rate.isError ? null : rate.data;
+  return rate.isError
+    ? { rate: null, isUpdating: false }
+    : { rate: rate.data, isUpdating: rate.isPlaceholderData };
 }
 
 /**

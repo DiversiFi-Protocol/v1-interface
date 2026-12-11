@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Page, Route } from '@playwright/test';
 import {
   type Address,
   encodeFunctionData,
@@ -821,10 +821,16 @@ for (const unreadable of ['balance', 'rate'] as const) {
   });
 }
 
-// The lens's address is typed into the vault list, so a lens of another vault must never pass its rate off as this
-// one's. The page's RPC answers the lens's `vault()` with another address, as such a lens would.
-test('a lens that belongs to another vault shows no rate', async ({ page }) => {
-  const asksForTheLensVault = encodeFunctionData({ abi: usdPrimeLensAbi, functionName: 'vault' });
+/**
+ * Stands between the page and the chain for one of the lens's reads: `handle` answers the page's `eth_call` of
+ * `functionName` on the lens, and every other request reaches the chain.
+ */
+const onLensRead = async (
+  page: Page,
+  functionName: 'vault' | 'investments',
+  handle: (route: Route, requestId: number) => Promise<void>
+) => {
+  const readData = encodeFunctionData({ abi: usdPrimeLensAbi, functionName });
   const rpcOrigin = new URL(RPC_URL).origin;
   await page.route(
     (url) => url.origin === rpcOrigin,
@@ -835,26 +841,72 @@ test('a lens that belongs to another vault shows no rate', async ({ page }) => {
         params: { to?: string; data?: string }[];
       };
       const call = message.method === 'eth_call' ? message.params[0] : undefined;
-      if (
-        call?.to?.toLowerCase() !== USD_PRIME.lens.toLowerCase() ||
-        call.data !== asksForTheLensVault
-      ) {
+      if (call?.to?.toLowerCase() !== USD_PRIME.lens.toLowerCase() || call.data !== readData) {
         return route.fallback();
       }
-      await route.fulfill({
-        json: {
-          jsonrpc: '2.0',
-          id: message.id,
-          result: encodeFunctionResult({
-            abi: usdPrimeLensAbi,
-            functionName: 'vault',
-            result: USD_PRIME.depositScreener,
-          }),
-        },
-      });
+      await handle(route, message.id);
     }
+  );
+};
+
+// The lens's address is typed into the vault list, so a lens of another vault must never pass its rate off as this
+// one's. The page's RPC answers the lens's `vault()` with another address, as such a lens would.
+test('a lens that belongs to another vault shows no rate', async ({ page }) => {
+  await onLensRead(page, 'vault', (route, requestId) =>
+    route.fulfill({
+      json: {
+        jsonrpc: '2.0',
+        id: requestId,
+        result: encodeFunctionResult({
+          abi: usdPrimeLensAbi,
+          functionName: 'vault',
+          result: USD_PRIME.depositScreener,
+        }),
+      },
+    })
   );
   await page.goto(vaultPath);
   await expect(page.getByTestId('vault-page-share-price')).toContainText('USDC');
   await expect(page.getByTestId('vault-page-rate')).toHaveText('Could not read');
+});
+
+// The partial-figures rule again: a rate kept from the block before must not tag this block's total.
+test('while the next rate is read, the last one is marked updating and no longer tags the total', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await investPool();
+    const venueCode = await publicClient.getCode({ address: USD_PRIME.venue });
+    await testClient.setCode({ address: USD_PRIME.venue, bytecode: VENUE_THAT_REVERTS });
+    await testClient.mine({ blocks: 1 });
+    let isLensSlow = false;
+    await onLensRead(page, 'investments', async (route) => {
+      if (!isLensSlow) await route.fallback();
+      // Otherwise the read is left unanswered, as a slow node leaves it.
+    });
+    await page.goto(vaultPath);
+    const rate = page.getByTestId('vault-page-rate');
+    const total = page.getByTestId('vault-page-tvl');
+    await expect(total).toContainText('partial');
+    await expect(rate).not.toContainText('updating');
+
+    isLensSlow = true;
+    await testClient.setCode({ address: USD_PRIME.venue, bytecode: venueCode! });
+    await testClient.mine({ blocks: 1 });
+    await expect(rate).toContainText('updating');
+    await expect(total).not.toContainText('partial');
+  });
+});
+
+// A brief connection failure must not leave the rate unread on a chain that mines nothing more.
+test('a failed lens read is tried again without a new block', async ({ page }) => {
+  let isLensDown = true;
+  await onLensRead(page, 'investments', (route) => (isLensDown ? route.abort() : route.fallback()));
+  await page.goto(vaultPath);
+  const rate = page.getByTestId('vault-page-rate');
+  await expect(rate).toHaveText('Could not read');
+  const blockNumber = await publicClient.getBlockNumber();
+  isLensDown = false;
+  await expect(rate).toContainText('% a year');
+  expect(await publicClient.getBlockNumber()).toBe(blockNumber);
 });

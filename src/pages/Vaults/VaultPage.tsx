@@ -38,7 +38,7 @@ export default function VaultPage() {
   const vault = snapshot.data;
   const { address: account } = useAccount();
   const rate = useMeasuredRate(entry, vault?.shareDecimals);
-  const projectedRate = useProjectedRate(entry, vault?.blockNumber);
+  const { rate: projectedRate, isUpdating } = useProjectedRate(entry, vault?.blockNumber);
   const isDollar = isDollarAsset(vault?.asset);
   // What withdrawals already requested are owed, which a queued-withdrawal vault's total leaves out.
   const queueTiming = useQueueTiming(entry).data;
@@ -59,9 +59,12 @@ export default function VaultPage() {
 
   const rateText = describeRate(rate.data, rate.isError);
   const projected = entry.lens == null ? undefined : describeProjectedRate(projectedRate);
-  // While the lens cannot read Aave's balance or rate, the total and the rates are marked partial.
-  const isPartial = projectedRate?.isPartial === true;
-  const marked = (value: string) =>
+  // While the lens cannot read Aave's balance or rate, the total and the rates are marked partial. A rate kept from
+  // the block before says nothing about this block's total; the snapshot's own balance read does.
+  const isBalanceUnreadable = entry.lens != null && usdPrimeState?.venueUnreadable === true;
+  const isRatePartial = isBalanceUnreadable || projectedRate?.isPartial === true;
+  const isTotalPartial = isBalanceUnreadable || (!isUpdating && projectedRate?.isPartial === true);
+  const marked = (value: string, isPartial: boolean) =>
     isPartial ? (
       <>
         {value} <span className={s.partialTag}>partial</span>
@@ -141,7 +144,8 @@ export default function VaultPage() {
               <Figure
                 label="Total deposits"
                 value={marked(
-                  formatUnitsWithSymbol(vault.totalAssets, vault.assetDecimals, vault.assetSymbol)
+                  formatUnitsWithSymbol(vault.totalAssets, vault.assetDecimals, vault.assetSymbol),
+                  isTotalPartial
                 )}
                 detail={
                   [
@@ -186,10 +190,10 @@ export default function VaultPage() {
                         {projected.beforeFee != null && (
                           <span>
                             Before the performance fee: {projected.beforeFee}
-                            {isPartial && ' (partial)'}.
+                            {isRatePartial && ' (partial)'}.
                           </span>
                         )}
-                        {isPartial && (
+                        {isRatePartial && (
                           <span>
                             Partial: Aave could not be read, so the total and rates may be off.
                           </span>
@@ -197,7 +201,17 @@ export default function VaultPage() {
                       </InfoTip>
                     </span>
                   }
-                  value={marked(projected.value)}
+                  value={
+                    <>
+                      {marked(projected.value, isRatePartial)}
+                      {isUpdating && (
+                        <>
+                          {' '}
+                          <span className={s.updatingTag}>updating</span>
+                        </>
+                      )}
+                    </>
+                  }
                   testId="vault-page-rate"
                 />
               )}
