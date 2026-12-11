@@ -1,4 +1,4 @@
-// Ported from v2-interface (src/hooks/MiscVaults/useUsdPrimeFeeQuote.ts); behavior unchanged.
+// Ported from v2-interface (src/hooks/MiscVaults/useUsdPrimeFeeQuote.ts), plus the expected amount received.
 import { useQuery } from '@tanstack/react-query';
 import { usePublicClient } from 'wagmi';
 
@@ -21,6 +21,10 @@ export type UsdPrimeFeeQuote = {
   /** What the request is worth before fees, in USDC: the deposit itself, or the shares at today's
    *  price. */
   grossAssets: bigint;
+  /** What the wallet is expected to receive at today's price and settings: vault shares for a
+   *  deposit (what is left after fees, converted at today's share price), USDC for a withdrawal
+   *  (what the shares are worth, less fees). */
+  expectedReceived: bigint;
 };
 
 /**
@@ -29,9 +33,12 @@ export type UsdPrimeFeeQuote = {
  * of the fee formula. A screened request reaches the vault less its screening fee: USDC for a
  * deposit, and for a withdrawal the fee taken in shares at today's price. The vault charges at
  * settlement and the screener at screening, so this is today's estimate; the request's maximum fee
- * protects the wallet from a change before then.
+ * protects the wallet from a change before then. It also reads what the request is expected to
+ * receive: the shares the deposit's USDC after fees buys at today's price (`convertToShares`), or
+ * the USDC the withdrawn shares are worth after fees.
  *
- * Plain version: this asks the vault how much a request this size would pay in fees today.
+ * Plain version: this asks the vault how much a request this size would pay in fees today, and
+ * what you would get back for it at today's price.
  */
 export function useUsdPrimeFeeQuote(
   entry: VaultEntry,
@@ -66,7 +73,10 @@ export function useUsdPrimeFeeQuote(
         const screeningFee = screened ? state.depositScreeningFee : 0n;
         const passed = amount > screeningFee ? amount - screeningFee : 0n;
         const vaultFee = passed === 0n ? 0n : await read('quoteDepositFee', [passed]);
-        return { screeningFee, vaultFee, total: screeningFee + vaultFee, grossAssets: amount };
+        const total = screeningFee + vaultFee;
+        const invested = amount > total ? amount - total : 0n;
+        const expectedReceived = invested === 0n ? 0n : await read('convertToShares', [invested]);
+        return { screeningFee, vaultFee, total, grossAssets: amount, expectedReceived };
       }
       const feeShares = screened ? state.withdrawalScreeningFeeShares : 0n;
       const passedShares = amount > feeShares ? amount - feeShares : 0n;
@@ -75,7 +85,9 @@ export function useUsdPrimeFeeQuote(
         passedShares === 0n ? Promise.resolve(0n) : read('quoteRedeemFee', [passedShares]),
       ]);
       const screeningFee = screened ? state.withdrawalScreeningFee : 0n;
-      return { screeningFee, vaultFee, total: screeningFee + vaultFee, grossAssets };
+      const total = screeningFee + vaultFee;
+      const expectedReceived = grossAssets > total ? grossAssets - total : 0n;
+      return { screeningFee, vaultFee, total, grossAssets, expectedReceived };
     },
     enabled: client != null && state != null && amount != null && amount > 0n,
     refetchInterval: FEE_QUOTE_POLL_MS,

@@ -42,6 +42,7 @@ const coreAbi = parseAbi([
   'function settleDeposits(uint256 maxRequests) returns (uint256)',
   'function settleRedemptions(uint256 maxRequests) returns (uint256)',
   'function quoteDepositFee(uint256 assets) view returns (uint256)',
+  'function convertToShares(uint256 assets) view returns (uint256)',
   'function maxMint(address controller) view returns (uint256)',
   'function maxDeposit(address controller) view returns (uint256)',
   'function maxWithdraw(address controller) view returns (uint256)',
@@ -142,7 +143,7 @@ const giveShares = async (holder: Address, whole: string) => {
 const request = async (page: Page, testId: string, amount: string) => {
   const form = page.getByTestId(testId);
   await form.getByTestId(`${testId}-amount`).fill(amount);
-  await expect(form.getByTestId(`${testId}-expected-fee`)).toBeVisible();
+  await expect(form.getByTestId(`${testId}-expected-fee`)).not.toHaveText('-');
   const submit = form.getByTestId(`${testId}-submit`);
   await expect(submit).toBeEnabled();
   await submit.click();
@@ -291,6 +292,16 @@ test('a screened deposit shows its screening fee and maximum fee, and once appro
     await expect(form.getByTestId('usd-prime-deposit-expected-fee')).toHaveText(
       inUsdc(screeningFee + vaultFee)
     );
+    // Beneath the minimum and the fee, the shares what is left after fees buys at today's price.
+    const expectedShares = await publicClient.readContract({
+      address: vault,
+      abi: coreAbi,
+      functionName: 'convertToShares',
+      args: [usdc('400') - screeningFee - vaultFee],
+    });
+    await expect(form.getByTestId('usd-prime-deposit-expected-received')).toHaveText(
+      formatUnitsWithSymbol(expectedShares, 18, 'DFiPRIMEUSD')
+    );
     await form.getByTestId('usd-prime-deposit-fee-info').click();
     await expect(form.getByTestId('usd-prime-deposit-fee-info-text')).toContainText(
       'handed back to you, untouched and with no screening fee'
@@ -382,7 +393,7 @@ test('a whitelisted withdrawal request is settled by the operator and claimed as
 
     const withdrawal = page.getByTestId('usd-prime-withdrawal');
     await withdrawal.getByRole('button', { name: 'Max' }).click();
-    await expect(withdrawal.getByTestId('usd-prime-withdrawal-expected-fee')).toBeVisible();
+    await expect(withdrawal.getByTestId('usd-prime-withdrawal-expected-fee')).not.toHaveText('-');
     // The owner requests its own shares at the vault, so no approval is asked for.
     await expect(withdrawal.getByTestId('usd-prime-withdrawal-approval')).toHaveCount(0);
     await withdrawal.getByTestId('usd-prime-withdrawal-submit').click();
@@ -422,7 +433,7 @@ test('a screened withdrawal approves its shares to the screener, then is settled
 
     const withdrawal = page.getByTestId('usd-prime-withdrawal');
     await withdrawal.getByRole('button', { name: 'Max' }).click();
-    await expect(withdrawal.getByTestId('usd-prime-withdrawal-expected-fee')).toBeVisible();
+    await expect(withdrawal.getByTestId('usd-prime-withdrawal-expected-fee')).not.toHaveText('-');
     await expect(withdrawal.getByTestId('usd-prime-withdrawal-approval')).toContainText(
       'the screening contract'
     );
@@ -630,7 +641,7 @@ test('a request declined in the wallet is said in plain words, and nothing is se
     await openConnected(page, vaultPath, whitelistedHolder);
     const withdrawal = page.getByTestId('usd-prime-withdrawal');
     await withdrawal.getByRole('button', { name: 'Max' }).click();
-    await expect(withdrawal.getByTestId('usd-prime-withdrawal-expected-fee')).toBeVisible();
+    await expect(withdrawal.getByTestId('usd-prime-withdrawal-expected-fee')).not.toHaveText('-');
     const shares = await balanceOf(vault, whitelistedHolder);
     await rejectNextTransaction(page);
     await withdrawal.getByTestId('usd-prime-withdrawal-submit').click();

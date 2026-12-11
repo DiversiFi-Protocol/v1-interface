@@ -70,7 +70,7 @@ test('over plain http, the devnet wallet connects, requests a whitelisted deposi
 
     const deposit = page.getByTestId('usd-prime-deposit');
     await deposit.getByTestId('usd-prime-deposit-amount').fill('600');
-    await expect(deposit.getByTestId('usd-prime-deposit-expected-fee')).toBeVisible();
+    await expect(deposit.getByTestId('usd-prime-deposit-expected-fee')).not.toHaveText('-');
     const usdcBefore = await balanceOf(USD_PRIME.usdc, whitelistedHolder);
     await deposit.getByTestId('usd-prime-deposit-submit').click();
     await expect(deposit.getByTestId('usd-prime-deposit-amount')).toHaveValue('', {

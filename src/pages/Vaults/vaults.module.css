@@ -172,6 +172,27 @@
   align-items: center;
   gap: 8px;
 }
+/* A request form's figure lines beneath its amount field: a label or figure at each end. The expected fee's info text
+   is placed against its line, so it spans the form's width. */
+.formLine {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--dim);
+}
+.formLine .mono {
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+}
+.formLineFigure {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
 .fieldHead {
   display: flex;
   justify-content: space-between;
@@ -271,10 +292,6 @@
   align-items: center;
   gap: 6px;
   color: var(--dim);
-}
-/* the expected fee's info pop-up is placed against its row, spanning the form's width */
-.fees > div.feeRowWithTip {
-  position: relative;
 }
 .tipMaxFee {
   display: flex;
