@@ -58,6 +58,12 @@ const targets = [
     'usdPrimeWithdrawalScreenerAbi',
     'The USD Prime withdrawal screening contract, the exit for every holder not on the whitelist.',
   ],
+  [
+    'IUsdPrimeLens',
+    'usdPrimeLens',
+    'usdPrimeLensAbi',
+    'The USD Prime lens: a read-only view of where the vault\'s assets sit, what they earn and each borrower.',
+  ],
 ];
 
 let anyFileStale = false;

@@ -27,7 +27,7 @@ src/
 ├── hooks/
 │   ├── BackingPool/     # usePoolReserves, useAssets, mintHook, burnHook, swapHook (v1 BackingPool; reads and swaps serve both)
 │   ├── ReserveManager/  # v2 reserve manager: useReserveAssets (live basket), mint and redeem through the router (routerHooks)
-│   └── Vaults/          # useVaultSnapshot, useVaultQuote, useVaultFlow, useUsdPrimeFeeQuote, useVaultTransaction
+│   └── Vaults/          # useVaultSnapshot (also reads the USD Prime lens's projected rate), useVaultQuote, useVaultFlow, useUsdPrimeFeeQuote, useVaultTransaction
 ├── lib/
 │   ├── numbers.ts       # MustBigNumber(), BigNumber helpers
 │   ├── queryClient.ts   # React Query client (10s staleTime/refetchInterval)
@@ -45,7 +45,7 @@ src/
 ├── providers/           # Context providers (see Providers below)
 ├── design/              # DiversiFi app design: AppShell (the one frame: side menu, top bar, footer), sections.ts (the section config), AppScreen (swap/mint/redeem), PoolNotOnChain
 ├── devnet/              # Devnet wallet + account picker, devnet builds only (docs/reference/devnet.md)
-├── abi/                 # Contract ABIs: IBackingPool, reserveManager, mintBurnRouter, indexToken, UniswapV4Router/Quoter, Permit2, usdPrime* (generated)
+├── abi/                 # Contract ABIs: IBackingPool, reserveManager, mintBurnRouter, indexToken, UniswapV4Router/Quoter, Permit2, usdPrime* (generated, the lens included)
 ├── icons/               # SVG icon components
 └── styles/              # index.css (Tailwind + HSL CSS vars), reset.css, fonts.css
 ```

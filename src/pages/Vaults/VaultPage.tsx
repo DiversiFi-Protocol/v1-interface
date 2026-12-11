@@ -1,3 +1,4 @@
+import InfoTip from '@/design/InfoTip';
 import { useParams } from 'react-router-dom';
 import { useAccount } from 'wagmi';
 
@@ -18,7 +19,7 @@ import InstantVaultActions from './InstantVaultActions';
 import QueuedWithdrawalActions from './QueuedWithdrawalActions';
 import RequestVaultActions from './RequestVaultActions';
 import UsdPrimeVaultActions, { UsdPrimeVaultInfo } from './UsdPrimeVaultActions';
-import { describeRate, isDollarAsset } from './vaultFigures';
+import { describeProjectedRate, describeRate, isDollarAsset } from './vaultFigures';
 import s from './vaults.module.css';
 
 /**
@@ -55,6 +56,18 @@ export default function VaultPage() {
   }
 
   const rateText = describeRate(rate.data, rate.isError);
+  const projected =
+    vault?.projectedRate === undefined ? undefined : describeProjectedRate(vault.projectedRate);
+  // While the lens cannot read Aave, the total and the rates leave part of the vault out, and say so.
+  const isPartial = vault?.projectedRate?.isPartial === true;
+  const marked = (value: string) =>
+    isPartial ? (
+      <>
+        {value} <span className={s.partialTag}>partial</span>
+      </>
+    ) : (
+      value
+    );
 
   return (
     <main className={s.main} data-testid="vault-page" data-vault={entry.address.toLowerCase()}>
@@ -126,10 +139,8 @@ export default function VaultPage() {
               />
               <Figure
                 label="Total deposits"
-                value={formatUnitsWithSymbol(
-                  vault.totalAssets,
-                  vault.assetDecimals,
-                  vault.assetSymbol
+                value={marked(
+                  formatUnitsWithSymbol(vault.totalAssets, vault.assetDecimals, vault.assetSymbol)
                 )}
                 detail={
                   [
@@ -154,12 +165,41 @@ export default function VaultPage() {
                 )}
                 testId="vault-page-share-price"
               />
-              <Figure
-                label="Rate"
-                value={rateText.value}
-                detail={rateText.detail}
-                testId="vault-page-rate"
-              />
+              {projected == null ? (
+                <Figure
+                  label="Rate"
+                  value={rateText.value}
+                  detail={rateText.detail}
+                  testId="vault-page-rate"
+                />
+              ) : (
+                <Figure
+                  label={
+                    <span className={s.labelWithTip}>
+                      Projected rate
+                      <InfoTip label="About the projected rate" testId="vault-page-rate-info">
+                        <span>
+                          Projected from today’s investments and their rates. Late borrowers count
+                          at 0%.
+                        </span>
+                        {projected.beforeFee != null && (
+                          <span>
+                            Before the performance fee: {projected.beforeFee}
+                            {isPartial && ' (partial)'}.
+                          </span>
+                        )}
+                        {isPartial && (
+                          <span>
+                            Partial: Aave could not be read, so the total and rates may be off.
+                          </span>
+                        )}
+                      </InfoTip>
+                    </span>
+                  }
+                  value={marked(projected.value)}
+                  testId="vault-page-rate"
+                />
+              )}
               <Figure
                 label="Your deposits"
                 value={

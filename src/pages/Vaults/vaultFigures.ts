@@ -8,6 +8,7 @@ import { waitingPosition } from '@/hooks/Vaults/waitingPosition';
 
 import { describeRecordedLength, formatUnitsWithSymbol } from '@/lib/vaults/amounts';
 import type { MeasuredRate } from '@/lib/vaults/history';
+import type { ProjectedRate } from '@/lib/vaults/projectedRate';
 
 /**
  * Whether the app has a real dollar price for a vault's asset: DFiUSD and the coins in its reserve basket, each at
@@ -26,6 +27,15 @@ export const isDollarAsset = (asset: Address | undefined) => {
 };
 
 const DAY_SECONDS = 24 * 60 * 60;
+
+const yearlyPercent = (yearlyRate: number) =>
+  `${(yearlyRate * 100).toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}% a year`;
+
+/** The lens's projected rate as the Vault info bar says it, and the rate before the performance fee for its tip. */
+export const describeProjectedRate = (rate: ProjectedRate | null) =>
+  rate == null
+    ? { value: 'Could not read', beforeFee: undefined }
+    : { value: yearlyPercent(rate.netYearlyRate), beforeFee: yearlyPercent(rate.grossYearlyRate) };
 
 /** A measured rate as the card says it, with the window it was measured over. */
 export const describeRate = (rate: MeasuredRate | undefined, isError: boolean) => {
@@ -47,7 +57,7 @@ export const describeRate = (rate: MeasuredRate | undefined, isError: boolean) =
     };
   }
   return {
-    value: `${(rate.yearlyRate * 100).toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}% a year`,
+    value: yearlyPercent(rate.yearlyRate),
     detail: `One share’s growth over the last ${Math.round(rate.windowSeconds / DAY_SECONDS)} days, as a yearly rate.`,
   };
 };

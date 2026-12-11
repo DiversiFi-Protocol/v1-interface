@@ -60,6 +60,12 @@ export const USD_PRIME = {
   depositScreener: getAddress(record.depositScreener),
   withdrawalScreener: getAddress(record.withdrawalScreener),
   usdc: getAddress(record.usdc),
+  lens: getAddress(record.lens),
+  venue: getAddress(record.venue),
+  timelock: getAddress(record.timelock),
+  feeRecipient: getAddress(record.feeRecipient),
+  borrowerDrawer: getAddress(record.borrowerDrawer),
+  borrowerId: BigInt(record.borrowerId),
 };
 
 /** The DiversiFi world's contracts and role accounts on this chain, from the record the app is built with. */

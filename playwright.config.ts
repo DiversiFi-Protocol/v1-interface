@@ -8,13 +8,14 @@ import { DEVNET_WALLET_LABELS, MAINNET_BUILD_DIR, PLAIN_HTTP_HOST } from './brow
  * driven the way a person drives it - typing into fields, reading what the page says, pressing buttons.
  *
  * They need `pnpm e2e:chain` first, which deploys that chain and writes the app's wiring to `.env.e2e.local`; the dev
- * servers below serve the app in the matching Vite mode. Five servers: the app with the chain's vault list; the same
+ * servers below serve the app in the matching Vite mode. Six servers: the app with the chain's vault list; the same
  * app given the chain's DiversiFi deployment records too, for the specs of the DFiUSD section (`*.dfiusd.spec.ts`);
  * the same
  * app built with an empty list, for the spec that checks the Vaults section is hidden then (`*.emptyList.spec.ts`);
  * the app with the devnet wallet, opened over plain http on a host that is not localhost, as a phone opens it on a
  * Tailscale address (`*.devnetWallet.spec.ts`); and a mainnet build, given the devnet wallet's settings, for the spec
- * that checks the wallet is not in it (`*.mainnetBuild.spec.ts`).
+ * that checks the wallet is not in it (`*.mainnetBuild.spec.ts`). The sixth is the app with no lens named for USD
+ * Prime, for the measured rate (`*.noLens.spec.ts`).
  *
  * One worker: the tests share one chain, and each one that changes it takes a snapshot and reverts to it, which would
  * undo another test's work if two ran at once.
@@ -30,6 +31,8 @@ const DEVNET_WALLET_SPECS = '**/*.devnetWallet.spec.ts';
 const MAINNET_BUILD_SPECS = '**/*.mainnetBuild.spec.ts';
 const dfiusdAppPort = appPort + 4;
 const DFIUSD_SPECS = '**/*.dfiusd.spec.ts';
+const noLensAppPort = appPort + 5;
+const NO_LENS_SPECS = '**/*.noLens.spec.ts';
 
 /** One line of the chain script's wiring, or nothing before the chain is up, so listing the tests still works. */
 const wired = (name: string) => {
@@ -40,6 +43,14 @@ const wired = (name: string) => {
   } catch {
     return '';
   }
+};
+
+/** The chain's vault list with no lens named, as a list written before the lens existed. */
+const vaultListWithoutLens = () => {
+  const list = wired('VITE_LOCAL_VAULTS');
+  return list === ''
+    ? ''
+    : JSON.stringify(JSON.parse(list), (key, value) => (key === 'lens' ? undefined : value));
 };
 
 /**
@@ -76,7 +87,18 @@ export default defineConfig({
   projects: [
     {
       name: 'app',
-      testIgnore: [EMPTY_LIST_SPECS, DEVNET_WALLET_SPECS, MAINNET_BUILD_SPECS, DFIUSD_SPECS],
+      testIgnore: [
+        EMPTY_LIST_SPECS,
+        DEVNET_WALLET_SPECS,
+        MAINNET_BUILD_SPECS,
+        DFIUSD_SPECS,
+        NO_LENS_SPECS,
+      ],
+    },
+    {
+      name: 'no-lens',
+      testMatch: NO_LENS_SPECS,
+      use: { baseURL: `http://127.0.0.1:${noLensAppPort}` },
     },
     {
       name: 'dfiusd',
@@ -106,6 +128,16 @@ export default defineConfig({
     },
   ],
   webServer: [
+    {
+      command: `pnpm exec vite --mode e2e --port ${noLensAppPort} --strictPort --host 127.0.0.1`,
+      url: `http://127.0.0.1:${noLensAppPort}`,
+      reuseExistingServer: false,
+      timeout: 120_000,
+      env: {
+        VITE_LOCAL_VAULTS: vaultListWithoutLens(),
+        DEV_SERVER_CACHE_DIR: viteCacheFor(noLensAppPort),
+      },
+    },
     {
       command: `pnpm exec vite --mode e2e --port ${dfiusdAppPort} --strictPort --host 127.0.0.1`,
       url: `http://127.0.0.1:${dfiusdAppPort}`,

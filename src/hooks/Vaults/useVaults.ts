@@ -8,6 +8,7 @@ import type { VaultEntry } from '@/constants/vaults';
 import { VAULT_ADAPTERS } from '@/lib/vaults/adapters';
 import { findCreationBlock, measureYearlyRate } from '@/lib/vaults/history';
 import { readVaultOverview, type VaultOverview } from '@/lib/vaults/overview';
+import { type ProjectedRate, readProjectedRate } from '@/lib/vaults/projectedRate';
 import { readQueueTiming } from '@/lib/vaults/queueTiming';
 import {
   type AsyncVaultRequests,
@@ -47,6 +48,8 @@ export type VaultRequests =
 export type VaultSnapshot = VaultOverview & {
   blockNumber: bigint;
   requests?: VaultRequests;
+  /** The lens's projected rate, for a vault the list names a lens for; null when the lens did not answer. */
+  projectedRate?: ProjectedRate | null;
 };
 
 /**
@@ -124,12 +127,16 @@ export function vaultSnapshotQueryOptions(
           ? { kind: 'erc7540', requests: await readAsyncVaultRequests(args) }
           : { kind: 'queued-withdrawal', withdrawals: await readQueuedWithdrawals(args) };
       };
-      const [overview, requests] = await Promise.all([
+      const [overview, requests, projectedRate] = await Promise.all([
         readVaultOverview({ client, entry, account, blockNumber: head.number }),
         readRequests(),
+        // A lens that does not answer costs only the rate, never the vault's other figures or its forms.
+        entry.lens == null
+          ? undefined
+          : readProjectedRate(client, entry.lens, head.number).catch(() => null),
       ]);
       signal.throwIfAborted();
-      return { ...overview, blockNumber: head.number, requests };
+      return { ...overview, blockNumber: head.number, requests, projectedRate };
     },
     enabled: client != null && entry != null && (!scansLogs || creationBlock != null),
     refetchInterval: VAULT_POLL_MS,
@@ -161,10 +168,13 @@ export function useVaultCreationBlock(vault: Address | undefined) {
   });
 }
 
-/** A vault's yearly rate, measured from its share price, read again every few minutes. */
+/**
+ * A vault's yearly rate, measured from its share price, read again every few minutes. Not measured for a vault with a
+ * lens, whose page shows the projected rate instead.
+ */
 export function useMeasuredRate(entry: VaultEntry | undefined, shareDecimals: number | undefined) {
   const client = usePublicClient({ chainId: chain.id });
-  const creation = useVaultCreationBlock(entry?.address);
+  const creation = useVaultCreationBlock(entry?.lens == null ? entry?.address : undefined);
   const creationBlock = creation.data;
   const rate = useQuery({
     queryKey: [

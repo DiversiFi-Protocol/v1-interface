@@ -54,6 +54,11 @@ export type VaultEntry = {
    */
   depositScreener?: Address;
   withdrawalScreener?: Address;
+  /**
+   * Optional, `usd-prime` only: the vault's read-only lens, whose projected rate the page shows. Without one the page
+   * shows the measured rate.
+   */
+  lens?: Address;
 };
 
 export type VaultList = {
@@ -73,14 +78,14 @@ const isWebLink = (value: string) => {
 
 /**
  * Reads a vault list in the shared shape `{ "vaults": [ { "address", "kind", "description", "link?",
- * "estimatedReadySeconds?", "depositScreener?", "withdrawalScreener?" } ] }`, which dfi-vaults'
+ * "estimatedReadySeconds?", "depositScreener?", "withdrawalScreener?", "lens?" } ] }`, which dfi-vaults'
  * `script/usd-prime-devnet.sh` writes for a local chain.
  *
  * An entry is left out, with its reason, when its address is not an address, its kind has no adapter in this app, its
  * description is missing, it is a `usd-prime` vault that does not name both screening contracts, or it repeats an
  * address already listed. A link that is not an http(s) address, a ready estimate that is not a whole number of
- * seconds above zero or sits on a kind with no requests, and screening contracts named on any kind but `usd-prime`
- * are dropped and the entry kept. A list not in this shape at all throws.
+ * seconds above zero or sits on a kind with no requests, and screening contracts or a lens named on any kind but
+ * `usd-prime`, or a lens that is not an address, are dropped and the entry kept. A list not in this shape at all throws.
  */
 export const parseVaultList = (parsed: unknown): VaultList => {
   const vaults = (parsed as { vaults?: unknown } | null)?.vaults;
@@ -98,6 +103,7 @@ export const parseVaultList = (parsed: unknown): VaultList => {
       estimatedReadySeconds,
       depositScreener,
       withdrawalScreener,
+      lens,
     } = candidate;
     if (typeof address !== 'string' || !isAddress(address, { strict: false })) {
       list.skipped.push({ position, reason: 'its address is not an address' });
@@ -145,6 +151,7 @@ export const parseVaultList = (parsed: unknown): VaultList => {
         ? { estimatedReadySeconds }
         : {}),
       ...(kind === 'usd-prime' ? screeners : {}),
+      ...(kind === 'usd-prime' && isContractAddress(lens) ? { lens: getAddress(lens) } : {}),
     });
   });
   return list;

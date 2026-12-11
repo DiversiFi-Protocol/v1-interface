@@ -9,8 +9,8 @@ export default function Figure({
   detail,
   testId,
 }: {
-  label: string;
-  value: string;
+  label: ReactNode;
+  value: ReactNode;
   detail?: ReactNode;
   testId: string;
 }) {

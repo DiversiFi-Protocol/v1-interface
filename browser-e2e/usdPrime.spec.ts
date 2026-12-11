@@ -1,13 +1,14 @@
 import type { Page } from '@playwright/test';
-import { type Address, erc20Abi, parseAbi, parseUnits } from 'viem';
+import { type Address, erc20Abi, type Hex, parseAbi, parseUnits } from 'viem';
 
+import { usdPrimeLensAbi } from '../src/abi/usdPrimeLens';
+import { usdPrimeVaultAbi } from '../src/abi/usdPrimeVault';
 import { formatUnitsWithSymbol } from '../src/lib/vaults/amounts';
 import {
   ACCOUNTS,
   balanceOf,
   onSnapshot,
   publicClient,
-  RPC_URL,
   sendAs,
   testClient,
   USD_PRIME,
@@ -398,7 +399,7 @@ test('a whitelisted withdrawal request is settled by the operator and claimed as
     await expect(steps.locator('[data-step="request"]')).toHaveAttribute('data-here', 'true');
 
     const withdrawal = page.getByTestId('usd-prime-withdrawal');
-    await withdrawal.getByRole('button', { name: 'Max' }).click();
+    await withdrawal.getByRole('button', { name: 'Max', exact: true }).click();
     await expect(withdrawal.getByTestId('usd-prime-withdrawal-expected-fee')).not.toHaveText('-');
     // The owner requests its own shares at the vault, so no approval is asked for.
     await expect(withdrawal.getByTestId('usd-prime-withdrawal-approval')).toHaveCount(0);
@@ -438,7 +439,7 @@ test('a screened withdrawal approves its shares to the screener, then is settled
     await expect(page.getByTestId('usd-prime-actions')).toHaveAttribute('data-route', 'screened');
 
     const withdrawal = page.getByTestId('usd-prime-withdrawal');
-    await withdrawal.getByRole('button', { name: 'Max' }).click();
+    await withdrawal.getByRole('button', { name: 'Max', exact: true }).click();
     await expect(withdrawal.getByTestId('usd-prime-withdrawal-expected-fee')).not.toHaveText('-');
     await expect(withdrawal.getByTestId('usd-prime-withdrawal-approval')).toContainText(
       'the screening contract'
@@ -634,7 +635,10 @@ test('deposits switched off are said in plain words and refuse a deposit request
       'Deposits are switched off at this vault right now'
     );
     await expect(page.getByTestId('usd-prime-deposit-submit')).toBeDisabled();
-    await page.getByTestId('usd-prime-withdrawal').getByRole('button', { name: 'Max' }).click();
+    await page
+      .getByTestId('usd-prime-withdrawal')
+      .getByRole('button', { name: 'Max', exact: true })
+      .click();
     await expect(page.getByTestId('usd-prime-withdrawal-submit')).toBeEnabled();
   });
 });
@@ -646,7 +650,7 @@ test('a request declined in the wallet is said in plain words, and nothing is se
     await giveShares(whitelistedHolder, '300');
     await openConnected(page, vaultPath, whitelistedHolder);
     const withdrawal = page.getByTestId('usd-prime-withdrawal');
-    await withdrawal.getByRole('button', { name: 'Max' }).click();
+    await withdrawal.getByRole('button', { name: 'Max', exact: true }).click();
     await expect(withdrawal.getByTestId('usd-prime-withdrawal-expected-fee')).not.toHaveText('-');
     const shares = await balanceOf(vault, whitelistedHolder);
     await rejectNextTransaction(page);
@@ -661,58 +665,143 @@ test('a request declined in the wallet is said in plain words, and nothing is se
   });
 });
 
-/**
- * Makes the page's RPC answer as a node that holds state only from `oldestHeldBlock` on, as anvil does after reloading
- * a saved state: a call or a code read at an older block, or at `earliest`, gets anvil's own refusal, and every other
- * request reaches the chain. Block headers and logs are kept, as anvil keeps them.
- */
-const forgetStateBefore = async (page: Page, oldestHeldBlock: bigint) => {
-  const rpcOrigin = new URL(RPC_URL).origin;
-  await page.route(
-    (url) => url.origin === rpcOrigin,
-    async (route) => {
-      const message = route.request().postDataJSON() as {
-        id: number;
-        method: string;
-        params: unknown[];
-      };
-      const readsState = message.method === 'eth_call' || message.method === 'eth_getCode';
-      const block = readsState ? message.params[1] : undefined;
-      const requestedBlock =
-        block === 'earliest'
-          ? 0n
-          : typeof block === 'string' && block.startsWith('0x')
-            ? BigInt(block)
-            : undefined;
-      if (requestedBlock == null || requestedBlock >= oldestHeldBlock) return route.fallback();
-      await route.fulfill({
-        json: {
-          jsonrpc: '2.0',
-          id: message.id,
-          error: {
-            code: -32602,
-            message: `BlockOutOfRangeError: block height is ${oldestHeldBlock} but requested was ${requestedBlock}`,
-          },
-        },
-      });
-    }
-  );
+/** What the lens answers now. */
+const lensInvestments = () =>
+  publicClient.readContract({
+    address: USD_PRIME.lens,
+    abi: usdPrimeLensAbi,
+    functionName: 'investments',
+  });
+
+/** A lens rate as the page states it: yearly growth compounded each second, e^apr - 1. */
+const asYearlyRate = (aprWad: bigint) =>
+  `${((Math.exp(Number(aprWad) / 1e18) - 1) * 100).toFixed(2)}% a year`;
+
+/** Puts money in the pool, part of it in Aave and part lent to the devnet's borrower, with a performance fee. */
+const investPool = async () => {
+  await giveShares(whitelistedHolder, '1000');
+  await testClient.impersonateAccount({ address: USD_PRIME.timelock });
+  await testClient.setBalance({ address: USD_PRIME.timelock, value: parseUnits('1', 18) });
+  // The deploy's flat fees kept, and a 10% performance fee, so the rates before and after it differ.
+  await sendAs(USD_PRIME.timelock, {
+    address: vault,
+    abi: usdPrimeVaultAbi,
+    functionName: 'setFees',
+    args: [
+      {
+        depositFeeWad: 0n,
+        withdrawalFeeWad: 0n,
+        flatDepositFee: usdc('1'),
+        flatWithdrawalFee: usdc('1'),
+        performanceFeeWad: parseUnits('0.1', 18),
+        feeRecipient: USD_PRIME.feeRecipient,
+      },
+    ],
+  });
+  await asOperator({
+    address: vault,
+    abi: usdPrimeVaultAbi,
+    functionName: 'supplyToVenue',
+    args: [usdc('400')],
+  });
+  await sendAs(USD_PRIME.borrowerDrawer, {
+    address: vault,
+    abi: usdPrimeVaultAbi,
+    functionName: 'requestDraw',
+    args: [USD_PRIME.borrowerId, usdc('500')],
+  });
+  const [head] = await publicClient.readContract({
+    address: vault,
+    abi: usdPrimeVaultAbi,
+    functionName: 'drawQueue',
+  });
+  await asOperator({
+    address: vault,
+    abi: usdPrimeVaultAbi,
+    functionName: 'approveDraw',
+    args: [head],
+  });
 };
 
-// Seen on the USD Prime devnet after a restart, where the page said "0.00% a year": the rate's window then starts at
-// block 0, whose state the node no longer holds, and that read has to fail as the node answers it rather than come
-// back as today's share price.
-test("where the node no longer holds the vault's early state, the rate is called not measurable rather than 0%", async ({
+// DIVE-66's approved plan, in the captain's words: "the rate should change to be the projected rate that we're
+// calculating based on our new view functions" and "Change it to just say projected rate".
+test('the Vault info rate is the lens’s projected rate, and drops when a borrower’s call goes late', async ({
   page,
 }) => {
   await onSnapshot(async () => {
-    // Over a week of chain history, so the rate is measured from block 0 instead of being called too new.
-    await testClient.increaseTime({ seconds: 8 * 24 * 60 * 60 });
-    await testClient.mine({ blocks: 1 });
-    await forgetStateBefore(page, await publicClient.getBlockNumber());
+    await investPool();
+    const onTime = await lensInvestments();
     await page.goto(vaultPath);
-    await expect(page.getByTestId('vault-page-share-price')).toContainText('USDC');
-    await expect(page.getByTestId('vault-page-rate')).toHaveText('Not measurable here');
-    await expect(page.getByText('Not enough price history to measure a rate.')).toBeVisible();
+    const rate = page.getByTestId('vault-page-rate');
+    await expect(rate).toHaveText(asYearlyRate(onTime.projectedNetAprWad));
+    const figure = page.getByTestId('vault-info').locator('dl > div').filter({ has: rate });
+    await expect(figure.locator('dt')).toContainText('Projected rate');
+    // The value is the figure's only line: nothing about a measured rate or a history too short.
+    await expect(figure.locator('dd')).toHaveCount(1);
+
+    await page.getByTestId('vault-page-rate-info').hover();
+    const tip = page.getByTestId('vault-page-rate-info-text');
+    await expect(tip).toContainText('today’s investments and their rates');
+    await expect(tip).toContainText('Late borrowers count at 0%');
+    await expect(tip).toContainText(
+      `Before the performance fee: ${asYearlyRate(onTime.projectedAprWad)}.`
+    );
+
+    await asOperator({
+      address: vault,
+      abi: usdPrimeVaultAbi,
+      functionName: 'makeCall',
+      args: [USD_PRIME.borrowerId, usdc('100')],
+    });
+    const terms = await publicClient.readContract({
+      address: vault,
+      abi: usdPrimeVaultAbi,
+      functionName: 'borrowerTerms',
+      args: [USD_PRIME.borrowerId],
+    });
+    await testClient.increaseTime({ seconds: Number(terms.noticePeriod) + 60 });
+    await testClient.mine({ blocks: 1 });
+    const late = await lensInvestments();
+    expect(late.projectedNetAprWad).toBeLessThan(onTime.projectedNetAprWad);
+    await expect(rate).toHaveText(asYearlyRate(late.projectedNetAprWad));
   });
 });
+
+/**
+ * Runtime code for a venue whose `balance()` answers `balance` and whose every other call reverts, so the lens can
+ * read what it holds but not its rate.
+ */
+const venueWithNoRate = (balance: bigint): Hex =>
+  `0x5f3560e01c63b69ef8a814601157${'5f5ffd'}5b7f${balance.toString(16).padStart(64, '0')}5f5260205ff3`;
+/** Runtime code that reverts every call, as a venue does when neither its balance nor its rate can be read. */
+const VENUE_THAT_REVERTS: Hex = '0x5f5ffd';
+
+// The partial-figures rule of `IUsdPrimeLens.Investments`: while Aave's balance or rate cannot be read, the total and
+// the rates are shown as partial, never as the whole vault's.
+for (const unreadable of ['balance', 'rate'] as const) {
+  test(`while Aave’s ${unreadable} cannot be read, the total and the projected rates are marked partial`, async ({
+    page,
+  }) => {
+    await onSnapshot(async () => {
+      await investPool();
+      await page.goto(vaultPath);
+      const rate = page.getByTestId('vault-page-rate');
+      const total = page.getByTestId('vault-page-tvl');
+      await expect(rate).toContainText('% a year');
+      await expect(rate).not.toContainText('partial');
+      await expect(total).not.toContainText('partial');
+
+      await testClient.setCode({
+        address: USD_PRIME.venue,
+        bytecode: unreadable === 'balance' ? VENUE_THAT_REVERTS : venueWithNoRate(usdc('400')),
+      });
+      await testClient.mine({ blocks: 1 });
+      const partial = await lensInvestments();
+      await expect(rate).toHaveText(`${asYearlyRate(partial.projectedNetAprWad)} partial`);
+      await expect(total).toContainText('partial');
+      await expect(page.getByTestId('vault-page-rate-info-text')).toContainText(
+        `Before the performance fee: ${asYearlyRate(partial.projectedAprWad)} (partial).`
+      );
+    });
+  });
+}
