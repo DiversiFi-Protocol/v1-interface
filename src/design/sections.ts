@@ -64,7 +64,7 @@ export const APP_SECTIONS: AppSection[] = [
   {
     id: 'vaults',
     title: 'USD Prime',
-    caption: 'the USD Prime vault',
+    caption: 'Real World Lending Vault',
     group: 'other vaults',
     path: PageRoutes.Vaults,
     routes: [
