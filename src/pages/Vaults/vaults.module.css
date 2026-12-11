@@ -148,7 +148,7 @@
   font-weight: 600;
   overflow-wrap: anywhere;
 }
-/* A figure's label with an info icon; the explanation is placed against the label, so it sits under it. */
+/* A figure's label with an info icon; the explanation opens below the figure's value, so it never covers it. */
 .labelWithTip {
   position: relative;
   display: inline-flex;
@@ -158,10 +158,15 @@
 .labelWithTip [role='tooltip'] {
   left: 0;
   right: auto;
+  top: calc(100% + 34px);
   width: 240px;
   font-family: var(--sans);
   letter-spacing: normal;
   text-transform: none;
+}
+/* covers the value between the icon and the explanation, so the pointer can move onto it without closing it */
+.labelWithTip [role='tooltip']::before {
+  height: 36px;
 }
 .figure .partialTag {
   font-size: 11px;
