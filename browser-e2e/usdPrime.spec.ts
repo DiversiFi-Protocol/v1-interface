@@ -180,7 +180,7 @@ test('a whitelisted deposit request is settled by the operator and claimed as sh
 }) => {
   await onSnapshot(async () => {
     await openConnected(page, vaultPath, whitelistedHolder);
-    await expect(page.getByTestId('usd-prime-route')).toHaveAttribute('data-route', 'vault');
+    await expect(page.getByTestId('usd-prime-actions')).toHaveAttribute('data-route', 'vault');
 
     const deposit = page.getByTestId('usd-prime-deposit');
     // Dust is refused before anything is sent: one unit is under the vault's minimum.
@@ -429,7 +429,7 @@ test('a screened withdrawal approves its shares to the screener, then is settled
   await onSnapshot(async () => {
     await giveShares(screenedHolder, '800');
     await openConnected(page, vaultPath, screenedHolder);
-    await expect(page.getByTestId('usd-prime-route')).toHaveAttribute('data-route', 'screened');
+    await expect(page.getByTestId('usd-prime-actions')).toHaveAttribute('data-route', 'screened');
 
     const withdrawal = page.getByTestId('usd-prime-withdrawal');
     await withdrawal.getByRole('button', { name: 'Max' }).click();

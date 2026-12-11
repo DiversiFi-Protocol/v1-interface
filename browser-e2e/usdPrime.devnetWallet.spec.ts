@@ -66,7 +66,7 @@ test('over plain http, the devnet wallet connects, requests a whitelisted deposi
 
     await page.getByRole('link', { name: 'go to USD Prime →' }).click();
     await expect(page).toHaveURL(new RegExp(`/vaults/${vault}$`));
-    await expect(page.getByTestId('usd-prime-route')).toHaveAttribute('data-route', 'vault');
+    await expect(page.getByTestId('usd-prime-actions')).toHaveAttribute('data-route', 'vault');
 
     const deposit = page.getByTestId('usd-prime-deposit');
     await deposit.getByTestId('usd-prime-deposit-amount').fill('600');
@@ -103,7 +103,7 @@ test('over plain http, the devnet wallet connects, requests a whitelisted deposi
     // Choosing another account in the side menu reaches the app at once, and the choice outlives a reload.
     await page.getByLabel('Devnet wallet account').selectOption(screenedHolder);
     await expect(connectedAs(page, screenedHolder)).toBeVisible();
-    await expect(page.getByTestId('usd-prime-route')).toHaveAttribute('data-route', 'screened');
+    await expect(page.getByTestId('usd-prime-actions')).toHaveAttribute('data-route', 'screened');
     await page.reload();
     await expect(connectedAs(page, screenedHolder)).toBeVisible();
     await expect(page.getByLabel('Devnet wallet account')).toHaveValue(screenedHolder);

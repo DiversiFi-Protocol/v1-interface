@@ -106,7 +106,7 @@ type RouteNoticeProps = {
   shareDecimals: number;
 };
 
-/** The route this wallet's requests take, and why. */
+/** The route a screened wallet's requests take, and what it costs; nothing for a whitelisted wallet. */
 function RouteNotice({
   state,
   assetSymbol,
@@ -122,16 +122,8 @@ function RouteNotice({
       </p>
     );
   }
-  if (wallet.isWhitelisted) {
-    return (
-      <p className={s.noteFg} data-testid="usd-prime-route" data-route="vault">
-        This wallet is on DiversiFi’s approved list, so its requests go straight into the vault’s
-        queue, with no screening fee. Deposits start at{' '}
-        {formatUnitsWithSymbol(state.minimumDeposit, assetDecimals, assetSymbol)} and withdrawals at{' '}
-        {formatUnitsWithSymbol(state.minimumRedeemShares, shareDecimals, shareSymbol)}.
-      </p>
-    );
-  }
+  // A whitelisted wallet's requests go straight into the vault's queue, with nothing to explain.
+  if (wallet.isWhitelisted) return null;
   return (
     <p className={s.noteFg} data-testid="usd-prime-route" data-route="screened">
       DiversiFi checks every request from this wallet before it enters the vault’s queue. Each
@@ -827,8 +819,8 @@ function ClaimsCard({
 }
 
 /**
- * USD Prime's part of the vault info bar at the top of its page: the fee figures, then the route this wallet's requests
- * take and anything holding requests up.
+ * USD Prime's part of the vault info bar at the top of its page: anything holding requests up, and behind an Expand
+ * details button the fee figures and the route a screened wallet's requests take.
  *
  * Plain version: what the vault charges, and how your asks are handled, shown with the vault's other figures.
  */
@@ -843,47 +835,58 @@ export function UsdPrimeVaultInfo({
   const inAsset = (value: bigint) =>
     formatUnitsWithSymbol(value, vault.assetDecimals, vault.assetSymbol);
   const percent = (wad: bigint) => `${formatUnits(wad * 100n, 18)}%`;
+  const [detailsOpen, setDetailsOpen] = useState(false);
   return (
     <>
-      <dl className={`${s.figures} ${s.infoFigures}`} data-testid="usd-prime-fees">
-        <Figure
-          label="Deposit fee"
-          value={percent(state.fees.depositFeeWad)}
-          detail={
-            state.fees.flatDepositFee > 0n ? `plus ${inAsset(state.fees.flatDepositFee)}` : null
-          }
-          testId="usd-prime-deposit-fee"
+      <details
+        className={s.infoDetails}
+        open={detailsOpen}
+        onToggle={(event) => setDetailsOpen(event.currentTarget.open)}
+        data-testid="vault-info-details"
+      >
+        <summary className={`btn btn-secondary ${s.expandButton}`}>
+          {detailsOpen ? 'Hide details' : 'Expand details'}
+        </summary>
+        <dl className={`${s.figures} ${s.infoFigures}`} data-testid="usd-prime-fees">
+          <Figure
+            label="Deposit fee"
+            value={percent(state.fees.depositFeeWad)}
+            detail={
+              state.fees.flatDepositFee > 0n ? `plus ${inAsset(state.fees.flatDepositFee)}` : null
+            }
+            testId="usd-prime-deposit-fee"
+          />
+          <Figure
+            label="Withdrawal fee"
+            value={percent(state.fees.withdrawalFeeWad)}
+            detail={
+              state.fees.flatWithdrawalFee > 0n
+                ? `plus ${inAsset(state.fees.flatWithdrawalFee)}`
+                : `Taken from the ${vault.assetSymbol} paid out`
+            }
+            testId="usd-prime-withdrawal-fee"
+          />
+          <Figure
+            label="Performance fee"
+            value={percent(state.fees.performanceFeeWad)}
+            detail="Of gains above the previous high"
+            testId="usd-prime-performance-fee"
+          />
+          <Figure
+            label="Screening fee"
+            value={inAsset(state.depositScreeningFee)}
+            detail="Checked deposits only; withdrawals pay their own"
+            testId="usd-prime-screening-fee"
+          />
+        </dl>
+        <RouteNotice
+          state={state}
+          assetSymbol={vault.assetSymbol}
+          assetDecimals={vault.assetDecimals}
+          shareSymbol={vault.symbol}
+          shareDecimals={vault.shareDecimals}
         />
-        <Figure
-          label="Withdrawal fee"
-          value={percent(state.fees.withdrawalFeeWad)}
-          detail={
-            state.fees.flatWithdrawalFee > 0n
-              ? `plus ${inAsset(state.fees.flatWithdrawalFee)}`
-              : `Taken from the ${vault.assetSymbol} paid out`
-          }
-          testId="usd-prime-withdrawal-fee"
-        />
-        <Figure
-          label="Performance fee"
-          value={percent(state.fees.performanceFeeWad)}
-          detail="Of gains above the previous high"
-          testId="usd-prime-performance-fee"
-        />
-        <Figure
-          label="Screening fee"
-          value={inAsset(state.depositScreeningFee)}
-          detail="Checked deposits only; withdrawals pay their own"
-          testId="usd-prime-screening-fee"
-        />
-      </dl>
-      <RouteNotice
-        state={state}
-        assetSymbol={vault.assetSymbol}
-        assetDecimals={vault.assetDecimals}
-        shareSymbol={vault.symbol}
-        shareDecimals={vault.shareDecimals}
-      />
+      </details>
       {wallet?.isFrozen && (
         <p className={s.crit} data-testid="usd-prime-frozen">
           This wallet is frozen at this vault for compliance. It can’t move its shares, make or
@@ -942,7 +945,12 @@ export default function UsdPrimeVaultActions({
   );
 
   return (
-    <div className={s.section} style={{ gap: 24 }} data-testid="usd-prime-actions">
+    <div
+      className={s.section}
+      style={{ gap: 24 }}
+      data-testid="usd-prime-actions"
+      data-route={wallet == null ? undefined : wallet.isWhitelisted ? 'vault' : 'screened'}
+    >
       {/* The request forms come first, right below the vault info bar. */}
       <div className={s.grid2}>
         <UsdPrimeRequestForm
