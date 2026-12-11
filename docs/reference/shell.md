@@ -34,6 +34,8 @@ Decided in: `docs/decisions/2026-12-09-one-app-shell-with-a-section-config.md`, 
 - `src/App.tsx` renders every route of `SHOWN_SECTIONS`, the `/` notice where `LANDING_IN_A_SECTION` is false, and the not-found page (`*`, `src/pages/NotFound.tsx`, test id `not-found`) as children of `AppShell`.
 - `/blocked` and the terms pages (`TermsRoutes`) render on their own, outside the shell.
 - Every page in the shell draws only its own `<main>`; the shell loads it inside a `Suspense` that shows "loading" in the page area, so the menu and the top bar stay while a page loads.
+- Inside that, each page sits in an error boundary (`src/design/PageErrorBoundary.tsx`), keyed by address: a page that throws while it renders shows "This page hit an error" with the error's message and a reload link, and the menu and top bar stay, instead of React removing the whole app and leaving an empty dark screen.
+  On the dev server the error, the page's address and the browser also go to the server's log as `[page error]` (`src/design/reportPageError.ts`, `devServerPageErrors` in `vite.config.ts`), so an error seen on a phone can be read where the app is served; a built app sends nothing.
 
 ## The shell
 

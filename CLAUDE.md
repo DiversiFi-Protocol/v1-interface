@@ -65,6 +65,7 @@ All fetching is abstracted into hooks returning `{ data, isLoading, isError, isF
 ## Routing
 
 - React Router v7 with `lazy()` + `Suspense` (per-page code splitting)
+- Each page renders inside `PageErrorBoundary` (keyed by address), so a page that throws shows its error in the shell rather than a black screen; on the dev server the error is also written to the server log as `[page error]` (docs/reference/shell.md)
 - Layout: one frame, `src/design/AppShell.tsx`: a side menu at 1024px and wider, a drawer behind a menu button below (docs/reference/shell.md)
 - Route enums in `src/constants/routes.ts`
 - Sections are one list, `APP_SECTIONS` in `src/design/sections.ts`: each names its menu heading (`SECTION_GROUPS`: diversified tokens, diversified savings, other vaults, your money), routes, pages and whether the network has it; a section the network does not have has no menu entry and no route. Add a section there and nowhere else.
