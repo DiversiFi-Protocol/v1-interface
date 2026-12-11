@@ -7,6 +7,7 @@ import { LISTED_VAULTS } from '@/constants/vaults';
 import {
   findListedVault,
   useMeasuredRate,
+  useProjectedRate,
   useQueueTiming,
   useVaultSnapshot,
 } from '@/hooks/Vaults/useVaults';
@@ -37,6 +38,7 @@ export default function VaultPage() {
   const vault = snapshot.data;
   const { address: account } = useAccount();
   const rate = useMeasuredRate(entry, vault?.shareDecimals);
+  const projectedRate = useProjectedRate(entry, vault?.blockNumber);
   const isDollar = isDollarAsset(vault?.asset);
   // What withdrawals already requested are owed, which a queued-withdrawal vault's total leaves out.
   const queueTiming = useQueueTiming(entry).data;
@@ -56,10 +58,9 @@ export default function VaultPage() {
   }
 
   const rateText = describeRate(rate.data, rate.isError);
-  const projected =
-    vault?.projectedRate === undefined ? undefined : describeProjectedRate(vault.projectedRate);
-  // While the lens cannot read Aave, the total and the rates leave part of the vault out, and say so.
-  const isPartial = vault?.projectedRate?.isPartial === true;
+  const projected = entry.lens == null ? undefined : describeProjectedRate(projectedRate);
+  // While the lens cannot read Aave's balance or rate, the total and the rates are marked partial.
+  const isPartial = projectedRate?.isPartial === true;
   const marked = (value: string) =>
     isPartial ? (
       <>

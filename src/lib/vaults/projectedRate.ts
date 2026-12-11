@@ -14,8 +14,8 @@ export type ProjectedRate = {
   /** The same before the performance fee. */
   grossYearlyRate: number;
   /**
-   * The lens could not read Aave's balance or rate and counted it as 0, so its rates, and the vault's total, cover
-   * only part of the vault.
+   * The lens could not read Aave's balance or its rate and counted what it could not read as 0. A missing balance
+   * leaves the total too low and the rates off either way; a missing rate leaves only the rates too low.
    */
   isPartial: boolean;
 };
@@ -27,6 +27,10 @@ const STATUS_IMPAIRED = 1;
 
 /** The lens quotes a rate without compounding; measured rates are yearly growth, so this one is stated the same way. */
 const yearlyGrowth = (aprWad: bigint) => Math.expm1(Number(aprWad) / 1e18);
+
+/** The vault a lens reads, so a lens listed under the wrong vault is never shown as this one's. */
+export const readLensVault = (client: PublicClient, lens: Address) =>
+  client.readContract({ address: lens, abi: usdPrimeLensAbi, functionName: 'vault' });
 
 export const readProjectedRate = async (
   client: PublicClient,

@@ -1,5 +1,13 @@
 import type { Page } from '@playwright/test';
-import { type Address, erc20Abi, type Hex, parseAbi, parseUnits } from 'viem';
+import {
+  type Address,
+  encodeFunctionData,
+  encodeFunctionResult,
+  erc20Abi,
+  type Hex,
+  parseAbi,
+  parseUnits,
+} from 'viem';
 
 import { usdPrimeLensAbi } from '../src/abi/usdPrimeLens';
 import { usdPrimeVaultAbi } from '../src/abi/usdPrimeVault';
@@ -9,6 +17,7 @@ import {
   balanceOf,
   onSnapshot,
   publicClient,
+  RPC_URL,
   sendAs,
   testClient,
   USD_PRIME,
@@ -743,6 +752,7 @@ test('the Vault info rate is the lens’s projected rate, and drops when a borro
 
     await page.getByTestId('vault-page-rate-info').hover();
     const tip = page.getByTestId('vault-page-rate-info-text');
+    await expect(tip).toBeVisible();
     await expect(tip).toContainText('today’s investments and their rates');
     await expect(tip).toContainText('Late borrowers count at 0%');
     await expect(tip).toContainText(
@@ -801,9 +811,50 @@ for (const unreadable of ['balance', 'rate'] as const) {
       const partial = await lensInvestments();
       await expect(rate).toHaveText(`${asYearlyRate(partial.projectedNetAprWad)} partial`);
       await expect(total).toContainText('partial');
-      await expect(page.getByTestId('vault-page-rate-info-text')).toContainText(
+      await page.getByTestId('vault-page-rate-info').hover();
+      const tip = page.getByTestId('vault-page-rate-info-text');
+      await expect(tip).toBeVisible();
+      await expect(tip).toContainText(
         `Before the performance fee: ${asYearlyRate(partial.projectedAprWad)} (partial).`
       );
     });
   });
 }
+
+// The lens's address is typed into the vault list, so a lens of another vault must never pass its rate off as this
+// one's. The page's RPC answers the lens's `vault()` with another address, as such a lens would.
+test('a lens that belongs to another vault shows no rate', async ({ page }) => {
+  const asksForTheLensVault = encodeFunctionData({ abi: usdPrimeLensAbi, functionName: 'vault' });
+  const rpcOrigin = new URL(RPC_URL).origin;
+  await page.route(
+    (url) => url.origin === rpcOrigin,
+    async (route) => {
+      const message = route.request().postDataJSON() as {
+        id: number;
+        method: string;
+        params: { to?: string; data?: string }[];
+      };
+      const call = message.method === 'eth_call' ? message.params[0] : undefined;
+      if (
+        call?.to?.toLowerCase() !== USD_PRIME.lens.toLowerCase() ||
+        call.data !== asksForTheLensVault
+      ) {
+        return route.fallback();
+      }
+      await route.fulfill({
+        json: {
+          jsonrpc: '2.0',
+          id: message.id,
+          result: encodeFunctionResult({
+            abi: usdPrimeLensAbi,
+            functionName: 'vault',
+            result: USD_PRIME.depositScreener,
+          }),
+        },
+      });
+    }
+  );
+  await page.goto(vaultPath);
+  await expect(page.getByTestId('vault-page-share-price')).toContainText('USDC');
+  await expect(page.getByTestId('vault-page-rate')).toHaveText('Could not read');
+});

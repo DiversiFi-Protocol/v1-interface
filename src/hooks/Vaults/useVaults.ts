@@ -1,4 +1,4 @@
-import { queryOptions, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type Address, isAddressEqual, type PublicClient } from 'viem';
 import { useAccount, usePublicClient } from 'wagmi';
 
@@ -8,7 +8,7 @@ import type { VaultEntry } from '@/constants/vaults';
 import { VAULT_ADAPTERS } from '@/lib/vaults/adapters';
 import { findCreationBlock, measureYearlyRate } from '@/lib/vaults/history';
 import { readVaultOverview, type VaultOverview } from '@/lib/vaults/overview';
-import { type ProjectedRate, readProjectedRate } from '@/lib/vaults/projectedRate';
+import { readLensVault, readProjectedRate } from '@/lib/vaults/projectedRate';
 import { readQueueTiming } from '@/lib/vaults/queueTiming';
 import {
   type AsyncVaultRequests,
@@ -48,8 +48,6 @@ export type VaultRequests =
 export type VaultSnapshot = VaultOverview & {
   blockNumber: bigint;
   requests?: VaultRequests;
-  /** The lens's projected rate, for a vault the list names a lens for; null when the lens did not answer. */
-  projectedRate?: ProjectedRate | null;
 };
 
 /**
@@ -127,22 +125,57 @@ export function vaultSnapshotQueryOptions(
           ? { kind: 'erc7540', requests: await readAsyncVaultRequests(args) }
           : { kind: 'queued-withdrawal', withdrawals: await readQueuedWithdrawals(args) };
       };
-      const [overview, requests, projectedRate] = await Promise.all([
+      const [overview, requests] = await Promise.all([
         readVaultOverview({ client, entry, account, blockNumber: head.number }),
         readRequests(),
-        // A lens that does not answer costs only the rate, never the vault's other figures or its forms.
-        entry.lens == null
-          ? undefined
-          : readProjectedRate(client, entry.lens, head.number).catch(() => null),
       ]);
       signal.throwIfAborted();
-      return { ...overview, blockNumber: head.number, requests, projectedRate };
+      return { ...overview, blockNumber: head.number, requests };
     },
     enabled: client != null && entry != null && (!scansLogs || creationBlock != null),
     refetchInterval: VAULT_POLL_MS,
     staleTime: VAULT_POLL_MS,
     refetchIntervalInBackground: false,
   });
+}
+
+/**
+ * The projected rate of a vault the list names a lens for, read at the block the page shows, apart from the snapshot so
+ * the forms and balances never wait for it. The last block's rate stands in while the next is read. Null when the lens
+ * did not answer or belongs to another vault; undefined before the first answer.
+ */
+export function useProjectedRate(entry: VaultEntry | undefined, blockNumber: bigint | undefined) {
+  const client = usePublicClient({ chainId: chain.id });
+  const queryClient = useQueryClient();
+  const rate = useQuery({
+    queryKey: [
+      VAULT_QUERY_SCOPE,
+      'projectedRate',
+      chain.id,
+      entry?.address,
+      entry?.lens,
+      blockNumber?.toString(),
+    ],
+    queryFn: async () => {
+      if (client == null || entry?.lens == null || blockNumber == null) {
+        throw new Error('No lens to read.');
+      }
+      const { address, lens } = entry;
+      // A lens never changes its vault, so each listed pair is asked once.
+      const lensVault = await queryClient.fetchQuery({
+        queryKey: ['lensVault', chain.id, lens],
+        queryFn: () => readLensVault(client, lens),
+        staleTime: Infinity,
+        gcTime: Infinity,
+      });
+      if (!isAddressEqual(lensVault, address)) return null;
+      return readProjectedRate(client, lens, blockNumber);
+    },
+    enabled: client != null && entry?.lens != null && blockNumber != null,
+    placeholderData: keepPreviousData,
+    staleTime: Infinity,
+  });
+  return rate.isError ? null : rate.data;
 }
 
 /**

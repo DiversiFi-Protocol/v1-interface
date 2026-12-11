@@ -67,11 +67,11 @@ Decided in: `docs/decisions/2026-12-10-other-vault-kinds-ported-from-v2.md`, `do
 The vault's page carries the depositor side of the USD Prime Vault, ported from v2-interface's reviewed page with the same rules, words and checks: the position and vault figures read from the chain at one block, the vault and share token addresses beneath the title, one Vault info bar with the vault's figures, its fees behind an Expand details button, deposit and withdrawal requests right below that bar, each showing the minimum and the expected fee on one line and the expected amount received below it, with the fee's info pop-up holding the max fee (twice the expected fee) and a Modify button and the forms' other explanations behind an info icon beside each title, cancel where the contracts allow it, the waiting and frozen states, and the claims.
 A whitelisted wallet requests at the core vault; every other wallet goes through the deposit or withdrawal screening contract, and the page first checks on chain that each screener's `core()` is this vault and that the vault whitelists it.
 The wallet's requests are listed from the contracts' own per-wallet request lists, so the page needs no indexer; there is no vault-wide activity history.
-Where the vault list names the vault's lens, the bar's rate is the projected rate: what today's investments would earn over a year after the performance fee, with late borrowers at 0%, marked partial while Aave cannot be read.
+Where the vault list names the vault's lens, the bar's rate is the projected rate: what today's investments would earn over a year after the performance fee, with late borrowers at 0%, marked partial while Aave's balance or rate cannot be read.
 There are no operator, admin or borrower controls and no devnet tools beyond the devnet wallet below.
 
 Plain version: you ask to put money in or take it out, the page shows what it will cost and the most you agreed to pay, and you collect what you are owed once DiversiFi has processed the request.
-The rate shown is an estimate from where the money is lent today, not what the vault has already earned.
+Where the list names the lens, the rate shown is an estimate from where the money is lent today; otherwise it is measured from what one share has already earned.
 
 Detail: `docs/reference/vaults.md`, "The USD Prime page" and "Requests and their history".
 Decided in: `docs/decisions/2026-12-09-usd-prime-depositor-page-ported-from-v2.md`, `docs/decisions/2026-12-09-vault-requests-read-from-the-contracts.md`.

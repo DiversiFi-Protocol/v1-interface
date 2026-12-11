@@ -27,7 +27,7 @@ src/
 ├── hooks/
 │   ├── BackingPool/     # usePoolReserves, useAssets, mintHook, burnHook, swapHook (v1 BackingPool; reads and swaps serve both)
 │   ├── ReserveManager/  # v2 reserve manager: useReserveAssets (live basket), mint and redeem through the router (routerHooks)
-│   └── Vaults/          # useVaultSnapshot (also reads the USD Prime lens's projected rate), useVaultQuote, useVaultFlow, useUsdPrimeFeeQuote, useVaultTransaction
+│   └── Vaults/          # useVaultSnapshot, useProjectedRate (USD Prime's lens, VaultPage only), useVaultQuote, useVaultFlow, useUsdPrimeFeeQuote, useVaultTransaction
 ├── lib/
 │   ├── numbers.ts       # MustBigNumber(), BigNumber helpers
 │   ├── queryClient.ts   # React Query client (10s staleTime/refetchInterval)

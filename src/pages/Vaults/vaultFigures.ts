@@ -32,9 +32,9 @@ const yearlyPercent = (yearlyRate: number) =>
   `${(yearlyRate * 100).toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}% a year`;
 
 /** The lens's projected rate as the Vault info bar says it, and the rate before the performance fee for its tip. */
-export const describeProjectedRate = (rate: ProjectedRate | null) =>
+export const describeProjectedRate = (rate: ProjectedRate | null | undefined) =>
   rate == null
-    ? { value: 'Could not read', beforeFee: undefined }
+    ? { value: rate === null ? 'Could not read' : 'Reading…', beforeFee: undefined }
     : { value: yearlyPercent(rate.netYearlyRate), beforeFee: yearlyPercent(rate.grossYearlyRate) };
 
 /** A measured rate as the card says it, with the window it was measured over. */
