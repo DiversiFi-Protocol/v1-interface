@@ -106,12 +106,23 @@
 .expandButton {
   display: inline-flex;
   align-items: center;
-  height: 32px;
-  padding: 0 12px;
-  font-size: 13px;
+  height: 26px;
+  padding: 0 10px;
   width: fit-content;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--dim);
+  border: 1px solid var(--line);
+  border-radius: 6px;
   list-style: none;
   cursor: pointer;
+  user-select: none;
+}
+.expandButton:hover {
+  color: var(--fg);
+  border-color: var(--dim);
 }
 .expandButton::-webkit-details-marker {
   display: none;

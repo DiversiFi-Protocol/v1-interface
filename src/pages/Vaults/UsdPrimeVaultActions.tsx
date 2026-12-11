@@ -844,7 +844,7 @@ export function UsdPrimeVaultInfo({
         onToggle={(event) => setDetailsOpen(event.currentTarget.open)}
         data-testid="vault-info-details"
       >
-        <summary className={`btn btn-secondary ${s.expandButton}`}>
+        <summary className={s.expandButton}>
           {detailsOpen ? 'Hide details' : 'Expand details'}
         </summary>
         <dl className={`${s.figures} ${s.infoFigures}`} data-testid="usd-prime-fees">
