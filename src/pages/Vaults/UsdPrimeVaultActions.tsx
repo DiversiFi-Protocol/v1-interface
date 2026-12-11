@@ -17,6 +17,7 @@ import {
   formatChainMoment,
   formatHeldAmount,
   formatUnitsWithSymbol,
+  formatWadPercent,
   parseAmountInput,
 } from '@/lib/vaults/amounts';
 import { type VaultStep, type VaultStepContext, vaultFailureMessage } from '@/lib/vaults/steps';
@@ -834,7 +835,6 @@ export function UsdPrimeVaultInfo({
   const wallet = state.wallet;
   const inAsset = (value: bigint) =>
     formatUnitsWithSymbol(value, vault.assetDecimals, vault.assetSymbol);
-  const percent = (wad: bigint) => `${formatUnits(wad * 100n, 18)}%`;
   const [detailsOpen, setDetailsOpen] = useState(false);
   return (
     <>
@@ -850,7 +850,7 @@ export function UsdPrimeVaultInfo({
         <dl className={`${s.figures} ${s.infoFigures}`} data-testid="usd-prime-fees">
           <Figure
             label="Deposit fee"
-            value={percent(state.fees.depositFeeWad)}
+            value={formatWadPercent(state.fees.depositFeeWad)}
             detail={
               state.fees.flatDepositFee > 0n ? `plus ${inAsset(state.fees.flatDepositFee)}` : null
             }
@@ -858,7 +858,7 @@ export function UsdPrimeVaultInfo({
           />
           <Figure
             label="Withdrawal fee"
-            value={percent(state.fees.withdrawalFeeWad)}
+            value={formatWadPercent(state.fees.withdrawalFeeWad)}
             detail={
               state.fees.flatWithdrawalFee > 0n
                 ? `plus ${inAsset(state.fees.flatWithdrawalFee)}`
@@ -868,7 +868,7 @@ export function UsdPrimeVaultInfo({
           />
           <Figure
             label="Performance fee"
-            value={percent(state.fees.performanceFeeWad)}
+            value={formatWadPercent(state.fees.performanceFeeWad)}
             detail="Of gains above the previous high"
             testId="usd-prime-performance-fee"
           />

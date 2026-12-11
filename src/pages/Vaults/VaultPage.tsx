@@ -10,7 +10,7 @@ import {
   useVaultSnapshot,
 } from '@/hooks/Vaults/useVaults';
 
-import { formatDollars, formatUnitsWithSymbol } from '@/lib/vaults/amounts';
+import { formatDollars, formatSharePrice, formatUnitsWithSymbol } from '@/lib/vaults/amounts';
 import { NoVaultContractError } from '@/lib/vaults/overview';
 
 import Figure from './Figure';
@@ -146,8 +146,8 @@ export default function VaultPage() {
                 testId="vault-page-tvl"
               />
               <Figure
-                label="One share"
-                value={formatUnitsWithSymbol(
+                label="Share value"
+                value={formatSharePrice(
                   vault.assetsPerShare,
                   vault.assetDecimals,
                   vault.assetSymbol

@@ -167,7 +167,7 @@ test('the side menu’s USD Prime entry opens the USD Prime vault’s page', asy
   await expect(page.getByTestId('usd-prime-route')).toHaveText(
     'Connect a wallet to see how your requests are handled.'
   );
-  await expect(page.getByTestId('usd-prime-deposit-fee')).toHaveText('0%');
+  await expect(page.getByTestId('usd-prime-deposit-fee')).toHaveText('0.00%');
   await expect(page.getByTestId('usd-prime-fees')).toContainText(`plus ${inUsdc(usdc('1'))}`);
 
   // A link to a vault the list does not name is refused rather than read.
@@ -186,7 +186,7 @@ test('a whitelisted deposit request is settled by the operator and claimed as sh
     // Dust is refused before anything is sent: one unit is under the vault's minimum.
     await deposit.getByTestId('usd-prime-deposit-amount').fill('0.000001');
     await expect(deposit.getByTestId('usd-prime-deposit-blocker')).toContainText(
-      'Deposits start at 100.0000 USDC'
+      'Deposits start at 100.00 USDC'
     );
     await expect(deposit.getByTestId('usd-prime-deposit-submit')).toBeDisabled();
 
@@ -210,7 +210,7 @@ test('a whitelisted deposit request is settled by the operator and claimed as sh
     );
     await expect(deposit.getByTestId('usd-prime-deposit-max-fee')).toHaveCount(0);
     await expect(deposit.getByTestId('usd-prime-deposit-approval')).toContainText(
-      'approves exactly 600.0000 USDC'
+      'approves exactly 600.00 USDC'
     );
     await expect(deposit.getByTestId('usd-prime-deposit-submit')).toHaveText(
       'Approve and request deposit'
@@ -277,7 +277,7 @@ test('a screened deposit shows its screening fee and maximum fee, and once appro
       `Minimum ${inUsdc(usdc('100') + screeningFee)}`
     );
     await expect(form.getByTestId('usd-prime-deposit-info-text')).toContainText(
-      'the vault’s minimum of 100.0000 USDC plus the screening fee'
+      'the vault’s minimum of 100.00 USDC plus the screening fee'
     );
     await form.getByTestId('usd-prime-deposit-amount').fill('100');
     await expect(form.getByTestId('usd-prime-deposit-blocker')).toContainText('Deposits start at');
@@ -334,7 +334,7 @@ test('a screened deposit shows its screening fee and maximum fee, and once appro
     // Approved, it waits in the vault's queue, can no longer be cancelled, and reads as the wallet made it.
     await expect(row).toHaveAttribute('data-status', 'queued', { timeout: 45_000 });
     await expect(row.getByTestId('usd-prime-request-cancel')).toHaveCount(0);
-    await expect(row).toContainText('Deposit of 400.0000 USDC, checked');
+    await expect(row).toContainText('Deposit of 400.00 USDC, checked');
     await expect(row.getByTestId('usd-prime-request-screening')).toContainText(
       `a screening fee of ${inUsdc(screeningFee)} was kept, and ${inUsdc(usdc('400') - screeningFee)} entered the vault’s queue`
     );
@@ -528,7 +528,7 @@ test('a waiting request says what is ahead of it and how long it has waited', as
     await request(page, 'usd-prime-deposit', '120');
     const row = requestRows(page).first();
     await expect(row.getByTestId('usd-prime-request-ahead')).toHaveText(
-      'Ahead of it: 250.0000 USDC in the vault’s queue.'
+      'Ahead of it: 250.00 USDC in the vault’s queue.'
     );
     await expect(row).toContainText('waiting under a minute so far');
 

@@ -5,7 +5,8 @@ import { BigNumber } from 'bignumber.js';
  * `lib/amountInput.ts`) so the USD Prime forms behave exactly as reviewed there. Every amount is worked from the
  * exact decimal string, never through a float.
  *
- * Plain version: amounts are shown with four decimals, rounded the way that never flatters, and what you type is
+ * Plain version: amounts are shown with two decimals (one share's value with four), rounded the way that never
+ * flatters, and what you type is
  * either read as exactly that number or refused with a reason.
  */
 
@@ -19,12 +20,18 @@ const BIG_NUMBER_ROUNDING: Record<AmountRounding, BigNumber.RoundingMode> = {
 
 const GROUPED_FORMAT = { decimalSeparator: '.', groupSeparator: ',', groupSize: 3 } as const;
 
+/** How many decimals the Vaults pages show an amount with: two, so every figure reads like money. */
+const SHOWN_DECIMALS = 2;
+
+/** One share's value keeps four decimals, so its slow growth stays visible. */
+const SHARE_PRICE_DECIMALS = 4;
+
 /** The most decimals a token amount is ever shown with. */
 const MOST_DECIMALS_SHOWN = 18;
 
 /**
  * How many decimals a nonzero amount under one needs to show `significantDigits` of its digits: at least
- * `fractionDigits`, so an amount smaller than four decimals never prints as 0.0000.
+ * `fractionDigits`, so a nonzero amount too small for the decimals shown never prints as 0.00.
  */
 const decimalsToShow = (value: BigNumber, fractionDigits: number, significantDigits = 2) => {
   const magnitude = value.abs();
@@ -36,7 +43,7 @@ const decimalsToShow = (value: BigNumber, fractionDigits: number, significantDig
   );
 };
 
-/** A token amount, grouped and always to the same number of decimals ("1,200.0000"). */
+/** A token amount, grouped and always to the same number of decimals ("1,200.00"). */
 export const formatTokenAmount = (
   amount: BigNumber.Value,
   fractionDigits: number,
@@ -50,38 +57,55 @@ export const formatTokenAmount = (
   );
 };
 
-/** A token amount shown to its last unit, trailing zeros trimmed but never below four decimals. */
+/** A token amount shown to its last unit, trailing zeros trimmed but never below two decimals. */
 export const formatExactTokenAmount = (
   units: bigint,
   decimals: number,
-  minimumFractionDigits = Math.min(4, decimals)
+  minimumFractionDigits = Math.min(SHOWN_DECIMALS, decimals)
 ) => {
   const value = new BigNumber(units.toString()).shiftedBy(-decimals);
   const exactFractionDigits = Math.max(value.decimalPlaces() ?? 0, minimumFractionDigits);
   return value.toFormat(exactFractionDigits, BigNumber.ROUND_DOWN, GROUPED_FORMAT);
 };
 
-/** An amount someone holds or can spend: four decimals at most, rounded down, so a balance never reads as more. */
+/** An amount someone holds or can spend: two decimals, rounded down, so a balance never reads as more. */
 export const formatHeldAmount = (units: bigint, decimals: number) =>
-  formatTokenAmount(new BigNumber(units.toString()).shiftedBy(-decimals), Math.min(4, decimals), {
-    rounding: 'down',
-  });
+  formatTokenAmount(
+    new BigNumber(units.toString()).shiftedBy(-decimals),
+    Math.min(SHOWN_DECIMALS, decimals),
+    { rounding: 'down' }
+  );
 
 /**
- * An amount of a vault's asset or shares in that token's own units and symbol: "1,200.0000 USDC". Rounded down by
+ * An amount of a vault's asset or shares in that token's own units and symbol: "1,200.00 USDC". Rounded down by
  * default, so a holding is never shown as more than it is; a dash while it is unread.
  */
 export const formatUnitsWithSymbol = (
   units: bigint | undefined,
   decimals: number | undefined,
   symbol: string | undefined,
-  rounding: AmountRounding = 'down'
+  rounding: AmountRounding = 'down',
+  fractionDigits = SHOWN_DECIMALS
 ) =>
   units == null || decimals == null
     ? '-'
-    : `${formatTokenAmount(new BigNumber(units.toString()).shiftedBy(-decimals), Math.min(4, decimals), { rounding })}${
+    : `${formatTokenAmount(new BigNumber(units.toString()).shiftedBy(-decimals), Math.min(fractionDigits, decimals), { rounding })}${
         symbol == null ? '' : ` ${symbol}`
       }`;
+
+/** One share's value in the asset, to four decimals: "1.0014 USDC". */
+export const formatSharePrice = (
+  units: bigint | undefined,
+  decimals: number | undefined,
+  symbol: string | undefined
+) => formatUnitsWithSymbol(units, decimals, symbol, 'down', SHARE_PRICE_DECIMALS);
+
+/**
+ * A fee rate given as a fraction scaled by 1e18 (`wad`), as a percent to two decimals, rounded up so a fee never reads
+ * as lower than it is: "0.50%".
+ */
+export const formatWadPercent = (wad: bigint) =>
+  `${formatTokenAmount(new BigNumber(wad.toString()).shiftedBy(-16), SHOWN_DECIMALS, { rounding: 'up' })}%`;
 
 /** A dollar figure, "$1,234.56", for an amount of a dollar asset. */
 export const formatDollars = (units: bigint, decimals: number) =>
