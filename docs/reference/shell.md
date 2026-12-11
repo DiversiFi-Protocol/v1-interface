@@ -19,11 +19,11 @@ Decided in: `docs/decisions/2026-12-09-one-app-shell-with-a-section-config.md`, 
 - `SHOWN_SECTION_GROUPS` is the menu as drawn: each heading with its shown sections, leaving out a heading with none.
 - `LANDING_IN_A_SECTION` says whether a shown section owns `/`; where none does, `/` is `PoolNotOnChain`.
 
-| Section   | Heading               | Menu path  | Routes                             | Shown when                                                                    |
-| --------- | --------------------- | ---------- | ---------------------------------- | ----------------------------------------------------------------------------- |
-| `dfiusd`  | diversified tokens    | `/dfiusd`  | `/`, `/dfiusd` (`AppScreen`)       | `RESERVE_MANAGER_AVAILABLE` (mainnet, Sepolia, the local chain with a record) |
-| `vaults`  | other vaults          | `/vaults`  | `/vaults`, `/vaults/:vaultAddress` | `VAULTS_SECTION_SHOWN` (the network's vault list is not empty)                |
-| `account` | my portfolio overview | `/account` | `/account`                         | always                                                                        |
+| Section   | Heading               | Menu path                  | Routes                       | Shown when                                                                    |
+| --------- | --------------------- | -------------------------- | ---------------------------- | ----------------------------------------------------------------------------- |
+| `dfiusd`  | diversified tokens    | `/dfiusd`                  | `/`, `/dfiusd` (`AppScreen`) | `RESERVE_MANAGER_AVAILABLE` (mainnet, Sepolia, the local chain with a record) |
+| `vaults`  | other vaults          | the USD Prime vault's page | `/vaults/:vaultAddress`      | `VAULTS_SECTION_SHOWN` (the network's vault list is not empty)                |
+| `account` | my portfolio overview | `/account`                 | `/account`                   | always                                                                        |
 
 - Shown today: mainnet and Sepolia, DFiUSD and Account; the devnet (the local chain with its deployment record and vault list), DFiUSD, USD Prime (the `vaults` section) and Account; the local chain without either, Account alone.
 - **Adding a section** (v2-interface's Savings at `/savings`, Claims at `/claims`, a portfolio): add its route to `PageRoutes` in `src/constants/routes.ts` and one entry to `APP_SECTIONS` with its page, its heading and its gate.
@@ -64,7 +64,7 @@ Decided in: `docs/decisions/2026-12-09-one-app-shell-with-a-section-config.md`, 
 
 ## Browser end-to-end tests
 
-- `browser-e2e/appShell.spec.ts` (the `app` project, the local chain with USD Prime listed): built without a deployment record, the menu lists Vaults and Account and `/dfiusd` is not a page; every page (`/`, `/vaults`, a vault's page, `/account`, an unknown address) opens in the shell on a desktop and on a phone viewport, with the right entry current, the drawer opening and closing with Escape on the phone, and the top bar's "connect wallet" in view and opening the wallet list; on a phone the menu moves between sections and folds away after each choice and on its close button; a connected wallet stays connected across sections, Account shows its address and its position in USD Prime, and the wallet button disconnects from a vault's page.
+- `browser-e2e/appShell.spec.ts` (the `app` project, the local chain with USD Prime listed): built without a deployment record, the menu lists USD Prime (opening the USD Prime vault's page) and Account and `/dfiusd` is not a page; every page (`/`, a vault's page, `/account`, `/vaults` and an unknown address, both not found) opens in the shell on a desktop and on a phone viewport, with the right entry current, the drawer opening and closing with Escape on the phone, and the top bar's "connect wallet" in view and opening the wallet list; on a phone the menu moves between sections and folds away after each choice and on its close button; a connected wallet stays connected across sections, Account shows its address and its position in USD Prime, and the wallet button disconnects from a vault's page.
 - `browser-e2e/vaultsHidden.emptyList.spec.ts`: with an empty vault list the menu lists Account alone, on a desktop and in the phone's drawer.
 - `browser-e2e/appShell.mainnetBuild.spec.ts`: the mainnet production build lists DFiUSD and Account, opens on DFiUSD at `/` and at `/dfiusd`, and has no `/vaults`.
 - `browser-e2e/servedPages.mainnetBuild.spec.ts`: every page the mainnet production build serves (`/`, `/dfiusd`, `/account`, the three terms pages, `/blocked` and an unknown address) shows its heading and throws no uncaught error.

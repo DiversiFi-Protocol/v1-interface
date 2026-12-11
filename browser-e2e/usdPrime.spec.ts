@@ -152,23 +152,12 @@ const request = async (page: Page, testId: string, amount: string) => {
 
 const requestRows = (page: Page) => page.getByTestId('usd-prime-request');
 
-test('the Vaults section is in the side menu and lists USD Prime, whose card opens its page', async ({
-  page,
-}) => {
+test('the side menu’s USD Prime entry opens the USD Prime vault’s page', async ({ page }) => {
   await page.goto('/');
   await page
     .getByRole('navigation', { name: 'sections' })
     .getByRole('link', { name: 'USD Prime', exact: true })
     .click();
-  await expect(page).toHaveURL(/\/vaults$/);
-  const card = page.getByTestId('vault-card');
-  await expect(card).toHaveCount(1);
-  await expect(card.getByTestId('vault-card-name')).toHaveText('USD Prime Vault');
-  await expect(card.getByTestId('vault-card-kind')).toHaveText('Request, then claim');
-  await expect(card.getByTestId('vault-card-tvl')).toContainText('USDC');
-  await expect(card.getByTestId('vault-card-position')).toHaveText('Connect a wallet');
-
-  await card.getByRole('link').click();
   await expect(page).toHaveURL(new RegExp(`/vaults/${vault}$`));
   await expect(page.getByTestId('vault-page-name')).toContainText('USD Prime Vault');
   await expect(page.getByTestId('vault-page-name')).toContainText('DFiPRIMEUSD');
@@ -500,9 +489,7 @@ test('a whitelisted request can be cancelled until it is settled, and comes back
   });
 });
 
-test('a waiting request says what is ahead of it and how long it has waited, and the card counts it', async ({
-  page,
-}) => {
+test('a waiting request says what is ahead of it and how long it has waited', async ({ page }) => {
   await onSnapshot(async () => {
     // Another approved depositor's request is ahead in the vault's queue.
     const otherDepositor = '0x23618e81E3f5cdF7f54C3d65f7FBc0aBf5B21E8f' as Address;
@@ -540,12 +527,6 @@ test('a waiting request says what is ahead of it and how long it has waited, and
     await expect(
       page.getByText('1 open. Requests are processed in the order they were made.')
     ).toBeVisible();
-
-    await page.getByRole('link', { name: '← all vaults' }).click();
-    await expect(page.getByTestId('vault-card-waiting')).toContainText(
-      'Deposit waiting to settle: 120.0000 USDC'
-    );
-    await expect(page.getByTestId('vault-card-position')).toHaveText('≈ 120.0000 USDC');
   });
 });
 

@@ -1,15 +1,15 @@
 import { Link } from 'react-router-dom';
 
-import { PageRoutes } from '@/constants/routes';
-import { VAULTS_SECTION_SHOWN } from '@/constants/vaults';
+import { vaultPagePath } from '@/constants/routes';
+import { USD_PRIME_VAULT } from '@/constants/vaults';
 
 /**
  * The app screen on a network without a reserve manager (`RESERVE_MANAGER_AVAILABLE`), such as a local chain started
- * without a deployment record: a short notice in the app shell, and the way to the Vaults section when this network
- * lists any, instead of swap, mint and redeem forms that would read contracts that are not there. It is `/` on such a
+ * without a deployment record: a short notice in the app shell, and the way to the USD Prime vault when this network
+ * lists it, instead of swap, mint and redeem forms that would read contracts that are not there. It is `/` on such a
  * network, where the DFiUSD section is not in the menu (`design/sections.ts`).
  *
- * Plain version: on a network with no DFiUSD contracts, the page says so and points to the vaults.
+ * Plain version: on a network with no DFiUSD contracts, the page says so and points to USD Prime.
  */
 export default function PoolNotOnChain() {
   return (
@@ -19,9 +19,9 @@ export default function PoolNotOnChain() {
         <p className="small dim pretty">
           Swap, mint and redeem need DFiUSD's reserve contract, which this network does not have.
         </p>
-        {VAULTS_SECTION_SHOWN && (
-          <Link to={PageRoutes.Vaults} className="small">
-            go to the vaults →
+        {USD_PRIME_VAULT && (
+          <Link to={vaultPagePath(USD_PRIME_VAULT.address)} className="small">
+            go to USD Prime →
           </Link>
         )}
       </div>

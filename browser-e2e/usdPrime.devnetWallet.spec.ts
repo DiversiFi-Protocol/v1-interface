@@ -64,8 +64,7 @@ test('over plain http, the devnet wallet connects, requests a whitelisted deposi
     await connectDevnetWallet(page);
     await expect(connectedAs(page, whitelistedHolder)).toBeVisible();
 
-    await page.getByRole('link', { name: 'go to the vaults →' }).click();
-    await page.getByTestId('vault-card').getByRole('link').click();
+    await page.getByRole('link', { name: 'go to USD Prime →' }).click();
     await expect(page).toHaveURL(new RegExp(`/vaults/${vault}$`));
     await expect(page.getByTestId('usd-prime-route')).toHaveAttribute('data-route', 'vault');
 

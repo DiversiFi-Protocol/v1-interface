@@ -1,7 +1,6 @@
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { useAccount } from 'wagmi';
 
-import { PageRoutes } from '@/constants/routes';
 import { LISTED_VAULTS } from '@/constants/vaults';
 
 import {
@@ -42,16 +41,9 @@ export default function VaultPage() {
   // What withdrawals already requested are owed, which a queued-withdrawal vault's total leaves out.
   const queueTiming = useQueueTiming(entry).data;
 
-  const back = (
-    <Link to={PageRoutes.Vaults} className={s.back}>
-      ← all vaults
-    </Link>
-  );
-
   if (entry == null) {
     return (
       <main className={s.main}>
-        {back}
         <div className={s.panel} data-testid="unknown-vault">
           <p className={s.crit}>This link names a vault that is not listed on this network.</p>
           <p className={s.small} style={{ overflowWrap: 'anywhere' }}>
@@ -67,7 +59,6 @@ export default function VaultPage() {
 
   return (
     <main className={s.main} data-testid="vault-page" data-vault={entry.address.toLowerCase()}>
-      {back}
       <div className={s.section} style={{ gap: 8 }}>
         <h1 className={s.title} data-testid="vault-page-name">
           {vault?.name ?? 'vault'}

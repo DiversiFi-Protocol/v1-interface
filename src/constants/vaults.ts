@@ -186,5 +186,8 @@ const readLocalVaultList = (): VaultEntry[] => {
 export const LISTED_VAULTS: VaultEntry[] =
   chainId === hardhat.id ? readLocalVaultList() : VAULTS_BY_PUBLIC_CHAIN[chainId];
 
+/** The USD Prime vault, where this network lists one: the side menu's USD Prime entry opens its page. */
+export const USD_PRIME_VAULT = LISTED_VAULTS.find((vault) => vault.kind === 'usd-prime');
+
 /** Whether the Vaults section exists at all on this network: its nav entries and its routes. */
 export const VAULTS_SECTION_SHOWN = LISTED_VAULTS.length > 0;

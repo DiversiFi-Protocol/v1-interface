@@ -29,12 +29,11 @@ test('with an empty vault list there is no Vaults entry in the side menu and no 
   await expect(menu.getByRole('link', { name: 'USD Prime' })).toHaveCount(0);
   // The notice on `/` points nowhere, as there are no vaults to go to.
   await expect(page.getByTestId('dfiusd-not-on-chain')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'go to the vaults →' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'go to USD Prime →' })).toHaveCount(0);
 
   for (const path of ['/vaults', `/vaults/${USD_PRIME.vault}`, '/dfiusd']) {
     await page.goto(path);
     await expect(page.getByText('Page not found')).toBeVisible();
-    await expect(page.getByTestId('vault-list')).toHaveCount(0);
     await expect(page.getByTestId('vault-page')).toHaveCount(0);
   }
 

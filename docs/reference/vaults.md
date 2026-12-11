@@ -22,12 +22,14 @@ Tier-1 anchor: `docs/app.md`, "The Vaults section", "The USD Prime depositor pag
 
 ## Routes and navigation
 
-- `/vaults` (`src/pages/Vaults/Vaults.tsx`) lists every entry as a card; `/vaults/:vaultAddress` (`VaultPage.tsx`) is one vault's page, and refuses an address the list does not name rather than reading it.
-- Both routes, and the section's entry in the side menu, exist only when `VAULTS_SECTION_SHOWN` is true: the `vaults` entry of `APP_SECTIONS` is gated on it (`shell.md`, "The section config").
-  With an empty list `/vaults` falls through to the not-found page.
+- `/vaults/:vaultAddress` (`VaultPage.tsx`) is one vault's page, and refuses an address the list does not name rather than reading it.
+  There is no page listing every vault: `/vaults` is the not-found page.
+- The side menu's `vaults` entry is titled USD Prime and opens the USD Prime vault's page (`USD_PRIME_VAULT`), or the first listed vault's where the list has no `usd-prime` entry.
+  The other listed vaults have their pages but no menu entry.
+- The route, and the section's entry in the side menu, exist only when `VAULTS_SECTION_SHOWN` is true: the `vaults` entry of `APP_SECTIONS` is gated on it (`shell.md`, "The section config").
   Decided in: `docs/decisions/2026-12-09-vaults-section-hidden-while-the-list-is-empty.md`.
 - The Vaults pages render in the app shell (`shell.md`, "The shell") and draw only their own `<main>`, in the DiversiFi app design (`src/design/design.css` tokens, `src/pages/Vaults/vaults.module.css`).
-- The Account section lists the wallet's position in each listed vault with `VaultPositionRow`, worded like the card by `describeWalletPosition` (`shell.md`, "The Account section").
+- The Account section lists the wallet's position in each listed vault with `VaultPositionRow`, worded by `describeWalletPosition` (`shell.md`, "The Account section").
 
 ## The USD Prime page
 
@@ -74,7 +76,7 @@ Decided in: `docs/decisions/2026-12-10-other-vault-kinds-ported-from-v2.md`.
 - `erc4626` (`InstantVaultActions.tsx`): deposit, and withdraw by shares (`redeem`) or by an amount of the asset (`withdraw`, capped by `maxWithdraw`), quoted with the vault's `preview*` calls.
 - `erc7540` (`RequestVaultActions.tsx`): deposit and withdrawal requests, claims once settled, each waiting request with when it was made, and a ready time only where the list sets `estimatedReadySeconds`.
 - `queued-withdrawal` (`QueuedWithdrawalActions.tsx`): instant deposit, a withdrawal request paid from the next epoch once the vault holds the asset, the claim, and where the vault's asset is (`queueTiming.ts`).
-- The `erc7540` and `queued-withdrawal` pages draw a withdrawal as four steps with the wallet's current step (`withdrawalSteps.ts`), and the cards of the three kinds name the withdrawal wait.
+- The `erc7540` and `queued-withdrawal` pages draw a withdrawal as four steps with the wallet's current step (`withdrawalSteps.ts`).
 - Transactions run through a store outside the page (`transactionFlows.ts`, `useVaultFlow`), so leaving a page and returning keeps the form busy until the transaction ends.
 - Approvals are for exactly the amount sent, and an amount that comes to no shares or no asset is refused before it is sent.
 - Waiting requests are found from the vault's event logs from its creation block (`requests.ts`, `logScan.ts`), with the scan's progress kept in the browser's local storage.
@@ -87,7 +89,7 @@ Decided in: `docs/decisions/2026-12-09-vault-requests-read-from-the-contracts.md
 
 - The wallet's requests are read from the contracts' own lists, `depositRequestsOf`, `redeemRequestsOf` and each screener's `requestsOf`, the newest 25 of each kind (`REQUESTS_SHOWN`), with each record's status, amounts, fees, time and what is queued ahead of it.
 - A screened request the operator approved is listed once, from the core vault, with what was asked for and the screening fee kept.
-- The vault card and page count requests still waiting as part of the wallet's position (`waitingPosition`).
+- The vault page counts requests still waiting as part of the wallet's position (`waitingPosition`).
 - There is no vault-wide activity history and no share-price chart: v1 has no indexer.
 
 ## Browser end-to-end tests

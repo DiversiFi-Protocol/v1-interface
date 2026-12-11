@@ -1,5 +1,3 @@
-import type { VaultKind } from '@/constants/vaults';
-
 import { describeWait, formatChainMoment } from './amounts';
 import type { QueueTiming } from './queueTiming';
 import type { QueuedWithdrawal } from './requests';
@@ -293,33 +291,4 @@ export const queuedVaultWithdrawal = ({
     earning: `Nothing. The ${assetSymbol} amount is fixed when you request, and it earns nothing more while it waits.`,
     cancelling: 'Can’t be cancelled: your shares are burned when you ask.',
   };
-};
-
-/** The wait in time units for the badge on a `erc4626`, `erc7540` or `queued-withdrawal` vault's card. */
-export const withdrawalWaitBadge = ({
-  kind,
-  assetSymbol,
-  estimatedReadySeconds,
-  timing,
-}: {
-  kind: Exclude<VaultKind, 'usd-prime'>;
-  assetSymbol: string;
-  estimatedReadySeconds?: number;
-  timing?: QueueTiming;
-}): string => {
-  if (kind === 'erc4626') return 'Withdraw at once';
-  if (kind === 'erc7540') {
-    return estimatedReadySeconds == null
-      ? 'Withdrawal wait not published'
-      : `Withdrawal ready in ${describeWait(estimatedReadySeconds)} (our estimate)`;
-  }
-  if (timing == null) return 'Queued withdrawal';
-  const typical =
-    timing.nextEpochStartsAt > timing.chainTime
-      ? Number(timing.nextEpochStartsAt - timing.chainTime)
-      : 0;
-  const worst = describeWait(typical + Number(timing.unlockSeconds));
-  return typical <= 0
-    ? `Withdrawal payable when funded, ${worst} or longer if ${assetSymbol} must unlock`
-    : `Withdrawal in ${describeWait(typical)}, ${worst} or longer if ${assetSymbol} must unlock`;
 };

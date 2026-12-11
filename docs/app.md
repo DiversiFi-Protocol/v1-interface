@@ -51,9 +51,10 @@ A section of vault products beside DFiUSD, each read from the chain and listed b
 It has four kinds: `usd-prime` (the USD Prime Vault from dfi-vaults), `erc4626` (deposit and withdraw at once), `erc7540` (request, then claim) and `queued-withdrawal` (deposit at once, withdraw through a queue, as stRAIL does).
 Each kind has one adapter, so a new kind is one more adapter, never code for one vault.
 The section exists only on a network whose list is not empty: with an empty list there is no entry in the side menu and no route, so the app never shows an empty Vaults page.
+There is no page listing every vault: the side menu's entry, USD Prime, opens the USD Prime vault's own page.
 Mainnet and Sepolia list nothing yet; the local chain reads its list from the build's environment.
 
-Plain version: a page of vaults you can put money in.
+Plain version: pages for vaults you can put money in; the menu links straight to USD Prime.
 It only appears once at least one vault is listed for the network the app runs on.
 
 Detail: `docs/reference/vaults.md`, "The vault list", "Routes and navigation" and "The other vault kinds".

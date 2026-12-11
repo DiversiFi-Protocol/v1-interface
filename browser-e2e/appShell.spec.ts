@@ -22,7 +22,8 @@ const VIEWPORTS = {
 const SHELL_PAGES = [
   // `/` on a network without the DFiUSD pool is the notice that says so, outside every section.
   { path: '/', section: null, pageTestId: 'dfiusd-not-on-chain' },
-  { path: '/vaults', section: 'vaults', pageTestId: 'vault-list' },
+  // There is no page listing every vault: the side menu's USD Prime entry opens the vault's own page.
+  { path: '/vaults', section: null, pageTestId: 'not-found' },
   { path: vaultPath, section: 'vaults', pageTestId: 'vault-page' },
   { path: '/account', section: 'account', pageTestId: 'account-page' },
   { path: '/no-such-page', section: null, pageTestId: 'not-found' },
@@ -106,8 +107,8 @@ test('on a phone the menu moves between sections and folds away after each choic
   await menuButton.click();
   await expect(menuButton).toHaveAttribute('aria-expanded', 'true');
   await menu.getByRole('link', { name: 'USD Prime', exact: true }).click();
-  await expect(page).toHaveURL(/\/vaults$/);
-  await expect(page.getByTestId('vault-list')).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`${vaultPath}$`));
+  await expect(page.getByTestId('vault-page')).toBeVisible();
   await expect(menu).toBeHidden();
 
   await menuButton.click();
@@ -131,9 +132,9 @@ test('a connected wallet stays connected across every section, and Account reads
     .getByRole('button', { name: `connected as ${holder}. disconnect` });
 
   await sectionsMenu(page).getByRole('link', { name: 'USD Prime', exact: true }).click();
-  await expect(page.getByTestId('vault-list')).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`${vaultPath}$`));
+  await expect(page.getByTestId('vault-page')).toBeVisible();
   await expect(connected).toBeVisible();
-  await expect(page.getByTestId('vault-card-position')).toHaveText('None');
 
   await sectionsMenu(page).getByRole('link', { name: 'account', exact: true }).click();
   await expect(page.getByTestId('account-page')).toBeVisible();

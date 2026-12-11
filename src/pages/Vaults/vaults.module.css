@@ -28,10 +28,6 @@
   color: var(--dim);
   max-width: 44em;
 }
-.back {
-  width: fit-content;
-  font-size: 15px;
-}
 
 .panel {
   display: flex;
@@ -64,33 +60,6 @@
   gap: 16px;
 }
 
-/* vault cards on the list */
-.cardList {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr));
-  gap: 24px;
-}
-.card {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  padding: 24px;
-  background: var(--raised);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  transition: border-color 160ms;
-}
-.card:hover {
-  border-color: var(--strong);
-}
-.cardLink,
-.cardLink:hover {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  color: var(--fg) !important;
-  text-decoration: none !important;
-}
 .cardHead {
   display: flex;
   flex-wrap: wrap;
@@ -100,18 +69,6 @@
 .cardName {
   font-size: 20px;
   letter-spacing: -0.02em;
-}
-.badge {
-  margin-left: auto;
-  display: inline-flex;
-  align-items: center;
-  height: 28px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  font-family: var(--mono);
-  font-size: 12px;
-  color: var(--dim);
 }
 
 /* labelled figures */
@@ -538,11 +495,4 @@
 }
 .modeSwitch button:disabled {
   cursor: default;
-}
-
-/* a card's withdrawal wait and a payout queue's next payout, under its name */
-.cardTags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
 }
