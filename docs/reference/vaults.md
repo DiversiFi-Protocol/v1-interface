@@ -18,7 +18,7 @@ Tier-1 anchor: `docs/app.md`, "The Vaults section", "The USD Prime depositor pag
   **Listing USD Prime on mainnet is one entry in its `[mainnet.id]` list**: `{ address, kind: 'usd-prime', description, depositScreener, withdrawalScreener }`, with the description reviewed for what the vault invests in and how it can lose money.
 - The local chain (31337): `VITE_LOCAL_VAULTS`, the list as JSON, read when the app is built or served; unset or unreadable is an empty list.
   Decided in: `docs/decisions/2026-12-09-local-vault-list-fixed-at-build.md`.
-- `src/lib/vaults/adapters.ts` holds one adapter per kind (`VAULT_ADAPTERS`): its label, explanation, ABI, and how its asset and share token are read.
+- `src/lib/vaults/adapters.ts` holds one adapter per kind (`VAULT_ADAPTERS`): its ABI, and how its asset and share token are read.
 
 ## Routes and navigation
 
@@ -56,7 +56,9 @@ What it does:
 - The rate is measured from the share price's growth over up to 30 days, never under 7 (`measureYearlyRate`); a newer vault says it is not measurable yet, and one whose start price the node no longer holds (the devnet after a restart) says it is not measurable here.
   The start price at block 0 is read at `earliest`, because this app's viem (2.23) sends a call at block `0n` as one at the latest block.
 - Routing: a whitelisted wallet requests at the core vault, any other at the screener; `screenersVerified` requires each screener's `core()` to be this vault and the vault to whitelist it, and without it a screened request is refused before anything is sent.
-- The deposit and withdrawal request forms sit first, right below the vault's figures, above the route, the fee figures, the claims and the wallet's requests.
+- Beneath the vault's title sit its addresses, each labelled: the vault, and the share token when it is a separate contract (`vault-page-address`, `vault-page-share-address`); a vault that is its own share token shows one line.
+- One bar, Vault info (`vault-info`), holds the vault's figures, then USD Prime's fee figures (`usd-prime-fees`), then the route this wallet's requests take and any frozen, venue or deposits-off notice.
+- The deposit and withdrawal request forms sit first below the Vault info bar, above the claims and the wallet's requests.
 - Each request form shows its title with an info icon (`InfoTip`, test id `usd-prime-deposit-info`, or `-withdrawal-`) and the amount.
   On one line beneath the field sit the minimum (the vault's, plus the screening fee for a screened request, in shares for a withdrawal) and the expected fee, from the vault's own quotes (`quoteDepositFee`, `quoteRedeemFee`) plus the screening fee, shown as `-` until an amount is quoted.
   The line below shows what the request is expected to receive at today's price (`-expected-received`): for a deposit the shares its USDC after fees buys (`convertToShares`), for a withdrawal the USDC its shares are worth (`convertToAssets`) less fees.

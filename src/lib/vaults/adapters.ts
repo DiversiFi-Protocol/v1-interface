@@ -31,10 +31,6 @@ export type VaultTokenAddresses = {
 
 export type VaultAdapter = {
   kind: VaultKind;
-  /** A few words for the card, about how money goes in and out. */
-  label: string;
-  /** One plain sentence saying the same at more length. */
-  explanation: string;
   abi: Abi;
   readTokenAddresses: (
     client: PublicClient,
@@ -93,22 +89,16 @@ const standardVaultTokens = async (client: PublicClient, vault: Address, blockNu
 export const VAULT_ADAPTERS: Record<VaultKind, VaultAdapter> = {
   erc4626: {
     kind: 'erc4626',
-    label: 'Deposit and withdraw at once',
-    explanation: 'Deposit and withdraw at any time.',
     abi: erc7540VaultAbi as unknown as Abi,
     readTokenAddresses: standardVaultTokens,
   },
   erc7540: {
     kind: 'erc7540',
-    label: 'Request, then claim',
-    explanation: 'Deposits and withdrawals settle later, and you then claim them.',
     abi: erc7540VaultAbi as unknown as Abi,
     readTokenAddresses: standardVaultTokens,
   },
   'queued-withdrawal': {
     kind: 'queued-withdrawal',
-    label: 'Instant deposit, queued withdrawal',
-    explanation: 'Deposits are instant, and withdrawals wait in a queue before you claim them.',
     abi: stakedRailAbi as unknown as Abi,
     readTokenAddresses: async (client, vault, blockNumber) => ({
       asset: await client.readContract({
@@ -122,9 +112,6 @@ export const VAULT_ADAPTERS: Record<VaultKind, VaultAdapter> = {
   },
   'usd-prime': {
     kind: 'usd-prime',
-    label: 'Request, then claim',
-    explanation:
-      'Deposits and withdrawals wait in a queue until DiversiFi settles them, and you then claim them.',
     abi: usdPrimeVaultAbi as unknown as Abi,
     readTokenAddresses: async (client, vault, blockNumber) => {
       const [asset, shareToken] = await Promise.all([

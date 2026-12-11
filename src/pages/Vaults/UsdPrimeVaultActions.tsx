@@ -826,6 +826,89 @@ function ClaimsCard({
   );
 }
 
+/**
+ * USD Prime's part of the vault info bar at the top of its page: the fee figures, then the route this wallet's requests
+ * take and anything holding requests up.
+ *
+ * Plain version: what the vault charges, and how your asks are handled, shown with the vault's other figures.
+ */
+export function UsdPrimeVaultInfo({
+  vault,
+  state,
+}: {
+  vault: VaultSnapshot;
+  state: UsdPrimeState;
+}) {
+  const wallet = state.wallet;
+  const inAsset = (value: bigint) =>
+    formatUnitsWithSymbol(value, vault.assetDecimals, vault.assetSymbol);
+  const percent = (wad: bigint) => `${formatUnits(wad * 100n, 18)}%`;
+  return (
+    <>
+      <dl className={s.figures} data-testid="usd-prime-fees">
+        <Figure
+          label="Deposit fee"
+          value={percent(state.fees.depositFeeWad)}
+          detail={
+            state.fees.flatDepositFee > 0n ? `plus ${inAsset(state.fees.flatDepositFee)}` : null
+          }
+          testId="usd-prime-deposit-fee"
+        />
+        <Figure
+          label="Withdrawal fee"
+          value={percent(state.fees.withdrawalFeeWad)}
+          detail={
+            state.fees.flatWithdrawalFee > 0n
+              ? `plus ${inAsset(state.fees.flatWithdrawalFee)}`
+              : `Taken from the ${vault.assetSymbol} paid out`
+          }
+          testId="usd-prime-withdrawal-fee"
+        />
+        <Figure
+          label="Performance fee"
+          value={percent(state.fees.performanceFeeWad)}
+          detail="Of gains above the previous high"
+          testId="usd-prime-performance-fee"
+        />
+        <Figure
+          label="Screening fee"
+          value={inAsset(state.depositScreeningFee)}
+          detail="Checked deposits only; withdrawals pay their own"
+          testId="usd-prime-screening-fee"
+        />
+      </dl>
+      <RouteNotice
+        state={state}
+        assetSymbol={vault.assetSymbol}
+        assetDecimals={vault.assetDecimals}
+        shareSymbol={vault.symbol}
+        shareDecimals={vault.shareDecimals}
+      />
+      {wallet?.isFrozen && (
+        <p className={s.crit} data-testid="usd-prime-frozen">
+          This wallet is frozen at this vault for compliance. It can’t move its shares, make or
+          cancel requests, or collect anything until DiversiFi unfreezes it. Nothing it holds can be
+          taken from it.
+        </p>
+      )}
+      {state.venueUnreadable && (
+        <p className={s.crit} data-testid="usd-prime-venue-unreadable">
+          The vault can’t read its balance at Aave right now, so the value and share price on this
+          page count that money as zero and read far too low. Nothing is lost: DiversiFi settles no
+          deposit or withdrawal until the balance reads again, so nobody is paid at the wrong price.
+        </p>
+      )}
+      {!state.depositsOpen && (
+        <p className={s.warn} data-testid="usd-prime-deposits-closed">
+          Deposits are switched off at this vault right now: DiversiFi keeps them off before launch
+          and while it writes a loss into the share price, and switches them on when it is ready to
+          take money. Withdrawal requests are open, and requests already made stay in their queue.
+        </p>
+      )}
+    </>
+  );
+}
+
 export default function UsdPrimeVaultActions({
   entry,
   vault,
@@ -854,16 +937,13 @@ export default function UsdPrimeVaultActions({
           shareSymbol: vault.symbol,
           assetSymbol: vault.assetSymbol,
         };
-  const inAsset = (value: bigint) =>
-    formatUnitsWithSymbol(value, vault.assetDecimals, vault.assetSymbol);
-  const percent = (wad: bigint) => `${formatUnits(wad * 100n, 18)}%`;
   const openRequests = wallet?.requests.filter((request) =>
     ['screening', 'queued', 'frozen'].includes(request.status)
   );
 
   return (
     <div className={s.section} style={{ gap: 24 }} data-testid="usd-prime-actions">
-      {/* The request forms come first, right below the vault's figures. */}
+      {/* The request forms come first, right below the vault info bar. */}
       <div className={s.grid2}>
         <UsdPrimeRequestForm
           entry={entry}
@@ -879,71 +959,6 @@ export default function UsdPrimeVaultActions({
           context={context}
           direction="withdrawal"
         />
-      </div>
-
-      <div className={s.panel}>
-        <RouteNotice
-          state={state}
-          assetSymbol={vault.assetSymbol}
-          assetDecimals={vault.assetDecimals}
-          shareSymbol={vault.symbol}
-          shareDecimals={vault.shareDecimals}
-        />
-        {wallet?.isFrozen && (
-          <p className={s.crit} data-testid="usd-prime-frozen">
-            This wallet is frozen at this vault for compliance. It can’t move its shares, make or
-            cancel requests, or collect anything until DiversiFi unfreezes it. Nothing it holds can
-            be taken from it.
-          </p>
-        )}
-        {state.venueUnreadable && (
-          <p className={s.crit} data-testid="usd-prime-venue-unreadable">
-            The vault can’t read its balance at Aave right now, so the value and share price on this
-            page count that money as zero and read far too low. Nothing is lost: DiversiFi settles
-            no deposit or withdrawal until the balance reads again, so nobody is paid at the wrong
-            price.
-          </p>
-        )}
-        {!state.depositsOpen && (
-          <p className={s.warn} data-testid="usd-prime-deposits-closed">
-            Deposits are switched off at this vault right now: DiversiFi keeps them off before
-            launch and while it writes a loss into the share price, and switches them on when it is
-            ready to take money. Withdrawal requests are open, and requests already made stay in
-            their queue.
-          </p>
-        )}
-        <dl className={s.figures} data-testid="usd-prime-fees">
-          <Figure
-            label="Deposit fee"
-            value={percent(state.fees.depositFeeWad)}
-            detail={
-              state.fees.flatDepositFee > 0n ? `plus ${inAsset(state.fees.flatDepositFee)}` : null
-            }
-            testId="usd-prime-deposit-fee"
-          />
-          <Figure
-            label="Withdrawal fee"
-            value={percent(state.fees.withdrawalFeeWad)}
-            detail={
-              state.fees.flatWithdrawalFee > 0n
-                ? `plus ${inAsset(state.fees.flatWithdrawalFee)}`
-                : `Taken from the ${vault.assetSymbol} paid out`
-            }
-            testId="usd-prime-withdrawal-fee"
-          />
-          <Figure
-            label="Performance fee"
-            value={percent(state.fees.performanceFeeWad)}
-            detail="Of gains above the previous high"
-            testId="usd-prime-performance-fee"
-          />
-          <Figure
-            label="Screening fee"
-            value={inAsset(state.depositScreeningFee)}
-            detail="Checked deposits only; withdrawals pay their own"
-            testId="usd-prime-screening-fee"
-          />
-        </dl>
       </div>
 
       {context != null && <ClaimsCard vault={vault} state={state} context={context} />}

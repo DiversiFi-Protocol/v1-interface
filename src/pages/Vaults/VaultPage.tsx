@@ -10,7 +10,6 @@ import {
   useVaultSnapshot,
 } from '@/hooks/Vaults/useVaults';
 
-import { VAULT_ADAPTERS } from '@/lib/vaults/adapters';
 import { formatDollars, formatUnitsWithSymbol } from '@/lib/vaults/amounts';
 import { NoVaultContractError } from '@/lib/vaults/overview';
 
@@ -18,7 +17,7 @@ import Figure from './Figure';
 import InstantVaultActions from './InstantVaultActions';
 import QueuedWithdrawalActions from './QueuedWithdrawalActions';
 import RequestVaultActions from './RequestVaultActions';
-import UsdPrimeVaultActions from './UsdPrimeVaultActions';
+import UsdPrimeVaultActions, { UsdPrimeVaultInfo } from './UsdPrimeVaultActions';
 import { describeRate, isDollarAsset } from './vaultFigures';
 import s from './vaults.module.css';
 
@@ -40,6 +39,7 @@ export default function VaultPage() {
   const isDollar = isDollarAsset(vault?.asset);
   // What withdrawals already requested are owed, which a queued-withdrawal vault's total leaves out.
   const queueTiming = useQueueTiming(entry).data;
+  const usdPrimeState = vault?.requests?.kind === 'usd-prime' ? vault.requests.usdPrime : undefined;
 
   if (entry == null) {
     return (
@@ -54,7 +54,6 @@ export default function VaultPage() {
     );
   }
 
-  const adapter = VAULT_ADAPTERS[entry.kind];
   const rateText = describeRate(rate.data, rate.isError);
 
   return (
@@ -69,12 +68,18 @@ export default function VaultPage() {
             </>
           )}
         </h1>
-        <p className={s.lead} data-testid="vault-page-kind">
-          {adapter.label}. {adapter.explanation}
-        </p>
-        <span className={`${s.mono} ${s.small}`} style={{ overflowWrap: 'anywhere' }}>
-          vault address {entry.address}
-        </span>
+        <dl className={s.addresses}>
+          <div>
+            <dt>{vault?.shareIsVault ? 'Vault and share' : 'Vault'}</dt>
+            <dd data-testid="vault-page-address">{entry.address}</dd>
+          </div>
+          {vault != null && !vault.shareIsVault && (
+            <div>
+              <dt>Share</dt>
+              <dd data-testid="vault-page-share-address">{vault.shareToken}</dd>
+            </div>
+          )}
+        </dl>
       </div>
 
       <div className={s.panelPlain}>
@@ -105,9 +110,9 @@ export default function VaultPage() {
         )
       ) : (
         <>
-          <div className={s.panel}>
+          <div className={s.panel} data-testid="vault-info">
             <div className="rail">
-              <span>VAULT</span>
+              <span>VAULT INFO</span>
               <span data-testid="vault-snapshot-block">
                 BLOCK {vault.blockNumber.toLocaleString('en')}
               </span>
@@ -172,6 +177,7 @@ export default function VaultPage() {
                 testId="vault-page-position"
               />
             </dl>
+            {usdPrimeState != null && <UsdPrimeVaultInfo vault={vault} state={usdPrimeState} />}
           </div>
 
           {entry.kind === 'usd-prime' ? (

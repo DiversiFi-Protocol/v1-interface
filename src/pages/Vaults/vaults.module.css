@@ -22,11 +22,28 @@
   letter-spacing: 0;
   color: var(--dim);
 }
-.lead {
-  font-size: 15px;
-  line-height: 1.5;
+.addresses {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-family: var(--mono);
+  font-size: 13px;
+}
+.addresses > div {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+}
+.addresses dt {
   color: var(--dim);
-  max-width: 44em;
+}
+.addresses dt::after {
+  content: ':';
+}
+.addresses dd {
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .panel {
