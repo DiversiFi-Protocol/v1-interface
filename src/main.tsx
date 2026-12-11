@@ -10,6 +10,7 @@ import { Toaster } from 'sonner';
 import { store, persistor } from '@/state/store';
 
 import App from './App.tsx';
+import { reportPageError } from './design/reportPageError';
 import './index.css';
 import { ChainProvider } from './providers/ChainProvider.tsx';
 import { ComplianceProvider } from './providers/ComplianceProvider.tsx';
@@ -19,7 +20,10 @@ import Web3Provider from './providers/Web3Provider';
 // Set dark mode by default
 document.documentElement.classList.add('dark');
 
-createRoot(document.getElementById('root')!).render(
+// An error no page boundary caught (in the providers or the shell) still reaches the dev server's log.
+createRoot(document.getElementById('root')!, {
+  onUncaughtError: (error, info) => reportPageError(error, info.componentStack ?? undefined),
+}).render(
   <StrictMode>
     <Provider store={store}>
       <PersistGate

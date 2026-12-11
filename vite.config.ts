@@ -1,7 +1,24 @@
 import react from '@vitejs/plugin-react';
 import path from 'path';
-import { defineConfig } from 'vite';
+import { type Plugin, defineConfig } from 'vite';
 import svgr from 'vite-plugin-svgr';
+
+/**
+ * Writes the errors that break a page in a browser (`src/design/reportPageError.ts`) to the dev server's log, so an
+ * error on a phone or another computer can be read where the app is served.
+ */
+const devServerPageErrors = (): Plugin => ({
+  name: 'dfi-page-errors',
+  apply: 'serve',
+  configureServer(server) {
+    server.ws.on('dfi:page-error', (report: Record<string, unknown>) => {
+      server.config.logger.error(
+        `[page error] ${String(report.message)}\n  page: ${String(report.page)}\n  browser: ${String(report.browser)}\n${String(report.stack ?? '')}${String(report.componentStack ?? '')}`,
+        { timestamp: true }
+      );
+    });
+  },
+});
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -14,6 +31,7 @@ export default defineConfig({
   server: { allowedHosts: process.env.DEV_SERVER_ALLOWED_HOSTS?.split(',') },
   plugins: [
     react(),
+    devServerPageErrors(),
     svgr({
       svgrOptions: {
         plugins: ['@svgr/plugin-svgo', '@svgr/plugin-jsx'],

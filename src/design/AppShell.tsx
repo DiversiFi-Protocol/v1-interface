@@ -11,6 +11,7 @@ import { chainId as APP_CHAIN_ID } from '@/constants/chain';
 import { TermsRoutes } from '@/constants/routes';
 
 import s from './AppShell.module.css';
+import PageErrorBoundary from './PageErrorBoundary';
 import { FOOTNOTE, SITE } from './coinData';
 import { Mark, Wordmark } from './coins';
 import './design.css';
@@ -231,7 +232,9 @@ export default function AppShell() {
               </div>
             }
           >
-            <Outlet />
+            <PageErrorBoundary key={pathname}>
+              <Outlet />
+            </PageErrorBoundary>
           </Suspense>
 
           <footer className={s.footer}>
