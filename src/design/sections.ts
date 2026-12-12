@@ -11,7 +11,7 @@ import { LISTED_VAULTS, USD_PRIME_VAULT, VAULTS_SECTION_SHOWN } from '@/constant
 export const SECTION_GROUPS = [
   'diversified tokens',
   'diversified savings',
-  'other vaults',
+  'vaults',
   'my portfolio overview',
 ] as const;
 export type SectionGroup = (typeof SECTION_GROUPS)[number];
@@ -67,7 +67,7 @@ export const APP_SECTIONS: AppSection[] = [
     id: 'vaults',
     title: 'USD Prime',
     caption: 'Real World Lending Vault',
-    group: 'other vaults',
+    group: 'vaults',
     // There is no page listing every vault: the entry opens one vault's page, and each listed vault has its own.
     path: MENU_VAULT ? vaultPagePath(MENU_VAULT.address) : PageRoutes.Vaults,
     routes: [{ path: PageRoutes.VaultPage, page: VaultPage }],

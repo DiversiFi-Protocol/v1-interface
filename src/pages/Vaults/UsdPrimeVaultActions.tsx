@@ -43,6 +43,7 @@ import { usdPrimeWithdrawal } from '@/lib/vaults/withdrawalSteps';
 import AmountReading from './AmountReading';
 import Figure from './Figure';
 import Section from './Section';
+import TokenName from './TokenName';
 import UsdPrimeInvestments from './UsdPrimeInvestments';
 import WithdrawalSteps from './WithdrawalSteps';
 import s from './vaults.module.css';
@@ -189,7 +190,9 @@ function UsdPrimeRequestForm({
   const wallet = state.wallet;
   const screened = wallet != null && !wallet.isWhitelisted;
   const isDeposit = direction === 'deposit';
-  const tokenSymbol = isDeposit ? vault.assetSymbol : vault.symbol;
+  // The withdrawal form counts in shares and never names the share token's code.
+  const tokenSymbol = isDeposit ? vault.assetSymbol : 'shares';
+  const tokenLogo = isDeposit ? '/currencies/usdc.png' : '/brand/usd-prime-share.svg';
   const tokenDecimals = isDeposit ? vault.assetDecimals : vault.shareDecimals;
   const balance = isDeposit ? vault.wallet?.assetBalance : vault.wallet?.shares;
   const testId = isDeposit ? 'usd-prime-deposit' : 'usd-prime-withdrawal';
@@ -217,7 +220,8 @@ function UsdPrimeRequestForm({
   const signer = useWalletClient();
   const network = useWalletNetwork();
 
-  const typed = parseAmountInput(amount, tokenDecimals, tokenSymbol);
+  // Its refusals are worded for one token ("USDC has 6 decimal places"), which "shares" cannot stand in for.
+  const typed = parseAmountInput(amount, tokenDecimals, isDeposit ? tokenSymbol : undefined);
   const againstHeld = amountAgainstHeld({
     amount: typed.amount,
     held: balance,
@@ -317,7 +321,7 @@ function UsdPrimeRequestForm({
                   isDeposit ? vault.asset : entry.address,
                   target,
                   units,
-                  tokenSymbol
+                  isDeposit ? vault.assetSymbol : vault.symbol
                 ),
               ]
             : []),
@@ -339,11 +343,7 @@ function UsdPrimeRequestForm({
   return (
     <div className={s.panel} data-testid={testId}>
       <div className={s.formTitleRow}>
-        <p className={s.formTitle}>
-          {isDeposit
-            ? `Request a deposit of ${vault.assetSymbol}`
-            : `Request a withdrawal to ${vault.assetSymbol}`}
-        </p>
+        <p className={s.formTitle}>{actionLabel}</p>
         <InfoTip
           label={isDeposit ? 'How a deposit request works' : 'How a withdrawal request works'}
           testId={`${testId}-info`}
@@ -363,13 +363,15 @@ function UsdPrimeRequestForm({
         </InfoTip>
       </div>
       <div className={s.fieldHead}>
-        <span>Amount in {tokenSymbol}</span>
+        <span>
+          Amount in <TokenName logo={tokenLogo}>{tokenSymbol}</TokenName>
+        </span>
         <span>
           You hold{' '}
           <span className={s.mono} data-testid={`${testId}-balance`}>
             {shownBalance}
           </span>{' '}
-          {tokenSymbol}
+          <TokenName logo={tokenLogo}>{tokenSymbol}</TokenName>
         </span>
       </div>
       <div className={s.inputRow} data-invalid={typed.problem != null}>
@@ -404,7 +406,10 @@ function UsdPrimeRequestForm({
       <AmountReading parsed={typed} />
       {againstHeld.note != null && <p className={s.small}>{againstHeld.note}</p>}
       <div className={s.formLine}>
-        <span data-testid={`${testId}-minimum`}>Minimum {shownMinimum}</span>
+        <span data-testid={`${testId}-minimum`}>
+          Minimum {formatUnitsWithSymbol(minimum, tokenDecimals, undefined, 'up')}{' '}
+          <TokenName logo={tokenLogo}>{tokenSymbol}</TokenName>
+        </span>
         <span className={s.formLineFigure}>
           Expected fee
           <InfoTip

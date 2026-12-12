@@ -163,6 +163,60 @@ test('the side menu’s USD Prime entry opens the USD Prime vault’s page', asy
   await expect(page.getByTestId('unknown-vault')).toContainText('not listed on this network');
 });
 
+// Asked for on 2026-12-12: the menu heading "Vaults", no text box under the title, the forms titled "Request
+// deposit" and "Request withdrawal", USDC's logo beside USDC, and shares with the USD Prime share logo in place of the
+// share token's code.
+test('the page sits under Vaults, has no description box, and its forms name what is typed beside its logo', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await giveShares(whitelistedHolder, '800');
+    await openConnected(page, vaultPath, whitelistedHolder);
+    const menu = page.getByRole('navigation', { name: 'sections' });
+    await expect(menu.getByRole('list', { name: 'vaults', exact: true })).toContainText(
+      'USD Prime'
+    );
+    await expect(page.getByTestId('vault-page-description')).toHaveCount(0);
+
+    const deposit = page.getByTestId('usd-prime-deposit');
+    const withdrawal = page.getByTestId('usd-prime-withdrawal');
+    await expect(deposit.getByText('Request deposit', { exact: true }).first()).toBeVisible();
+    await expect(withdrawal.getByText('Request withdrawal', { exact: true }).first()).toBeVisible();
+
+    // The amount's label, the held balance and the minimum each carry the logo, and each logo has loaded.
+    const loadedLogos = (form: typeof deposit) =>
+      form
+        .locator('img')
+        .evaluateAll((images) =>
+          (images as HTMLImageElement[]).map((image) =>
+            image.naturalWidth > 0 ? image.getAttribute('src') : 'not loaded'
+          )
+        );
+    await expect.poll(() => loadedLogos(deposit)).toEqual(Array(3).fill('/currencies/usdc.png'));
+    await expect
+      .poll(() => loadedLogos(withdrawal))
+      .toEqual(Array(3).fill('/brand/usd-prime-share.svg'));
+    await expect(withdrawal).toContainText('Amount in shares');
+    await expect(withdrawal).toContainText('You hold 800.00 shares');
+    await expect(withdrawal.getByTestId('usd-prime-withdrawal-minimum')).toHaveText(
+      'Minimum 100.00 shares'
+    );
+
+    // No state of the withdrawal form names the share token's code: its pop-ups, a refusal for too little, one for
+    // too much, and the line an unreadable amount gets.
+    for (const [amount, said] of [
+      ['1', 'Withdrawals start at 100.00 shares'],
+      ['900', 'That is more than the 800.00 shares you hold.'],
+      ['100.0000000000000000001', 'This token has 18 decimal places'],
+      ['200', 'Expected USDC received'],
+    ]) {
+      await withdrawal.getByTestId('usd-prime-withdrawal-amount').fill(amount);
+      await expect(withdrawal).toContainText(said);
+      expect(await withdrawal.textContent()).not.toContain('DFiPRIMEUSD');
+    }
+  });
+});
+
 test('a whitelisted deposit request is settled by the operator and claimed as shares', async ({
   page,
 }) => {

@@ -14,7 +14,7 @@ Decided in: `docs/decisions/2026-12-09-one-app-shell-with-a-section-config.md`, 
 
 - `src/design/sections.ts` holds `APP_SECTIONS`, in menu order.
   Each `AppSection` has an `id` (also the menu entry's test id, `section-link-<id>`), a `title` (lowercase, except a token's or vault's own name such as DFiUSD or USD Prime), a one-line `caption`, the menu heading it sits under (`group`), the `path` the menu links to, the `routes` it owns, each with its lazily loaded page, and `availableOnThisNetwork`.
-- `SECTION_GROUPS` is the menu's headings, in order: diversified tokens, diversified savings, other vaults, my portfolio overview.
+- `SECTION_GROUPS` is the menu's headings, in order: diversified tokens, diversified savings, vaults, my portfolio overview.
 - `SHOWN_SECTIONS` is the list with every section this network does not have left out; the menu and the routes are both built from it, so a hidden section has neither a menu entry nor a route.
 - `SHOWN_SECTION_GROUPS` is the menu as drawn: each heading with its shown sections, leaving out a heading with none.
 - `LANDING_IN_A_SECTION` says whether a shown section owns `/`; where none does, `/` is `PoolNotOnChain`.
@@ -22,7 +22,7 @@ Decided in: `docs/decisions/2026-12-09-one-app-shell-with-a-section-config.md`, 
 | Section   | Heading               | Menu path                  | Routes                       | Shown when                                                                    |
 | --------- | --------------------- | -------------------------- | ---------------------------- | ----------------------------------------------------------------------------- |
 | `dfiusd`  | diversified tokens    | `/dfiusd`                  | `/`, `/dfiusd` (`AppScreen`) | `RESERVE_MANAGER_AVAILABLE` (mainnet, Sepolia, the local chain with a record) |
-| `vaults`  | other vaults          | the USD Prime vault's page | `/vaults/:vaultAddress`      | `VAULTS_SECTION_SHOWN` (the network's vault list is not empty)                |
+| `vaults`  | vaults                | the USD Prime vault's page | `/vaults/:vaultAddress`      | `VAULTS_SECTION_SHOWN` (the network's vault list is not empty)                |
 | `account` | my portfolio overview | `/account`                 | `/account`                   | always                                                                        |
 
 - Shown today: mainnet and Sepolia, DFiUSD and Account; the devnet (the local chain with its deployment record and vault list), DFiUSD, USD Prime (the `vaults` section) and Account; the local chain without either, Account alone.

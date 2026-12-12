@@ -16,6 +16,7 @@ Tier-1 anchor: `docs/app.md`, "The Vaults section", "The USD Prime depositor pag
 - `parseVaultList` reads the shared shape `{ "vaults": [...] }` that dfi-vaults' `script/usd-prime-devnet.sh` writes, and leaves out, with a logged reason, an entry whose address is not an address, whose kind has no adapter, which has no description, which is `usd-prime` and does not name both screeners, or which repeats an address.
 - Public networks: `VAULTS_BY_PUBLIC_CHAIN` in `src/constants/vaults.ts`, empty for mainnet (1) and Sepolia (11155111).
   **Listing USD Prime on mainnet is one entry in its `[mainnet.id]` list**: `{ address, kind: 'usd-prime', description, depositScreener, withdrawalScreener, lens }`, with the description reviewed for what the vault invests in and how it can lose money.
+  The USD Prime page shows no description ("The USD Prime page").
 - The local chain (31337): `VITE_LOCAL_VAULTS`, the list as JSON, read when the app is built or served; unset or unreadable is an empty list.
   Decided in: `docs/decisions/2026-12-09-local-vault-list-fixed-at-build.md`.
 - `src/lib/vaults/adapters.ts` holds one adapter per kind (`VAULT_ADAPTERS`): its ABI, and how its asset and share token are read.
@@ -70,10 +71,15 @@ What it does:
 - Beneath the vault's title sit its addresses, each labelled: the vault, and the share token when it is a separate contract (`vault-page-address`, `vault-page-share-address`); a vault that is its own share token shows one line.
 - Every amount and fee percent on the Vaults pages shows two decimals (`formatUnitsWithSymbol`, `formatHeldAmount`, `formatWadPercent`); only share value, one share's worth in the asset, keeps four (`formatSharePrice`), so its slow growth stays visible.
   A nonzero amount too small for two decimals shows enough decimals for two significant digits rather than 0.00.
+- No description box sits under the title: a `usd-prime` entry's `description` and `link` are not drawn, while the other kinds' pages show theirs (`vault-page-description`).
+  Decided in: `docs/decisions/2026-12-12-usd-prime-page-says-shares-with-logos-and-shows-no-description.md`.
 - One bar, Vault info (`vault-info`), holds the vault's figures (the asset with the share token's symbol beneath it, total deposits, share value, the rate and your deposits, the wallet's shares as their worth in the asset), then any frozen, venue or deposits-off notice; USD Prime's fee figures (`usd-prime-fees`), the investments ("The investments pie") and, for a screened wallet, the route its requests take and what screening costs sit behind an Expand details button (`vault-info-details`), closed when the page opens.
   A whitelisted wallet gets no route text; the page's `usd-prime-actions` carries the route as `data-route` (`vault` or `screened`).
 - The deposit and withdrawal request forms sit first below the Vault info bar, above the claims and the wallet's requests.
-- Each request form shows its title with an info icon (`InfoTip`, test id `usd-prime-deposit-info`, or `-withdrawal-`) and the amount.
+- Each request form shows its title, "Request deposit" or "Request withdrawal", with an info icon (`InfoTip`, test id `usd-prime-deposit-info`, or `-withdrawal-`) and the amount.
+  The deposit form counts in the asset's symbol and the withdrawal form in "shares", never the share token's code.
+  The amount's label, the held balance and the minimum show the token's logo before its name (`TokenName`): `public/currencies/usdc.png`, or `public/brand/usd-prime-share.svg`, the favicon's ring mark with a P in place of its dot.
+  Decided in: `docs/decisions/2026-12-12-usd-prime-page-says-shares-with-logos-and-shows-no-description.md`.
   On one line beneath the field sit the minimum (the vault's, plus the screening fee for a screened request, in shares for a withdrawal) and the expected fee, from the contracts' own quotes (the lens's `quoteDepositFee`, the vault's `quoteRedeemFee`) plus the screening fee, shown as `-` until an amount is quoted.
   The line below shows what the request is expected to receive at today's price (`-expected-received`): for a deposit the shares its USDC after fees buys (`convertToShares`), for a withdrawal the USDC its shares are worth (`convertToAssets`) less fees.
   The form carries no explanatory sentences: how requests are settled, the estimated wait and the minimum's reason sit in the title's info text, shown on hover, keyboard focus or a tap.

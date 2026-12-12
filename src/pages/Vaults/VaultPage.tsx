@@ -24,8 +24,8 @@ import { describeProjectedRate, describeRate, isDollarAsset } from './vaultFigur
 import s from './vaults.module.css';
 
 /**
- * One listed vault's page, at `/vaults/<vault address>`: its figures, its reviewed description, and the actions its
- * kind has. A vault the list does not name is refused rather than read, so a link can never put an arbitrary
+ * One listed vault's page, at `/vaults/<vault address>`: its figures, its reviewed description (USD Prime's page shows
+ * none), and the actions its kind has. A vault the list does not name is refused rather than read, so a link can never put an arbitrary
  * contract's buttons on the page. Ported from v2-interface's `pages/Vaults/VaultPage.tsx`, without the history
  * indexer's share-price history and activity table.
  *
@@ -101,16 +101,18 @@ export default function VaultPage() {
         </dl>
       </div>
 
-      <div className={s.panelPlain}>
-        <p className={s.noteFg} data-testid="vault-page-description">
-          {entry.description}
-        </p>
-        {entry.link != null && (
-          <a href={entry.link} target="_blank" rel="noopener noreferrer" className={s.small}>
-            About this vault
-          </a>
-        )}
-      </div>
+      {entry.kind !== 'usd-prime' && (
+        <div className={s.panelPlain}>
+          <p className={s.noteFg} data-testid="vault-page-description">
+            {entry.description}
+          </p>
+          {entry.link != null && (
+            <a href={entry.link} target="_blank" rel="noopener noreferrer" className={s.small}>
+              About this vault
+            </a>
+          )}
+        </div>
+      )}
 
       {snapshot.isError && (
         <p className={s.crit} data-testid="vault-page-unreadable">
