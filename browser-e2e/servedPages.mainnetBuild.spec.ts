@@ -41,3 +41,34 @@ for (const { address, heading } of SERVED_PAGES) {
     expect(uncaughtErrorMessages).toEqual([]);
   });
 }
+
+// Intent: the person asked for the new DiversiFi logo, the ring mark of the header, as the favicon in place of the old
+// one.
+test('the tab icon is the logo the header shows', async ({ page }) => {
+  await page.route(/^https?:\/\//, (route) =>
+    THIS_COMPUTER.test(route.request().url()) ? route.continue() : route.abort()
+  );
+  await page.goto('/');
+  const headerDot = page.getByRole('link', { name: 'DiversiFi home' }).locator('svg > circle');
+  await expect(headerDot).toBeVisible();
+  const headerColors = await headerDot.evaluate((dot) => ({
+    dot: getComputedStyle(dot).fill,
+    ring: getComputedStyle(dot.parentElement!.querySelector('g')!).stroke,
+  }));
+
+  const iconColors = await page.evaluate(async () => {
+    const icon = new Image();
+    icon.src = document.querySelector<HTMLLinkElement>('link[rel="icon"]')!.href;
+    await icon.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 100;
+    const context = canvas.getContext('2d')!;
+    context.drawImage(icon, 0, 0, 100, 100);
+    const colorAt = (x: number, y: number) =>
+      `rgb(${context.getImageData(x, y, 1, 1).data.slice(0, 3).join(', ')})`;
+    // The mark's centre dot, and a point on its longest arc, up and to the right of the dot.
+    return { dot: colorAt(50, 50), ring: colorAt(75, 25) };
+  });
+
+  expect(iconColors).toEqual(headerColors);
+});
