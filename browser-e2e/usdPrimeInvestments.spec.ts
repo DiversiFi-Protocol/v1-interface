@@ -209,7 +209,9 @@ test('a total in the hundreds of thousands stays inside the ring', async ({ page
     const { totalAssets } = await lensInvestments();
     await openDetails(page);
 
-    await expect(pie(page)).toContainText(inUsdc(totalAssets));
+    const total = page.getByTestId('usd-prime-pie-total');
+    await expect(total).toBeVisible();
+    await expect(total).toHaveText(inUsdc(totalAssets));
     expect(await centerClearance(page)).toBeGreaterThan(0);
   });
 });
