@@ -45,7 +45,7 @@
 
 /* One grid for every row, so the figures line up in columns. */
 .legend {
-  flex: 1 1 300px;
+  flex: 1 1 260px;
   display: grid;
   grid-template-columns: 8px minmax(0, 1fr) auto auto;
   column-gap: 16px;
@@ -55,6 +55,7 @@
   font-size: 14px;
 }
 .withRates {
+  flex-basis: 300px;
   grid-template-columns: 8px minmax(0, 1fr) auto auto auto;
 }
 .legend li,
@@ -156,21 +157,20 @@ button.row[aria-pressed='true'] .name {
   overflow-wrap: anywhere;
 }
 
-/* A narrow page gives each slice's amount and rate a second line under its name and share. */
+/* With a rate to show too, a narrow page gives each slice's amount and rate a second line under its name and share. */
 @container (max-width: 500px) {
-  .legend,
   .withRates {
     grid-template-columns: 8px minmax(0, 1fr) auto;
   }
-  .row {
+  .withRates .row {
     row-gap: 4px;
   }
-  .row > [data-column='amount'] {
+  .withRates .row > [data-column='amount'] {
     grid-column: 2;
     grid-row: 2;
     text-align: left;
   }
-  .row > [data-column='rate'] {
+  .withRates .row > [data-column='rate'] {
     grid-column: 3;
     grid-row: 2;
   }
