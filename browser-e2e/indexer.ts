@@ -1,5 +1,13 @@
-import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdirSync, openSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
+import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
+import {
+  closeSync,
+  existsSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+} from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -54,58 +62,74 @@ export const startIndexer = async () => {
   symlinkSync(path.join(indexer, 'node_modules'), path.join(COPY, 'node_modules'));
   rmSync(path.join(COPY, '.ponder'), { recursive: true, force: true });
 
-  database('start');
-  const socket = /host=(\S+)/.exec(database('writer-url'))?.[1];
-  if (socket == null) throw new Error('PostgreSQL gave no socket to connect to.');
-  const connection = (role: string, name: string) =>
-    `postgresql://${role}@localhost/${name}?host=${socket}&port=5432`;
-  execFileSync(
-    path.join(COPY, 'node_modules/.bin/tsx'),
-    ['scripts/ensure-database.ts', '--fresh'],
-    {
-      cwd: COPY,
-      env: { ...process.env, DFI_DATABASE_ADMIN_URL: connection('bots_admin', 'postgres') },
-    }
-  );
-
-  const log = openSync(LOG, 'w');
-  const ponder = spawn(
-    path.join(COPY, 'node_modules/.bin/ponder'),
-    ['start', '--port', String(INDEXER_PORT), '--hostname', '127.0.0.1'],
-    {
-      cwd: COPY,
-      // A process group of its own, so stopping it takes its workers with it.
-      detached: true,
-      stdio: ['ignore', log, log],
-      env: {
-        ...process.env,
-        DFI_DEPLOYMENT_DIR: wiring.E2E_DIVERSIFI_WORLD_DIR,
-        DFI_MISC_VAULTS_FILE: path.join(STATE, 'vaults.json'),
-        DFI_RPC_URL: RPC_URL,
-        DFI_START_BLOCK: wiring.E2E_USD_PRIME_START_BLOCK,
-        DATABASE_URL: connection('dfi_indexer', 'dfi_indexer'),
-        DATABASE_SCHEMA: 'e2e',
-      },
-    }
-  );
+  let ponder: ChildProcess | undefined;
   const stop = () => {
-    if (ponder.pid != null && ponder.exitCode == null) process.kill(-ponder.pid, 'SIGKILL');
+    if (ponder?.pid != null && ponder.exitCode == null && ponder.signalCode == null) {
+      process.kill(-ponder.pid, 'SIGKILL');
+    }
     database('stop');
   };
 
-  const giveUpAt = Date.now() + 90_000;
-  for (;;) {
-    const ready = await fetch(`http://127.0.0.1:${INDEXER_PORT}/ready`).then(
-      (response) => response.ok,
-      () => false
+  // Whatever fails from here on, the database and the indexer are stopped again.
+  try {
+    database('start');
+    const socket = /host=(\S+)/.exec(database('writer-url'))?.[1];
+    if (socket == null) throw new Error('PostgreSQL gave no socket to connect to.');
+    const connection = (role: string, name: string) =>
+      `postgresql://${role}@localhost/${name}?host=${socket}&port=5432`;
+    execFileSync(
+      path.join(COPY, 'node_modules/.bin/tsx'),
+      ['scripts/ensure-database.ts', '--fresh'],
+      {
+        cwd: COPY,
+        env: { ...process.env, DFI_DATABASE_ADMIN_URL: connection('bots_admin', 'postgres') },
+      }
     );
-    if (ready) return stop;
-    if (ponder.exitCode != null || Date.now() > giveUpAt) {
-      stop();
-      throw new Error(
-        `The indexer did not become ready:\n${readFileSync(LOG, 'utf8').slice(-3000)}`
+
+    const log = openSync(LOG, 'w');
+    try {
+      ponder = spawn(
+        path.join(COPY, 'node_modules/.bin/ponder'),
+        ['start', '--port', String(INDEXER_PORT), '--hostname', '127.0.0.1'],
+        {
+          cwd: COPY,
+          // A process group of its own, so stopping it takes its workers with it.
+          detached: true,
+          stdio: ['ignore', log, log],
+          env: {
+            ...process.env,
+            DFI_DEPLOYMENT_DIR: wiring.E2E_DIVERSIFI_WORLD_DIR,
+            DFI_MISC_VAULTS_FILE: path.join(STATE, 'vaults.json'),
+            DFI_RPC_URL: RPC_URL,
+            DFI_START_BLOCK: wiring.E2E_USD_PRIME_START_BLOCK,
+            DATABASE_URL: connection('dfi_indexer', 'dfi_indexer'),
+            DATABASE_SCHEMA: 'e2e',
+          },
+        }
       );
+    } finally {
+      // The child holds its own copy.
+      closeSync(log);
     }
-    await new Promise((resolve) => setTimeout(resolve, 250));
+    // A program that cannot be run is reported as an event, and has no pid.
+    ponder.on('error', () => {});
+
+    const giveUpAt = Date.now() + 90_000;
+    for (;;) {
+      const ready = await fetch(`http://127.0.0.1:${INDEXER_PORT}/ready`).then(
+        (response) => response.ok,
+        () => false
+      );
+      if (ready) return stop;
+      if (ponder.pid == null || ponder.exitCode != null || Date.now() > giveUpAt) {
+        throw new Error(
+          `The indexer did not become ready:\n${readFileSync(LOG, 'utf8').slice(-3000)}`
+        );
+      }
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+  } catch (error) {
+    stop();
+    throw error;
   }
 };

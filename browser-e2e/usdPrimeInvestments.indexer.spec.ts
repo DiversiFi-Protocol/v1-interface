@@ -3,10 +3,15 @@ import { erc20Abi, formatUnits } from 'viem';
 
 import { usdPrimeVaultAbi } from '../src/abi/usdPrimeVault';
 import { formatUnitsWithSymbol } from '../src/lib/vaults/amounts';
-import { ACCOUNTS, onSnapshot, publicClient, sendAs, testClient, USD_PRIME } from './chain';
+import { onSnapshot, publicClient, sendAs, USD_PRIME } from './chain';
 import { startIndexer } from './indexer';
 import { expect, test } from './test';
-import { giveShares, investPool, usdc } from './usdPrimeChain';
+import {
+  borrowerPositionOf,
+  investPool,
+  mineMonthWithPricesAroundItsStart,
+  usdc,
+} from './usdPrimeChain';
 
 /**
  * The USD Prime page's history figures in a build that has an indexer: the 30-day rate and what each borrower has
@@ -53,10 +58,9 @@ test('while the indexer cannot be reached, the pie stands and history reads unav
 test('the 30-day rate and a borrower’s lifetime figures are the indexer’s record of the chain', async ({
   page,
 }) => {
+  // The page reads the indexer again every 30 seconds, and marks its figures only once those reads have failed.
+  test.setTimeout(240_000);
   await onSnapshot(async () => {
-    // Twenty days with the money idle, so the last month's rate differs from the rate since launch.
-    await giveShares(ACCOUNTS.whitelistedDepositor, '100');
-    await testClient.increaseTime({ seconds: 20 * DAY_SECONDS });
     await investPool();
     // The borrower pays 120 of the 500 back, and 50 more of what it owes is written off.
     await sendAs(USD_PRIME.borrowerReceiver, {
@@ -71,25 +75,16 @@ test('the 30-day rate and a borrower’s lifetime figures are the indexer’s re
       functionName: 'repay',
       args: [USD_PRIME.borrowerId, usdc('120')],
     });
-    const position = () =>
-      publicClient.readContract({
-        address: vault,
-        abi: usdPrimeVaultAbi,
-        functionName: 'borrowerPosition',
-        args: [USD_PRIME.borrowerId],
-      });
     await sendAs(USD_PRIME.timelock, {
       address: vault,
       abi: usdPrimeVaultAbi,
       functionName: 'writeDown',
-      args: [USD_PRIME.borrowerId, (await position()).counted - usdc('50')],
+      args: [
+        USD_PRIME.borrowerId,
+        (await borrowerPositionOf(USD_PRIME.borrowerId)).counted - usdc('50'),
+      ],
     });
-    await testClient.increaseTime({ seconds: 5 * DAY_SECONDS });
-    await testClient.mine({ blocks: 1 });
-    const monthStart = await publicClient.getBlock();
-    await testClient.increaseTime({ seconds: 35 * DAY_SECONDS });
-    await testClient.mine({ blocks: 1 });
-    const head = await publicClient.getBlock();
+    const { start, head } = await mineMonthWithPricesAroundItsStart();
 
     const sharePriceAt = async (blockNumber: bigint) =>
       Number(
@@ -106,25 +101,49 @@ test('the 30-day rate and a borrower’s lifetime figures are the indexer’s re
       );
     // The indexer's readers count a 365-day year.
     const yearly =
-      ((await sharePriceAt(head.number)) / (await sharePriceAt(monthStart.number))) **
-        ((365 * DAY_SECONDS) / Number(head.timestamp - monthStart.timestamp)) -
+      ((await sharePriceAt(head.number)) / (await sharePriceAt(start.number))) **
+        ((365 * DAY_SECONDS) / Number(head.timestamp - start.timestamp)) -
       1;
-    const { counted } = await position();
+    const { counted } = await borrowerPositionOf(USD_PRIME.borrowerId);
+    const writeDowns = await publicClient.getContractEvents({
+      address: vault,
+      abi: usdPrimeVaultAbi,
+      eventName: 'WrittenDown',
+      args: { borrowerId: USD_PRIME.borrowerId },
+      fromBlock: 0n,
+      strict: true,
+    });
+    const writtenDown = writeDowns.reduce(
+      (sum, { args }) => sum + args.countedBefore - args.countedAfter,
+      0n
+    );
 
     const stopIndexer = await startIndexer();
+    let isStopped = false;
     try {
       await openBorrower(page);
-      await expect(page.getByTestId('usd-prime-past-rate')).toContainText(
-        `${(yearly * 100).toFixed(2)}% a year`
-      );
-      await expect(detail(page, 'Lent')).toHaveText('500.00 USDC');
-      await expect(detail(page, 'Repaid')).toHaveText('120.00 USDC');
-      await expect(detail(page, 'Written down')).toHaveText('50.00 USDC');
-      await expect(detail(page, 'Net earned')).toHaveText(
-        inUsdc(usdc('120') + counted - usdc('500'))
-      );
-    } finally {
+      const pastRate = page.getByTestId('usd-prime-past-rate');
+      const figures = [
+        ['Lent', '500.00 USDC'],
+        ['Repaid', '120.00 USDC'],
+        ['Written down', inUsdc(writtenDown)],
+        ['Net earned', inUsdc(usdc('120') + counted - usdc('500'))],
+      ] as const;
+      const rate = `${(yearly * 100).toFixed(2)}% a year`;
+      await expect(pastRate).toContainText(rate);
+      await expect(pastRate).not.toContainText('stale');
+      for (const [label, value] of figures) await expect(detail(page, label)).toHaveText(value);
+
+      // With the indexer gone, the figures last read stay, marked.
       stopIndexer();
+      isStopped = true;
+      await expect(pastRate).toContainText('stale', { timeout: 90_000 });
+      await expect(pastRate).toContainText(rate);
+      for (const [label, value] of figures) {
+        await expect(detail(page, label)).toHaveText(`${value}stale`, { timeout: 90_000 });
+      }
+    } finally {
+      if (!isStopped) stopIndexer();
     }
   });
 });

@@ -19,8 +19,8 @@ export default function Composition({
   const slices: AllocationSlice[] | undefined = rows?.map((row) => ({
     key: row.address,
     name: row.symbol,
-    amount: row.heldScaled ?? 0n,
-    share: row.share ?? 0,
+    amount: row.heldScaled,
+    share: row.share,
     rateKind: 'none',
     status: 'normal',
     liquid: true,

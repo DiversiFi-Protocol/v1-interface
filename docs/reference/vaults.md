@@ -93,12 +93,15 @@ What it does:
 Decided in: `docs/decisions/2026-12-10-usd-prime-investments-inside-expand-details.md`.
 
 - `UsdPrimeInvestments.tsx` sits in `vault-info-details` after the fee figures, for a `usd-prime` entry with a `lens`, and is mounted only while the section is open.
-- `useLensInvestments` reads `UsdPrimeLens.investments()` and `borrowers()` at the snapshot's block, after checking the lens's `vault()`; `fromUsdPrimeLens` (`src/lib/vaults/usdPrimeInvestments.ts`) turns them into slices: Cash, Aave v3, then each borrower, named by `BORROWER_NAMES` (`src/constants/borrowers.ts`) keyed by its decoded on-chain label, else by the label, else `Borrower <id>`.
+- `useLensInvestments` reads `UsdPrimeLens.investments()` and `borrowers()` at the snapshot's block, after checking the lens's `vault()`.
+  The pie and the projected rate share one `investments()` read per block, since each call walks every borrower; `borrowers()` is its own read, so its failure leaves the rate.
+  `fromUsdPrimeLens` (`src/lib/vaults/usdPrimeInvestments.ts`) turns them into slices: Cash, Aave v3, then each borrower, named by `BORROWER_NAMES` (`src/constants/borrowers.ts`) keyed by its decoded on-chain label, else by the label, else `Borrower <id>`.
 - `AllocationRing` (`src/design/AllocationRing.tsx`) draws any `AllocationSlice[]` (`src/design/allocation.ts`, the shape of `IDFIVault.Allocation`; `fromAllocations` adapts any vault's `allocations()`): the ring, one row per slice with share, amount, rate and a `late` or `impaired` tag, and the chosen slice's figures.
   A segment or its row chooses a slice; it opens on Aave v3.
 - A slice's rate is what it earns now, as yearly growth, so a late borrower shows 0.00%.
 - Figures listed: for Aave, the balance and the supply rate; for a borrower, owed, the late part, open calls, the next deadline, the agreed and penalty rates, draw room and the notice period.
-- While the venue slice is `Impaired`, a warning stands above the pie and the total and the 30-day rate carry `partial`; a balance or rate the lens could not read says `Unknown`, never zero.
+- While the venue slice is `Impaired`, a warning stands above the pie and the total and the 30-day rate carry `partial`; a balance or rate the lens could not read says `Unknown`, never zero, and so does Aave's share while its balance is unread.
+  The lens answers 0 for an unreadable figure and marks the slice impaired for either, so only then `readVenueReads` asks the venue which of the two failed; a figure it could read is shown, zero included.
 - **30-day rate** (`usd-prime-past-rate`), beside the pie and never in the bar.
   A build with `VITE_INDEXER_URL` reads the indexer's `/v1/share-price/{chainId}/{vault}` (`src/lib/indexer/indexer.ts`) and `pastRateOf` (`src/lib/indexer/growth.ts`) applies the window: 30 days once there are 30 days of prices, since the first price from 7, nothing under 7, on a 365-day year.
   A build without one measures it from the chain (`measureYearlyRate`).
@@ -106,6 +109,7 @@ Decided in: `docs/decisions/2026-12-10-usd-prime-investments-inside-expand-detai
   Net earned is repaid plus what the vault counts on the borrower, less what it was lent, with the counted figure read from the lens at the block the totals run through.
   It is not the indexer's `gain`, which is only what was paid beyond the counted figure, and counted interest makes none.
 - An indexer that does not answer reads `Unavailable` and is asked again every 30 seconds; the rest of the pie stands.
+  Figures read before it stopped answering stay, each tagged `stale`, as a 30-day rate measured from the chain does when reading it again fails.
 
 ## The other vault kinds
 

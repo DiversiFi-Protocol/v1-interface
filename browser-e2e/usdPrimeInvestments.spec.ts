@@ -1,18 +1,24 @@
 import type { Locator, Page } from '@playwright/test';
+import { parseAbi } from 'viem';
 
 import { usdPrimeLensAbi } from '../src/abi/usdPrimeLens';
 import { usdPrimeVaultAbi } from '../src/abi/usdPrimeVault';
 import { formatChainMoment, formatUnitsWithSymbol } from '../src/lib/vaults/amounts';
-import { ACCOUNTS, onSnapshot, publicClient, testClient, USD_PRIME } from './chain';
+import { onSnapshot, publicClient, testClient, USD_PRIME } from './chain';
 import { expect, test } from './test';
 import {
   asOperator,
   asYearlyRate,
-  giveShares,
+  borrowerPositionOf,
   investPool,
+  lendToSecondBorrower,
   lensInvestments,
+  mineMonthWithPricesAroundItsStart,
+  SECOND_BORROWER,
+  SECOND_BORROWER_RATE_WAD,
   usdc,
   VENUE_THAT_REVERTS,
+  venueWithNoBalance,
   venueWithNoRate,
 } from './usdPrimeChain';
 
@@ -38,6 +44,43 @@ const lensBorrower = async () => {
     functionName: 'borrowers',
   });
   return borrower;
+};
+
+/**
+ * The pool's projected rate after the performance fee, worked out from each place's own contract: what each borrower
+ * not late is counted at times its rate, plus Aave's balance times its supply rate, over everything the vault holds.
+ */
+const expectedProjectedRate = async (
+  earningBorrowers: { borrowerId: bigint; rateWad: bigint }[]
+) => {
+  const venue = parseAbi([
+    'function balance() view returns (uint256)',
+    'function supplyRate() view returns (uint256)',
+  ]);
+  const [aaveBalance, aaveRate, totalAssets, [, performanceFeeWad], borrowerEarnings] =
+    await Promise.all([
+      publicClient.readContract({ address: USD_PRIME.venue, abi: venue, functionName: 'balance' }),
+      publicClient.readContract({
+        address: USD_PRIME.venue,
+        abi: venue,
+        functionName: 'supplyRate',
+      }),
+      publicClient.readContract({
+        address: vault,
+        abi: usdPrimeVaultAbi,
+        functionName: 'totalAssets',
+      }),
+      publicClient.readContract({ address: vault, abi: usdPrimeVaultAbi, functionName: 'fees' }),
+      Promise.all(
+        earningBorrowers.map(
+          async ({ borrowerId, rateWad }) =>
+            (await borrowerPositionOf(borrowerId)).counted * rateWad
+        )
+      ),
+    ]);
+  const earning = borrowerEarnings.reduce((sum, earned) => sum + earned, aaveBalance * aaveRate);
+  const wad = 10n ** 18n;
+  return asYearlyRate((earning * (wad - performanceFeeWad)) / (totalAssets * wad));
 };
 
 const pie = (page: Page) => page.getByTestId('usd-prime-pie');
@@ -147,6 +190,9 @@ test('a slice of the ring or its row lists that slice’s figures', async ({ pag
 test('a borrower with a call past its deadline reads late, earning nothing', async ({ page }) => {
   await onSnapshot(async () => {
     await investPool();
+    const secondBorrowerId = await lendToSecondBorrower('60');
+    const onTime = { borrowerId: USD_PRIME.borrowerId, rateWad: 10n ** 17n };
+    const second = { borrowerId: secondBorrowerId, rateWad: SECOND_BORROWER_RATE_WAD };
     await asOperator({
       address: vault,
       abi: usdPrimeVaultAbi,
@@ -154,8 +200,22 @@ test('a borrower with a call past its deadline reads late, earning nothing', asy
       args: [USD_PRIME.borrowerId, usdc('100')],
     });
     const { nextDeadline, terms } = await lensBorrower();
+    const rateBefore = await expectedProjectedRate([onTime, second]);
 
     await openDetails(page);
+    await expect(page.getByTestId('vault-page-rate')).toHaveText(rateBefore);
+    await expect(pie(page).locator('li')).toHaveText([
+      /^Cash/,
+      /^Aave v3/,
+      /^DEVNET-BORROWER/,
+      /^ACME-TRADE-FINANCE/,
+    ]);
+    await expect(column(page, BORROWER, 'amount')).toHaveText(
+      inUsdc((await borrowerPositionOf(USD_PRIME.borrowerId)).counted)
+    );
+    await expect(column(page, SECOND_BORROWER, 'amount')).toHaveText('60.00 USDC');
+    // 12% a year, compounded each second.
+    await expect(column(page, SECOND_BORROWER, 'rate')).toHaveText('12.75% a year');
     await row(page, BORROWER).getByRole('button').click();
     await expect(row(page, BORROWER)).not.toContainText('late');
     await expect(detail(page, 'Open calls')).toHaveText('1, 100.00 USDC');
@@ -165,12 +225,18 @@ test('a borrower with a call past its deadline reads late, earning nothing', asy
     await testClient.mine({ blocks: 1 });
     const { position } = await lensBorrower();
     expect(position.lateOwed).toBeGreaterThan(0n);
+    const rateAfter = await expectedProjectedRate([second]);
+    expect(rateAfter).not.toBe(rateBefore);
 
     await openDetails(page);
+    await expect(page.getByTestId('vault-page-rate')).toHaveText(rateAfter);
     await expect(row(page, BORROWER)).toContainText('late');
     await expect(column(page, BORROWER, 'rate')).toHaveText('0.00% a year');
+    await expect(row(page, SECOND_BORROWER)).not.toContainText('late');
+    await expect(column(page, SECOND_BORROWER, 'rate')).toHaveText('12.75% a year');
     await row(page, BORROWER).getByRole('button').click();
     await expect(detail(page, 'Late part')).toHaveText(inUsdc(position.lateOwed));
+    await expect(detail(page, 'Agreed rate')).toHaveText('10.52% a year');
     await expect(detail(page, 'Next deadline')).toHaveText(
       `${formatChainMoment(nextDeadline)}, passed`
     );
@@ -178,17 +244,34 @@ test('a borrower with a call past its deadline reads late, earning nothing', asy
 });
 
 // The partial-figures rule of `IUsdPrimeLens.Investments`: while Aave's balance or rate cannot be read, nothing is
-// shown as the whole vault's, and what could not be read is never shown as zero.
-for (const unreadable of ['balance', 'rate'] as const) {
+// shown as the whole vault's, and what could not be read is never shown as zero. What could be read is shown, a rate
+// of zero included.
+for (const { unreadable, bytecode, balance, supplyRate } of [
+  {
+    unreadable: 'balance',
+    bytecode: venueWithNoBalance(0n),
+    balance: 'Unknown',
+    supplyRate: '0.00% a year',
+  },
+  {
+    unreadable: 'rate',
+    bytecode: venueWithNoRate(usdc('400')),
+    balance: '400.00 USDC',
+    supplyRate: 'Unknown',
+  },
+  {
+    unreadable: 'balance and rate',
+    bytecode: VENUE_THAT_REVERTS,
+    balance: 'Unknown',
+    supplyRate: 'Unknown',
+  },
+]) {
   test(`while Aave’s ${unreadable} cannot be read, the pie and the 30-day rate are marked partial`, async ({
     page,
   }) => {
     await onSnapshot(async () => {
       await investPool();
-      await testClient.setCode({
-        address: USD_PRIME.venue,
-        bytecode: unreadable === 'balance' ? VENUE_THAT_REVERTS : venueWithNoRate(usdc('400')),
-      });
+      await testClient.setCode({ address: USD_PRIME.venue, bytecode });
       await testClient.mine({ blocks: 1 });
       await openDetails(page);
 
@@ -198,11 +281,14 @@ for (const unreadable of ['balance', 'rate'] as const) {
       await expect(pie(page)).toContainText('total partial');
       await expect(page.getByTestId('usd-prime-past-rate')).toContainText('partial');
       await expect(row(page, 'Aave v3')).toContainText('impaired');
-      await expect(column(page, 'Aave v3', 'rate')).toHaveText('Unknown');
-      await expect(detail(page, 'Supply rate')).toHaveText('Unknown');
-      await expect(detail(page, 'Balance')).toHaveText(
-        unreadable === 'balance' ? 'Unknown' : '400.00 USDC'
+      await expect(column(page, 'Aave v3', 'amount')).toHaveText(balance);
+      // With no balance read, its part of the total is not known either.
+      await expect(column(page, 'Aave v3', 'share')).toHaveText(
+        balance === 'Unknown' ? 'Unknown' : /%$/
       );
+      await expect(column(page, 'Aave v3', 'rate')).toHaveText(supplyRate);
+      await expect(detail(page, 'Balance')).toHaveText(balance);
+      await expect(detail(page, 'Supply rate')).toHaveText(supplyRate);
     });
   });
 }
@@ -211,17 +297,8 @@ test('with no indexer, the 30-day rate is one share’s growth as the chain reco
   page,
 }) => {
   await onSnapshot(async () => {
-    // Twenty days with the money idle, so the last month's rate differs from the rate since launch.
-    await giveShares(ACCOUNTS.whitelistedDepositor, '100');
-    await testClient.increaseTime({ seconds: 20 * DAY_SECONDS });
     await investPool();
-    await testClient.increaseTime({ seconds: 5 * DAY_SECONDS });
-    await testClient.mine({ blocks: 1 });
-    const monthStart = await publicClient.getBlock();
-    await testClient.increaseTime({ seconds: 35 * DAY_SECONDS });
-    await testClient.mine({ blocks: 1 });
-    const head = await publicClient.getBlock();
-
+    const { start, head } = await mineMonthWithPricesAroundItsStart();
     const sharePriceAt = (blockNumber: bigint) =>
       publicClient.readContract({
         address: vault,
@@ -231,10 +308,9 @@ test('with no indexer, the 30-day rate is one share’s growth as the chain reco
         blockNumber,
       });
     const growth =
-      Number(await sharePriceAt(head.number)) / Number(await sharePriceAt(monthStart.number));
-    const windowSeconds = Number(head.timestamp - monthStart.timestamp);
+      Number(await sharePriceAt(head.number)) / Number(await sharePriceAt(start.number));
+    const windowSeconds = Number(head.timestamp - start.timestamp);
     const yearly = growth ** ((365.25 * DAY_SECONDS) / windowSeconds) - 1;
-    expect(yearly).toBeGreaterThan(0.01);
 
     await openDetails(page);
     const pastRate = page.getByTestId('usd-prime-past-rate');

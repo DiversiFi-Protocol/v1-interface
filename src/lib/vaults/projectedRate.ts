@@ -1,4 +1,4 @@
-import type { Address, PublicClient } from 'viem';
+import type { Address, PublicClient, ReadContractReturnType } from 'viem';
 
 import { usdPrimeLensAbi } from '@/abi/usdPrimeLens';
 
@@ -32,20 +32,10 @@ export const yearlyGrowth = (aprWad: bigint) => Math.expm1(Number(aprWad) / 1e18
 export const readLensVault = (client: PublicClient, lens: Address) =>
   client.readContract({ address: lens, abi: usdPrimeLensAbi, functionName: 'vault' });
 
-export const readProjectedRate = async (
-  client: PublicClient,
-  lens: Address,
-  blockNumber: bigint
-): Promise<ProjectedRate> => {
-  const investments = await client.readContract({
-    address: lens,
-    abi: usdPrimeLensAbi,
-    functionName: 'investments',
-    blockNumber,
-  });
-  return {
-    netYearlyRate: yearlyGrowth(investments.projectedNetAprWad),
-    grossYearlyRate: yearlyGrowth(investments.projectedAprWad),
-    isPartial: investments.slices[VENUE_SLICE_INDEX].allocation.status === STATUS_IMPAIRED,
-  };
-};
+export const projectedRateOf = (
+  investments: ReadContractReturnType<typeof usdPrimeLensAbi, 'investments'>
+): ProjectedRate => ({
+  netYearlyRate: yearlyGrowth(investments.projectedNetAprWad),
+  grossYearlyRate: yearlyGrowth(investments.projectedAprWad),
+  isPartial: investments.slices[VENUE_SLICE_INDEX].allocation.status === STATUS_IMPAIRED,
+});

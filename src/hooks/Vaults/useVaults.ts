@@ -14,7 +14,7 @@ import type { VaultEntry } from '@/constants/vaults';
 import { VAULT_ADAPTERS } from '@/lib/vaults/adapters';
 import { findCreationBlock, measureYearlyRate } from '@/lib/vaults/history';
 import { readVaultOverview, type VaultOverview } from '@/lib/vaults/overview';
-import { readProjectedRate } from '@/lib/vaults/projectedRate';
+import { projectedRateOf } from '@/lib/vaults/projectedRate';
 import { readQueueTiming } from '@/lib/vaults/queueTiming';
 import {
   type AsyncVaultRequests,
@@ -24,7 +24,11 @@ import {
 } from '@/lib/vaults/requests';
 import { VAULT_QUERY_SCOPE } from '@/lib/vaults/steps';
 import { findOwnLens, readUsdPrimeState, type UsdPrimeState } from '@/lib/vaults/usdPrime';
-import { readLensInvestments } from '@/lib/vaults/usdPrimeInvestments';
+import {
+  readInvestments,
+  readLensBorrowers,
+  readVenueReads,
+} from '@/lib/vaults/usdPrimeInvestments';
 
 /**
  * The chain reads of the Vaults section, ported from v2-interface's `hooks/MiscVaults/useMiscVaults.ts`. The vault's
@@ -154,6 +158,22 @@ export function vaultSnapshotQueryOptions(
 }
 
 /**
+ * The lens's `investments()` at one block, read once for the pie and the projected rate, since each call walks every
+ * borrower.
+ */
+const fetchInvestments = (
+  queryClient: QueryClient,
+  client: PublicClient,
+  lens: Address,
+  blockNumber: bigint
+) =>
+  queryClient.fetchQuery({
+    queryKey: [VAULT_QUERY_SCOPE, 'investments', chain.id, lens, blockNumber.toString()],
+    queryFn: () => readInvestments(client, lens, blockNumber),
+    staleTime: Infinity,
+  });
+
+/**
  * The USD Prime investments pie and borrowers from the vault's lens, read at the block the page shows. The last block's
  * answer stands in while the next is read. Null when the lens did not answer or belongs to another vault; undefined
  * before the first answer.
@@ -174,9 +194,13 @@ export function useLensInvestments(entry: VaultEntry, blockNumber: bigint) {
       if (client == null || entry.lens == null) throw new Error('No lens to read.');
       const lens = await findOwnLens(queryClient, client, entry);
       if (lens == null) return null;
-      const read = await readLensInvestments(client, lens, blockNumber);
-      const block = await client.getBlock({ blockNumber });
-      return { ...read, chainTime: block.timestamp };
+      const [investments, borrowers, block] = await Promise.all([
+        fetchInvestments(queryClient, client, lens, blockNumber),
+        readLensBorrowers(client, lens, blockNumber),
+        client.getBlock({ blockNumber }),
+      ]);
+      const venueReads = await readVenueReads(client, entry.address, investments, blockNumber);
+      return { investments, borrowers, venueReads, chainTime: block.timestamp };
     },
     enabled: client != null && entry.lens != null,
     placeholderData: keepPreviousData,
@@ -209,7 +233,9 @@ export function useProjectedRate(entry: VaultEntry | undefined, blockNumber: big
         throw new Error('No lens to read.');
       }
       const lens = await findOwnLens(queryClient, client, entry);
-      return lens == null ? null : readProjectedRate(client, lens, blockNumber);
+      return lens == null
+        ? null
+        : projectedRateOf(await fetchInvestments(queryClient, client, lens, blockNumber));
     },
     enabled: client != null && entry?.lens != null && blockNumber != null,
     placeholderData: keepPreviousData,

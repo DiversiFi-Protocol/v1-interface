@@ -1,4 +1,11 @@
-import { type Address, erc20Abi, type Hex, parseUnits } from 'viem';
+import {
+  type Address,
+  erc20Abi,
+  type Hex,
+  parseUnits,
+  stringToHex,
+  toFunctionSelector,
+} from 'viem';
 
 import { usdPrimeLensAbi } from '../src/abi/usdPrimeLens';
 import { usdPrimeVaultAbi } from '../src/abi/usdPrimeVault';
@@ -109,11 +116,16 @@ export const investPool = async () => {
     functionName: 'supplyToVenue',
     args: [usdc('400')],
   });
-  await sendAs(USD_PRIME.borrowerDrawer, {
+  await lend(USD_PRIME.borrowerDrawer, USD_PRIME.borrowerId, '500');
+};
+
+/** The borrower's draw request, approved by the operator. */
+const lend = async (drawer: Address, borrowerId: bigint, whole: string) => {
+  await sendAs(drawer, {
     address: vault,
     abi: usdPrimeVaultAbi,
     functionName: 'requestDraw',
-    args: [USD_PRIME.borrowerId, usdc('500')],
+    args: [borrowerId, usdc(whole)],
   });
   const [head] = await publicClient.readContract({
     address: vault,
@@ -128,11 +140,91 @@ export const investPool = async () => {
   });
 };
 
+/** A second borrower, on terms of its own: more dearly than the devnet's borrower, for less. */
+export const SECOND_BORROWER = 'ACME-TRADE-FINANCE';
+export const SECOND_BORROWER_RATE_WAD = parseUnits('0.12', 18);
+const SECOND_BORROWER_DRAWER = '0x23618e81E3f5cdF7f54C3d65f7FBc0aBf5B21E8f';
+const SECOND_BORROWER_RECEIVER = '0xa0Ee7A142d267C1f36714E4a8F75612F20a79720';
+
+/** Lists the second borrower and lends it `whole` USDC, the way the devnet's seed script does. */
+export const lendToSecondBorrower = async (whole: string) => {
+  const terms = {
+    drawer: SECOND_BORROWER_DRAWER,
+    receiver: SECOND_BORROWER_RECEIVER,
+    label: stringToHex(SECOND_BORROWER, { size: 32 }),
+    rateWad: SECOND_BORROWER_RATE_WAD,
+    penaltyRateWad: parseUnits('0.18', 18),
+    lateFee: usdc('100'),
+    drawLimit: usdc('1000'),
+    noticePeriod: 14n * 86_400n,
+  } as const;
+  const borrowerId = await publicClient.readContract({
+    address: vault,
+    abi: usdPrimeVaultAbi,
+    functionName: 'nextBorrowerId',
+  });
+  await sendAs(USD_PRIME.timelock, {
+    address: vault,
+    abi: usdPrimeVaultAbi,
+    functionName: 'addBorrower',
+    args: [terms],
+  });
+  await sendAs(SECOND_BORROWER_DRAWER, {
+    address: vault,
+    abi: usdPrimeVaultAbi,
+    functionName: 'acceptBorrowerTerms',
+    args: [borrowerId, terms],
+  });
+  await lend(SECOND_BORROWER_DRAWER, borrowerId, whole);
+  return borrowerId;
+};
+
+const HOUR_SECONDS = 3_600n;
+
+export const borrowerPositionOf = (borrowerId: bigint) =>
+  publicClient.readContract({
+    address: vault,
+    abi: usdPrimeVaultAbi,
+    functionName: 'borrowerPosition',
+    args: [borrowerId],
+  });
+
 /**
- * Runtime code for a venue whose `balance()` answers `balance` and whose every other call reverts, so the lens can
- * read what it holds but not its rate.
+ * Writes the share price down an hour before, at, and an hour after the start of a 30-day window that ends at the new
+ * head, so only the price at its start gives the window's rate. Each lands in an hour of its own, since the indexer
+ * samples the first block of each hour. Needs a borrower with more than 30 USDC counted.
  */
-export const venueWithNoRate = (balance: bigint): Hex =>
-  `0x5f3560e01c63b69ef8a814601157${'5f5ffd'}5b7f${balance.toString(16).padStart(64, '0')}5f5260205ff3`;
+export const mineMonthWithPricesAroundItsStart = async () => {
+  const latest = await publicClient.getBlock();
+  const windowStart = (latest.timestamp / HOUR_SECONDS + 2n) * HOUR_SECONDS;
+  const writeDownAt = async (timestamp: bigint) => {
+    const { counted } = await borrowerPositionOf(USD_PRIME.borrowerId);
+    await testClient.setNextBlockTimestamp({ timestamp });
+    await sendAs(USD_PRIME.timelock, {
+      address: vault,
+      abi: usdPrimeVaultAbi,
+      functionName: 'writeDown',
+      args: [USD_PRIME.borrowerId, counted - usdc('10')],
+    });
+    return publicClient.getBlock();
+  };
+  await writeDownAt(windowStart - HOUR_SECONDS);
+  const start = await writeDownAt(windowStart);
+  await writeDownAt(windowStart + HOUR_SECONDS);
+  await testClient.setNextBlockTimestamp({ timestamp: windowStart + 30n * 86_400n });
+  await testClient.mine({ blocks: 1 });
+  const head = await publicClient.getBlock();
+  return { start, head };
+};
+
+/** Runtime code for a venue that answers `value` to the function with `selector` and reverts every other call. */
+const venueAnsweringOnly = (selector: Hex, value: bigint): Hex =>
+  `0x5f3560e01c63${selector.slice(2)}14601157${'5f5ffd'}5b7f${value.toString(16).padStart(64, '0')}5f5260205ff3`;
+/** A venue the lens can read the holding of but not the rate. */
+export const venueWithNoRate = (balance: bigint) =>
+  venueAnsweringOnly(toFunctionSelector('balance()'), balance);
+/** A venue the lens can read the rate of but not the holding. */
+export const venueWithNoBalance = (supplyRateWad: bigint) =>
+  venueAnsweringOnly(toFunctionSelector('supplyRate()'), supplyRateWad);
 /** Runtime code that reverts every call, as a venue does when neither its balance nor its rate can be read. */
 export const VENUE_THAT_REVERTS: Hex = '0x5f5ffd';

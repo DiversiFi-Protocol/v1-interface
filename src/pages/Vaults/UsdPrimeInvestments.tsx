@@ -59,6 +59,7 @@ export default function UsdPrimeInvestments({
   const formatAsset = (units: bigint) =>
     formatUnitsWithSymbol(units, vault.assetDecimals, vault.assetSymbol);
   const partialTag = isPartial && <span className={s.partialTag}>partial</span>;
+  const isHistoryStale = history.isError && history.data != null;
 
   return (
     <section
@@ -85,6 +86,7 @@ export default function UsdPrimeInvestments({
             slices={fromUsdPrimeLens({
               ...read,
               formatAsset,
+              isHistoryStale,
               history: !HAS_INDEXER
                 ? undefined
                 : (history.data ?? {
@@ -148,6 +150,7 @@ function IndexedPastRate({ vault, partialTag }: { vault: Address; partialTag: Re
     <PastRate
       {...describeRate(describePastRate(pastRateOf(sharePrice.data)), false)}
       partialTag={partialTag}
+      isStale={sharePrice.isError}
     />
   );
 }
@@ -163,17 +166,26 @@ function MeasuredPastRate({
   partialTag: ReactNode;
 }) {
   const rate = useMeasuredRate(entry, shareDecimals);
-  return <PastRate {...describeRate(rate.data, rate.isError)} partialTag={partialTag} />;
+  return (
+    <PastRate
+      {...describeRate(rate.data, rate.isError)}
+      partialTag={partialTag}
+      isStale={rate.isError && rate.data != null}
+    />
+  );
 }
 
 function PastRate({
   value,
   detail,
   partialTag,
+  isStale = false,
 }: {
   value: string;
   detail?: string;
   partialTag: ReactNode;
+  /** The figure is the last one read, and reading it again is failing. */
+  isStale?: boolean;
 }) {
   return (
     <Figure
@@ -190,7 +202,7 @@ function PastRate({
       }
       value={
         <>
-          {value} {partialTag}
+          {value} {partialTag} {isStale && <span className={s.partialTag}>stale</span>}
         </>
       }
       detail={detail}

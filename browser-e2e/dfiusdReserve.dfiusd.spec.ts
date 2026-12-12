@@ -104,6 +104,11 @@ const mintAndRedeem = async () => {
 
 const dollars = (scaled: bigint) =>
   new Intl.NumberFormat('en', { style: 'currency', currency: 'USD' }).format(Number(scaled) / 1e18);
+/** A holding in the reserve's 18-decimal scale, to the cent. */
+const coinAmount = (scaled: bigint) =>
+  new Intl.NumberFormat('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(
+    Number(scaled) / 1e18
+  );
 const percent = (fraction: number) =>
   new Intl.NumberFormat('en', {
     style: 'percent',
@@ -135,6 +140,7 @@ test('the reserve figures are the ones the chain holds, split against the coins 
       });
       return {
         symbol,
+        held,
         share: Number(held) / Number(available),
         target: Number(targetAllocationQ88) / 2 ** 88,
       };
@@ -162,13 +168,14 @@ test('the reserve figures are the ones the chain holds, split against the coins 
   }
 
   const bar = page.getByRole('complementary', { name: 'backing' });
-  for (const { symbol, share, target } of coins) {
+  await expect(page.getByTestId('reserve-coins-held')).toHaveText(coinAmount(available));
+  for (const { symbol, held, share, target } of coins) {
     const row = page.getByTestId('reserve-assets').locator(`tr[data-symbol="${symbol}"]`);
     await expect(row.locator('[data-column="share"]')).toHaveText(percent(share));
     await expect(row.locator('[data-column="target"]')).toHaveText(percent(target));
-    await expect(
-      page.getByTestId('reserve-composition').locator(`li[data-slice="${symbol}"]`)
-    ).toContainText(percent(share));
+    const ringRow = page.getByTestId('reserve-composition').locator(`li[data-slice="${symbol}"]`);
+    await expect(ringRow.locator('[data-column="share"]')).toHaveText(percent(share));
+    await expect(ringRow.locator('[data-column="amount"]')).toHaveText(coinAmount(held));
     // The backing bar shows the same split, to one decimal.
     await expect(bar).toContainText(`${(share * 100).toFixed(1).slice(0, -1)}`);
   }

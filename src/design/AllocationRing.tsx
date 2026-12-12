@@ -57,7 +57,7 @@ export default function AllocationRing({
           {/* The rows beside the ring select the same slices by keyboard and screen reader. */}
           <svg viewBox="0 0 100 100" aria-hidden>
             {slices.map((slice, index) => {
-              const length = slice.share * CIRCUMFERENCE;
+              const length = (slice.share ?? 0) * CIRCUMFERENCE;
               const offset = -drawn;
               drawn += length;
               const isSelected = selected?.key === slice.key;
@@ -92,8 +92,12 @@ export default function AllocationRing({
                   {slice.name}
                   {slice.status !== 'normal' && <span className={s.tag}>{slice.status}</span>}
                 </span>
-                <span data-column="share">{percent(slice.share)}</span>
-                <span data-column="amount">{formatAmount(slice.amount)}</span>
+                <span data-column="share">
+                  {slice.share == null ? 'Unknown' : percent(slice.share)}
+                </span>
+                <span data-column="amount">
+                  {slice.amount == null ? 'Unknown' : formatAmount(slice.amount)}
+                </span>
                 {formatRate != null && <span data-column="rate">{formatRate(slice.rateWad)}</span>}
               </>
             );
@@ -127,7 +131,7 @@ export default function AllocationRing({
           <h3>{selected.name}</h3>
           {selected.details.length === 0 && <p>Nothing more to show.</p>}
           <dl>
-            {selected.details.map(({ label, value, tip }) => (
+            {selected.details.map(({ label, value, tip, tag }) => (
               <div key={label} data-detail={label}>
                 <dt>
                   {label}
@@ -140,7 +144,10 @@ export default function AllocationRing({
                     </InfoTip>
                   )}
                 </dt>
-                <dd>{value}</dd>
+                <dd>
+                  {value}
+                  {tag != null && <span className={s.tag}>{tag}</span>}
+                </dd>
               </div>
             ))}
           </dl>

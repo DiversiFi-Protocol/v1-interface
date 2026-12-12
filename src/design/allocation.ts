@@ -9,10 +9,10 @@ import { hexToString, type Hex } from 'viem';
 export type AllocationSlice = {
   key: string;
   name: string;
-  /** In the unit of `formatAmount`, which the page passes to the ring. */
-  amount: bigint;
-  /** This slice's part of the total, as a fraction. */
-  share: number;
+  /** In the unit of `formatAmount`, which the page passes to the ring; undefined when it could not be read. */
+  amount?: bigint;
+  /** This slice's part of the total, as a fraction; undefined when its amount is. */
+  share?: number;
   /** What the slice earns now, WAD, annual and compounding per second; undefined when it is not known. */
   rateWad?: bigint;
   rateKind: RateKind;
@@ -22,7 +22,8 @@ export type AllocationSlice = {
   details: SliceDetail[];
 };
 
-export type SliceDetail = { label: string; value: string; tip?: string };
+/** `tag` marks a value that is not as good as it looks, such as `stale`. */
+export type SliceDetail = { label: string; value: string; tip?: string; tag?: string };
 
 export type RateKind = 'none' | 'contracted' | 'variable' | 'target';
 
