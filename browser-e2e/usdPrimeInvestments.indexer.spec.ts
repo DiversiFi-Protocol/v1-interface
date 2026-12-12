@@ -3,10 +3,10 @@ import { erc20Abi, formatUnits } from 'viem';
 
 import { usdPrimeVaultAbi } from '../src/abi/usdPrimeVault';
 import { formatUnitsWithSymbol } from '../src/lib/vaults/amounts';
-import { onSnapshot, publicClient, sendAs, testClient, USD_PRIME } from './chain';
+import { ACCOUNTS, onSnapshot, publicClient, sendAs, testClient, USD_PRIME } from './chain';
 import { startIndexer } from './indexer';
 import { expect, test } from './test';
-import { investPool, usdc } from './usdPrimeChain';
+import { giveShares, investPool, usdc } from './usdPrimeChain';
 
 /**
  * The USD Prime page's history figures in a build that has an indexer: the 30-day rate and what each borrower has
@@ -54,6 +54,9 @@ test('the 30-day rate and a borrower’s lifetime figures are the indexer’s re
   page,
 }) => {
   await onSnapshot(async () => {
+    // Twenty days with the money idle, so the last month's rate differs from the rate since launch.
+    await giveShares(ACCOUNTS.whitelistedDepositor, '100');
+    await testClient.increaseTime({ seconds: 20 * DAY_SECONDS });
     await investPool();
     // The borrower pays 120 of the 500 back, and 50 more of what it owes is written off.
     await sendAs(USD_PRIME.borrowerReceiver, {

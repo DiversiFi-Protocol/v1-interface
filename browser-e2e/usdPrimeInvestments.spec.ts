@@ -3,11 +3,12 @@ import type { Locator, Page } from '@playwright/test';
 import { usdPrimeLensAbi } from '../src/abi/usdPrimeLens';
 import { usdPrimeVaultAbi } from '../src/abi/usdPrimeVault';
 import { formatChainMoment, formatUnitsWithSymbol } from '../src/lib/vaults/amounts';
-import { onSnapshot, publicClient, testClient, USD_PRIME } from './chain';
+import { ACCOUNTS, onSnapshot, publicClient, testClient, USD_PRIME } from './chain';
 import { expect, test } from './test';
 import {
   asOperator,
   asYearlyRate,
+  giveShares,
   investPool,
   lensInvestments,
   usdc,
@@ -210,6 +211,9 @@ test('with no indexer, the 30-day rate is one share’s growth as the chain reco
   page,
 }) => {
   await onSnapshot(async () => {
+    // Twenty days with the money idle, so the last month's rate differs from the rate since launch.
+    await giveShares(ACCOUNTS.whitelistedDepositor, '100');
+    await testClient.increaseTime({ seconds: 20 * DAY_SECONDS });
     await investPool();
     await testClient.increaseTime({ seconds: 5 * DAY_SECONDS });
     await testClient.mine({ blocks: 1 });
