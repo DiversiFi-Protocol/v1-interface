@@ -59,11 +59,12 @@ export default function VaultPage() {
 
   const rateText = describeRate(rate.data, rate.isError);
   const projected = entry.lens == null ? undefined : describeProjectedRate(projectedRate);
-  // While the lens cannot read Aave's balance or rate, the total and the rates are marked partial. A rate kept from
-  // the block before says nothing about this block's total; the snapshot's own balance read does.
+  // While the lens cannot read Aave's balance or rate, the total and the rates are marked partial. Each tag follows the
+  // block of its own figure: a rate kept from the block before carries that block's, and says nothing about this
+  // block's total, which the snapshot's own balance read does.
   const isBalanceUnreadable = entry.lens != null && usdPrimeState?.venueUnreadable === true;
-  const isRatePartial = isBalanceUnreadable || projectedRate?.isPartial === true;
-  const isTotalPartial = isBalanceUnreadable || (!isUpdating && projectedRate?.isPartial === true);
+  const isRatePartial = projectedRate?.isPartial === true;
+  const isTotalPartial = isBalanceUnreadable || (!isUpdating && isRatePartial);
   const marked = (value: string, isPartial: boolean) =>
     isPartial ? (
       <>
@@ -195,7 +196,8 @@ export default function VaultPage() {
                         )}
                         {isRatePartial && (
                           <span>
-                            Partial: Aave could not be read, so the total and rates may be off.
+                            Partial: Aave could not be read, so the{' '}
+                            {isTotalPartial ? 'total and rates' : 'rates'} may be off.
                           </span>
                         )}
                       </InfoTip>

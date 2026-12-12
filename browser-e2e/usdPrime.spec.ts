@@ -870,33 +870,50 @@ test('a lens that belongs to another vault shows no rate', async ({ page }) => {
   await expect(page.getByTestId('vault-page-rate')).toHaveText('Could not read');
 });
 
-// The partial-figures rule again: a rate kept from the block before must not tag this block's total.
-test('while the next rate is read, the last one is marked updating and no longer tags the total', async ({
-  page,
-}) => {
-  await onSnapshot(async () => {
-    await investPool();
-    const venueCode = await publicClient.getCode({ address: USD_PRIME.venue });
-    await testClient.setCode({ address: USD_PRIME.venue, bytecode: VENUE_THAT_REVERTS });
-    await testClient.mine({ blocks: 1 });
-    let isLensSlow = false;
-    await onLensRead(page, 'investments', async (route) => {
-      if (!isLensSlow) await route.fallback();
-      // Otherwise the read is left unanswered, as a slow node leaves it.
-    });
-    await page.goto(vaultPath);
-    const rate = page.getByTestId('vault-page-rate');
-    const total = page.getByTestId('vault-page-tvl');
-    await expect(total).toContainText('partial');
-    await expect(rate).not.toContainText('updating');
+// The partial-figures rule again: while a rate is kept from the block before, its tags and warning are that block's,
+// and the total's are this block's.
+for (const change of ['fails', 'recovers'] as const) {
+  test(`while the next rate is read after Aave ${change}, each partial warning stays with its own figure`, async ({
+    page,
+  }) => {
+    await onSnapshot(async () => {
+      await investPool();
+      const venueCode = (await publicClient.getCode({ address: USD_PRIME.venue }))!;
+      const setVenue = async (bytecode: Hex) => {
+        await testClient.setCode({ address: USD_PRIME.venue, bytecode });
+        await testClient.mine({ blocks: 1 });
+      };
+      if (change === 'recovers') await setVenue(VENUE_THAT_REVERTS);
+      let isLensSlow = false;
+      await onLensRead(page, 'investments', async (route) => {
+        if (!isLensSlow) await route.fallback();
+        // Otherwise the read is left unanswered, as a slow node leaves it.
+      });
+      await page.goto(vaultPath);
+      const rate = page.getByTestId('vault-page-rate');
+      const total = page.getByTestId('vault-page-tvl');
+      await expect(rate).toContainText('% a year');
+      await expect(rate).not.toContainText('updating');
 
-    isLensSlow = true;
-    await testClient.setCode({ address: USD_PRIME.venue, bytecode: venueCode! });
-    await testClient.mine({ blocks: 1 });
-    await expect(rate).toContainText('updating');
-    await expect(total).not.toContainText('partial');
+      isLensSlow = true;
+      await setVenue(change === 'fails' ? VENUE_THAT_REVERTS : venueCode);
+      await expect(rate).toContainText('updating');
+      await page.getByTestId('vault-page-rate-info').hover();
+      const tip = page.getByTestId('vault-page-rate-info-text');
+      await expect(tip).toBeVisible();
+      if (change === 'fails') {
+        await expect(total).toContainText('partial');
+        await expect(rate).not.toContainText('partial');
+        await expect(tip).not.toContainText(/partial/i);
+      } else {
+        await expect(total).not.toContainText('partial');
+        await expect(rate).toContainText('partial');
+        await expect(tip).toContainText('(partial).');
+        await expect(tip).toContainText('Aave could not be read, so the rates may be off.');
+      }
+    });
   });
-});
+}
 
 // A brief connection failure must not leave the rate unread on a chain that mines nothing more.
 test('a failed lens read is tried again without a new block', async ({ page }) => {
