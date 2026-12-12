@@ -9,18 +9,23 @@ import {
 } from 'viem';
 
 import { usdPrimeDepositScreenerAbi } from '@/abi/usdPrimeDepositScreener';
+import { usdPrimeLensAbi } from '@/abi/usdPrimeLens';
 import { usdPrimeVaultAbi } from '@/abi/usdPrimeVault';
 import { usdPrimeWithdrawalScreenerAbi } from '@/abi/usdPrimeWithdrawalScreener';
 import type { VaultEntry } from '@/constants/vaults';
+
+import { isContractAnswer } from './adapters';
+import { readLensVault } from './projectedRate';
 
 /** The one read of dfi-vaults' `ILiquidityVenue` this page needs: whether the vault's venue balance can be read. */
 const venueAbi = parseAbi(['function balance() view returns (uint256)']);
 
 /**
- * Everything the USD Prime page shows about one wallet, read at one block from the core vault and
- * its two screening contracts. Nothing is scanned from logs: the contracts list each controller's
- * request ids (`depositRequestsOf`, `redeemRequestsOf`, `requestsOf`) and every request's record,
- * so a wallet's requests are complete whenever it has at most `REQUESTS_SHOWN` of each kind.
+ * Everything the USD Prime page shows about one wallet, read at one block from the core vault, its
+ * two screening contracts and, for what is ahead in the vault's queues, its lens. Nothing is scanned
+ * from logs: the contracts list each controller's request ids (`depositRequestsOf`,
+ * `redeemRequestsOf`, `requestsOf`) and every request's record, so a wallet's requests are complete
+ * whenever it has at most `REQUESTS_SHOWN` of each kind.
  *
  * Routing: a whitelisted wallet requests at the core vault; every other wallet requests at a
  * screening contract, which is used only once the chain confirms it belongs to this vault (its
@@ -30,7 +35,8 @@ const venueAbi = parseAbi(['function balance() view returns (uint256)']);
  * and USDC always happen at the core vault.
  *
  * Plain version: this reads, for one wallet, what it can do at USD Prime and every request it has
- * made there, from the vault and the two checking contracts, all at the same moment.
+ * made there, from the vault, the two checking contracts and the vault's read-only helper, all at the
+ * same moment.
  */
 
 /** How many of a wallet's most recent requests of each kind are read and listed. */
@@ -63,7 +69,8 @@ export type UsdPrimeRequest = {
   result: bigint;
   /** Fee charged so far, in USDC: the vault's at settlement, or a screener's at screening. */
   feePaid: bigint;
-  /** What is queued ahead of it (USDC or shares), while it waits in a queue. */
+  /** What is queued ahead of it (USDC or shares), while it waits in a queue. Unknown in the vault's queue without a
+   *  lens of this vault. */
   ahead: bigint | undefined;
   canCancel: boolean;
   /**
@@ -113,7 +120,6 @@ export type UsdPrimeState = {
    */
   venueUnreadable: boolean;
   fees: UsdPrimeFees;
-  sharePriceWad: bigint;
   depositScreeningFee: bigint;
   /** The vault's smallest deposit request, in USDC (`minDeposit`); a screened one must leave it after
    *  the screening fee. */
@@ -211,6 +217,25 @@ async function newestIds(
   return { ids, complete: total <= REQUESTS_SHOWN };
 }
 
+/**
+ * The entry's lens, once it has said that it reads this vault: the vault itself quotes no deposit fee and no queue
+ * position, and the address of the lens is typed into the list, so another vault's must never answer for this one.
+ * Undefined with no lens listed, another vault's lens or a contract that is no lens; a node that did not answer throws.
+ */
+export async function findOwnLens(
+  client: PublicClient,
+  entry: VaultEntry
+): Promise<Address | undefined> {
+  if (entry.lens == null) return undefined;
+  try {
+    const lensVault = await readLensVault(client, entry.lens);
+    return isAddressEqual(lensVault, entry.address) ? entry.lens : undefined;
+  } catch (error) {
+    if (isContractAnswer(error)) return undefined;
+    throw error;
+  }
+}
+
 export async function readUsdPrimeState({
   client,
   entry,
@@ -258,7 +283,6 @@ export async function readUsdPrimeState({
   const [
     depositsOpen,
     feeConfig,
-    sharePriceWad,
     depositScreeningFee,
     minimumDeposit,
     minimumRedeemShares,
@@ -272,7 +296,6 @@ export async function readUsdPrimeState({
   ] = await Promise.all([
     core<boolean>('depositsOpen'),
     core<UsdPrimeFees>('feeConfig'),
-    core<bigint>('sharePrice'),
     depositScreen<bigint>('screeningFee'),
     core<bigint>('minDeposit'),
     core<bigint>('minRedeemShares'),
@@ -311,7 +334,6 @@ export async function readUsdPrimeState({
       flatWithdrawalFee: feeConfig.flatWithdrawalFee,
       performanceFeeWad: feeConfig.performanceFeeWad,
     },
-    sharePriceWad,
     depositScreeningFee,
     minimumDeposit,
     minimumRedeemShares,
@@ -323,6 +345,7 @@ export async function readUsdPrimeState({
 
   const asset = await core<Address>('asset');
   const [
+    lens,
     isWhitelisted,
     isFrozen,
     claimableDepositAssets,
@@ -339,6 +362,7 @@ export async function readUsdPrimeState({
     screenedDeposits,
     screenedRedeems,
   ] = await Promise.all([
+    findOwnLens(client, entry),
     core<boolean>('isWhitelisted', [account]),
     core<boolean>('isFrozen', [account]),
     // The controller's totals by ERC-7540's request id 0, which answer while it is frozen, when
@@ -407,10 +431,14 @@ export async function readUsdPrimeState({
     const status = CORE_STATUS[record.status];
     if (status == null) return null;
     const ahead =
-      status === 'queued'
-        ? await core<bigint>(direction === 'deposit' ? 'depositAssetsAhead' : 'redeemSharesAhead', [
-            id,
-          ])
+      status === 'queued' && lens != null
+        ? await client.readContract({
+            address: lens,
+            abi: usdPrimeLensAbi,
+            functionName: direction === 'deposit' ? 'depositAssetsAhead' : 'redeemSharesAhead',
+            args: [id],
+            blockNumber,
+          })
         : undefined;
     const screened = isScreener(record.owner);
     const request: UsdPrimeRequest = {

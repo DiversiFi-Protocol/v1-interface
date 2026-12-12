@@ -1,13 +1,15 @@
 import type { Page } from '@playwright/test';
 
-import { publicClient, onSnapshot, RPC_URL, testClient, USD_PRIME } from './chain';
+import { ACCOUNTS, publicClient, onSnapshot, RPC_URL, testClient, USD_PRIME } from './chain';
 import { expect, test } from './test';
+import { openConnected } from './wallet';
 
 /**
  * The app built with a vault list that names no lens for USD Prime (playwright.config.ts serves it that way), where the
- * vault's page keeps the rate measured from its share price.
+ * vault's page keeps the rate measured from its share price and cannot quote a deposit's fee.
  *
- * Plain version: without the contract that projects the rate, the page shows how fast one share has actually grown.
+ * Plain version: without the read-only helper contract, the page shows how fast one share has actually grown, and it
+ * cannot say what a deposit would cost.
  */
 const vaultPath = `/vaults/${USD_PRIME.vault}`;
 
@@ -65,4 +67,15 @@ test("where the node no longer holds the vault's early state, the rate is called
     await expect(page.getByTestId('vault-page-rate')).toHaveText('Not measurable here');
     await expect(page.getByText('Not enough price history to measure a rate.')).toBeVisible();
   });
+});
+
+// The vault itself quotes no deposit fee, so without a lens there is nothing to set the request's max fee from.
+test('with no lens listed, a deposit cannot be quoted or requested', async ({ page }) => {
+  await openConnected(page, vaultPath, ACCOUNTS.whitelistedDepositor);
+  const deposit = page.getByTestId('usd-prime-deposit');
+  await deposit.getByTestId('usd-prime-deposit-amount').fill('500');
+  await expect(deposit.getByTestId('usd-prime-deposit-blocker')).toHaveText(
+    'The vault did not quote the fees for this amount.'
+  );
+  await expect(deposit.getByTestId('usd-prime-deposit-submit')).toBeDisabled();
 });

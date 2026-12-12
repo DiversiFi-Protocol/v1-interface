@@ -55,8 +55,9 @@ export type VaultEntry = {
   depositScreener?: Address;
   withdrawalScreener?: Address;
   /**
-   * Optional, `usd-prime` only: the vault's read-only lens, whose projected rate the page shows. Without one the page
-   * shows the measured rate.
+   * Optional, `usd-prime` only: the vault's read-only lens, which quotes a deposit's fee, says what is ahead of a
+   * request in the vault's queues and projects the rate. Without one the page cannot quote or send a deposit request,
+   * shows no queue position and shows the measured rate.
    */
   lens?: Address;
 };
@@ -163,7 +164,7 @@ export const parseVaultList = (parsed: unknown): VaultList => {
  * section (its nav entries and its routes).
  *
  * Adding USD Prime on mainnet is one entry in the `[mainnet.id]` list below:
- * `{ address, kind: 'usd-prime', description, depositScreener, withdrawalScreener }`.
+ * `{ address, kind: 'usd-prime', description, depositScreener, withdrawalScreener, lens }`.
  */
 const VAULTS_BY_PUBLIC_CHAIN: Record<typeof mainnet.id | typeof sepolia.id, VaultEntry[]> = {
   [mainnet.id]: [],

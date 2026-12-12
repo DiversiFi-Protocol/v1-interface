@@ -51,7 +51,7 @@ const coreAbi = parseAbi([
   'function setAsideFrozen(uint8 queue, uint256 requestId)',
   'function settleDeposits(uint256 maxRequests) returns (uint256)',
   'function settleRedemptions(uint256 maxRequests) returns (uint256)',
-  'function quoteDepositFee(uint256 assets) view returns (uint256)',
+  'function requestRedeem(uint256 shares, address controller, address owner, uint256 maxFee) returns (uint256)',
   'function convertToShares(uint256 assets) view returns (uint256)',
   'function convertToAssets(uint256 shares) view returns (uint256)',
   'function maxMint(address controller) view returns (uint256)',
@@ -70,6 +70,13 @@ const screenerAbi = parseAbi([
 const mintableAbi = parseAbi(['function mint(address to, uint256 amount)']);
 
 const usdc = (whole: string) => parseUnits(whole, 6);
+const quotedDepositFee = (assets: bigint) =>
+  publicClient.readContract({
+    address: USD_PRIME.lens,
+    abi: usdPrimeLensAbi,
+    functionName: 'quoteDepositFee',
+    args: [assets],
+  });
 const inUsdc = (units: bigint) => formatUnitsWithSymbol(units, 6, 'USDC');
 const asOperator = (call: Parameters<typeof sendAs>[1]) => sendAs(operator, call);
 const settleDeposits = () =>
@@ -201,14 +208,9 @@ test('a whitelisted deposit request is settled by the operator and claimed as sh
     );
     await expect(deposit.getByTestId('usd-prime-deposit-submit')).toBeDisabled();
 
-    // The expected fee is the vault's own quote, and the approval is for exactly the amount, said first.
+    // The expected fee is the lens's quote, and the approval is for exactly the amount, said first.
     await deposit.getByTestId('usd-prime-deposit-amount').fill('600');
-    const expectedFee = await publicClient.readContract({
-      address: vault,
-      abi: coreAbi,
-      functionName: 'quoteDepositFee',
-      args: [usdc('600')],
-    });
+    const expectedFee = await quotedDepositFee(usdc('600'));
     await expect(deposit.getByTestId('usd-prime-deposit-expected-fee')).toHaveText(
       inUsdc(expectedFee)
     );
@@ -299,12 +301,7 @@ test('a screened deposit shows its screening fee and maximum fee, and once appro
     await expect(form.getByTestId('usd-prime-deposit-blocker')).toContainText('Deposits start at');
 
     await form.getByTestId('usd-prime-deposit-amount').fill('400');
-    const vaultFee = await publicClient.readContract({
-      address: vault,
-      abi: coreAbi,
-      functionName: 'quoteDepositFee',
-      args: [usdc('400') - screeningFee],
-    });
+    const vaultFee = await quotedDepositFee(usdc('400') - screeningFee);
     await expect(form.getByTestId('usd-prime-deposit-expected-fee')).toHaveText(
       inUsdc(screeningFee + vaultFee)
     );
@@ -556,6 +553,32 @@ test('a waiting request says what is ahead of it and how long it has waited', as
     await expect(
       page.getByText('1 open. Requests are processed in the order they were made.')
     ).toBeVisible();
+  });
+});
+
+test('a waiting withdrawal says how many shares are ahead of it', async ({ page }) => {
+  await onSnapshot(async () => {
+    await giveShares(whitelistedHolder, '300');
+    await giveShares(screenedHolder, '300');
+    // Listed, so its request joins the vault's queue directly, ahead of the one made on the page.
+    await setWhitelisted(screenedHolder, true);
+    await sendAs(screenedHolder, {
+      address: vault,
+      abi: coreAbi,
+      functionName: 'requestRedeem',
+      args: [parseUnits('150', 18), screenedHolder, screenedHolder, usdc('10')],
+    });
+
+    await openConnected(page, vaultPath, whitelistedHolder);
+    const withdrawal = page.getByTestId('usd-prime-withdrawal');
+    await withdrawal.getByRole('button', { name: 'Max', exact: true }).click();
+    await expect(withdrawal.getByTestId('usd-prime-withdrawal-expected-fee')).not.toHaveText('-');
+    await withdrawal.getByTestId('usd-prime-withdrawal-submit').click();
+    const row = requestRows(page).filter({ hasText: 'Withdrawal of' });
+    await expect(row.getByTestId('usd-prime-request-ahead')).toHaveText(
+      'Ahead of it: 150.00 DFiPRIMEUSD in the vault’s queue.',
+      { timeout: 60_000 }
+    );
   });
 });
 
@@ -849,9 +872,12 @@ const onLensRead = async (
   );
 };
 
-// The lens's address is typed into the vault list, so a lens of another vault must never pass its rate off as this
-// one's. The page's RPC answers the lens's `vault()` with another address, as such a lens would.
-test('a lens that belongs to another vault shows no rate', async ({ page }) => {
+// The lens's address is typed into the vault list, so a lens of another vault must never pass its rate, fee quote or
+// queue positions off as this one's. The page's RPC answers the lens's `vault()` with another address, as such a lens
+// would.
+test('a lens that belongs to another vault gives no rate, deposit fee or queue position', async ({
+  page,
+}) => {
   await onLensRead(page, 'vault', (route, requestId) =>
     route.fulfill({
       json: {
@@ -865,9 +891,40 @@ test('a lens that belongs to another vault shows no rate', async ({ page }) => {
       },
     })
   );
-  await page.goto(vaultPath);
-  await expect(page.getByTestId('vault-page-share-price')).toContainText('USDC');
-  await expect(page.getByTestId('vault-page-rate')).toHaveText('Could not read');
+  await onSnapshot(async () => {
+    await giveShares(whitelistedHolder, '300');
+    await sendAs(whitelistedHolder, {
+      address: USD_PRIME.usdc,
+      abi: erc20Abi,
+      functionName: 'approve',
+      args: [vault, usdc('150')],
+    });
+    await sendAs(whitelistedHolder, {
+      address: vault,
+      abi: coreAbi,
+      functionName: 'requestDeposit',
+      args: [usdc('150'), whitelistedHolder, whitelistedHolder, usdc('10')],
+    });
+
+    await openConnected(page, vaultPath, whitelistedHolder);
+    await expect(page.getByTestId('vault-page-share-price')).toContainText('USDC');
+    await expect(page.getByTestId('vault-page-rate')).toHaveText('Could not read');
+    // The rest of the page still works: the waiting request is listed and can be cancelled, and a withdrawal is quoted.
+    const waiting = requestRows(page).and(page.locator('[data-status="queued"]'));
+    await expect(waiting.getByTestId('usd-prime-request-cancel')).toBeEnabled();
+    await expect(waiting.getByTestId('usd-prime-request-ahead')).toHaveCount(0);
+    const withdrawal = page.getByTestId('usd-prime-withdrawal');
+    await withdrawal.getByRole('button', { name: 'Max', exact: true }).click();
+    await expect(withdrawal.getByTestId('usd-prime-withdrawal-submit')).toBeEnabled();
+
+    const deposit = page.getByTestId('usd-prime-deposit');
+    await deposit.getByTestId('usd-prime-deposit-amount').fill('500');
+    await expect(deposit.getByTestId('usd-prime-deposit-blocker')).toHaveText(
+      'The vault did not quote the fees for this amount.'
+    );
+    await expect(deposit.getByTestId('usd-prime-deposit-expected-fee')).toHaveText('-');
+    await expect(deposit.getByTestId('usd-prime-deposit-submit')).toBeDisabled();
+  });
 });
 
 // The partial-figures rule again: while a rate is kept from the block before, its tags and warning are that block's,

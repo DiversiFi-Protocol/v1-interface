@@ -2,12 +2,13 @@
 import { useQuery } from '@tanstack/react-query';
 import { usePublicClient } from 'wagmi';
 
+import { usdPrimeLensAbi } from '@/abi/usdPrimeLens';
 import { usdPrimeVaultAbi } from '@/abi/usdPrimeVault';
 import { chain } from '@/constants/chain';
 import type { VaultEntry } from '@/constants/vaults';
 
 import { VAULT_QUERY_SCOPE } from '@/lib/vaults/steps';
-import type { UsdPrimeState } from '@/lib/vaults/usdPrime';
+import { findOwnLens, type UsdPrimeState } from '@/lib/vaults/usdPrime';
 
 /** How often a typed amount's fees are quoted again. */
 const FEE_QUOTE_POLL_MS = 5_000;
@@ -28,16 +29,17 @@ export type UsdPrimeFeeQuote = {
 };
 
 /**
- * The fees a request of `amount` is expected to pay, read from the vault's own quotes
- * (`quoteDepositFee`, `quoteRedeemFee`) and the screener's flat fee, so the page never keeps a copy
- * of the fee formula. A screened request reaches the vault less its screening fee: USDC for a
- * deposit, and for a withdrawal the fee taken in shares at today's price. The vault charges at
+ * The fees a request of `amount` is expected to pay, read from the lens's deposit quote
+ * (`quoteDepositFee`), the vault's redemption quote (`quoteRedeemFee`) and the screener's flat fee, so
+ * the page never keeps a copy of the fee formula. A deposit cannot be quoted without a lens of this
+ * vault. A screened request reaches the vault less its screening fee: USDC for a deposit, and for a
+ * withdrawal the fee taken in shares at today's price. The vault charges at
  * settlement and the screener at screening, so this is today's estimate; the request's maximum fee
  * protects the wallet from a change before then. It also reads what the request is expected to
  * receive: the shares the deposit's USDC after fees buys at today's price (`convertToShares`), or
  * the USDC the withdrawn shares are worth after fees.
  *
- * Plain version: this asks the vault how much a request this size would pay in fees today, and
+ * Plain version: this asks the contracts how much a request this size would pay in fees today, and
  * what you would get back for it at today's price.
  */
 export function useUsdPrimeFeeQuote(
@@ -54,6 +56,7 @@ export function useUsdPrimeFeeQuote(
       'usd-prime-fee-quote',
       chain.id,
       entry.address,
+      entry.lens,
       direction,
       screened,
       amount?.toString(),
@@ -72,7 +75,17 @@ export function useUsdPrimeFeeQuote(
       if (direction === 'deposit') {
         const screeningFee = screened ? state.depositScreeningFee : 0n;
         const passed = amount > screeningFee ? amount - screeningFee : 0n;
-        const vaultFee = passed === 0n ? 0n : await read('quoteDepositFee', [passed]);
+        let vaultFee = 0n;
+        if (passed > 0n) {
+          const lens = await findOwnLens(client, entry);
+          if (lens == null) throw new Error('No lens of this vault to quote the deposit fee.');
+          vaultFee = await client.readContract({
+            address: lens,
+            abi: usdPrimeLensAbi,
+            functionName: 'quoteDepositFee',
+            args: [passed],
+          });
+        }
         const total = screeningFee + vaultFee;
         const invested = amount > total ? amount - total : 0n;
         const expectedReceived = invested === 0n ? 0n : await read('convertToShares', [invested]);

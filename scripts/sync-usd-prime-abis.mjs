@@ -62,7 +62,7 @@ const targets = [
     'IUsdPrimeLens',
     'usdPrimeLens',
     'usdPrimeLensAbi',
-    'The USD Prime lens: a read-only view of where the vault\'s assets sit, what they earn and each borrower.',
+    "The USD Prime lens: the vault's read-only views, among them the deposit fee quote, queue positions and investments.",
   ],
 ];
 
