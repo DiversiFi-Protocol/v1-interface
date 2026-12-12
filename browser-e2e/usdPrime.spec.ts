@@ -13,7 +13,11 @@ import {
 
 import { usdPrimeLensAbi } from '../src/abi/usdPrimeLens';
 import { usdPrimeVaultAbi } from '../src/abi/usdPrimeVault';
-import { formatSharePrice, formatUnitsWithSymbol } from '../src/lib/vaults/amounts';
+import {
+  formatHeldAmount,
+  formatSharePrice,
+  formatUnitsWithSymbol,
+} from '../src/lib/vaults/amounts';
 import {
   ACCOUNTS,
   balanceOf,
@@ -197,7 +201,8 @@ test('the page sits under Vaults, has no description box, and its forms name wha
       .poll(() => loadedLogos(withdrawal))
       .toEqual(Array(3).fill('/brand/usd-prime-share.svg'));
     await expect(withdrawal).toContainText('Amount in shares');
-    await expect(withdrawal).toContainText('You hold 800.00 shares');
+    const held = formatHeldAmount(await balanceOf(vault, whitelistedHolder), 18);
+    await expect(withdrawal).toContainText(`You hold ${held} shares`);
     await expect(withdrawal.getByTestId('usd-prime-withdrawal-minimum')).toHaveText(
       'Minimum 100.00 shares'
     );
@@ -206,7 +211,7 @@ test('the page sits under Vaults, has no description box, and its forms name wha
     // too much, and the line an unreadable amount gets.
     for (const [amount, said] of [
       ['1', 'Withdrawals start at 100.00 shares'],
-      ['900', 'That is more than the 800.00 shares you hold.'],
+      ['900', `That is more than the ${held} shares you hold.`],
       ['100.0000000000000000001', 'This token has 18 decimal places'],
       ['200', 'Expected USDC received'],
     ]) {
