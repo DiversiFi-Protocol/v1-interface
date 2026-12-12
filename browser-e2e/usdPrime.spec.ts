@@ -1088,15 +1088,26 @@ for (const change of ['fails', 'recovers'] as const) {
   });
 }
 
-// A brief connection failure must not leave the rate unread on a chain that mines nothing more.
-test('a failed lens read is tried again without a new block', async ({ page }) => {
-  let isLensDown = true;
-  await onLensRead(page, 'investments', (route) => (isLensDown ? route.abort() : route.fallback()));
-  await page.goto(vaultPath);
-  const rate = page.getByTestId('vault-page-rate');
-  await expect(rate).toHaveText('Could not read');
-  const blockNumber = await publicClient.getBlockNumber();
-  isLensDown = false;
-  await expect(rate).toContainText('% a year');
-  expect(await publicClient.getBlockNumber()).toBe(blockNumber);
-});
+// A brief failure of either lens read the rate needs must not leave it unread on a chain that mines nothing more.
+for (const failure of [
+  'a connection lost while reading its investments',
+  'an empty reply to its vault',
+] as const) {
+  test(`the projected rate recovers from ${failure} without a new block`, async ({ page }) => {
+    let isLensDown = true;
+    const isVaultRead = failure === 'an empty reply to its vault';
+    await onLensRead(page, isVaultRead ? 'vault' : 'investments', (route, requestId) => {
+      if (!isLensDown) return route.fallback();
+      return isVaultRead
+        ? route.fulfill({ json: { jsonrpc: '2.0', id: requestId, result: '0x' } })
+        : route.abort();
+    });
+    await page.goto(vaultPath);
+    const rate = page.getByTestId('vault-page-rate');
+    await expect(rate).toHaveText('Could not read');
+    const blockNumber = await publicClient.getBlockNumber();
+    isLensDown = false;
+    await expect(rate).toContainText('% a year');
+    expect(await publicClient.getBlockNumber()).toBe(blockNumber);
+  });
+}

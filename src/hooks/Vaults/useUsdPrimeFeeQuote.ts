@@ -1,4 +1,4 @@
-// Ported from v2-interface (src/hooks/MiscVaults/useUsdPrimeFeeQuote.ts), plus the expected amount received.
+// Ported from v2-interface (src/hooks/MiscVaults/useUsdPrimeFeeQuote.ts), plus the expected amount received and the lens's quote.
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { usePublicClient } from 'wagmi';
 

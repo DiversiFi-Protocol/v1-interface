@@ -26,7 +26,9 @@ import { VAULT_QUERY_SCOPE } from '@/lib/vaults/steps';
 import { findOwnLens, readUsdPrimeState, type UsdPrimeState } from '@/lib/vaults/usdPrime';
 
 /**
- * The chain reads of the Vaults section, ported from v2-interface's `hooks/MiscVaults/useMiscVaults.ts`. Every read sits under `VAULT_QUERY_SCOPE`, so a confirmed transaction refreshes them all.
+ * The chain reads of the Vaults section, ported from v2-interface's `hooks/MiscVaults/useMiscVaults.ts`. The vault's
+ * figures and requests sit under `VAULT_QUERY_SCOPE`, so a confirmed transaction refreshes them all; which vault a
+ * lens reads (`findOwnLens`) never changes and is kept outside it once read.
  */
 
 /** How often a vault's figures and the wallet's requests are read again. */

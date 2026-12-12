@@ -1,4 +1,4 @@
-// Ported from v2-interface (src/lib/miscVaults/overview.ts); names shortened, behavior unchanged.
+// Ported from v2-interface (src/lib/miscVaults/overview.ts), with names shortened and a lens's share price preferred.
 import { type Address, erc20Abi, isAddressEqual, type PublicClient } from 'viem';
 
 import { usdPrimeLensAbi } from '@/abi/usdPrimeLens';
@@ -10,7 +10,7 @@ import { VAULT_ADAPTERS } from './adapters';
  * A listed vault as the chain describes it: its share token's name, symbol and decimals, its
  * asset's symbol and decimals, how much of the asset it holds and what one share is worth in it,
  * and, with a wallet, that wallet's shares and asset balance. Nothing here is taken from the list
- * except the address, the kind and the description. A vault with a lens of its own states its share price there.
+ * except the address, the kind, the description and the lens, where a vault with one of its own states its share price.
  *
  * Plain version: everything the vault card shows, asked from the vault and its tokens.
  */

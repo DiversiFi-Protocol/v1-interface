@@ -54,7 +54,8 @@ What it does:
 
 - Takes from the lens a deposit's fee (`quoteDepositFee`), what is ahead of a queued request in the vault's deposit and redemption queues (`depositAssetsAhead`, `redeemSharesAhead`) and the share value (`sharePrice`, at the snapshot's block).
   The vault answers none of them by those names.
-  The lens is used only once its `vault()` is the listed vault (`findOwnLens`, asked once per page and shared by these reads and the projected rate).
+  The lens is used only once its `vault()` is the listed vault (`findOwnLens`, shared by these reads and the projected rate).
+  An address it answers with is kept while the page is open; a failed, reverted or empty read is not, and is asked again.
   With no lens listed, another vault's, or an address that is no lens, a deposit request cannot be quoted or sent, a queued request shows nothing about what is ahead, and the share value is the vault's `convertToAssets` of one share.
   A lens read that fails costs only its own figure in the same way: the rest of the snapshot, withdrawals, cancels and claims work as usual.
 - Reads, at one block (`useVaultSnapshot`, every 10 seconds and after every confirmed transaction): the vault's name, symbol, asset, total deposits (the value of all shares), share value, the wallet's shares and balances (`readVaultOverview`), and the USD Prime state (`readUsdPrimeState`): fees, the deposit switch, minimums, screening fees, whether the venue's balance reads, the wallet's whitelist and freeze status, claimable amounts, returned and refundable USDC, allowances and requests.

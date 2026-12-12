@@ -1,4 +1,5 @@
-// Ported from v2-interface (src/lib/miscVaults/usdPrime.ts); only the vault entry type is renamed.
+// Ported from v2-interface (src/lib/miscVaults/usdPrime.ts), with the vault entry type renamed and the moved views read
+// from the lens.
 import type { QueryClient } from '@tanstack/react-query';
 import {
   type Address,
@@ -16,7 +17,6 @@ import { usdPrimeWithdrawalScreenerAbi } from '@/abi/usdPrimeWithdrawalScreener'
 import { chain } from '@/constants/chain';
 import type { VaultEntry } from '@/constants/vaults';
 
-import { isContractAnswer } from './adapters';
 import { readLensVault } from './projectedRate';
 
 /** The one read of dfi-vaults' `ILiquidityVenue` this page needs: whether the vault's venue balance can be read. */
@@ -222,8 +222,8 @@ async function newestIds(
 /**
  * The entry's lens, once it has said that it reads this vault: the address of the lens is typed into the list, so
  * another vault's must never answer for this one. A lens never changes its vault, so an answer is kept for as long as
- * the page is open and each listed lens is asked once. Undefined with no lens listed, another vault's lens or a
- * contract that is no lens; a node that did not answer throws, and is asked again the next time.
+ * the page is open. Undefined with no lens listed or another vault's lens. A read that brings no address (a node that
+ * did not answer, a revert, an empty reply) throws and is not kept, so every caller can ask again.
  */
 export async function findOwnLens(
   queryClient: QueryClient,
@@ -232,18 +232,13 @@ export async function findOwnLens(
 ): Promise<Address | undefined> {
   const { address, lens } = entry;
   if (lens == null) return undefined;
-  try {
-    const lensVault = await queryClient.fetchQuery({
-      queryKey: ['lensVault', chain.id, lens],
-      queryFn: () => readLensVault(client, lens),
-      staleTime: Infinity,
-      gcTime: Infinity,
-    });
-    return isAddressEqual(lensVault, address) ? lens : undefined;
-  } catch (error) {
-    if (isContractAnswer(error)) return undefined;
-    throw error;
-  }
+  const lensVault = await queryClient.fetchQuery({
+    queryKey: ['lensVault', chain.id, lens],
+    queryFn: () => readLensVault(client, lens),
+    staleTime: Infinity,
+    gcTime: Infinity,
+  });
+  return isAddressEqual(lensVault, address) ? lens : undefined;
 }
 
 export async function readUsdPrimeState({
