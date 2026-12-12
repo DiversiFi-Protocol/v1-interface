@@ -1,4 +1,5 @@
 // Ported from v2-interface (src/lib/miscVaults/usdPrime.ts); only the vault entry type is renamed.
+import type { QueryClient } from '@tanstack/react-query';
 import {
   type Address,
   erc20Abi,
@@ -12,6 +13,7 @@ import { usdPrimeDepositScreenerAbi } from '@/abi/usdPrimeDepositScreener';
 import { usdPrimeLensAbi } from '@/abi/usdPrimeLens';
 import { usdPrimeVaultAbi } from '@/abi/usdPrimeVault';
 import { usdPrimeWithdrawalScreenerAbi } from '@/abi/usdPrimeWithdrawalScreener';
+import { chain } from '@/constants/chain';
 import type { VaultEntry } from '@/constants/vaults';
 
 import { isContractAnswer } from './adapters';
@@ -70,7 +72,7 @@ export type UsdPrimeRequest = {
   /** Fee charged so far, in USDC: the vault's at settlement, or a screener's at screening. */
   feePaid: bigint;
   /** What is queued ahead of it (USDC or shares), while it waits in a queue. Unknown in the vault's queue without a
-   *  lens of this vault. */
+   *  lens of this vault that answers. */
   ahead: bigint | undefined;
   canCancel: boolean;
   /**
@@ -218,18 +220,26 @@ async function newestIds(
 }
 
 /**
- * The entry's lens, once it has said that it reads this vault: the vault itself quotes no deposit fee and no queue
- * position, and the address of the lens is typed into the list, so another vault's must never answer for this one.
- * Undefined with no lens listed, another vault's lens or a contract that is no lens; a node that did not answer throws.
+ * The entry's lens, once it has said that it reads this vault: the address of the lens is typed into the list, so
+ * another vault's must never answer for this one. A lens never changes its vault, so an answer is kept for as long as
+ * the page is open and each listed lens is asked once. Undefined with no lens listed, another vault's lens or a
+ * contract that is no lens; a node that did not answer throws, and is asked again the next time.
  */
 export async function findOwnLens(
+  queryClient: QueryClient,
   client: PublicClient,
   entry: VaultEntry
 ): Promise<Address | undefined> {
-  if (entry.lens == null) return undefined;
+  const { address, lens } = entry;
+  if (lens == null) return undefined;
   try {
-    const lensVault = await readLensVault(client, entry.lens);
-    return isAddressEqual(lensVault, entry.address) ? entry.lens : undefined;
+    const lensVault = await queryClient.fetchQuery({
+      queryKey: ['lensVault', chain.id, lens],
+      queryFn: () => readLensVault(client, lens),
+      staleTime: Infinity,
+      gcTime: Infinity,
+    });
+    return isAddressEqual(lensVault, address) ? lens : undefined;
   } catch (error) {
     if (isContractAnswer(error)) return undefined;
     throw error;
@@ -239,12 +249,15 @@ export async function findOwnLens(
 export async function readUsdPrimeState({
   client,
   entry,
+  lens,
   account,
   blockNumber,
   chainTime,
 }: {
   client: PublicClient;
   entry: VaultEntry;
+  /** The vault's own lens (`findOwnLens`), for what is ahead in its queues. */
+  lens?: Address;
   account?: Address;
   blockNumber: bigint;
   chainTime: bigint;
@@ -345,7 +358,6 @@ export async function readUsdPrimeState({
 
   const asset = await core<Address>('asset');
   const [
-    lens,
     isWhitelisted,
     isFrozen,
     claimableDepositAssets,
@@ -362,7 +374,6 @@ export async function readUsdPrimeState({
     screenedDeposits,
     screenedRedeems,
   ] = await Promise.all([
-    findOwnLens(client, entry),
     core<boolean>('isWhitelisted', [account]),
     core<boolean>('isFrozen', [account]),
     // The controller's totals by ERC-7540's request id 0, which answer while it is frozen, when
@@ -430,15 +441,18 @@ export async function readUsdPrimeState({
     );
     const status = CORE_STATUS[record.status];
     if (status == null) return null;
+    // A position the lens does not answer is left unknown: the request and its cancel come from the vault.
     const ahead =
       status === 'queued' && lens != null
-        ? await client.readContract({
-            address: lens,
-            abi: usdPrimeLensAbi,
-            functionName: direction === 'deposit' ? 'depositAssetsAhead' : 'redeemSharesAhead',
-            args: [id],
-            blockNumber,
-          })
+        ? await client
+            .readContract({
+              address: lens,
+              abi: usdPrimeLensAbi,
+              functionName: direction === 'deposit' ? 'depositAssetsAhead' : 'redeemSharesAhead',
+              args: [id],
+              blockNumber,
+            })
+            .catch(() => undefined)
         : undefined;
     const screened = isScreener(record.owner);
     const request: UsdPrimeRequest = {

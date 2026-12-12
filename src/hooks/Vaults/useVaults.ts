@@ -1,4 +1,10 @@
-import { keepPreviousData, queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  type QueryClient,
+  queryOptions,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { type Address, isAddressEqual, type PublicClient } from 'viem';
 import { useAccount, usePublicClient } from 'wagmi';
 
@@ -8,7 +14,7 @@ import type { VaultEntry } from '@/constants/vaults';
 import { VAULT_ADAPTERS } from '@/lib/vaults/adapters';
 import { findCreationBlock, measureYearlyRate } from '@/lib/vaults/history';
 import { readVaultOverview, type VaultOverview } from '@/lib/vaults/overview';
-import { readLensVault, readProjectedRate } from '@/lib/vaults/projectedRate';
+import { readProjectedRate } from '@/lib/vaults/projectedRate';
 import { readQueueTiming } from '@/lib/vaults/queueTiming';
 import {
   type AsyncVaultRequests,
@@ -17,7 +23,7 @@ import {
   readQueuedWithdrawals,
 } from '@/lib/vaults/requests';
 import { VAULT_QUERY_SCOPE } from '@/lib/vaults/steps';
-import { readUsdPrimeState, type UsdPrimeState } from '@/lib/vaults/usdPrime';
+import { findOwnLens, readUsdPrimeState, type UsdPrimeState } from '@/lib/vaults/usdPrime';
 
 /**
  * The chain reads of the Vaults section, ported from v2-interface's `hooks/MiscVaults/useMiscVaults.ts`. Every read sits under `VAULT_QUERY_SCOPE`, so a confirmed transaction refreshes them all.
@@ -58,12 +64,13 @@ export type VaultSnapshot = VaultOverview & {
 export function useVaultSnapshot(entry: VaultEntry | undefined) {
   const { address: account } = useAccount();
   const client = usePublicClient({ chainId: chain.id });
+  const queryClient = useQueryClient();
   // The kinds whose requests are found in the vault's logs, from the block it was created in.
   const creation = useVaultCreationBlock(
     entry?.kind === 'erc7540' || entry?.kind === 'queued-withdrawal' ? entry.address : undefined
   );
   const snapshot = useQuery(
-    vaultSnapshotQueryOptions(client, entry, account, creation.data?.block)
+    vaultSnapshotQueryOptions(queryClient, client, entry, account, creation.data?.block)
   );
   return {
     ...snapshot,
@@ -73,6 +80,7 @@ export function useVaultSnapshot(entry: VaultEntry | undefined) {
 }
 
 export function vaultSnapshotQueryOptions(
+  queryClient: QueryClient,
   client: PublicClient | undefined,
   entry: VaultEntry | undefined,
   account: Address | undefined,
@@ -104,6 +112,8 @@ export function vaultSnapshotQueryOptions(
         throw new Error('The latest block came back without a number or a hash.');
       }
       const head = { number: block.number, hash: block.hash, timestamp: block.timestamp };
+      // The lens only adds figures (share value, queue positions), so a failed read of it never fails the snapshot.
+      const lens = await findOwnLens(queryClient, client, entry).catch(() => undefined);
       const readRequests = async (): Promise<VaultRequests | undefined> => {
         // USD Prime's fees, switch and screeners show before a wallet connects too.
         if (entry.kind === 'usd-prime') {
@@ -112,6 +122,7 @@ export function vaultSnapshotQueryOptions(
             usdPrime: await readUsdPrimeState({
               client,
               entry,
+              lens,
               account,
               blockNumber: head.number,
               chainTime: head.timestamp,
@@ -126,7 +137,7 @@ export function vaultSnapshotQueryOptions(
           : { kind: 'queued-withdrawal', withdrawals: await readQueuedWithdrawals(args) };
       };
       const [overview, requests] = await Promise.all([
-        readVaultOverview({ client, entry, account, blockNumber: head.number }),
+        readVaultOverview({ client, entry, lens, account, blockNumber: head.number }),
         readRequests(),
       ]);
       signal.throwIfAborted();
@@ -161,16 +172,8 @@ export function useProjectedRate(entry: VaultEntry | undefined, blockNumber: big
       if (client == null || entry?.lens == null || blockNumber == null) {
         throw new Error('No lens to read.');
       }
-      const { address, lens } = entry;
-      // A lens never changes its vault, so each listed pair is asked once.
-      const lensVault = await queryClient.fetchQuery({
-        queryKey: ['lensVault', chain.id, lens],
-        queryFn: () => readLensVault(client, lens),
-        staleTime: Infinity,
-        gcTime: Infinity,
-      });
-      if (!isAddressEqual(lensVault, address)) return null;
-      return readProjectedRate(client, lens, blockNumber);
+      const lens = await findOwnLens(queryClient, client, entry);
+      return lens == null ? null : readProjectedRate(client, lens, blockNumber);
     },
     enabled: client != null && entry?.lens != null && blockNumber != null,
     placeholderData: keepPreviousData,

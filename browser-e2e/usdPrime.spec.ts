@@ -1,17 +1,19 @@
 import type { Page, Route } from '@playwright/test';
 import {
+  type AbiFunction,
   type Address,
-  encodeFunctionData,
   encodeFunctionResult,
   erc20Abi,
+  getAbiItem,
   type Hex,
   parseAbi,
   parseUnits,
+  toFunctionSelector,
 } from 'viem';
 
 import { usdPrimeLensAbi } from '../src/abi/usdPrimeLens';
 import { usdPrimeVaultAbi } from '../src/abi/usdPrimeVault';
-import { formatUnitsWithSymbol } from '../src/lib/vaults/amounts';
+import { formatSharePrice, formatUnitsWithSymbol } from '../src/lib/vaults/amounts';
 import {
   ACCOUNTS,
   balanceOf,
@@ -157,6 +159,27 @@ const giveShares = async (holder: Address, whole: string) => {
   if (!wasWhitelisted) await setWhitelisted(holder, false);
 };
 
+/** Sets the vault's fees as its timelock, keeping the deploy's flat fees. */
+const setFees = async ({ depositFeeWad = 0n, performanceFeeWad = 0n }) => {
+  await testClient.impersonateAccount({ address: USD_PRIME.timelock });
+  await testClient.setBalance({ address: USD_PRIME.timelock, value: parseUnits('1', 18) });
+  await sendAs(USD_PRIME.timelock, {
+    address: vault,
+    abi: usdPrimeVaultAbi,
+    functionName: 'setFees',
+    args: [
+      {
+        depositFeeWad,
+        withdrawalFeeWad: 0n,
+        flatDepositFee: usdc('1'),
+        flatWithdrawalFee: usdc('1'),
+        performanceFeeWad,
+        feeRecipient: USD_PRIME.feeRecipient,
+      },
+    ],
+  });
+};
+
 /** Fills a request form and sends it with whatever maximum fee the form holds. */
 const request = async (page: Page, testId: string, amount: string) => {
   const form = page.getByTestId(testId);
@@ -279,6 +302,8 @@ test('a screened deposit shows its screening fee and maximum fee, and once appro
   page,
 }) => {
   await onSnapshot(async () => {
+    // A percentage fee, so a quote on the full amount differs from one on what the screening fee leaves.
+    await setFees({ depositFeeWad: parseUnits('0.01', 18) });
     await openConnected(page, vaultPath, screenedHolder);
     const route = page.getByTestId('usd-prime-route');
     await expect(route).toHaveAttribute('data-route', 'screened');
@@ -302,6 +327,7 @@ test('a screened deposit shows its screening fee and maximum fee, and once appro
 
     await form.getByTestId('usd-prime-deposit-amount').fill('400');
     const vaultFee = await quotedDepositFee(usdc('400') - screeningFee);
+    expect(inUsdc(vaultFee)).not.toBe(inUsdc(await quotedDepositFee(usdc('400'))));
     await expect(form.getByTestId('usd-prime-deposit-expected-fee')).toHaveText(
       inUsdc(screeningFee + vaultFee)
     );
@@ -714,24 +740,8 @@ const asYearlyRate = (aprWad: bigint) =>
 /** Puts money in the pool, part of it in Aave and part lent to the devnet's borrower, with a performance fee. */
 const investPool = async () => {
   await giveShares(whitelistedHolder, '1000');
-  await testClient.impersonateAccount({ address: USD_PRIME.timelock });
-  await testClient.setBalance({ address: USD_PRIME.timelock, value: parseUnits('1', 18) });
-  // The deploy's flat fees kept, and a 10% performance fee, so the rates before and after it differ.
-  await sendAs(USD_PRIME.timelock, {
-    address: vault,
-    abi: usdPrimeVaultAbi,
-    functionName: 'setFees',
-    args: [
-      {
-        depositFeeWad: 0n,
-        withdrawalFeeWad: 0n,
-        flatDepositFee: usdc('1'),
-        flatWithdrawalFee: usdc('1'),
-        performanceFeeWad: parseUnits('0.1', 18),
-        feeRecipient: USD_PRIME.feeRecipient,
-      },
-    ],
-  });
+  // A 10% performance fee, so the rates before and after it differ.
+  await setFees({ performanceFeeWad: parseUnits('0.1', 18) });
   await asOperator({
     address: vault,
     abi: usdPrimeVaultAbi,
@@ -850,10 +860,12 @@ for (const unreadable of ['balance', 'rate'] as const) {
  */
 const onLensRead = async (
   page: Page,
-  functionName: 'vault' | 'investments',
+  functionName: 'vault' | 'investments' | 'sharePrice' | 'depositAssetsAhead' | 'redeemSharesAhead',
   handle: (route: Route, requestId: number) => Promise<void>
 ) => {
-  const readData = encodeFunctionData({ abi: usdPrimeLensAbi, functionName });
+  const selector = toFunctionSelector(
+    getAbiItem({ abi: usdPrimeLensAbi, name: functionName }) as AbiFunction
+  );
   const rpcOrigin = new URL(RPC_URL).origin;
   await page.route(
     (url) => url.origin === rpcOrigin,
@@ -864,7 +876,10 @@ const onLensRead = async (
         params: { to?: string; data?: string }[];
       };
       const call = message.method === 'eth_call' ? message.params[0] : undefined;
-      if (call?.to?.toLowerCase() !== USD_PRIME.lens.toLowerCase() || call.data !== readData) {
+      if (
+        call?.to?.toLowerCase() !== USD_PRIME.lens.toLowerCase() ||
+        !call.data?.startsWith(selector)
+      ) {
         return route.fallback();
       }
       await handle(route, message.id);
@@ -872,12 +887,111 @@ const onLensRead = async (
   );
 };
 
-// The lens's address is typed into the vault list, so a lens of another vault must never pass its rate, fee quote or
-// queue positions off as this one's. The page's RPC answers the lens's `vault()` with another address, as such a lens
-// would.
-test('a lens that belongs to another vault gives no rate, deposit fee or queue position', async ({
+/** A share price no vault on the test chain converts to, so the page shows which contract it asked. */
+const answerSharePrice = (page: Page) =>
+  onLensRead(page, 'sharePrice', (route, requestId) =>
+    route.fulfill({
+      json: {
+        jsonrpc: '2.0',
+        id: requestId,
+        result: encodeFunctionResult({
+          abi: usdPrimeLensAbi,
+          functionName: 'sharePrice',
+          result: parseUnits('1.0203', 18),
+        }),
+      },
+    })
+  );
+
+/** What one share converts to at the vault, as the page states a share's value. */
+const convertedShareValue = async () =>
+  formatSharePrice(
+    await publicClient.readContract({
+      address: vault,
+      abi: coreAbi,
+      functionName: 'convertToAssets',
+      args: [parseUnits('1', 18)],
+    }),
+    6,
+    'USDC'
+  );
+
+// The task's goal: the page reads `sharePrice` from the lens.
+test('the share value is the lens’s share price, and the vault’s conversion while the lens does not give it', async ({
   page,
 }) => {
+  await answerSharePrice(page);
+  await page.goto(vaultPath);
+  const shareValue = page.getByTestId('vault-page-share-price');
+  await expect(shareValue).toHaveText('1.0203 USDC');
+
+  await onLensRead(page, 'sharePrice', (route) => route.abort());
+  await page.reload();
+  await expect(shareValue).toHaveText(await convertedShareValue());
+});
+
+// The lens only adds figures: while it cannot be read, the wallet keeps its balance, claims, cancels and withdrawals.
+for (const unread of ['vault', 'queue positions'] as const) {
+  test(`while the lens’s ${unread} cannot be read, the wallet can still claim, cancel and withdraw`, async ({
+    page,
+  }) => {
+    for (const functionName of unread === 'vault'
+      ? (['vault'] as const)
+      : (['depositAssetsAhead', 'redeemSharesAhead'] as const)) {
+      await onLensRead(page, functionName, (route) => route.abort());
+    }
+    await onSnapshot(async () => {
+      await giveShares(whitelistedHolder, '300');
+      const requestDeposit = async (amount: bigint) => {
+        await sendAs(whitelistedHolder, {
+          address: USD_PRIME.usdc,
+          abi: erc20Abi,
+          functionName: 'approve',
+          args: [vault, amount],
+        });
+        await sendAs(whitelistedHolder, {
+          address: vault,
+          abi: coreAbi,
+          functionName: 'requestDeposit',
+          args: [amount, whitelistedHolder, whitelistedHolder, usdc('10')],
+        });
+      };
+      // One deposit settled and waiting to be claimed, then one of each kind waiting in the queue.
+      await requestDeposit(usdc('120'));
+      await settleDeposits();
+      await requestDeposit(usdc('150'));
+      await sendAs(whitelistedHolder, {
+        address: vault,
+        abi: coreAbi,
+        functionName: 'requestRedeem',
+        args: [parseUnits('100', 18), whitelistedHolder, whitelistedHolder, usdc('10')],
+      });
+
+      await openConnected(page, vaultPath, whitelistedHolder);
+      await expect(page.getByTestId('vault-page-position')).toContainText('USDC');
+      await expect(page.getByTestId('usd-prime-claim-shares')).toBeEnabled();
+      const waiting = requestRows(page).and(page.locator('[data-status="queued"]'));
+      await expect(waiting).toHaveCount(2);
+      await expect(waiting.getByTestId('usd-prime-request-ahead')).toHaveCount(0);
+      const withdrawal = page.getByTestId('usd-prime-withdrawal');
+      await withdrawal.getByRole('button', { name: 'Max', exact: true }).click();
+      await expect(withdrawal.getByTestId('usd-prime-withdrawal-submit')).toBeEnabled();
+      await waiting
+        .filter({ hasText: 'Deposit of' })
+        .getByTestId('usd-prime-request-cancel')
+        .click();
+      await expect(waiting).toHaveCount(1, { timeout: 60_000 });
+    });
+  });
+}
+
+// The lens's address is typed into the vault list, so a lens of another vault must never pass its rate, share price,
+// fee quote or queue positions off as this one's. The page's RPC answers the lens's `vault()` with another address, as such a lens
+// would.
+test('a lens that belongs to another vault gives no rate, share price, deposit fee or queue position', async ({
+  page,
+}) => {
+  await answerSharePrice(page);
   await onLensRead(page, 'vault', (route, requestId) =>
     route.fulfill({
       json: {
@@ -907,7 +1021,9 @@ test('a lens that belongs to another vault gives no rate, deposit fee or queue p
     });
 
     await openConnected(page, vaultPath, whitelistedHolder);
-    await expect(page.getByTestId('vault-page-share-price')).toContainText('USDC');
+    await expect(page.getByTestId('vault-page-share-price')).toHaveText(
+      await convertedShareValue()
+    );
     await expect(page.getByTestId('vault-page-rate')).toHaveText('Could not read');
     // The rest of the page still works: the waiting request is listed and can be cancelled, and a withdrawal is quoted.
     const waiting = requestRows(page).and(page.locator('[data-status="queued"]'));

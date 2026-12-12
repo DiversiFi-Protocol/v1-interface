@@ -1,5 +1,5 @@
 // Ported from v2-interface (src/hooks/MiscVaults/useUsdPrimeFeeQuote.ts), plus the expected amount received.
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { usePublicClient } from 'wagmi';
 
 import { usdPrimeLensAbi } from '@/abi/usdPrimeLens';
@@ -50,6 +50,7 @@ export function useUsdPrimeFeeQuote(
   screened: boolean
 ) {
   const client = usePublicClient({ chainId: chain.id });
+  const queryClient = useQueryClient();
   const query = useQuery({
     queryKey: [
       VAULT_QUERY_SCOPE,
@@ -77,7 +78,7 @@ export function useUsdPrimeFeeQuote(
         const passed = amount > screeningFee ? amount - screeningFee : 0n;
         let vaultFee = 0n;
         if (passed > 0n) {
-          const lens = await findOwnLens(client, entry);
+          const lens = await findOwnLens(queryClient, client, entry);
           if (lens == null) throw new Error('No lens of this vault to quote the deposit fee.');
           vaultFee = await client.readContract({
             address: lens,

@@ -1,6 +1,7 @@
 // Ported from v2-interface (src/lib/miscVaults/overview.ts); names shortened, behavior unchanged.
 import { type Address, erc20Abi, isAddressEqual, type PublicClient } from 'viem';
 
+import { usdPrimeLensAbi } from '@/abi/usdPrimeLens';
 import type { VaultEntry } from '@/constants/vaults';
 
 import { VAULT_ADAPTERS } from './adapters';
@@ -9,7 +10,7 @@ import { VAULT_ADAPTERS } from './adapters';
  * A listed vault as the chain describes it: its share token's name, symbol and decimals, its
  * asset's symbol and decimals, how much of the asset it holds and what one share is worth in it,
  * and, with a wallet, that wallet's shares and asset balance. Nothing here is taken from the list
- * except the address, the kind and the description.
+ * except the address, the kind and the description. A vault with a lens of its own states its share price there.
  *
  * Plain version: everything the vault card shows, asked from the vault and its tokens.
  */
@@ -52,11 +53,14 @@ export class NoVaultContractError extends Error {
 export async function readVaultOverview({
   client,
   entry,
+  lens,
   account,
   blockNumber,
 }: {
   client: PublicClient;
   entry: VaultEntry;
+  /** The vault's own lens, which has been asked for its vault (`findOwnLens`). */
+  lens?: Address;
   account?: Address;
   /** One block for every read, so the figures agree with each other. */
   blockNumber: bigint;
@@ -106,7 +110,22 @@ export async function readVaultOverview({
       args: [shares],
       blockNumber,
     }) as Promise<bigint>;
-  const assetsPerShare = await convertToAssets(10n ** BigInt(shareDecimals));
+  const convertOneShare = () => convertToAssets(10n ** BigInt(shareDecimals));
+  // The lens states the price as assets per whole share scaled by 1e18.
+  const assetsPerShare =
+    lens == null
+      ? await convertOneShare()
+      : await client
+          .readContract({
+            address: lens,
+            abi: usdPrimeLensAbi,
+            functionName: 'sharePrice',
+            blockNumber,
+          })
+          .then(
+            (sharePriceWad) => (sharePriceWad * 10n ** BigInt(assetDecimals)) / 10n ** 18n,
+            convertOneShare
+          );
 
   let wallet: VaultOverview['wallet'];
   if (account != null) {
