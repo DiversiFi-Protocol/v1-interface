@@ -4,12 +4,13 @@ import { encodeFunctionData, encodeFunctionResult, parseAbi } from 'viem';
 import { usdPrimeLensAbi } from '../src/abi/usdPrimeLens';
 import { usdPrimeVaultAbi } from '../src/abi/usdPrimeVault';
 import { formatChainMoment, formatUnitsWithSymbol } from '../src/lib/vaults/amounts';
-import { onSnapshot, publicClient, testClient, USD_PRIME } from './chain';
+import { ACCOUNTS, onSnapshot, publicClient, sendAs, testClient, USD_PRIME } from './chain';
 import { expect, test } from './test';
 import {
   asOperator,
   asYearlyRate,
   borrowerPositionOf,
+  giveShares,
   investPool,
   lendToSecondBorrower,
   lensInvestments,
@@ -158,6 +159,58 @@ test('the investments pie is shown inside Expand details, with every place the m
 
     await page.getByTestId('vault-info-details').getByText('Hide details').click();
     await expect(page.getByTestId('usd-prime-investments')).toBeHidden();
+  });
+});
+
+/**
+ * How far inside the ring's hole the text in its middle stays, in pixels, measured against the widest segment a
+ * selected slice draws. Negative once any line reaches the ring.
+ */
+const centerClearance = (page: Page) =>
+  pie(page)
+    .locator('svg')
+    .first()
+    .evaluate((svg) => {
+      const ring = svg.getBoundingClientRect();
+      const segments = [...svg.querySelectorAll('circle')];
+      const widest = Math.max(
+        ...segments.map((segment) => Number(segment.getAttribute('stroke-width')))
+      );
+      const innerRadius = segments[0].r.baseVal.value - widest / 2;
+      const range = document.createRange();
+      const text = document.createTreeWalker(svg.nextElementSibling!, NodeFilter.SHOW_TEXT);
+      let farthest = 0;
+      for (let node = text.nextNode(); node != null; node = text.nextNode()) {
+        range.selectNodeContents(node);
+        for (const line of range.getClientRects()) {
+          for (const x of [line.left, line.right]) {
+            for (const y of [line.top, line.bottom]) {
+              farthest = Math.max(
+                farthest,
+                Math.hypot(x - ring.x - ring.width / 2, y - ring.y - ring.height / 2)
+              );
+            }
+          }
+        }
+      }
+      return (innerRadius * ring.width) / 100 - farthest;
+    });
+
+// The devnet pool holds over half a million USDC, whose total ran into the ring.
+test('a total in the hundreds of thousands stays inside the ring', async ({ page }) => {
+  await onSnapshot(async () => {
+    await sendAs(ACCOUNTS.whitelistedDepositor, {
+      address: USD_PRIME.usdc,
+      abi: parseAbi(['function mint(address to, uint256 amount)']),
+      functionName: 'mint',
+      args: [ACCOUNTS.whitelistedDepositor, usdc('540000')],
+    });
+    await giveShares(ACCOUNTS.whitelistedDepositor, '540000');
+    const { totalAssets } = await lensInvestments();
+    await openDetails(page);
+
+    await expect(pie(page)).toContainText(inUsdc(totalAssets));
+    expect(await centerClearance(page)).toBeGreaterThan(0);
   });
 });
 
