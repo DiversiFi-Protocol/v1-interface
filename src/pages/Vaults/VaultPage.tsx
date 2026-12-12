@@ -27,7 +27,7 @@ import s from './vaults.module.css';
  * One listed vault's page, at `/vaults/<vault address>`: its figures, its reviewed description, and the actions its
  * kind has. A vault the list does not name is refused rather than read, so a link can never put an arbitrary
  * contract's buttons on the page. Ported from v2-interface's `pages/Vaults/VaultPage.tsx`, without the history
- * indexer's share-price history and activity table (v1 has no indexer).
+ * indexer's share-price history and activity table.
  *
  * Plain version: the page for one vault, where you put money in and take it out the way that vault works.
  */
@@ -37,7 +37,8 @@ export default function VaultPage() {
   const snapshot = useVaultSnapshot(entry);
   const vault = snapshot.data;
   const { address: account } = useAccount();
-  const rate = useMeasuredRate(entry, vault?.shareDecimals);
+  // A vault with a lens shows its projected rate here instead of a measured one.
+  const rate = useMeasuredRate(entry?.lens == null ? entry : undefined, vault?.shareDecimals);
   const { rate: projectedRate, isUpdating } = useProjectedRate(entry, vault?.blockNumber);
   const isDollar = isDollarAsset(vault?.asset);
   // What withdrawals already requested are owed, which a queued-withdrawal vault's total leaves out.
@@ -233,7 +234,9 @@ export default function VaultPage() {
                 testId="vault-page-position"
               />
             </dl>
-            {usdPrimeState != null && <UsdPrimeVaultInfo vault={vault} state={usdPrimeState} />}
+            {usdPrimeState != null && (
+              <UsdPrimeVaultInfo entry={entry} vault={vault} state={usdPrimeState} />
+            )}
           </div>
 
           {entry.kind === 'usd-prime' ? (

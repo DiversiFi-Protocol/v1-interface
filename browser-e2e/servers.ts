@@ -18,3 +18,6 @@ export const DEVNET_WALLET_LABELS = '5=Whitelisted depositor;7=Screened deposito
 
 /** Where the mainnet build is written, away from `dist`, which the deploy builds own. */
 export const MAINNET_BUILD_DIR = 'node_modules/.e2e-mainnet-build';
+
+/** The port the specs run their indexer on, which the indexer project's app is told. */
+export const INDEXER_PORT = Number(process.env.E2E_INDEXER_PORT ?? 8592);

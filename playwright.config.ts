@@ -1,21 +1,27 @@
 import { defineConfig, devices } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
-import { DEVNET_WALLET_LABELS, MAINNET_BUILD_DIR, PLAIN_HTTP_HOST } from './browser-e2e/servers';
+import {
+  DEVNET_WALLET_LABELS,
+  INDEXER_PORT,
+  MAINNET_BUILD_DIR,
+  PLAIN_HTTP_HOST,
+} from './browser-e2e/servers';
 
 /**
  * Browser end-to-end tests: the real app in a real browser, against a private chain with the USD Prime Vault on it,
  * driven the way a person drives it - typing into fields, reading what the page says, pressing buttons.
  *
  * They need `pnpm e2e:chain` first, which deploys that chain and writes the app's wiring to `.env.e2e.local`; the dev
- * servers below serve the app in the matching Vite mode. Six servers: the app with the chain's vault list; the same
+ * servers below serve the app in the matching Vite mode. Seven servers: the app with the chain's vault list; the same
  * app given the chain's DiversiFi deployment records too, for the specs of the DFiUSD section (`*.dfiusd.spec.ts`);
  * the same
  * app built with an empty list, for the spec that checks the Vaults section is hidden then (`*.emptyList.spec.ts`);
  * the app with the devnet wallet, opened over plain http on a host that is not localhost, as a phone opens it on a
  * Tailscale address (`*.devnetWallet.spec.ts`); and a mainnet build, given the devnet wallet's settings, for the spec
  * that checks the wallet is not in it (`*.mainnetBuild.spec.ts`). The sixth is the app with no lens named for USD
- * Prime, for the measured rate (`*.noLens.spec.ts`).
+ * Prime, for the measured rate (`*.noLens.spec.ts`). The seventh is the app told where an indexer is, which its
+ * specs start themselves (`*.indexer.spec.ts`, `./browser-e2e/indexer.ts`).
  *
  * One worker: the tests share one chain, and each one that changes it takes a snapshot and reverts to it, which would
  * undo another test's work if two ran at once.
@@ -33,6 +39,8 @@ const dfiusdAppPort = appPort + 4;
 const DFIUSD_SPECS = '**/*.dfiusd.spec.ts';
 const noLensAppPort = appPort + 5;
 const NO_LENS_SPECS = '**/*.noLens.spec.ts';
+const indexerAppPort = appPort + 6;
+const INDEXER_SPECS = '**/*.indexer.spec.ts';
 
 /** One line of the chain script's wiring, or nothing before the chain is up, so listing the tests still works. */
 const wired = (name: string) => {
@@ -93,12 +101,18 @@ export default defineConfig({
         MAINNET_BUILD_SPECS,
         DFIUSD_SPECS,
         NO_LENS_SPECS,
+        INDEXER_SPECS,
       ],
     },
     {
       name: 'no-lens',
       testMatch: NO_LENS_SPECS,
       use: { baseURL: `http://127.0.0.1:${noLensAppPort}` },
+    },
+    {
+      name: 'indexer',
+      testMatch: INDEXER_SPECS,
+      use: { baseURL: `http://127.0.0.1:${indexerAppPort}` },
     },
     {
       name: 'dfiusd',
@@ -128,6 +142,16 @@ export default defineConfig({
     },
   ],
   webServer: [
+    {
+      command: `pnpm exec vite --mode e2e --port ${indexerAppPort} --strictPort --host 127.0.0.1`,
+      url: `http://127.0.0.1:${indexerAppPort}`,
+      reuseExistingServer: false,
+      timeout: 120_000,
+      env: {
+        VITE_INDEXER_URL: `http://127.0.0.1:${INDEXER_PORT}`,
+        DEV_SERVER_CACHE_DIR: viteCacheFor(indexerAppPort),
+      },
+    },
     {
       command: `pnpm exec vite --mode e2e --port ${noLensAppPort} --strictPort --host 127.0.0.1`,
       url: `http://127.0.0.1:${noLensAppPort}`,

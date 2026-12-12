@@ -6,7 +6,12 @@ import type { VaultKind } from '@/constants/vaults';
 import type { VaultSnapshot } from '@/hooks/Vaults/useVaults';
 import { waitingPosition } from '@/hooks/Vaults/waitingPosition';
 
-import { describeRecordedLength, formatUnitsWithSymbol } from '@/lib/vaults/amounts';
+import type { PastRate } from '@/lib/indexer/growth';
+import {
+  describeRecordedLength,
+  formatUnitsWithSymbol,
+  formatYearlyGrowth,
+} from '@/lib/vaults/amounts';
 import type { MeasuredRate } from '@/lib/vaults/history';
 import type { ProjectedRate } from '@/lib/vaults/projectedRate';
 
@@ -28,14 +33,22 @@ export const isDollarAsset = (asset: Address | undefined) => {
 
 const DAY_SECONDS = 24 * 60 * 60;
 
-const yearlyPercent = (yearlyRate: number) =>
-  `${(yearlyRate * 100).toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}% a year`;
-
 /** The lens's projected rate as the Vault info bar says it, and the rate before the performance fee for its tip. */
 export const describeProjectedRate = (rate: ProjectedRate | null | undefined) =>
   rate == null
     ? { value: rate === null ? 'Could not read' : 'Reading…', beforeFee: undefined }
-    : { value: yearlyPercent(rate.netYearlyRate), beforeFee: yearlyPercent(rate.grossYearlyRate) };
+    : {
+        value: formatYearlyGrowth(rate.netYearlyRate),
+        beforeFee: formatYearlyGrowth(rate.grossYearlyRate),
+      };
+
+/** The indexer's past rate in the shape a rate measured from the chain has, so both are said the same way. */
+export const describePastRate = (rate: PastRate): MeasuredRate =>
+  rate.status === 'unpriced'
+    ? { status: 'no-history' }
+    : rate.status === 'too-new'
+      ? { status: 'too-new', historySeconds: rate.historySeconds, historyIsAtMost: false }
+      : { status: 'measured', yearlyRate: rate.yearlyRate, windowSeconds: rate.windowSeconds };
 
 /** A measured rate as the card says it, with the window it was measured over. */
 export const describeRate = (rate: MeasuredRate | undefined, isError: boolean) => {
@@ -57,7 +70,7 @@ export const describeRate = (rate: MeasuredRate | undefined, isError: boolean) =
     };
   }
   return {
-    value: yearlyPercent(rate.yearlyRate),
+    value: formatYearlyGrowth(rate.yearlyRate),
     detail: `One share’s growth over the last ${Math.round(rate.windowSeconds / DAY_SECONDS)} days, as a yearly rate.`,
   };
 };

@@ -24,6 +24,7 @@ import {
 } from '@/lib/vaults/requests';
 import { VAULT_QUERY_SCOPE } from '@/lib/vaults/steps';
 import { findOwnLens, readUsdPrimeState, type UsdPrimeState } from '@/lib/vaults/usdPrime';
+import { readLensInvestments } from '@/lib/vaults/usdPrimeInvestments';
 
 /**
  * The chain reads of the Vaults section, ported from v2-interface's `hooks/MiscVaults/useMiscVaults.ts`. The vault's
@@ -153,6 +154,39 @@ export function vaultSnapshotQueryOptions(
 }
 
 /**
+ * The USD Prime investments pie and borrowers from the vault's lens, read at the block the page shows. The last block's
+ * answer stands in while the next is read. Null when the lens did not answer or belongs to another vault; undefined
+ * before the first answer.
+ */
+export function useLensInvestments(entry: VaultEntry, blockNumber: bigint) {
+  const client = usePublicClient({ chainId: chain.id });
+  const queryClient = useQueryClient();
+  const investments = useQuery({
+    queryKey: [
+      VAULT_QUERY_SCOPE,
+      'lensInvestments',
+      chain.id,
+      entry.address,
+      entry.lens,
+      blockNumber.toString(),
+    ],
+    queryFn: async () => {
+      if (client == null || entry.lens == null) throw new Error('No lens to read.');
+      const lens = await findOwnLens(queryClient, client, entry);
+      if (lens == null) return null;
+      const read = await readLensInvestments(client, lens, blockNumber);
+      const block = await client.getBlock({ blockNumber });
+      return { ...read, chainTime: block.timestamp };
+    },
+    enabled: client != null && entry.lens != null,
+    placeholderData: keepPreviousData,
+    staleTime: Infinity,
+    refetchInterval: (query) => (query.state.status === 'error' ? VAULT_POLL_MS : false),
+  });
+  return investments.isError ? null : investments.data;
+}
+
+/**
  * The projected rate of a vault the list names a lens for, read at the block the page shows, apart from the snapshot so
  * the forms and balances never wait for it. The last block's rate stands in, marked as updating, while the next is
  * read. Null when the lens did not answer or belongs to another vault; undefined before the first answer. A read that
@@ -211,12 +245,12 @@ export function useVaultCreationBlock(vault: Address | undefined) {
 }
 
 /**
- * A vault's yearly rate, measured from its share price, read again every few minutes. Not measured for a vault with a
- * lens, whose page shows the projected rate instead.
+ * A vault's yearly rate, measured from its share price, read again every few minutes. `entry` is undefined where no
+ * measured rate is shown.
  */
 export function useMeasuredRate(entry: VaultEntry | undefined, shareDecimals: number | undefined) {
   const client = usePublicClient({ chainId: chain.id });
-  const creation = useVaultCreationBlock(entry?.lens == null ? entry?.address : undefined);
+  const creation = useVaultCreationBlock(entry?.address);
   const creationBlock = creation.data;
   const rate = useQuery({
     queryKey: [

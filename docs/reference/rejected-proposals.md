@@ -24,3 +24,5 @@ Tier-1 anchor: `docs/app.md`.
 - Minting and redeeming straight at the v2 reserve manager, without the router's limits: `docs/decisions/2026-12-10-dfiusd-section-on-the-devnet-through-the-v2-reserve-manager.md`.
 - Swapping through pools found on chain instead of the recorded ones: `docs/decisions/2026-12-10-dfiusd-section-on-the-devnet-through-the-v2-reserve-manager.md`.
 - One setting per devnet address instead of the whole deployment record: `docs/decisions/2026-12-10-dfiusd-section-on-the-devnet-through-the-v2-reserve-manager.md`.
+- A panel of its own for USD Prime's investments pie, or a second rate in the Vault info bar: `docs/decisions/2026-12-10-usd-prime-investments-inside-expand-details.md`.
+- A chart library for the investments ring: `docs/decisions/2026-12-10-usd-prime-investments-inside-expand-details.md`.

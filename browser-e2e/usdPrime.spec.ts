@@ -25,6 +25,20 @@ import {
   USD_PRIME,
 } from './chain';
 import { expect, test } from './test';
+import {
+  asOperator,
+  asYearlyRate,
+  giveShares,
+  investPool,
+  lensInvestments,
+  setFees,
+  setWhitelisted,
+  settleDeposits,
+  settleRedemptions,
+  usdc,
+  VENUE_THAT_REVERTS,
+  venueWithNoRate,
+} from './usdPrimeChain';
 import { openConnected, rejectNextTransaction } from './wallet';
 
 /**
@@ -41,7 +55,6 @@ import { openConnected, rejectNextTransaction } from './wallet';
  * step.
  */
 const vault = USD_PRIME.vault;
-const operator = ACCOUNTS.operator;
 const whitelistedHolder = ACCOUNTS.whitelistedDepositor;
 const screenedHolder = ACCOUNTS.screenedDepositor;
 const vaultPath = `/vaults/${vault}`;
@@ -71,7 +84,6 @@ const screenerAbi = parseAbi([
 ]);
 const mintableAbi = parseAbi(['function mint(address to, uint256 amount)']);
 
-const usdc = (whole: string) => parseUnits(whole, 6);
 const quotedDepositFee = (assets: bigint) =>
   publicClient.readContract({
     address: USD_PRIME.lens,
@@ -80,18 +92,6 @@ const quotedDepositFee = (assets: bigint) =>
     args: [assets],
   });
 const inUsdc = (units: bigint) => formatUnitsWithSymbol(units, 6, 'USDC');
-const asOperator = (call: Parameters<typeof sendAs>[1]) => sendAs(operator, call);
-const settleDeposits = () =>
-  asOperator({ address: vault, abi: coreAbi, functionName: 'settleDeposits', args: [10n] });
-const settleRedemptions = () =>
-  asOperator({ address: vault, abi: coreAbi, functionName: 'settleRedemptions', args: [10n] });
-const setWhitelisted = (account: Address, whitelisted: boolean) =>
-  asOperator({
-    address: vault,
-    abi: coreAbi,
-    functionName: 'setWhitelisted',
-    args: [account, whitelisted],
-  });
 
 /** The holder's newest request id at a screener. */
 const newestScreenerRequest = async (screener: Address, holder: Address) => {
@@ -125,59 +125,6 @@ const newestVaultDepositRequest = async (holder: Address) => {
     args: [holder, total - 1n, 1n],
   });
   return ids[0];
-};
-
-/** Gives `holder` vault shares worth about `whole` USDC, through the vault's own request, settlement and claim. */
-const giveShares = async (holder: Address, whole: string) => {
-  const wasWhitelisted = holder === whitelistedHolder;
-  if (!wasWhitelisted) await setWhitelisted(holder, true);
-  await sendAs(holder, {
-    address: USD_PRIME.usdc,
-    abi: erc20Abi,
-    functionName: 'approve',
-    args: [vault, usdc(whole)],
-  });
-  await sendAs(holder, {
-    address: vault,
-    abi: coreAbi,
-    functionName: 'requestDeposit',
-    args: [usdc(whole), holder, holder, usdc('10')],
-  });
-  await settleDeposits();
-  const claimable = await publicClient.readContract({
-    address: vault,
-    abi: coreAbi,
-    functionName: 'maxDeposit',
-    args: [holder],
-  });
-  await sendAs(holder, {
-    address: vault,
-    abi: coreAbi,
-    functionName: 'deposit',
-    args: [claimable, holder, holder],
-  });
-  if (!wasWhitelisted) await setWhitelisted(holder, false);
-};
-
-/** Sets the vault's fees as its timelock, keeping the deploy's flat fees. */
-const setFees = async ({ depositFeeWad = 0n, performanceFeeWad = 0n }) => {
-  await testClient.impersonateAccount({ address: USD_PRIME.timelock });
-  await testClient.setBalance({ address: USD_PRIME.timelock, value: parseUnits('1', 18) });
-  await sendAs(USD_PRIME.timelock, {
-    address: vault,
-    abi: usdPrimeVaultAbi,
-    functionName: 'setFees',
-    args: [
-      {
-        depositFeeWad,
-        withdrawalFeeWad: 0n,
-        flatDepositFee: usdc('1'),
-        flatWithdrawalFee: usdc('1'),
-        performanceFeeWad,
-        feeRecipient: USD_PRIME.feeRecipient,
-      },
-    ],
-  });
 };
 
 /** Fills a request form and sends it with whatever maximum fee the form holds. */
@@ -726,47 +673,6 @@ test('a request declined in the wallet is said in plain words, and nothing is se
 });
 
 /** What the lens answers now. */
-const lensInvestments = () =>
-  publicClient.readContract({
-    address: USD_PRIME.lens,
-    abi: usdPrimeLensAbi,
-    functionName: 'investments',
-  });
-
-/** A lens rate as the page states it: yearly growth compounded each second, e^apr - 1. */
-const asYearlyRate = (aprWad: bigint) =>
-  `${((Math.exp(Number(aprWad) / 1e18) - 1) * 100).toFixed(2)}% a year`;
-
-/** Puts money in the pool, part of it in Aave and part lent to the devnet's borrower, with a performance fee. */
-const investPool = async () => {
-  await giveShares(whitelistedHolder, '1000');
-  // A 10% performance fee, so the rates before and after it differ.
-  await setFees({ performanceFeeWad: parseUnits('0.1', 18) });
-  await asOperator({
-    address: vault,
-    abi: usdPrimeVaultAbi,
-    functionName: 'supplyToVenue',
-    args: [usdc('400')],
-  });
-  await sendAs(USD_PRIME.borrowerDrawer, {
-    address: vault,
-    abi: usdPrimeVaultAbi,
-    functionName: 'requestDraw',
-    args: [USD_PRIME.borrowerId, usdc('500')],
-  });
-  const [head] = await publicClient.readContract({
-    address: vault,
-    abi: usdPrimeVaultAbi,
-    functionName: 'drawQueue',
-  });
-  await asOperator({
-    address: vault,
-    abi: usdPrimeVaultAbi,
-    functionName: 'approveDraw',
-    args: [head],
-  });
-};
-
 // DIVE-66's approved plan, in the captain's words: "the rate should change to be the projected rate that we're
 // calculating based on our new view functions" and "Change it to just say projected rate".
 test('the Vault info rate is the lens’s projected rate, and drops when a borrower’s call goes late', async ({
@@ -811,15 +717,6 @@ test('the Vault info rate is the lens’s projected rate, and drops when a borro
     await expect(rate).toHaveText(asYearlyRate(late.projectedNetAprWad));
   });
 });
-
-/**
- * Runtime code for a venue whose `balance()` answers `balance` and whose every other call reverts, so the lens can
- * read what it holds but not its rate.
- */
-const venueWithNoRate = (balance: bigint): Hex =>
-  `0x5f3560e01c63b69ef8a814601157${'5f5ffd'}5b7f${balance.toString(16).padStart(64, '0')}5f5260205ff3`;
-/** Runtime code that reverts every call, as a venue does when neither its balance nor its rate can be read. */
-const VENUE_THAT_REVERTS: Hex = '0x5f5ffd';
 
 // The partial-figures rule of `IUsdPrimeLens.Investments`: while Aave's balance or rate cannot be read, the total and
 // the rates are shown as partial, never as the whole vault's.

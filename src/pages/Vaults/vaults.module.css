@@ -103,6 +103,34 @@
 .infoDetails > :not(summary) {
   margin-top: 16px;
 }
+.investments {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.investments h2 {
+  margin: 0;
+}
+/* The past rate sits beside the pie where there is room, and under it on a narrow page. */
+.investmentsBody {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 24px 40px;
+}
+.investmentsBody > :first-child {
+  flex: 999 1 420px;
+  min-width: 0;
+}
+.pastRate {
+  flex: 1 1 180px;
+  margin: 0;
+}
+.centerLabel {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--dim);
+}
 .expandButton {
   display: inline-flex;
   align-items: center;
@@ -169,7 +197,8 @@
   height: 36px;
 }
 .figure .partialTag,
-.figure .updatingTag {
+.figure .updatingTag,
+.centerLabel .partialTag {
   font-size: 11px;
   font-weight: 400;
   color: var(--warn);

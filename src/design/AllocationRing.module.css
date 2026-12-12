@@ -1,0 +1,177 @@
+.allocation {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+.overview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 24px 40px;
+}
+.ring {
+  position: relative;
+  width: 200px;
+  height: 200px;
+  flex: none;
+  margin: 0 auto;
+}
+.ring svg {
+  width: 100%;
+  height: 100%;
+}
+.segment {
+  cursor: pointer;
+}
+/* The middle is over the drawing's hole, and lets a press near its edge reach the ring under it. */
+.center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: center;
+  pointer-events: none;
+}
+.center > span:last-child {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* One grid for every row, so the figures line up in columns. */
+.legend {
+  flex: 1 1 300px;
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) auto auto;
+  column-gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+.withRates {
+  grid-template-columns: 8px minmax(0, 1fr) auto auto auto;
+}
+.legend li,
+.row {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+}
+.legend li {
+  border-bottom: 1px solid var(--line);
+}
+.legend li:last-child {
+  border-bottom: 0;
+}
+.row {
+  align-items: center;
+  width: 100%;
+  padding: 8px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+button.row {
+  padding-inline: 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+button.row:hover,
+button.row[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--fg) 8%, transparent);
+}
+button.row[aria-pressed='true'] .name {
+  font-weight: 600;
+}
+.row > span:nth-of-type(n + 2) {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  min-width: 7ch;
+}
+.name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.tag {
+  font-size: 11px;
+  color: var(--warn);
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  padding: 0 5px;
+}
+
+.details {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.details h3 {
+  margin: 0 0 12px;
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.details p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--dim);
+}
+.details dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr));
+  gap: 12px 24px;
+  margin: 0;
+}
+/* The info explanation is placed against this label. */
+.details dt {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--dim);
+}
+.details dt [role='tooltip'] {
+  left: 0;
+  right: auto;
+  width: 220px;
+}
+.details dd {
+  margin: 4px 0 0;
+  font-family: var(--mono);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+/* A narrow page gives each slice's amount and rate a second line under its name and share. */
+@container (max-width: 500px) {
+  .legend,
+  .withRates {
+    grid-template-columns: 8px minmax(0, 1fr) auto;
+  }
+  .row {
+    row-gap: 4px;
+  }
+  .row > [data-column='amount'] {
+    grid-column: 2;
+    grid-row: 2;
+    text-align: left;
+  }
+  .row > [data-column='rate'] {
+    grid-column: 3;
+    grid-row: 2;
+  }
+}

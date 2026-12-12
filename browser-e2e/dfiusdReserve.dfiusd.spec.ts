@@ -167,7 +167,7 @@ test('the reserve figures are the ones the chain holds, split against the coins 
     await expect(row.locator('[data-column="share"]')).toHaveText(percent(share));
     await expect(row.locator('[data-column="target"]')).toHaveText(percent(target));
     await expect(
-      page.getByTestId('reserve-composition').locator(`li[data-symbol="${symbol}"]`)
+      page.getByTestId('reserve-composition').locator(`li[data-slice="${symbol}"]`)
     ).toContainText(percent(share));
     // The backing bar shows the same split, to one decimal.
     await expect(bar).toContainText(`${(share * 100).toFixed(1).slice(0, -1)}`);

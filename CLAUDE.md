@@ -22,16 +22,18 @@ src/
 │   └── Blocked.tsx      # Geo-compliance block
 ├── components/
 │   └── ui/              # Radix UI wrappers: Button, Tooltip, Popover, etc. (nothing imports them at present)
-├── design/              # The v1 design: AppScreen (swap/mint/redeem), reserves/ (reserve figures under it)
+├── design/              # The v1 design: AppScreen (swap/mint/redeem), reserves/ (reserve figures under it), AllocationRing + allocation.ts (the one investments pie)
 ├── layouts/             # SingleColumnLayout (nothing imports it at present)
 ├── hooks/
 │   ├── BackingPool/     # usePoolReserves, useAssets, mintHook, burnHook, swapHook (v1 BackingPool; reads and swaps serve both)
 │   ├── ReserveManager/  # v2 reserve manager: useReserveAssets (live basket), mint and redeem through the router (routerHooks)
-│   └── Vaults/          # useVaultSnapshot, useProjectedRate (USD Prime's lens, VaultPage only), useVaultQuote, useVaultFlow, useUsdPrimeFeeQuote, useVaultTransaction
+│   ├── Indexer/         # useSharePrice, useBorrowerHistory: only where VITE_INDEXER_URL is set
+│   └── Vaults/          # useVaultSnapshot, useProjectedRate and useLensInvestments (USD Prime's lens, VaultPage only), useVaultQuote, useVaultFlow, useUsdPrimeFeeQuote, useVaultTransaction
 ├── lib/
 │   ├── numbers.ts       # MustBigNumber(), BigNumber helpers
 │   ├── queryClient.ts   # React Query client (10s staleTime/refetchInterval)
 │   ├── uniswapUtils.ts  # Uniswap V4 quote/swap helpers
+│   ├── indexer/         # dfi-indexer's REST client and the past-rate window
 │   └── vaults/          # Vault adapters and reads, transaction steps per kind, amount parsing and formatting
 ├── constants/
 │   ├── tokens.ts        # SUPPORTED_RESERVE_ASSETS (empty on the devnet, read live), BACKED_TOKEN, token addresses
@@ -60,6 +62,7 @@ src/
 | -------------- | ---------------------------------------------- | ----------------------------------- |
 | On-chain reads | `useReadContract` / `useReadContracts` (Wagmi) | 10s staleTime + 10s refetchInterval |
 | REST           | `useQuery` (React Query)                       | ETH price from AWS API Gateway      |
+| Indexer        | `useQuery` (`hooks/Indexer/`)                  | 30s; off without `VITE_INDEXER_URL` |
 
 All fetching is abstracted into hooks returning `{ data, isLoading, isError, isFetching }`.
 
@@ -75,7 +78,7 @@ All fetching is abstracted into hooks returning `{ data, isLoading, isError, isF
 
 ## Testing
 
-- Browser end-to-end tests only, in `browser-e2e/`: `pnpm e2e:chain` (needs a dfi-vaults checkout, `USD_PRIME_CONTRACTS_DIR`), then `pnpm test:browser`. Install the browser once with `pnpm exec playwright install chromium`. Run `pnpm e2e:chain` first; its private anvil loads the saved DiversiFi world (`DIVERSIFI_WORLD_DIR`), which the `dfiusd` project's specs read. See `docs/reference/vaults.md`, "Browser end-to-end tests".
+- Browser end-to-end tests only, in `browser-e2e/`: `pnpm e2e:chain` (needs a dfi-vaults checkout, `USD_PRIME_CONTRACTS_DIR`), then `pnpm test:browser`. Install the browser once with `pnpm exec playwright install chromium`. Run `pnpm e2e:chain` first; its private anvil loads the saved DiversiFi world (`DIVERSIFI_WORLD_DIR`), which the `dfiusd` project's specs read. The `indexer` project's specs also need dfi-indexer and dfi-bot-status checkouts (`DFI_INDEXER_DIR`, `DFI_BOT_STATUS_DIR`). See `docs/reference/vaults.md`, "Browser end-to-end tests".
 - Serving a devnet build to a phone (devnet wallet, Tailscale address): `docs/reference/devnet.md`.
 - `pnpm lint` and `pnpm exec tsc -b` must pass.
 

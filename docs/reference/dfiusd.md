@@ -84,6 +84,7 @@ Plain version: below the buttons, the page shows what backs DFiUSD and who can c
 | Protocol activity: mints, burns, volume and fees over 24 hours or 7 days | no      | yes                |
 | Who runs DFiUSD (folded)                                                | no      | yes                |
 
+- The composition is drawn by `AllocationRing`, the ring every vault's investments use (`vaults.md`, "The investments pie").
 - `useReserveFigures` reads totals, supply, surplus and each asset's holding in one batch.
   An asset's share is of the coins held (`getAvailableReservesScaled`) on v2, the same measure the reserve bar uses, and of the total on v1.
   On v2 the total also counts what savings funds have drawn, and `useReserveDraws` splits that by fund.

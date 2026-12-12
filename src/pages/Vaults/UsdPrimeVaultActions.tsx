@@ -43,6 +43,7 @@ import { usdPrimeWithdrawal } from '@/lib/vaults/withdrawalSteps';
 import AmountReading from './AmountReading';
 import Figure from './Figure';
 import Section from './Section';
+import UsdPrimeInvestments from './UsdPrimeInvestments';
 import WithdrawalSteps from './WithdrawalSteps';
 import s from './vaults.module.css';
 
@@ -826,9 +827,11 @@ function ClaimsCard({
  * Plain version: what the vault charges, and how your asks are handled, shown with the vault's other figures.
  */
 export function UsdPrimeVaultInfo({
+  entry,
   vault,
   state,
 }: {
+  entry: VaultEntry;
   vault: VaultSnapshot;
   state: UsdPrimeState;
 }) {
@@ -879,6 +882,10 @@ export function UsdPrimeVaultInfo({
             testId="usd-prime-screening-fee"
           />
         </dl>
+        {/* Read only once the section is open, so the pie costs a closed page nothing. */}
+        {detailsOpen && entry.lens != null && (
+          <UsdPrimeInvestments entry={entry} lens={entry.lens} vault={vault} />
+        )}
         <RouteNotice
           state={state}
           assetSymbol={vault.assetSymbol}

@@ -68,8 +68,7 @@
 }
 .totalFigure,
 .stat dd,
-.tileValue,
-.ring > div > span:last-child {
+.tileValue {
   font-family: var(--mono);
   font-variant-numeric: tabular-nums;
 }
@@ -185,59 +184,6 @@
   display: flex;
   align-items: center;
   gap: 8px;
-}
-
-/* composition */
-.composition {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 24px 40px;
-}
-.ring {
-  position: relative;
-  width: 200px;
-  height: 200px;
-  flex: none;
-  margin: 0 auto;
-}
-.ring svg {
-  width: 100%;
-  height: 100%;
-}
-.ring > div {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  font-size: 15px;
-  font-weight: 600;
-}
-.legend {
-  flex: 1 1 260px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: 14px;
-}
-.legend li {
-  display: grid;
-  grid-template-columns: 8px 1fr auto auto;
-  align-items: center;
-  gap: 16px;
-  padding: 8px 0;
-  border-bottom: 1px solid var(--line);
-}
-.legend li:last-child {
-  border-bottom: 0;
-}
-.legend li span:nth-of-type(n + 2) {
-  font-family: var(--mono);
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-  min-width: 7ch;
 }
 
 /* activity */

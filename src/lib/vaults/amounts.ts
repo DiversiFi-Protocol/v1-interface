@@ -268,6 +268,10 @@ export const describeWait = (seconds: number): string => {
   return `about ${days} days`;
 };
 
+/** A rate given as yearly growth, a fraction: "4.50% a year". */
+export const formatYearlyGrowth = (yearlyRate: number) =>
+  `${(yearlyRate * 100).toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}% a year`;
+
 /** A moment on the chain's clock, as the Vaults pages print one. */
 export const formatChainMoment = (secondsSince1970: bigint) =>
   new Date(Number(secondsSince1970) * 1000).toLocaleString('en', {

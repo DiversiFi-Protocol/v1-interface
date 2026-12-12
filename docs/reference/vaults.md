@@ -1,6 +1,6 @@
 # The Vaults section
 
-> **This file owns:** the vault list and its per-network config, the routes and nav entries of the Vaults section, the USD Prime depositor page as v1 implements it (what it reads, routes and sends, and what it leaves out), the pages of the other vault kinds, how the wallet's requests are listed, the browser end-to-end tests and their chain, the ABI sync, and the Cloudflare deploy and preview settings.
+> **This file owns:** the vault list and its per-network config, the routes and nav entries of the Vaults section, the USD Prime depositor page as v1 implements it (what it reads, routes and sends, and what it leaves out), its investments pie and what it reads from the indexer, the pages of the other vault kinds, how the wallet's requests are listed, the browser end-to-end tests and their chain, the ABI sync, and the Cloudflare deploy and preview settings.
 >
 > **This file does NOT own:** the USD Prime contracts' rules (dfi-vaults' `docs/usd-prime-vault.md` and its `docs/reference/usd-prime-*.md`), or the reasoning behind the page's design, which v2-interface's docs and this repository's decision records hold.
 >
@@ -70,7 +70,7 @@ What it does:
 - Beneath the vault's title sit its addresses, each labelled: the vault, and the share token when it is a separate contract (`vault-page-address`, `vault-page-share-address`); a vault that is its own share token shows one line.
 - Every amount and fee percent on the Vaults pages shows two decimals (`formatUnitsWithSymbol`, `formatHeldAmount`, `formatWadPercent`); only share value, one share's worth in the asset, keeps four (`formatSharePrice`), so its slow growth stays visible.
   A nonzero amount too small for two decimals shows enough decimals for two significant digits rather than 0.00.
-- One bar, Vault info (`vault-info`), holds the vault's figures (the asset with the share token's symbol beneath it, total deposits, share value, the rate and your deposits, the wallet's shares as their worth in the asset), then any frozen, venue or deposits-off notice; USD Prime's fee figures (`usd-prime-fees`) and, for a screened wallet, the route its requests take and what screening costs sit behind an Expand details button (`vault-info-details`), closed when the page opens.
+- One bar, Vault info (`vault-info`), holds the vault's figures (the asset with the share token's symbol beneath it, total deposits, share value, the rate and your deposits, the wallet's shares as their worth in the asset), then any frozen, venue or deposits-off notice; USD Prime's fee figures (`usd-prime-fees`), the investments ("The investments pie") and, for a screened wallet, the route its requests take and what screening costs sit behind an Expand details button (`vault-info-details`), closed when the page opens.
   A whitelisted wallet gets no route text; the page's `usd-prime-actions` carries the route as `data-route` (`vault` or `screened`).
 - The deposit and withdrawal request forms sit first below the Vault info bar, above the claims and the wallet's requests.
 - Each request form shows its title with an info icon (`InfoTip`, test id `usd-prime-deposit-info`, or `-withdrawal-`) and the amount.
@@ -85,8 +85,27 @@ What it does:
 - Cancel shows where the contracts allow it: a vault request the wallet owns while queued, a screener request while it waits to be checked, never while the wallet is frozen.
 - A frozen wallet is told so and its requests show as held aside; once unfrozen, a held-aside request offers "Send back to the queue" (`requeue`).
 - Claims: settled deposit shares, settled withdrawal USDC, returned deposits (`claimReturnedAssets`) and screening refunds (`claimRefund`).
-- Left out: v2's devnet tools, every operator, admin and borrower control, and the history indexer's share-price history and vault activity table.
+- Left out: v2's devnet tools, every operator, admin and borrower control, and the history indexer's share-price chart and vault activity table.
   v2's devnet wallet came over for devnet builds only (`docs/reference/devnet.md`).
+
+## The investments pie
+
+Decided in: `docs/decisions/2026-12-10-usd-prime-investments-inside-expand-details.md`.
+
+- `UsdPrimeInvestments.tsx` sits in `vault-info-details` after the fee figures, for a `usd-prime` entry with a `lens`, and is mounted only while the section is open.
+- `useLensInvestments` reads `UsdPrimeLens.investments()` and `borrowers()` at the snapshot's block, after checking the lens's `vault()`; `fromUsdPrimeLens` (`src/lib/vaults/usdPrimeInvestments.ts`) turns them into slices: Cash, Aave v3, then each borrower, named by `BORROWER_NAMES` (`src/constants/borrowers.ts`) keyed by its decoded on-chain label, else by the label, else `Borrower <id>`.
+- `AllocationRing` (`src/design/AllocationRing.tsx`) draws any `AllocationSlice[]` (`src/design/allocation.ts`, the shape of `IDFIVault.Allocation`; `fromAllocations` adapts any vault's `allocations()`): the ring, one row per slice with share, amount, rate and a `late` or `impaired` tag, and the chosen slice's figures.
+  A segment or its row chooses a slice; it opens on Aave v3.
+- A slice's rate is what it earns now, as yearly growth, so a late borrower shows 0.00%.
+- Figures listed: for Aave, the balance and the supply rate; for a borrower, owed, the late part, open calls, the next deadline, the agreed and penalty rates, draw room and the notice period.
+- While the venue slice is `Impaired`, a warning stands above the pie and the total and the 30-day rate carry `partial`; a balance or rate the lens could not read says `Unknown`, never zero.
+- **30-day rate** (`usd-prime-past-rate`), beside the pie and never in the bar.
+  A build with `VITE_INDEXER_URL` reads the indexer's `/v1/share-price/{chainId}/{vault}` (`src/lib/indexer/indexer.ts`) and `pastRateOf` (`src/lib/indexer/growth.ts`) applies the window: 30 days once there are 30 days of prices, since the first price from 7, nothing under 7, on a 365-day year.
+  A build without one measures it from the chain (`measureYearlyRate`).
+- With an indexer, each borrower also lists Lent, Repaid, Written down and Net earned from `/v1/usd-prime-borrowers/{chainId}/{vault}` (`useBorrowerHistory`).
+  Net earned is repaid plus what the vault counts on the borrower, less what it was lent, with the counted figure read from the lens at the block the totals run through.
+  It is not the indexer's `gain`, which is only what was paid beyond the counted figure, and counted interest makes none.
+- An indexer that does not answer reads `Unavailable` and is asked again every 30 seconds; the rest of the pie stands.
 
 ## The other vault kinds
 
@@ -109,18 +128,22 @@ Decided in: `docs/decisions/2026-12-09-vault-requests-read-from-the-contracts.md
 - The wallet's requests are read from the contracts' own lists, `depositRequestsOf`, `redeemRequestsOf` and each screener's `requestsOf`, the newest 25 of each kind (`REQUESTS_SHOWN`), with each record's status, amounts, fees, time and what is queued ahead of it.
 - A screened request the operator approved is listed once, from the core vault, with what was asked for and the screening fee kept.
 - The vault page counts requests still waiting as part of the wallet's position (`waitingPosition`).
-- There is no vault-wide activity history and no share-price chart: v1 has no indexer.
+- There is no vault-wide activity history and no share-price chart; the indexer is read only for the investments figures ("The investments pie").
 
 ## Browser end-to-end tests
 
-- `pnpm e2e:chain` (`scripts/usd-prime-e2e-chain.sh up`) builds a dfi-vaults checkout (`USD_PRIME_CONTRACTS_DIR`, default `../dfi-vaults`) with `forge build --skip test`, starts anvil on `E2E_CHAIN_PORT` (default 8591), runs dfi-vaults' `script/usd-prime-devnet.sh` against it (`script/DeployUsdPrime.s.sol`, then the operator opens deposits), and writes `.env.e2e.local` (`VITE_LOCAL_RPC_URL`, `VITE_LOCAL_VAULTS`, `E2E_USD_PRIME_RECORD`).
+- `pnpm e2e:chain` (`scripts/usd-prime-e2e-chain.sh up`) builds a dfi-vaults checkout (`USD_PRIME_CONTRACTS_DIR`, default `../dfi-vaults`) with `forge build --skip test`, starts anvil on `E2E_CHAIN_PORT` (default 8591), runs dfi-vaults' `script/usd-prime-devnet.sh` against it (`script/DeployUsdPrime.s.sol`, then the operator opens deposits), and writes `.env.e2e.local` (`VITE_LOCAL_RPC_URL`, `VITE_LOCAL_VAULTS`, `E2E_USD_PRIME_RECORD`, `E2E_USD_PRIME_START_BLOCK`, `E2E_DIVERSIFI_WORLD_DIR` and the world's records).
   Every heavy command runs through `machine-resources`; `pnpm e2e:chain:down` stops the chain.
-- `pnpm test:browser` (`playwright.config.ts`) serves the app six times, each its own Playwright project, from `E2E_APP_PORT` (default 5191) upward: in Vite mode `e2e` (`.env.e2e`, chain 31337) with the chain's list on port 5191; the same with the chain's DiversiFi records on 5195 for `*.dfiusd.spec.ts`; the same with no lens in the list on 5196 for `*.noLens.spec.ts`; the same with `VITE_LOCAL_VAULTS` empty on 5192 for `*.emptyList.spec.ts`; the same with the devnet wallet on 5193 for `*.devnetWallet.spec.ts`, opened as `http://devnet.test:5193` with its RPC on `devnet.test` too (`browser-e2e/servers.ts`, `PLAIN_HTTP_HOST`, mapped to 127.0.0.1 by Chromium's `--host-resolver-rules`); and a mainnet-mode production build given the devnet wallet's settings, written to `node_modules/.e2e-mainnet-build` and served by `vite preview` on 5194, for `*.mainnetBuild.spec.ts`.
+- `pnpm test:browser` (`playwright.config.ts`) serves the app seven times, each its own Playwright project, from `E2E_APP_PORT` (default 5191) upward: in Vite mode `e2e` (`.env.e2e`, chain 31337) with the chain's list on port 5191; the same with the chain's DiversiFi records on 5195 for `*.dfiusd.spec.ts`; the same with no lens in the list on 5196 for `*.noLens.spec.ts`; the same with `VITE_LOCAL_VAULTS` empty on 5192 for `*.emptyList.spec.ts`; the same with the devnet wallet on 5193 for `*.devnetWallet.spec.ts`, opened as `http://devnet.test:5193` with its RPC on `devnet.test` too (`browser-e2e/servers.ts`, `PLAIN_HTTP_HOST`, mapped to 127.0.0.1 by Chromium's `--host-resolver-rules`); and a mainnet-mode production build given the devnet wallet's settings, written to `node_modules/.e2e-mainnet-build` and served by `vite preview` on 5194, for `*.mainnetBuild.spec.ts`; and the app told of an indexer on `E2E_INDEXER_PORT` (default 8592) on 5197 for `*.indexer.spec.ts`.
+- The `indexer` project's specs run dfi-indexer itself (`browser-e2e/indexer.ts`): a copy of the `DFI_INDEXER_DIR` checkout (default `../dfi-indexer`, packages installed) under `.e2e/`, from the vault's deploy block, on a private PostgreSQL started by `DFI_BOT_STATUS_DIR`'s `scripts/transactions-db.sh` (default `../dfi-bot-status`).
 - `browser-e2e/wallet.ts` injects an EIP-6963 test wallet that forwards transactions to anvil's unlocked accounts and connects through the app's own wallet list; `browser-e2e/test.ts` reverts every test's chain snapshot and blocks requests to any host but 127.0.0.1, localhost and `PLAIN_HTTP_HOST`.
 - `browser-e2e/usdPrime.spec.ts` covers: the side menu entry and the list, a whitelisted deposit settled and claimed, a screened deposit with its fees approved, settled and claimed, a screened deposit rejected, a whitelisted withdrawal and a screened withdrawal each settled and claimed, cancelling a screened and a whitelisted request, a waiting request with what is ahead and how long it waited, a frozen wallet held aside and requeued, deposits switched off, a request declined in the wallet, the projected rate matching the lens and dropping when a borrower's call goes late, the partial marking while Aave's balance or rate cannot be read, the share value taken from the lens's `sharePrice`, and from the vault's conversion while that read fails, claim, cancel and withdrawal working while the lens's `vault()` or queue reads fail, no rate, share value, deposit fee or queue position taken from a lens that belongs to another vault, a waiting withdrawal with the shares ahead of it, a rate kept from the block before marked as updating, with each partial warning on its own figure as Aave fails or recovers, and a failed lens read recovering on an idle chain.
   `browser-e2e/usdPrime.noLens.spec.ts` covers, on a list that names no lens, the measured rate on a node that no longer holds the vault's early state and the refusal of a deposit that cannot be quoted.
   `browser-e2e/vaultsHidden.emptyList.spec.ts` covers the hidden section; the shell's own specs are listed in `shell.md`, "Browser end-to-end tests".
   `browser-e2e/usdPrime.devnetWallet.spec.ts` covers the devnet wallet over plain http (connect, a whitelisted deposit requested, settled and claimed, a change of account, a reload, the refusal when the RPC is not the devnet, and connecting again once an unreachable RPC answers), and `browser-e2e/devnetWallet.mainnetBuild.spec.ts` its absence from the mainnet build (`docs/reference/devnet.md`).
+- `browser-e2e/usdPrimeInvestments.spec.ts` covers the pie appearing only inside Expand details, its rows against the lens, choosing a slice by ring or row, a late borrower, Aave's balance or rate unreadable, and the 30-day rate measured from the chain.
+  `browser-e2e/usdPrimeInvestments.indexer.spec.ts` covers the indexer's 30-day rate and borrower totals, and both reading unavailable while it cannot be reached.
+  `browser-e2e/usdPrimeChain.ts` holds the chain steps the USD Prime specs share.
 - Accounts are dfi-vaults' devnet roles: anvil #1 the operator, #5 the whitelisted depositor and #7 the screened depositor.
 
 ## The ABIs

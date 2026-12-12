@@ -86,6 +86,10 @@ up() {
     cast rpc --rpc-url "$RPC_URL" evm_mine >/dev/null
   fi
 
+  # Where an indexer's history of the vault starts: the last block before its deploy.
+  local start_block
+  start_block="$(cast block-number --rpc-url "$RPC_URL")"
+
   local vault_list="$STATE_DIR/vaults.json"
   rm -f "$vault_list"
   (cd "$CONTRACTS_DIR" &&
@@ -98,6 +102,8 @@ up() {
     echo "VITE_LOCAL_RPC_URL=$RPC_URL"
     echo "VITE_LOCAL_VAULTS=$(jq -c . "$vault_list")"
     echo "E2E_USD_PRIME_RECORD=$STATE_DIR/usd-prime-record.json"
+    echo "E2E_USD_PRIME_START_BLOCK=$start_block"
+    echo "E2E_DIVERSIFI_WORLD_DIR=$(cd "$WORLD_DIR" && pwd)"
     echo "E2E_DIVERSIFI_DEPLOYMENT=$(jq -c . "$WORLD_DIR/deployment.json")"
     echo "E2E_DIVERSIFI_EXTRA_FUNDS=$(jq -sc . "$WORLD_DIR/deployment.unleveraged.json")"
   } >"$WIRING"

@@ -41,7 +41,7 @@ const readWiring = (): Record<string, string> => {
   );
 };
 
-const wiring = readWiring();
+export const wiring = readWiring();
 
 export const RPC_URL = wiring.VITE_LOCAL_RPC_URL;
 const sharedDevnetPorts = ['8546', '8555'];
@@ -65,6 +65,7 @@ export const USD_PRIME = {
   timelock: getAddress(record.timelock),
   feeRecipient: getAddress(record.feeRecipient),
   borrowerDrawer: getAddress(record.borrowerDrawer),
+  borrowerReceiver: getAddress(record.borrowerReceiver),
   borrowerId: BigInt(record.borrowerId),
 };
 

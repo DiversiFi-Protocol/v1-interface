@@ -20,13 +20,13 @@ export type ProjectedRate = {
   isPartial: boolean;
 };
 
-/** `IUsdPrimeLens.investments().slices`: cash first, then the venue (Aave). */
-const VENUE_SLICE_INDEX = 1;
+/** `IUsdPrimeLens.investments().slices`: cash first, then the venue (Aave), then the borrowers. */
+export const VENUE_SLICE_INDEX = 1;
 /** `IDFIVault.Status.Impaired`. */
-const STATUS_IMPAIRED = 1;
+export const STATUS_IMPAIRED = 1;
 
 /** The lens quotes a rate without compounding; measured rates are yearly growth, so this one is stated the same way. */
-const yearlyGrowth = (aprWad: bigint) => Math.expm1(Number(aprWad) / 1e18);
+export const yearlyGrowth = (aprWad: bigint) => Math.expm1(Number(aprWad) / 1e18);
 
 /** The vault a lens reads, so a lens listed under the wrong vault is never shown as this one's. */
 export const readLensVault = (client: PublicClient, lens: Address) =>
