@@ -156,6 +156,9 @@ button.row[aria-pressed='true'] .name {
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
+.details dd .tag {
+  margin-left: 8px;
+}
 
 /* With a rate to show too, a narrow page gives each slice's amount and rate a second line under its name and share. */
 @container (max-width: 500px) {
