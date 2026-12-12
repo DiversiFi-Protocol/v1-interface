@@ -42,9 +42,9 @@ for (const { address, heading } of SERVED_PAGES) {
   });
 }
 
-// Intent: the person asked for the new DiversiFi logo, the ring mark of the header, as the favicon in place of the old
-// one.
-test('the tab icon is the logo the header shows', async ({ page }) => {
+test('the tab icon is the logo the header shows, as asked when the favicon was changed', async ({
+  page,
+}) => {
   await page.route(/^https?:\/\//, (route) =>
     THIS_COMPUTER.test(route.request().url()) ? route.continue() : route.abort()
   );
