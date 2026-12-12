@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { parseAbi } from 'viem';
+import { encodeFunctionData, encodeFunctionResult, parseAbi } from 'viem';
 
 import { usdPrimeLensAbi } from '../src/abi/usdPrimeLens';
 import { usdPrimeVaultAbi } from '../src/abi/usdPrimeVault';
@@ -14,6 +14,7 @@ import {
   lendToSecondBorrower,
   lensInvestments,
   mineMonthWithPricesAroundItsStart,
+  onContractRead,
   SECOND_BORROWER,
   SECOND_BORROWER_RATE_WAD,
   usdc,
@@ -34,6 +35,10 @@ const vault = USD_PRIME.vault;
 const vaultPath = `/vaults/${vault}`;
 const BORROWER = 'DEVNET-BORROWER';
 const DAY_SECONDS = 86_400;
+const venueAbi = parseAbi([
+  'function balance() view returns (uint256)',
+  'function supplyRate() view returns (uint256)',
+]);
 
 const inUsdc = (units: bigint) => formatUnitsWithSymbol(units, 6, 'USDC');
 
@@ -53,16 +58,16 @@ const lensBorrower = async () => {
 const expectedProjectedRate = async (
   earningBorrowers: { borrowerId: bigint; rateWad: bigint }[]
 ) => {
-  const venue = parseAbi([
-    'function balance() view returns (uint256)',
-    'function supplyRate() view returns (uint256)',
-  ]);
-  const [aaveBalance, aaveRate, totalAssets, [, performanceFeeWad], borrowerEarnings] =
+  const [aaveBalance, aaveRate, totalAssets, { performanceFeeWad }, borrowerEarnings] =
     await Promise.all([
-      publicClient.readContract({ address: USD_PRIME.venue, abi: venue, functionName: 'balance' }),
       publicClient.readContract({
         address: USD_PRIME.venue,
-        abi: venue,
+        abi: venueAbi,
+        functionName: 'balance',
+      }),
+      publicClient.readContract({
+        address: USD_PRIME.venue,
+        abi: venueAbi,
         functionName: 'supplyRate',
       }),
       publicClient.readContract({
@@ -70,7 +75,11 @@ const expectedProjectedRate = async (
         abi: usdPrimeVaultAbi,
         functionName: 'totalAssets',
       }),
-      publicClient.readContract({ address: vault, abi: usdPrimeVaultAbi, functionName: 'fees' }),
+      publicClient.readContract({
+        address: vault,
+        abi: usdPrimeVaultAbi,
+        functionName: 'feeConfig',
+      }),
       Promise.all(
         earningBorrowers.map(
           async ({ borrowerId, rateWad }) =>
@@ -292,6 +301,63 @@ for (const { unreadable, bytecode, balance, supplyRate } of [
     });
   });
 }
+
+/** Answers the page's own `balance()` read of the venue, which the lens's reads do not go through. */
+const onDirectVenueBalanceRead = (page: Page, handle: Parameters<typeof onContractRead>[3]) =>
+  onContractRead(
+    page,
+    USD_PRIME.venue,
+    encodeFunctionData({ abi: venueAbi, functionName: 'balance' }),
+    handle
+  );
+
+test('an Aave balance the lens reads stays when the venue cannot be asked for it', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await investPool();
+    await testClient.setCode({
+      address: USD_PRIME.venue,
+      bytecode: venueWithNoRate(usdc('400')),
+    });
+    await testClient.mine({ blocks: 1 });
+    await onDirectVenueBalanceRead(page, (route) => route.abort());
+    await openDetails(page);
+
+    await expect(column(page, 'Aave v3', 'rate')).toHaveText('Unknown');
+    await expect(column(page, 'Aave v3', 'amount')).toHaveText('400.00 USDC');
+    await expect(detail(page, 'Balance')).toHaveText('400.00 USDC');
+  });
+});
+
+// The lens can fail a read the page's own call gets an answer to, such as one that takes more gas than the lens gives.
+test('an Aave balance the lens could not read stays Unknown when the venue answers more than zero', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await investPool();
+    await testClient.setCode({ address: USD_PRIME.venue, bytecode: VENUE_THAT_REVERTS });
+    await testClient.mine({ blocks: 1 });
+    await onDirectVenueBalanceRead(page, (route, requestId) =>
+      route.fulfill({
+        json: {
+          jsonrpc: '2.0',
+          id: requestId,
+          result: encodeFunctionResult({
+            abi: venueAbi,
+            functionName: 'balance',
+            result: usdc('400'),
+          }),
+        },
+      })
+    );
+    await openDetails(page);
+
+    await expect(column(page, 'Aave v3', 'amount')).toHaveText('Unknown');
+    await expect(column(page, 'Aave v3', 'share')).toHaveText('Unknown');
+    await expect(detail(page, 'Balance')).toHaveText('Unknown');
+  });
+});
 
 test('with no indexer, the 30-day rate is one share’s growth as the chain records it', async ({
   page,

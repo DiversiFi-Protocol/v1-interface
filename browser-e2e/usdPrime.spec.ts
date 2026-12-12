@@ -1,4 +1,4 @@
-import type { Page, Route } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import {
   type AbiFunction,
   type Address,
@@ -19,7 +19,6 @@ import {
   balanceOf,
   onSnapshot,
   publicClient,
-  RPC_URL,
   sendAs,
   testClient,
   USD_PRIME,
@@ -31,6 +30,7 @@ import {
   giveShares,
   investPool,
   lensInvestments,
+  onContractRead,
   setFees,
   setWhitelisted,
   settleDeposits,
@@ -751,38 +751,18 @@ for (const unreadable of ['balance', 'rate'] as const) {
   });
 }
 
-/**
- * Stands between the page and the chain for one of the lens's reads: `handle` answers the page's `eth_call` of
- * `functionName` on the lens, and every other request reaches the chain.
- */
-const onLensRead = async (
+/** `onContractRead` for one of the lens's reads. */
+const onLensRead = (
   page: Page,
   functionName: 'vault' | 'investments' | 'sharePrice' | 'depositAssetsAhead' | 'redeemSharesAhead',
-  handle: (route: Route, requestId: number) => Promise<void>
-) => {
-  const selector = toFunctionSelector(
-    getAbiItem({ abi: usdPrimeLensAbi, name: functionName }) as AbiFunction
+  handle: Parameters<typeof onContractRead>[3]
+) =>
+  onContractRead(
+    page,
+    USD_PRIME.lens,
+    toFunctionSelector(getAbiItem({ abi: usdPrimeLensAbi, name: functionName }) as AbiFunction),
+    handle
   );
-  const rpcOrigin = new URL(RPC_URL).origin;
-  await page.route(
-    (url) => url.origin === rpcOrigin,
-    async (route) => {
-      const message = route.request().postDataJSON() as {
-        id: number;
-        method: string;
-        params: { to?: string; data?: string }[];
-      };
-      const call = message.method === 'eth_call' ? message.params[0] : undefined;
-      if (
-        call?.to?.toLowerCase() !== USD_PRIME.lens.toLowerCase() ||
-        !call.data?.startsWith(selector)
-      ) {
-        return route.fallback();
-      }
-      await handle(route, message.id);
-    }
-  );
-};
 
 /** A share price no vault on the test chain converts to, so the page shows which contract it asked. */
 const answerSharePrice = (page: Page) =>

@@ -31,14 +31,12 @@ const venueAbi = parseAbi([
   'function balance() view returns (uint256)',
   'function supplyRate() view returns (uint256)',
 ]);
-/** The lens counts a larger answer as unreadable (dfi-vaults' `docs/reference/usd-prime-lens.md`). */
-const LARGEST_VENUE_ANSWER = 2n ** 96n - 1n;
-
-export type VenueReads = { isBalanceRead: boolean; isRateRead: boolean };
+export type VenueReads = { isBalanceKnown: boolean; isRateKnown: boolean };
 
 /**
- * Which of Aave's two figures the lens could read. It reports an unreadable one as 0 and marks the slice impaired
- * for either, so a zero alone cannot say which; only then is the venue asked directly.
+ * Which of Aave's two figures are known. The lens reports one it could not read as 0 and marks the slice impaired
+ * for either, so a figure it gives is one it read, and a 0 beside that mark is real only if the venue answers 0
+ * when asked directly.
  */
 export const readVenueReads = async (
   client: PublicClient,
@@ -46,22 +44,32 @@ export const readVenueReads = async (
   investments: LensInvestments,
   blockNumber: bigint
 ): Promise<VenueReads> => {
-  if (investments.slices[VENUE_SLICE_INDEX].allocation.status !== STATUS_IMPAIRED) {
-    return { isBalanceRead: true, isRateRead: true };
-  }
-  const venue = await client.readContract({
-    address: vault,
-    abi: usdPrimeVaultAbi,
-    functionName: 'venue',
-    blockNumber,
-  });
-  const isRead = (functionName: 'balance' | 'supplyRate') =>
-    client.readContract({ address: venue, abi: venueAbi, functionName, blockNumber }).then(
-      (answer) => answer <= LARGEST_VENUE_ANSWER,
-      () => false
-    );
-  const [isBalanceRead, isRateRead] = await Promise.all([isRead('balance'), isRead('supplyRate')]);
-  return { isBalanceRead, isRateRead };
+  const { allocation, contractRateWad } = investments.slices[VENUE_SLICE_INDEX];
+  const isKnown = async (lensFigure: bigint, functionName: 'balance' | 'supplyRate') => {
+    if (lensFigure !== 0n || allocation.status !== STATUS_IMPAIRED) return true;
+    try {
+      const venue = await client.readContract({
+        address: vault,
+        abi: usdPrimeVaultAbi,
+        functionName: 'venue',
+        blockNumber,
+      });
+      const answer = await client.readContract({
+        address: venue,
+        abi: venueAbi,
+        functionName,
+        blockNumber,
+      });
+      return answer === 0n;
+    } catch {
+      return false;
+    }
+  };
+  const [isBalanceKnown, isRateKnown] = await Promise.all([
+    isKnown(allocation.assets, 'balance'),
+    isKnown(contractRateWad, 'supplyRate'),
+  ]);
+  return { isBalanceKnown, isRateKnown };
 };
 
 export const readLensBorrowers = (client: PublicClient, lens: Address, blockNumber: bigint) =>
@@ -126,22 +134,22 @@ export const fromUsdPrimeLens = ({
     const { borrowerId, contractRateWad, allocation } = investments.slices[index];
     if (index === 0) return { ...slice, key: CASH_KEY, name: 'Cash', details: [] };
     if (index === VENUE_SLICE_INDEX) {
-      const { isBalanceRead, isRateRead } = venueReads;
+      const { isBalanceKnown, isRateKnown } = venueReads;
       return {
         ...slice,
         key: VENUE_KEY,
         name: 'Aave v3',
-        amount: isBalanceRead ? slice.amount : undefined,
-        share: isBalanceRead ? slice.share : undefined,
-        rateWad: isRateRead ? slice.rateWad : undefined,
+        amount: isBalanceKnown ? slice.amount : undefined,
+        share: isBalanceKnown ? slice.share : undefined,
+        rateWad: isRateKnown ? slice.rateWad : undefined,
         details: [
           {
             label: 'Balance',
-            value: isBalanceRead ? formatAsset(allocation.assets) : 'Unknown',
+            value: isBalanceKnown ? formatAsset(allocation.assets) : 'Unknown',
           },
           {
             label: 'Supply rate',
-            value: isRateRead ? formatSliceRate(contractRateWad) : 'Unknown',
+            value: isRateKnown ? formatSliceRate(contractRateWad) : 'Unknown',
             tip: 'What Aave pays on supplied money now. It moves with Aave’s market.',
           },
         ],

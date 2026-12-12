@@ -64,10 +64,14 @@ export const startIndexer = async () => {
 
   let ponder: ChildProcess | undefined;
   const stop = () => {
-    if (ponder?.pid != null && ponder.exitCode == null && ponder.signalCode == null) {
-      process.kill(-ponder.pid, 'SIGKILL');
+    try {
+      if (ponder?.pid != null) process.kill(-ponder.pid, 'SIGKILL');
+    } catch (error) {
+      // No process is left in the group to stop.
+      if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error;
+    } finally {
+      database('stop');
     }
-    database('stop');
   };
 
   // Whatever fails from here on, the database and the indexer are stopped again.
@@ -116,7 +120,9 @@ export const startIndexer = async () => {
 
     const giveUpAt = Date.now() + 90_000;
     for (;;) {
-      const ready = await fetch(`http://127.0.0.1:${INDEXER_PORT}/ready`).then(
+      // A request that is never answered ends with the time allowed for the whole start.
+      const signal = AbortSignal.timeout(Math.max(giveUpAt - Date.now(), 1));
+      const ready = await fetch(`http://127.0.0.1:${INDEXER_PORT}/ready`, { signal }).then(
         (response) => response.ok,
         () => false
       );

@@ -1,3 +1,4 @@
+import type { Page, Route } from '@playwright/test';
 import {
   type Address,
   erc20Abi,
@@ -9,7 +10,7 @@ import {
 
 import { usdPrimeLensAbi } from '../src/abi/usdPrimeLens';
 import { usdPrimeVaultAbi } from '../src/abi/usdPrimeVault';
-import { ACCOUNTS, publicClient, sendAs, testClient, USD_PRIME } from './chain';
+import { ACCOUNTS, publicClient, RPC_URL, sendAs, testClient, USD_PRIME } from './chain';
 
 /**
  * What the USD Prime specs do to their chain: the operator's side, a saver's money put in, and the pool invested the
@@ -138,6 +139,35 @@ const lend = async (drawer: Address, borrowerId: bigint, whole: string) => {
     functionName: 'approveDraw',
     args: [head],
   });
+};
+
+/**
+ * Stands between the page and the chain for one read: `handle` answers the page's `eth_call` on `target` whose data
+ * starts with `readData` (a selector matches that function with any arguments), and every other request reaches the
+ * chain.
+ */
+export const onContractRead = async (
+  page: Page,
+  target: Address,
+  readData: Hex,
+  handle: (route: Route, requestId: number) => Promise<void>
+) => {
+  const rpcOrigin = new URL(RPC_URL).origin;
+  await page.route(
+    (url) => url.origin === rpcOrigin,
+    async (route) => {
+      const message = route.request().postDataJSON() as {
+        id: number;
+        method: string;
+        params: { to?: string; data?: string }[];
+      };
+      const call = message.method === 'eth_call' ? message.params[0] : undefined;
+      if (call?.to?.toLowerCase() !== target.toLowerCase() || !call.data?.startsWith(readData)) {
+        return route.fallback();
+      }
+      await handle(route, message.id);
+    }
+  );
 };
 
 /** A second borrower, on terms of its own: more dearly than the devnet's borrower, for less. */

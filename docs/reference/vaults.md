@@ -101,7 +101,8 @@ Decided in: `docs/decisions/2026-12-10-usd-prime-investments-inside-expand-detai
 - A slice's rate is what it earns now, as yearly growth, so a late borrower shows 0.00%.
 - Figures listed: for Aave, the balance and the supply rate; for a borrower, owed, the late part, open calls, the next deadline, the agreed and penalty rates, draw room and the notice period.
 - While the venue slice is `Impaired`, a warning stands above the pie and the total and the 30-day rate carry `partial`; a balance or rate the lens could not read says `Unknown`, never zero, and so does Aave's share while its balance is unread.
-  The lens answers 0 for an unreadable figure and marks the slice impaired for either, so only then `readVenueReads` asks the venue which of the two failed; a figure it could read is shown, zero included.
+  The lens answers 0 for an unreadable figure and marks the slice impaired for either, so a figure it gives that is not 0 is shown as it is.
+  A 0 beside that mark is checked by `readVenueReads` against the venue itself: it is shown only when the venue answers 0, and reads `Unknown` otherwise.
 - **30-day rate** (`usd-prime-past-rate`), beside the pie and never in the bar.
   A build with `VITE_INDEXER_URL` reads the indexer's `/v1/share-price/{chainId}/{vault}` (`src/lib/indexer/indexer.ts`) and `pastRateOf` (`src/lib/indexer/growth.ts`) applies the window: 30 days once there are 30 days of prices, since the first price from 7, nothing under 7, on a 365-day year.
   A build without one measures it from the chain (`measureYearlyRate`).
