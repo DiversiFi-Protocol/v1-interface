@@ -152,9 +152,9 @@ function RouteNotice({
   );
 }
 
-/** Why nothing can be requested right now, whatever the amount, or null. */
 const SHARE_LOGO = '/brand/usd-prime-share.svg';
 
+/** Why nothing can be requested right now, whatever the amount, or null. */
 const requestRefusal = (state: UsdPrimeState, direction: 'deposit' | 'withdrawal') => {
   const wallet = state.wallet;
   if (wallet == null) return null;

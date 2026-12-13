@@ -87,7 +87,7 @@ export const stepOf = ({
   call: VaultCall;
   client: PublicClient | undefined;
   account: Address;
-  /** Names the transaction in the messages that follow it: "your DFiPRIMEUSD deposit request". */
+  /** Names the transaction in the messages that follow it: "your deposit request". */
   description: string;
   /** Said when it confirms. */
   succeeded: string;

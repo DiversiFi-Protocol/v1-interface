@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import {
   type AbiFunction,
   type Address,
@@ -168,9 +168,22 @@ test('the side menu’s USD Prime entry opens the USD Prime vault’s page', asy
   await expect(page.getByTestId('unknown-vault')).toContainText('not listed on this network');
 });
 
-// Asked for on 2026-12-12: the menu heading "Vaults", no text box under the title, the forms titled "Request
-// deposit" and "Request withdrawal", USDC's logo beside USDC, and shares with the USD Prime share logo in place of the
-// share token's code, on the deposit form too.
+/** A share amount as the page is to write it, two decimals rounded down, worked out apart from the page's formatter. */
+const shareFigure = (units: bigint) => {
+  const hundredths = units / 10n ** 16n;
+  return `${(hundredths / 100n).toLocaleString('en-US')}.${(hundredths % 100n).toString().padStart(2, '0')}`;
+};
+
+const expectLoadedLogo = async (line: Locator, logo: string) => {
+  const image = line.locator('img');
+  await expect(image).toHaveAttribute('src', logo);
+  await expect(image).toBeVisible();
+  await expect
+    .poll(() => image.evaluate((element) => (element as HTMLImageElement).naturalWidth))
+    .toBeGreaterThan(0);
+};
+
+// Intent: docs/decisions/2026-12-12-usd-prime-page-says-shares-with-logos-and-shows-no-description.md
 test('the page sits under Vaults, has no description box, and its forms name what is typed beside its logo', async ({
   page,
 }) => {
@@ -192,7 +205,6 @@ test('the page sits under Vaults, has no description box, and its forms name wha
     await expect(deposit.locator('p', { hasText: /^Request deposit$/ })).toBeVisible();
     await expect(withdrawal.locator('p', { hasText: /^Request withdrawal$/ })).toBeVisible();
 
-    // The amount's label, the held balance and the minimum each carry the logo, and each logo has loaded.
     for (const [form, testId, logo] of [
       [deposit, 'usd-prime-deposit', '/currencies/usdc.png'],
       [withdrawal, 'usd-prime-withdrawal', '/brand/usd-prime-share.svg'],
@@ -202,24 +214,16 @@ test('the page sits under Vaults, has no description box, and its forms name wha
         form.locator('span', { hasText: /^You hold / }).first(),
         form.getByTestId(`${testId}-minimum`),
       ]) {
-        const image = line.locator('img');
-        await expect(image).toHaveAttribute('src', logo);
-        await expect
-          .poll(() => image.evaluate((element) => (element as HTMLImageElement).naturalWidth))
-          .toBeGreaterThan(0);
+        await expectLoadedLogo(line, logo);
       }
     }
-    // Two decimals, rounded down, worked out from the chain's balance.
-    const hundredths = (await balanceOf(vault, whitelistedHolder)) / 10n ** 16n;
-    const held = `${hundredths / 100n}.${(hundredths % 100n).toString().padStart(2, '0')}`;
+    const held = shareFigure(await balanceOf(vault, whitelistedHolder));
     await expect(withdrawal).toContainText('Amount in shares');
     await expect(withdrawal).toContainText(`You hold ${held} shares`);
     await expect(withdrawal.getByTestId('usd-prime-withdrawal-minimum')).toHaveText(
       'Minimum 100.00 shares'
     );
 
-    // No state of the withdrawal form names the share token's code: its pop-ups, a refusal for too little, one for
-    // too much, and the line an unreadable amount gets.
     for (const [amount, said] of [
       ['1', 'Withdrawals start at 100.00 shares'],
       ['900', `That is more than the ${held} shares you hold.`],
@@ -231,14 +235,14 @@ test('the page sits under Vaults, has no description box, and its forms name wha
       expect(await withdrawal.textContent()).not.toContain('DFiPRIMEUSD');
     }
 
-    // The deposit form says the same of the shares a deposit buys, in its expected line and its pop-up.
     await deposit.getByTestId('usd-prime-deposit-amount').fill('200');
     const received = deposit.getByTestId('usd-prime-deposit-expected-received');
     await expect(received).toHaveText(/^[\d,]+\.\d{2} shares$/);
-    await expect(received.locator('img')).toHaveAttribute('src', '/brand/usd-prime-share.svg');
-    await expect(deposit.getByTestId('usd-prime-deposit-info-text')).toContainText(
-      'you then claim your shares here.'
-    );
+    await expectLoadedLogo(received, '/brand/usd-prime-share.svg');
+    await deposit.getByTestId('usd-prime-deposit-info').hover();
+    const popUp = deposit.getByTestId('usd-prime-deposit-info-text');
+    await expect(popUp).toBeVisible();
+    await expect(popUp).toContainText('you then claim your shares here.');
     expect(await deposit.textContent()).not.toContain('DFiPRIMEUSD');
   });
 });
@@ -281,7 +285,7 @@ const sendThenCancel = async (
   }
 };
 
-// The same ask, for the lines a sent transaction can leave on the form: they name no share token code either.
+// Intent: the same decision record, for the lines a sent transaction can leave on a form.
 test('a cancelled share approval or withdrawal request is named on the form without the share token code', async ({
   page,
 }) => {
@@ -456,7 +460,7 @@ test('a screened deposit shows its screening fee and maximum fee, and once appro
       args: [usdc('400') - screeningFee - vaultFee],
     });
     await expect(form.getByTestId('usd-prime-deposit-expected-received')).toHaveText(
-      formatUnitsWithSymbol(expectedShares, 18, 'shares')
+      `${shareFigure(expectedShares)} shares`
     );
     await form.getByTestId('usd-prime-deposit-fee-info').click();
     await expect(form.getByTestId('usd-prime-deposit-fee-info-text')).toContainText(
