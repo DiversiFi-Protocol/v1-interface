@@ -452,16 +452,21 @@ test('a screened deposit shows its screening fee and maximum fee, and once appro
     await expect(form.getByTestId('usd-prime-deposit-expected-fee')).toHaveText(
       inUsdc(screeningFee + vaultFee)
     );
-    // Beneath the minimum and the fee, the shares what is left after fees buys at today's price.
+    // Beneath the minimum and the fee, the shares what is left after fees buys at today's price. The amount has a part
+    // of a cent in it, so a figure rounded any way but down would read differently.
+    await form.getByTestId('usd-prime-deposit-amount').fill('400.009');
     const expectedShares = await publicClient.readContract({
       address: vault,
       abi: coreAbi,
       functionName: 'convertToShares',
-      args: [usdc('400') - screeningFee - vaultFee],
+      args: [
+        usdc('400.009') - screeningFee - (await quotedDepositFee(usdc('400.009') - screeningFee)),
+      ],
     });
     await expect(form.getByTestId('usd-prime-deposit-expected-received')).toHaveText(
       `${shareFigure(expectedShares)} shares`
     );
+    await form.getByTestId('usd-prime-deposit-amount').fill('400');
     await form.getByTestId('usd-prime-deposit-fee-info').click();
     await expect(form.getByTestId('usd-prime-deposit-fee-info-text')).toContainText(
       'handed back to you, untouched and with no screening fee'
