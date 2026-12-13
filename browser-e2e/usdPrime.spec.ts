@@ -2,27 +2,28 @@ import type { Page } from '@playwright/test';
 import {
   type AbiFunction,
   type Address,
+  createWalletClient,
   encodeFunctionResult,
   erc20Abi,
   getAbiItem,
   type Hex,
+  http,
   parseAbi,
+  parseGwei,
   parseUnits,
   toFunctionSelector,
 } from 'viem';
+import { hardhat } from 'viem/chains';
 
 import { usdPrimeLensAbi } from '../src/abi/usdPrimeLens';
 import { usdPrimeVaultAbi } from '../src/abi/usdPrimeVault';
-import {
-  formatHeldAmount,
-  formatSharePrice,
-  formatUnitsWithSymbol,
-} from '../src/lib/vaults/amounts';
+import { formatSharePrice, formatUnitsWithSymbol } from '../src/lib/vaults/amounts';
 import {
   ACCOUNTS,
   balanceOf,
   onSnapshot,
   publicClient,
+  RPC_URL,
   sendAs,
   testClient,
   USD_PRIME,
@@ -180,28 +181,38 @@ test('the page sits under Vaults, has no description box, and its forms name wha
     await expect(menu.getByRole('list', { name: 'vaults', exact: true })).toContainText(
       'USD Prime'
     );
-    await expect(page.getByTestId('vault-page-description')).toHaveCount(0);
+    // Nothing sits between the title and the Vault info bar, an empty panel included.
+    await expect(page.getByTestId('vault-page').locator(':scope > div').nth(1)).toHaveAttribute(
+      'data-testid',
+      'vault-info'
+    );
 
     const deposit = page.getByTestId('usd-prime-deposit');
     const withdrawal = page.getByTestId('usd-prime-withdrawal');
-    await expect(deposit.getByText('Request deposit', { exact: true }).first()).toBeVisible();
-    await expect(withdrawal.getByText('Request withdrawal', { exact: true }).first()).toBeVisible();
+    await expect(deposit.locator('p', { hasText: /^Request deposit$/ })).toBeVisible();
+    await expect(withdrawal.locator('p', { hasText: /^Request withdrawal$/ })).toBeVisible();
 
     // The amount's label, the held balance and the minimum each carry the logo, and each logo has loaded.
-    const loadedLogos = (form: typeof deposit) =>
-      form
-        .locator('img')
-        .evaluateAll((images) =>
-          (images as HTMLImageElement[]).map((image) =>
-            image.naturalWidth > 0 ? image.getAttribute('src') : 'not loaded'
-          )
-        );
-    await expect.poll(() => loadedLogos(deposit)).toEqual(Array(3).fill('/currencies/usdc.png'));
-    await expect
-      .poll(() => loadedLogos(withdrawal))
-      .toEqual(Array(3).fill('/brand/usd-prime-share.svg'));
+    for (const [form, testId, logo] of [
+      [deposit, 'usd-prime-deposit', '/currencies/usdc.png'],
+      [withdrawal, 'usd-prime-withdrawal', '/brand/usd-prime-share.svg'],
+    ] as const) {
+      for (const line of [
+        form.locator('span', { hasText: /^Amount in / }).first(),
+        form.locator('span', { hasText: /^You hold / }).first(),
+        form.getByTestId(`${testId}-minimum`),
+      ]) {
+        const image = line.locator('img');
+        await expect(image).toHaveAttribute('src', logo);
+        await expect
+          .poll(() => image.evaluate((element) => (element as HTMLImageElement).naturalWidth))
+          .toBeGreaterThan(0);
+      }
+    }
+    // Two decimals, rounded down, worked out from the chain's balance.
+    const hundredths = (await balanceOf(vault, whitelistedHolder)) / 10n ** 16n;
+    const held = `${hundredths / 100n}.${(hundredths % 100n).toString().padStart(2, '0')}`;
     await expect(withdrawal).toContainText('Amount in shares');
-    const held = formatHeldAmount(await balanceOf(vault, whitelistedHolder), 18);
     await expect(withdrawal).toContainText(`You hold ${held} shares`);
     await expect(withdrawal.getByTestId('usd-prime-withdrawal-minimum')).toHaveText(
       'Minimum 100.00 shares'
@@ -219,6 +230,71 @@ test('the page sits under Vaults, has no description box, and its forms name wha
       await expect(withdrawal).toContainText(said);
       expect(await withdrawal.textContent()).not.toContain('DFiPRIMEUSD');
     }
+  });
+});
+
+/**
+ * Sends the withdrawal form's next transaction, then cancels it as a wallet does: nothing to itself at the same nonce
+ * and a higher fee, once the page has seen the first one waiting.
+ */
+const sendThenCancel = async (page: Page, holder: Address) => {
+  const form = page.getByTestId('usd-prime-withdrawal');
+  await form.getByTestId('usd-prime-withdrawal-amount').fill('200');
+  await expect(form.getByTestId('usd-prime-withdrawal-expected-fee')).not.toHaveText('-');
+  await testClient.setAutomine(false);
+  try {
+    const seenWaiting = page.waitForResponse(
+      async (response) =>
+        (response.request().postData() ?? '').includes('eth_getTransactionByHash') &&
+        (await response.json()).result != null
+    );
+    await form.getByTestId('usd-prime-withdrawal-submit').click();
+    await seenWaiting;
+    await createWalletClient({
+      account: holder,
+      chain: hardhat,
+      transport: http(RPC_URL),
+    }).sendTransaction({
+      to: holder,
+      value: 0n,
+      nonce: await publicClient.getTransactionCount({ address: holder }),
+      maxFeePerGas: parseGwei('500'),
+      maxPriorityFeePerGas: parseGwei('100'),
+    });
+    await testClient.mine({ blocks: 1 });
+  } finally {
+    await testClient.setAutomine(true);
+  }
+};
+
+// The same ask, for the lines a sent transaction can leave on the form: they name no share token code either.
+test('a cancelled share approval or withdrawal request is named on the form without the share token code', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await giveShares(screenedHolder, '800');
+    await openConnected(page, vaultPath, screenedHolder);
+    const form = page.getByTestId('usd-prime-withdrawal');
+    await sendThenCancel(page, screenedHolder);
+    await expect(form.getByTestId('usd-prime-withdrawal-failure')).toHaveText(
+      'Your share approval was cancelled from your wallet before it confirmed, so it did not happen.'
+    );
+    expect(await form.textContent()).not.toContain('DFiPRIMEUSD');
+  });
+});
+
+test('a cancelled whitelisted withdrawal request is named on the form without the share token code', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await giveShares(whitelistedHolder, '800');
+    await openConnected(page, vaultPath, whitelistedHolder);
+    const form = page.getByTestId('usd-prime-withdrawal');
+    await sendThenCancel(page, whitelistedHolder);
+    await expect(form.getByTestId('usd-prime-withdrawal-failure')).toHaveText(
+      'Your withdrawal request was cancelled from your wallet before it confirmed, so it did not happen.'
+    );
+    expect(await form.textContent()).not.toContain('DFiPRIMEUSD');
   });
 });
 

@@ -50,7 +50,7 @@ import s from './vaults.module.css';
 
 /*
  * The USD Prime Vault's actions on its page, ported from v2-interface's `pages/Vaults/UsdPrimeVaultActions.tsx` with
- * the same rules, words and test ids, drawn in the DiversiFi app design. Every deposit and withdrawal is a request the
+ * the same rules and test ids, drawn in the DiversiFi app design, with this app's own words on the request forms. Every deposit and withdrawal is a request the
  * operator settles later at that moment's price, each with a maximum fee: if the fees due when it is processed are
  * higher, the whole request is handed back. A whitelisted wallet requests at the vault itself; every other wallet at
  * a screening contract, which DiversiFi checks first and which charges a flat screening fee even when it turns a
@@ -321,7 +321,8 @@ function UsdPrimeRequestForm({
                   isDeposit ? vault.asset : entry.address,
                   target,
                   units,
-                  isDeposit ? vault.assetSymbol : vault.symbol
+                  isDeposit ? vault.assetSymbol : vault.symbol,
+                  isDeposit ? undefined : 'your share approval'
                 ),
               ]
             : []),

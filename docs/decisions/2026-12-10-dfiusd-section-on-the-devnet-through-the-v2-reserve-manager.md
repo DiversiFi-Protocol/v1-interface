@@ -1,6 +1,7 @@
 # DFiUSD is a section on the devnet, through the v2 reserve manager, in a grouped menu
 
 Status: decided.
+The menu heading "other vaults" below is superseded by `2026-12-12-usd-prime-page-says-shares-with-logos-and-shows-no-description.md`.
 Decided by Stephen, 2026-12-10, reviewing the devnet build: the app must hold everything the main app (v2-interface) has, and the DFiUSD screen, missing on the devnet, must be a section under a "diversified tokens" heading.
 In the plan that followed he chose a menu grouped under headings and adding the devnet's DFiUSD contracts to the build.
 The details below (the record passed whole as one setting, the live basket, the router limits, the swap routes, the section's name and path) were chosen by the agent that built it, porting v2-interface's `origin/main` with the same rules.

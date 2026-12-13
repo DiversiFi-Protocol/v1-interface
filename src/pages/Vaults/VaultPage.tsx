@@ -1,7 +1,9 @@
 import InfoTip from '@/design/InfoTip';
 import { useParams } from 'react-router-dom';
+import { hardhat } from 'viem/chains';
 import { useAccount } from 'wagmi';
 
+import { chain } from '@/constants/chain';
 import { LISTED_VAULTS } from '@/constants/vaults';
 
 import {
@@ -25,7 +27,7 @@ import s from './vaults.module.css';
 
 /**
  * One listed vault's page, at `/vaults/<vault address>`: its figures, its reviewed description (USD Prime's page shows
- * none), and the actions its kind has. A vault the list does not name is refused rather than read, so a link can never put an arbitrary
+ * none on the devnet), and the actions its kind has. A vault the list does not name is refused rather than read, so a link can never put an arbitrary
  * contract's buttons on the page. Ported from v2-interface's `pages/Vaults/VaultPage.tsx`, without the history
  * indexer's share-price history and activity table.
  *
@@ -44,6 +46,9 @@ export default function VaultPage() {
   // What withdrawals already requested are owed, which a queued-withdrawal vault's total leaves out.
   const queueTiming = useQueueTiming(entry).data;
   const usdPrimeState = vault?.requests?.kind === 'usd-prime' ? vault.requests.usdPrime : undefined;
+
+  // On public networks USD Prime's page keeps the reviewed text on how the vault can lose money.
+  const isDescriptionHidden = entry?.kind === 'usd-prime' && chain.id === hardhat.id;
 
   if (entry == null) {
     return (
@@ -101,7 +106,7 @@ export default function VaultPage() {
         </dl>
       </div>
 
-      {entry.kind !== 'usd-prime' && (
+      {!isDescriptionHidden && (
         <div className={s.panelPlain}>
           <p className={s.noteFg} data-testid="vault-page-description">
             {entry.description}

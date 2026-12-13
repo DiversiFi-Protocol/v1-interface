@@ -1,6 +1,6 @@
 # The USD Prime depositor page is ported from v2-interface
 
-Status: decided; leaving out v2's devnet wallet is narrowed by `2026-12-09-devnet-wallet-in-devnet-builds-only.md`, which brings it over for devnet builds only.
+Status: decided; leaving out v2's devnet wallet is narrowed by `2026-12-09-devnet-wallet-in-devnet-builds-only.md`, which brings it over for devnet builds only; keeping the same words is superseded in part by `2026-12-12-usd-prime-page-says-shares-with-logos-and-shows-no-description.md`.
 Decided by Stephen, 2026-12-09, in the brief for the USD Prime depositor page in v1-interface.
 
 ## Question

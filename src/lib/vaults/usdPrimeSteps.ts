@@ -27,14 +27,16 @@ export const usdPrimeApprovalStep = (
   token: Address,
   spender: Address,
   amount: bigint,
-  tokenSymbol: string
+  tokenSymbol: string,
+  /** How the messages that follow the transaction name it, where the token's code is not to be shown. */
+  description = `your ${tokenSymbol} approval`
 ) =>
   stepOf({
     type: 'approve',
     call: { address: token, abi: erc20Abi, functionName: 'approve', args: [spender, amount] },
     client: context.client,
     account: context.account,
-    description: `your ${tokenSymbol} approval`,
+    description,
     succeeded: `${tokenSymbol} approved for your ${context.shareSymbol} request`,
   });
 
@@ -80,7 +82,7 @@ export const usdPrimeRequestRedeemStep = (
     },
     client: context.client,
     account: context.account,
-    description: `your ${context.shareSymbol} withdrawal request`,
+    description: 'your withdrawal request',
     succeeded: screened
       ? `Withdrawal requested; it waits to be checked`
       : `Withdrawal requested at ${context.shareSymbol}`,
