@@ -170,7 +170,7 @@ test('the side menu’s USD Prime entry opens the USD Prime vault’s page', asy
 
 // Asked for on 2026-12-12: the menu heading "Vaults", no text box under the title, the forms titled "Request
 // deposit" and "Request withdrawal", USDC's logo beside USDC, and shares with the USD Prime share logo in place of the
-// share token's code.
+// share token's code, on the deposit form too.
 test('the page sits under Vaults, has no description box, and its forms name what is typed beside its logo', async ({
   page,
 }) => {
@@ -230,17 +230,31 @@ test('the page sits under Vaults, has no description box, and its forms name wha
       await expect(withdrawal).toContainText(said);
       expect(await withdrawal.textContent()).not.toContain('DFiPRIMEUSD');
     }
+
+    // The deposit form says the same of the shares a deposit buys, in its expected line and its pop-up.
+    await deposit.getByTestId('usd-prime-deposit-amount').fill('200');
+    const received = deposit.getByTestId('usd-prime-deposit-expected-received');
+    await expect(received).toHaveText(/^[\d,]+\.\d{2} shares$/);
+    await expect(received.locator('img')).toHaveAttribute('src', '/brand/usd-prime-share.svg');
+    await expect(deposit.getByTestId('usd-prime-deposit-info-text')).toContainText(
+      'you then claim your shares here.'
+    );
+    expect(await deposit.textContent()).not.toContain('DFiPRIMEUSD');
   });
 });
 
 /**
- * Sends the withdrawal form's next transaction, then cancels it as a wallet does: nothing to itself at the same nonce
+ * Sends a request form's next transaction, then cancels it as a wallet does: nothing to itself at the same nonce
  * and a higher fee, once the page has seen the first one waiting.
  */
-const sendThenCancel = async (page: Page, holder: Address) => {
-  const form = page.getByTestId('usd-prime-withdrawal');
-  await form.getByTestId('usd-prime-withdrawal-amount').fill('200');
-  await expect(form.getByTestId('usd-prime-withdrawal-expected-fee')).not.toHaveText('-');
+const sendThenCancel = async (
+  page: Page,
+  holder: Address,
+  direction: 'deposit' | 'withdrawal' = 'withdrawal'
+) => {
+  const form = page.getByTestId(`usd-prime-${direction}`);
+  await form.getByTestId(`usd-prime-${direction}-amount`).fill('200');
+  await expect(form.getByTestId(`usd-prime-${direction}-expected-fee`)).not.toHaveText('-');
   await testClient.setAutomine(false);
   try {
     const seenWaiting = page.waitForResponse(
@@ -248,7 +262,7 @@ const sendThenCancel = async (page: Page, holder: Address) => {
         (response.request().postData() ?? '').includes('eth_getTransactionByHash') &&
         (await response.json()).result != null
     );
-    await form.getByTestId('usd-prime-withdrawal-submit').click();
+    await form.getByTestId(`usd-prime-${direction}-submit`).click();
     await seenWaiting;
     await createWalletClient({
       account: holder,
@@ -293,6 +307,27 @@ test('a cancelled whitelisted withdrawal request is named on the form without th
     await sendThenCancel(page, whitelistedHolder);
     await expect(form.getByTestId('usd-prime-withdrawal-failure')).toHaveText(
       'Your withdrawal request was cancelled from your wallet before it confirmed, so it did not happen.'
+    );
+    expect(await form.textContent()).not.toContain('DFiPRIMEUSD');
+  });
+});
+
+test('a cancelled whitelisted deposit request is named on the form without the share token code', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    // Approved ahead, so the transaction the wallet cancels is the request itself.
+    await sendAs(whitelistedHolder, {
+      address: USD_PRIME.usdc,
+      abi: erc20Abi,
+      functionName: 'approve',
+      args: [vault, usdc('200')],
+    });
+    await openConnected(page, vaultPath, whitelistedHolder);
+    const form = page.getByTestId('usd-prime-deposit');
+    await sendThenCancel(page, whitelistedHolder, 'deposit');
+    await expect(form.getByTestId('usd-prime-deposit-failure')).toHaveText(
+      'Your deposit request was cancelled from your wallet before it confirmed, so it did not happen.'
     );
     expect(await form.textContent()).not.toContain('DFiPRIMEUSD');
   });
@@ -421,7 +456,7 @@ test('a screened deposit shows its screening fee and maximum fee, and once appro
       args: [usdc('400') - screeningFee - vaultFee],
     });
     await expect(form.getByTestId('usd-prime-deposit-expected-received')).toHaveText(
-      formatUnitsWithSymbol(expectedShares, 18, 'DFiPRIMEUSD')
+      formatUnitsWithSymbol(expectedShares, 18, 'shares')
     );
     await form.getByTestId('usd-prime-deposit-fee-info').click();
     await expect(form.getByTestId('usd-prime-deposit-fee-info-text')).toContainText(

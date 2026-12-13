@@ -58,7 +58,7 @@ export const usdPrimeRequestDepositStep = (
     },
     client: context.client,
     account: context.account,
-    description: `your ${context.shareSymbol} deposit request`,
+    description: 'your deposit request',
     succeeded: screened
       ? `Deposit requested; it waits to be checked`
       : `Deposit requested at ${context.shareSymbol}`,

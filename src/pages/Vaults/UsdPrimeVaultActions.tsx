@@ -153,6 +153,8 @@ function RouteNotice({
 }
 
 /** Why nothing can be requested right now, whatever the amount, or null. */
+const SHARE_LOGO = '/brand/usd-prime-share.svg';
+
 const requestRefusal = (state: UsdPrimeState, direction: 'deposit' | 'withdrawal') => {
   const wallet = state.wallet;
   if (wallet == null) return null;
@@ -192,7 +194,7 @@ function UsdPrimeRequestForm({
   const isDeposit = direction === 'deposit';
   // The withdrawal form counts in shares and never names the share token's code.
   const tokenSymbol = isDeposit ? vault.assetSymbol : 'shares';
-  const tokenLogo = isDeposit ? '/currencies/usdc.png' : '/brand/usd-prime-share.svg';
+  const tokenLogo = isDeposit ? '/currencies/usdc.png' : SHARE_LOGO;
   const tokenDecimals = isDeposit ? vault.assetDecimals : vault.shareDecimals;
   const balance = isDeposit ? vault.wallet?.assetBalance : vault.wallet?.shares;
   const testId = isDeposit ? 'usd-prime-deposit' : 'usd-prime-withdrawal';
@@ -351,7 +353,7 @@ function UsdPrimeRequestForm({
         >
           <span>
             {isDeposit
-              ? `DiversiFi settles deposits in order, at the share price of that moment, and you then claim your ${vault.symbol} shares here.`
+              ? `DiversiFi settles deposits in order, at the share price of that moment, and you then claim your shares here.`
               : `DiversiFi settles withdrawals in order, at the share price of that moment, so your shares keep sharing gains and losses until then. You then claim the ${vault.assetSymbol} here.`}
             {entry.estimatedReadySeconds != null &&
               ` We estimate a request is ready to claim ${describeWait(entry.estimatedReadySeconds)} after it is made; that is our estimate, not a promise.`}
@@ -482,11 +484,16 @@ function UsdPrimeRequestForm({
           {isDeposit ? 'Expected shares received' : `Expected ${vault.assetSymbol} received`}
         </span>
         <span className={s.mono} data-testid={`${testId}-expected-received`}>
-          {quote == null
-            ? '-'
-            : isDeposit
-              ? formatUnitsWithSymbol(quote.expectedReceived, vault.shareDecimals, vault.symbol)
-              : inAsset(quote.expectedReceived)}
+          {quote == null ? (
+            '-'
+          ) : isDeposit ? (
+            <>
+              {formatUnitsWithSymbol(quote.expectedReceived, vault.shareDecimals, undefined)}{' '}
+              <TokenName logo={SHARE_LOGO}>shares</TokenName>
+            </>
+          ) : (
+            inAsset(quote.expectedReceived)
+          )}
         </span>
       </div>
       {network.isWrongNetwork && (
