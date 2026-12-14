@@ -4,7 +4,13 @@ import {
   fromAllocations,
   type SliceDetail,
 } from '@/design/allocation';
-import { type Address, parseAbi, type PublicClient, type ReadContractReturnType } from 'viem';
+import {
+  type Address,
+  type Hex,
+  parseAbi,
+  type PublicClient,
+  type ReadContractReturnType,
+} from 'viem';
 
 import { usdPrimeLensAbi } from '@/abi/usdPrimeLens';
 import { usdPrimeVaultAbi } from '@/abi/usdPrimeVault';
@@ -112,8 +118,14 @@ const CASH_KEY = 'cash';
 /** The pie's slice of money supplied to Aave, which is also the one its details open on. */
 export const VENUE_KEY = 'venue';
 
+/** A borrower as the page names it, from the label its terms carry: one with no accepted terms yet has none. */
+export const borrowerName = (borrowerId: bigint, termsLabel: Hex) => {
+  const label = decodeAllocationLabel(termsLabel);
+  return label === '' ? `Borrower ${borrowerId}` : (BORROWER_NAMES[label] ?? label);
+};
+
 const SECONDS_PER_DAY = 86_400n;
-const describePeriod = (seconds: bigint) => {
+export const describePeriod = (seconds: bigint) => {
   if (seconds % SECONDS_PER_DAY !== 0n) return describeWait(Number(seconds));
   const days = seconds / SECONDS_PER_DAY;
   return `${days} day${days === 1n ? '' : 's'}`;
@@ -173,9 +185,7 @@ export const fromUsdPrimeLens = ({
       };
     }
     const borrower = borrowers.find((candidate) => candidate.borrowerId === borrowerId);
-    const label = decodeAllocationLabel(allocation.label);
-    // A borrower that has not accepted its terms yet has no label.
-    const name = label === '' ? `Borrower ${borrowerId}` : (BORROWER_NAMES[label] ?? label);
+    const name = borrowerName(borrowerId, allocation.label);
     const key = `borrower-${borrowerId}`;
     if (borrower == null) return { ...slice, key, name };
     return {

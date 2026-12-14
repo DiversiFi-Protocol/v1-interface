@@ -9,11 +9,13 @@ import { waitingPosition } from '@/hooks/Vaults/waitingPosition';
 import type { PastRate } from '@/lib/indexer/growth';
 import {
   describeRecordedLength,
+  formatChangePercent,
   formatUnitsWithSymbol,
   formatYearlyGrowth,
 } from '@/lib/vaults/amounts';
 import type { MeasuredRate } from '@/lib/vaults/history';
 import type { ProjectedRate } from '@/lib/vaults/projectedRate';
+import { type NotYearly, type ShareValueHistory, whyNotYearly } from '@/lib/vaults/shareValueMoves';
 import { OPEN_STATUSES } from '@/lib/vaults/usdPrime';
 
 /**
@@ -49,17 +51,31 @@ export const describePastRate = (rate: PastRate): MeasuredRate =>
     ? { status: 'no-history' }
     : rate.status === 'too-new'
       ? { status: 'too-new', historySeconds: rate.historySeconds, historyIsAtMost: false }
-      : { status: 'measured', yearlyRate: rate.yearlyRate, windowSeconds: rate.windowSeconds };
+      : rate;
 
-/** A measured rate as the card says it, with the window it was measured over. */
-export const describeRate = (rate: MeasuredRate | undefined, isError: boolean) => {
+const WHY_NOT_YEARLY: Record<NotYearly, string> = {
+  loss: 'it includes a one-time loss',
+  repayment: 'it includes money paid back after a loss',
+  fell: 'the share value fell',
+  unchecked: 'the page could not check for a one-time loss',
+};
+
+/**
+ * A measured rate as the card says it, with the window it was measured over. With `notYearly`, the same growth as a
+ * plain change over that window (`isChange`): a year of it would repeat what happened once.
+ */
+export const describeRate = (
+  rate: MeasuredRate | undefined,
+  isError: boolean,
+  notYearly?: NotYearly
+): { value: string; detail?: string; isChange?: boolean } => {
   if (rate == null) {
     return isError
       ? {
           value: 'Could not measure',
           detail: 'The reads it is measured from did not land. It is tried again in a few minutes.',
         }
-      : { value: 'Measuring…', detail: undefined };
+      : { value: 'Measuring…' };
   }
   if (rate.status === 'no-history') {
     return { value: 'Not measurable here', detail: 'Not enough price history to measure a rate.' };
@@ -70,11 +86,34 @@ export const describeRate = (rate: MeasuredRate | undefined, isError: boolean) =
       detail: `Its share price history is ${rate.historyIsAtMost ? 'at most ' : ''}${describeRecordedLength(rate.historySeconds)} long, and a rate is measured over at least 7 days.`,
     };
   }
+  const days = Math.round(rate.windowSeconds / DAY_SECONDS);
+  if (notYearly != null) {
+    return {
+      value: formatChangePercent(rate.growth),
+      detail: `Over the last ${days} days. Not a yearly rate, because ${WHY_NOT_YEARLY[notYearly]}.`,
+      isChange: true,
+    };
+  }
   return {
     value: formatYearlyGrowth(rate.yearlyRate),
-    detail: `One share’s growth over the last ${Math.round(rate.windowSeconds / DAY_SECONDS)} days, as a yearly rate.`,
+    detail: `One share’s growth over the last ${days} days, as a yearly rate.`,
   };
 };
+
+/**
+ * A USD Prime rate, measured or recorded, as a yearly rate only when nothing one-time is in it. It waits for `history`,
+ * so a yearly rate never shows first and turns into a plain change a moment later.
+ */
+export const describeUsdPrimeRate = (
+  rate: MeasuredRate | undefined,
+  isError: boolean,
+  history: ShareValueHistory | null | undefined
+) =>
+  rate?.status !== 'measured'
+    ? describeRate(rate, isError)
+    : history === undefined
+      ? describeRate(undefined, false)
+      : describeRate(rate, isError, whyNotYearly(rate, history));
 
 /**
  * The wallet's position in a vault, as the vault card and the Account page say it: the headline figure, one line per

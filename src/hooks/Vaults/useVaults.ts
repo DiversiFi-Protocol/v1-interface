@@ -255,20 +255,29 @@ export function useProjectedRate(entry: VaultEntry | undefined, blockNumber: big
 export function useVaultCreationBlock(vault: Address | undefined) {
   const client = usePublicClient({ chainId: chain.id });
   return useQuery({
-    queryKey: [VAULT_QUERY_SCOPE, 'creationBlock', chain.id, vault],
-    queryFn: async () => {
-      if (client == null || vault == null) throw new Error('No vault to read.');
-      return findCreationBlock(client, vault, await client.getBlockNumber({ cacheTime: 0 }));
-    },
+    ...creationBlockQueryOptions(client, vault),
     enabled: client != null && vault != null,
-    staleTime: (query) => (query.state.data?.exact === false ? RATE_REFRESH_MS : Infinity),
-    gcTime: Infinity,
     refetchInterval: (query) => {
       if (query.state.status === 'error') return VAULT_POLL_MS;
       return query.state.data?.exact === false ? RATE_REFRESH_MS : false;
     },
   });
 }
+
+/** The creation block's read, for a hook that needs it inside a read of its own. Works for any contract. */
+export const creationBlockQueryOptions = (
+  client: PublicClient | undefined,
+  contract: Address | undefined
+) =>
+  queryOptions({
+    queryKey: [VAULT_QUERY_SCOPE, 'creationBlock', chain.id, contract],
+    queryFn: async () => {
+      if (client == null || contract == null) throw new Error('No contract to look for.');
+      return findCreationBlock(client, contract, await client.getBlockNumber({ cacheTime: 0 }));
+    },
+    staleTime: (query) => (query.state.data?.exact === false ? RATE_REFRESH_MS : Infinity),
+    gcTime: Infinity,
+  });
 
 /**
  * A vault's yearly rate, measured from its share price, read again every few minutes. `entry` is undefined where no

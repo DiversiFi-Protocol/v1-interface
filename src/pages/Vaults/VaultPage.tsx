@@ -6,6 +6,7 @@ import { useAccount } from 'wagmi';
 import { chain } from '@/constants/chain';
 import { LISTED_VAULTS } from '@/constants/vaults';
 
+import { useShareValueHistory } from '@/hooks/Vaults/useUsdPrimeOutlook';
 import {
   findListedVault,
   useMeasuredRate,
@@ -27,10 +28,12 @@ import InstantVaultActions from './InstantVaultActions';
 import QueuedWithdrawalActions from './QueuedWithdrawalActions';
 import RequestVaultActions from './RequestVaultActions';
 import UsdPrimeVaultActions, { UsdPrimeVaultInfo } from './UsdPrimeVaultActions';
+import UsdPrimeWarning from './UsdPrimeWarning';
 import {
   describeProjectedRate,
   describeRate,
   describeUsdPrimeDeposits,
+  describeUsdPrimeRate,
   isDollarAsset,
 } from './vaultFigures';
 import s from './vaults.module.css';
@@ -51,6 +54,7 @@ export default function VaultPage() {
   const { address: account } = useAccount();
   // A vault with a lens shows its projected rate here instead of a measured one.
   const rate = useMeasuredRate(entry?.lens == null ? entry : undefined, vault?.shareDecimals);
+  const shareValueHistory = useShareValueHistory(vault, entry?.lens == null);
   const { rate: projectedRate, isUpdating } = useProjectedRate(entry, vault?.blockNumber);
   const isDollar = isDollarAsset(vault?.asset);
   // What withdrawals already requested are owed, which a queued-withdrawal vault's total leaves out.
@@ -74,7 +78,10 @@ export default function VaultPage() {
     );
   }
 
-  const rateText = describeRate(rate.data, rate.isError);
+  const rateText =
+    entry.kind === 'usd-prime'
+      ? describeUsdPrimeRate(rate.data, rate.isError, shareValueHistory)
+      : describeRate(rate.data, rate.isError);
   const projected = entry.lens == null ? undefined : describeProjectedRate(projectedRate);
   // While the lens cannot read Aave's balance or rate, the total and the rates are marked partial. Each tag follows the
   // block of its own figure: a rate kept from the block before carries that block's, and says nothing about this
@@ -154,6 +161,7 @@ export default function VaultPage() {
                 BLOCK {vault.blockNumber.toLocaleString('en')}
               </span>
             </div>
+            {usdPrimeState != null && <UsdPrimeWarning vault={vault} state={usdPrimeState} />}
             <dl className={`${s.figures} ${s.infoFigures}`}>
               <Figure
                 label="Asset"
@@ -193,7 +201,7 @@ export default function VaultPage() {
               />
               {projected == null ? (
                 <Figure
-                  label="Rate"
+                  label={rateText.isChange ? '30-day change' : 'Rate'}
                   value={rateText.value}
                   detail={rateText.detail}
                   testId="vault-page-rate"

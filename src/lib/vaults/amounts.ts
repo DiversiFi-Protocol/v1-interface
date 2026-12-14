@@ -300,6 +300,30 @@ export const describeWait = (seconds: number): string => {
   return `about ${days} days`;
 };
 
+/**
+ * An estimate of an amount, as a warning says it: whole units from a hundred up, two decimals below that. "1,210 USDC",
+ * "12.35 USDC", "under 0.01 USDC".
+ */
+export const formatRoughAmount = (units: bigint, decimals: number, symbol: string) => {
+  const value = new BigNumber(units.toString()).shiftedBy(-decimals);
+  if (value.gt(0) && value.lt(0.01)) return `under 0.01 ${symbol}`;
+  return `${value.toFormat(value.lt(100) ? SHOWN_DECIMALS : 0, BigNumber.ROUND_HALF_UP, GROUPED_FORMAT)} ${symbol}`;
+};
+
+/** How much of `before` is gone at `after`, as a percent to two significant digits: "12%", "0.35%", "under 0.01%". */
+export const formatLossPercent = (before: bigint, after: bigint) => {
+  const percent = new BigNumber((before - after).toString()).times(100).div(before.toString());
+  return percent.lt(0.01)
+    ? 'under 0.01%'
+    : `${percent.precision(2, BigNumber.ROUND_HALF_UP).toFormat(GROUPED_FORMAT)}%`;
+};
+
+/** Growth over a period, 1.05 for 5% more, as a plain signed percent: "+5.00%", "-11.95%". */
+export const formatChangePercent = (growth: number) => {
+  const percent = new BigNumber(growth).minus(1).times(100);
+  return `${percent.gt(0) ? '+' : ''}${formatTokenAmount(percent, SHOWN_DECIMALS, { rounding: 'nearest' })}%`;
+};
+
 /** A rate given as a fraction, as a percent to two decimals: "4.50%". */
 export const formatRatePercent = (rate: number) =>
   `${(rate * 100).toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
@@ -313,6 +337,22 @@ export const formatChainMoment = (secondsSince1970: bigint) =>
     dateStyle: 'medium',
     timeStyle: 'short',
   });
+
+/**
+ * A day on the chain's clock, with its year only when that is not the year of `now`: "Wed, Feb 10". Its spaces do not
+ * break, so a line that wraps keeps the date whole.
+ */
+export const formatChainDay = (secondsSince1970: bigint, now: bigint) => {
+  const [day, today] = [secondsSince1970, now].map((seconds) => new Date(Number(seconds) * 1000));
+  return day
+    .toLocaleDateString('en', {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+      year: day.getFullYear() === today.getFullYear() ? undefined : 'numeric',
+    })
+    .replace(/ /g, '\u00a0');
+};
 
 /** A recorded history's length in words: "under an hour", "about 3.5 days". */
 export const describeRecordedLength = (seconds: number) => {

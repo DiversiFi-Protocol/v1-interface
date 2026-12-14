@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
-import { parseUnits } from 'viem';
+import { encodeFunctionData, parseUnits } from 'viem';
 
+import { usdPrimeVaultAbi } from '../src/abi/usdPrimeVault';
 import {
   ACCOUNTS,
   balanceOf,
@@ -11,7 +12,15 @@ import {
   USD_PRIME,
 } from './chain';
 import { expect, test } from './test';
-import { investPool } from './usdPrimeChain';
+import {
+  asTimelock,
+  borrowerPositionOf,
+  investPool,
+  passTime,
+  scheduleAdminChange,
+  usdc,
+  worthOf,
+} from './usdPrimeChain';
 import { openConnected } from './wallet';
 
 /**
@@ -113,5 +122,46 @@ test('with no lens listed, the withdrawal form shows no Available now line or sp
       timeout: 60_000,
     });
     expect(await balanceOf(USD_PRIME.vault, holder)).toBe(sharesBefore - parseUnits('800', 18));
+  });
+});
+
+// Intent: a saver is warned before a loss and never shown a yearly rate with a one-time loss in it
+// (`docs/decisions/2026-12-14-usd-prime-page-warns-savers-before-a-loss.md`). Neither may depend on the lens.
+test('with no lens listed, a scheduled loss is still warned of, and a loss in the window turns the rate into a plain change', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    const ONE_SHARE = parseUnits('1', 18);
+    const DAY_SECONDS = 86_400;
+    await investPool();
+    await passTime(40 * DAY_SECONDS);
+    const windowStart = await publicClient.getBlock();
+    await passTime(30 * DAY_SECONDS);
+    const { counted } = await borrowerPositionOf(USD_PRIME.borrowerId);
+    const writeDown = [USD_PRIME.borrowerId, counted - usdc('120')] as const;
+    await scheduleAdminChange(
+      USD_PRIME.vault,
+      encodeFunctionData({ abi: usdPrimeVaultAbi, functionName: 'writeDown', args: writeDown }),
+      5 * DAY_SECONDS
+    );
+
+    await page.goto(vaultPath);
+    await expect(page.getByTestId('usd-prime-warning-title')).toContainText(
+      'A loss of about 12% lands'
+    );
+    const rate = page.getByTestId('vault-page-rate');
+    await expect(rate).toHaveText(/^\d\.\d\d% a year$/);
+
+    await asTimelock({
+      address: USD_PRIME.vault,
+      abi: usdPrimeVaultAbi,
+      functionName: 'writeDown',
+      args: writeDown,
+    });
+    await page.reload();
+    const change =
+      Number(await worthOf(ONE_SHARE)) / Number(await worthOf(ONE_SHARE, windowStart.number)) - 1;
+    await expect(rate).toHaveText(`${(change * 100).toFixed(2)}%`);
+    await expect(page.getByTestId('vault-info').getByRole('term')).toContainText(['30-day change']);
   });
 });

@@ -1,4 +1,5 @@
-// Ported from v2-interface (src/lib/miscVaults/history.ts), unchanged but for how `measureYearlyRate` reads block 0.
+// Ported from v2-interface (src/lib/miscVaults/history.ts), unchanged but for how `measureYearlyRate` reads block 0 and
+// that it also gives the window's growth and blocks.
 import type { Abi, Address, PublicClient } from 'viem';
 
 /**
@@ -114,6 +115,10 @@ export type MeasuredRate =
       /** The yearly rate the share price grew at over the window, compounded: 0.045 is 4.5% a year. */
       yearlyRate: number;
       windowSeconds: number;
+      /** The price at the window's end over the price at its start, and the blocks those were read at. */
+      growth: number;
+      fromBlock: bigint;
+      toBlock: bigint;
     }
   /**
    * The vault has less history than the shortest window. `historyIsAtMost` when its creation block
@@ -202,5 +207,8 @@ export async function measureYearlyRate({
     status: 'measured',
     yearlyRate: growth ** (SECONDS_PER_YEAR / windowSeconds) - 1,
     windowSeconds,
+    growth,
+    fromBlock: startBlock,
+    toBlock: head.number,
   };
 }

@@ -8,6 +8,7 @@ import { chain } from '@/constants/chain';
 import type { VaultEntry } from '@/constants/vaults';
 
 import { type UsdPrimeFeeQuote, useUsdPrimeFeeQuote } from '@/hooks/Vaults/useUsdPrimeFeeQuote';
+import { useUsdPrimeOutlook } from '@/hooks/Vaults/useUsdPrimeOutlook';
 import { useVaultFlow } from '@/hooks/Vaults/useVaultFlow';
 import type { VaultSnapshot } from '@/hooks/Vaults/useVaults';
 import { useWalletNetwork } from '@/hooks/Vaults/useWalletNetwork';
@@ -52,10 +53,14 @@ import { usdPrimeWithdrawal } from '@/lib/vaults/withdrawalSteps';
 
 import AmountReading from './AmountReading';
 import Figure from './Figure';
+import LineWithTip from './LineWithTip';
 import Section from './Section';
+import ShareValueMoves from './ShareValueMoves';
 import TokenName from './TokenName';
 import UsdPrimeInvestments from './UsdPrimeInvestments';
 import WithdrawalSteps from './WithdrawalSteps';
+import { describeScheduledChanges } from './usdPrimeChangeWords';
+import { describeLossWarning } from './usdPrimeWarningWords';
 import s from './vaults.module.css';
 
 /*
@@ -1297,6 +1302,10 @@ export function UsdPrimeVaultInfo({
   const inAsset = (value: bigint) =>
     formatUnitsWithSymbol(value, vault.assetDecimals, vault.assetSymbol);
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const outlook = useUsdPrimeOutlook(vault);
+  const changes = outlook == null ? undefined : describeScheduledChanges(vault, state, outlook);
+  const scheduledLoss =
+    outlook == null ? undefined : describeLossWarning(vault, state, outlook)?.scheduled;
   return (
     <>
       <details
@@ -1344,6 +1353,7 @@ export function UsdPrimeVaultInfo({
         {detailsOpen && entry.lens != null && (
           <UsdPrimeInvestments entry={entry} lens={entry.lens} vault={vault} />
         )}
+        {detailsOpen && <ShareValueMoves vault={vault} />}
         <RouteNotice
           state={state}
           assetSymbol={vault.assetSymbol}
@@ -1366,12 +1376,38 @@ export function UsdPrimeVaultInfo({
           deposit or withdrawal until the balance reads again, so nobody is paid at the wrong price.
         </p>
       )}
+      {changes != null && (
+        <LineWithTip
+          text={changes.title}
+          tipLabel="About the scheduled changes"
+          testId="usd-prime-scheduled-changes"
+          className={s.noteFg}
+        >
+          {changes.changes.map(({ key, when, words }) => (
+            <span key={key} data-testid="usd-prime-scheduled-change">
+              {when}: {words}
+            </span>
+          ))}
+          <span>Any of them can still be cancelled until it runs.</span>
+        </LineWithTip>
+      )}
       {!state.depositsOpen && (
-        <p className={s.warn} data-testid="usd-prime-deposits-closed">
-          Deposits are switched off at this vault right now: DiversiFi keeps them off while it
-          writes a loss into the share price, and switches them on when it is ready to take money.
-          Withdrawal requests are open, and requests already made stay in their queue.
-        </p>
+        <LineWithTip
+          text={
+            scheduledLoss == null
+              ? 'Deposits are off'
+              : `Deposits are off until ${scheduledLoss.canLandNow ? 'it lands' : 'then'}`
+          }
+          tipLabel="About deposits being off"
+          testId="usd-prime-deposits-closed"
+          className={s.warn}
+        >
+          <span>
+            DiversiFi keeps deposits off while it writes a loss into the share value, and switches
+            them on when it is ready to take money.
+          </span>
+          <span>Withdrawal requests stay open, and requests already made stay in their queue.</span>
+        </LineWithTip>
       )}
     </>
   );

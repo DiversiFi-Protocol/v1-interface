@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { erc20Abi, formatUnits } from 'viem';
+import { erc20Abi, formatUnits, parseUnits } from 'viem';
 
 import { usdPrimeVaultAbi } from '../src/abi/usdPrimeVault';
 import { formatUnitsWithSymbol } from '../src/lib/vaults/amounts';
@@ -7,10 +7,13 @@ import { onSnapshot, publicClient, sendAs, USD_PRIME } from './chain';
 import { startIndexer } from './indexer';
 import { expect, test } from './test';
 import {
+  asTimelock,
   borrowerPositionOf,
   investPool,
   mineMonthWithPricesAroundItsStart,
+  passTime,
   usdc,
+  worthOf,
 } from './usdPrimeChain';
 
 /**
@@ -62,7 +65,8 @@ test('the 30-day rate and a borrower’s lifetime figures are the indexer’s re
   test.setTimeout(240_000);
   await onSnapshot(async () => {
     await investPool();
-    // The borrower pays 120 of the 500 back, and 50 more of what it owes is written off.
+    // The borrower pays 120 of the 500 back, and 50 more of what it owes is written off. That loss is before the 30
+    // days, so it leaves their yearly rate standing.
     await sendAs(USD_PRIME.borrowerReceiver, {
       address: USD_PRIME.usdc,
       abi: erc20Abi,
@@ -144,6 +148,48 @@ test('the 30-day rate and a borrower’s lifetime figures are the indexer’s re
       }
     } finally {
       if (!isStopped) stopIndexer();
+    }
+  });
+});
+
+// Seen in use: one 12% loss read as "-76.73% a year". The intent is the decision record
+// `docs/decisions/2026-12-14-usd-prime-page-warns-savers-before-a-loss.md`.
+test('a loss in the indexer’s last 30 days is given as a plain change, never as a yearly rate', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  await onSnapshot(async () => {
+    const ONE_SHARE = parseUnits('1', 18);
+    await investPool();
+    // Each of these blocks is the first of its hour, which is the one the indexer samples.
+    await passTime(40 * DAY_SECONDS);
+    const start = await publicClient.getBlock();
+    await passTime(20 * DAY_SECONDS);
+    await asTimelock({
+      address: vault,
+      abi: usdPrimeVaultAbi,
+      functionName: 'writeDown',
+      args: [
+        USD_PRIME.borrowerId,
+        (await borrowerPositionOf(USD_PRIME.borrowerId)).counted - usdc('120'),
+      ],
+    });
+    await passTime(10 * DAY_SECONDS);
+    const change =
+      Number(await worthOf(ONE_SHARE)) / Number(await worthOf(ONE_SHARE, start.number)) - 1;
+
+    const stopIndexer = await startIndexer();
+    try {
+      await page.goto(vaultPath);
+      await page.getByTestId('vault-info-details').getByText('Expand details').click();
+      await expect(page.getByTestId('usd-prime-past-rate')).toHaveText(
+        `${(change * 100).toFixed(2)}%`
+      );
+      await expect(page.getByTestId('usd-prime-investments')).toContainText(
+        'Not a yearly rate, because it includes a one-time loss.'
+      );
+    } finally {
+      stopIndexer();
     }
   });
 });

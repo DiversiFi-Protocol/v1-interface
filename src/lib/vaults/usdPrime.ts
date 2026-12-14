@@ -132,6 +132,7 @@ export type UsdPrimeFees = {
   flatDepositFee: bigint;
   flatWithdrawalFee: bigint;
   performanceFeeWad: bigint;
+  feeRecipient: Address;
 };
 
 export type UsdPrimeState = {
@@ -454,6 +455,7 @@ export async function readUsdPrimeState({
       flatDepositFee: feeConfig.flatDepositFee,
       flatWithdrawalFee: feeConfig.flatWithdrawalFee,
       performanceFeeWad: feeConfig.performanceFeeWad,
+      feeRecipient: feeConfig.feeRecipient,
     },
     depositScreeningFee,
     minimumDeposit,

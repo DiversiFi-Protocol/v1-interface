@@ -4,11 +4,9 @@ import {
   type Address,
   decodeFunctionData,
   erc20Abi,
-  getAbiItem,
   type Hex,
   isAddressEqual,
   keccak256,
-  parseEventLogs,
   toHex,
   zeroAddress,
 } from 'viem';
@@ -18,16 +16,13 @@ import { freezeListAbi } from '@/abi/freezeList';
 import { indexTokenAbi } from '@/abi/indexToken';
 import { reserveManagerAbi } from '@/abi/reserveManager';
 import { savingsVaultAbi } from '@/abi/savingsVault';
-import { TIMELOCK_DONE_TIMESTAMP, timelockControllerAbi } from '@/abi/timelockController';
 import { chain } from '@/constants/chain';
 import { RESERVE_MANAGER_ADDRESS, TIMELOCK_ADDRESS } from '@/constants/contracts';
 import { FUNDS, PRIMARY_FUND } from '@/constants/funds';
 import { POLL_INTERVAL_MS } from '@/constants/polling';
 import { INDEX_TOKEN } from '@/constants/tokens';
 
-import { asLogs, browserLogScanCache, scanLogs } from '@/lib/vaults/logScan';
-
-const CALL_SCHEDULED = getAbiItem({ abi: timelockControllerAbi, name: 'CallScheduled' });
+import { readWaitingCalls } from '@/lib/vaults/timelockQueue';
 
 const Q96 = 1n << 96n;
 
@@ -393,30 +388,13 @@ export function usePendingChanges() {
       const head = await client.getBlock({ blockTag: 'latest' });
       if (head.number == null || head.hash == null)
         throw new Error('The latest block did not read');
-      const found = await scanLogs({
-        key: `timelockScheduled:${chain.id}:${timelock.toLowerCase()}:${deploymentBlock}`,
+      const waiting = await readWaitingCalls({
+        client,
+        timelock,
         deploymentBlock,
         head: { number: head.number, hash: head.hash },
-        query: (fromBlock, toBlock) =>
-          client.getLogs({ address: timelock, event: CALL_SCHEDULED, fromBlock, toBlock }),
-        blockHashAt: (blockNumber) =>
-          client.getBlock({ blockNumber }).then(
-            (block) => block.hash ?? undefined,
-            () => undefined
-          ),
-        cache: browserLogScanCache,
         signal,
       });
-      // A cancelled operation scheduled again logs its calls again under the same id and index.
-      const scheduled = [
-        ...new Map(
-          parseEventLogs({
-            abi: timelockControllerAbi,
-            eventName: 'CallScheduled',
-            logs: asLogs(found.logs),
-          }).map((log) => [`${log.args.id}:${log.args.index}`, log])
-        ).values(),
-      ];
 
       // Every read at the head, so the figures now and the waiting list are of one moment.
       const read: Read = <T>(call: Parameters<Read>[0]) =>
@@ -429,27 +407,6 @@ export function usePendingChanges() {
             () => undefined
           );
 
-      const operationIds = [...new Set(scheduled.map((log) => log.args.id))];
-      const readyTimes = await Promise.all(
-        operationIds.map((id) =>
-          read<bigint>({
-            address: timelock,
-            abi: timelockControllerAbi as Abi,
-            functionName: 'getTimestamp',
-            args: [id],
-          })
-        )
-      );
-      const waiting = new Map(
-        operationIds.flatMap((id, index) => {
-          const readyAt = readyTimes[index];
-          // 0: never scheduled or cancelled; 1: executed; unread: not shown, and `complete` is false.
-          return readyAt != null && readyAt > TIMELOCK_DONE_TIMESTAMP ? [[id, readyAt]] : [];
-        })
-      );
-
-      const waitingCalls = scheduled.filter((log) => waiting.has(log.args.id));
-
       /*
        * The freeze lists watched, read only when something is waiting: DFiUSD's and every fund
        * vault's, which can differ once one is repointed, and zero on a token that gave freezing up,
@@ -458,7 +415,7 @@ export function usePendingChanges() {
        * false.
        */
       const tokenFreezeLists =
-        waiting.size === 0
+        waiting.calls.length === 0
           ? []
           : await Promise.all(
               [INDEX_TOKEN.address, ...FUNDS.map((fund) => fund.savingsVault)].map((token) =>
@@ -471,32 +428,22 @@ export function usePendingChanges() {
             );
       const freezeLists = [
         ...tokenFreezeLists,
-        ...waitingCalls.map((log) => repointTarget(log.args.target, log.args.data)),
+        ...waiting.calls.map((call) => repointTarget(call.target, call.data)),
       ].filter((list): list is Address => list != null && !isAddressEqual(list, zeroAddress));
 
       const changes = (
         await Promise.all(
-          waitingCalls.map(async (log) => {
-            const detail = await decodeChange(log.args.target, log.args.data, read, freezeLists);
-            return detail == null
-              ? undefined
-              : {
-                  ...detail,
-                  operationId: log.args.id,
-                  readyAt: waiting.get(log.args.id) as bigint,
-                };
+          waiting.calls.map(async ({ target, data, operationId, readyAt }) => {
+            const detail = await decodeChange(target, data, read, freezeLists);
+            return detail == null ? undefined : { ...detail, operationId, readyAt };
           })
         )
       ).filter((change): change is PendingChange => change != null);
-      changes.sort((a, b) => (a.readyAt === b.readyAt ? 0 : a.readyAt < b.readyAt ? -1 : 1));
 
       return {
         changes,
         chainTime: head.timestamp,
-        complete:
-          found.complete &&
-          readyTimes.every((readyAt) => readyAt != null) &&
-          tokenFreezeLists.every((list) => list != null),
+        complete: waiting.complete && tokenFreezeLists.every((list) => list != null),
       };
     },
   });

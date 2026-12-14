@@ -11,7 +11,7 @@ import {
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { RPC_URL, wiring } from './chain';
+import { publicClient, RPC_URL, wiring } from './chain';
 import { INDEXER_PORT } from './servers';
 
 /**
@@ -37,6 +37,9 @@ const checkout = (variable: string, sibling: string, proof: string) => {
   }
   return directory;
 };
+
+/** The parts read of the indexer's `/v1/status`, which says which block its answers run through. */
+type IndexerStatus = { ready: boolean; indexedThrough: { blockNumber: number | string } | null };
 
 /** Starts the indexer from the vault's deploy block and returns once it has indexed the chain to its head. */
 export const startIndexer = async () => {
@@ -118,14 +121,19 @@ export const startIndexer = async () => {
     // A program that cannot be run is reported as an event, and has no pid.
     ponder.on('error', () => {});
 
+    // Ponder's own `/ready` answers once the finalized blocks are in, which leaves the newest for a moment later. A page
+    // opened in that moment would show a series without it and not ask again for 30 seconds.
+    const head = Number(await publicClient.getBlockNumber({ cacheTime: 0 }));
     const giveUpAt = Date.now() + 90_000;
     for (;;) {
       // A request that is never answered ends with the time allowed for the whole start.
       const signal = AbortSignal.timeout(Math.max(giveUpAt - Date.now(), 1));
-      const ready = await fetch(`http://127.0.0.1:${INDEXER_PORT}/ready`, { signal }).then(
-        (response) => response.ok,
-        () => false
-      );
+      const ready = await fetch(`http://127.0.0.1:${INDEXER_PORT}/v1/status`, { signal })
+        .then((response) => response.json() as Promise<IndexerStatus>)
+        .then(
+          (status) => status.ready && Number(status.indexedThrough?.blockNumber) >= head,
+          () => false
+        );
       if (ready) return stop;
       if (ponder.pid == null || ponder.exitCode != null || Date.now() > giveUpAt) {
         throw new Error(

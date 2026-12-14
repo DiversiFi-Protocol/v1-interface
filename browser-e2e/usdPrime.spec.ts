@@ -1316,10 +1316,14 @@ test('deposits switched off are said in plain words and refuse a deposit request
       functionName: 'setDepositsOpen',
       args: [false],
     });
-    // The notice does not mention launch (`docs/decisions/2026-12-13-usd-prime-page-words-match-what-the-contracts-do.md`).
-    await expect(page.getByTestId('usd-prime-deposits-closed')).toHaveText(
-      'Deposits are switched off at this vault right now: DiversiFi keeps them off while it writes a loss into the share price, and switches them on when it is ready to take money. Withdrawal requests are open, and requests already made stay in their queue.',
-      { timeout: 45_000 }
+    // One short line, with the reason behind its icon and no mention of launch
+    // (`docs/decisions/2026-12-13-usd-prime-page-words-match-what-the-contracts-do.md`).
+    await expect(page.getByTestId('usd-prime-deposits-closed')).toHaveText('Deposits are off', {
+      timeout: 45_000,
+    });
+    await page.getByTestId('usd-prime-deposits-closed-info').hover();
+    await expect(page.getByTestId('usd-prime-deposits-closed-info-text')).toHaveText(
+      'DiversiFi keeps deposits off while it writes a loss into the share value, and switches them on when it is ready to take money.Withdrawal requests stay open, and requests already made stay in their queue.'
     );
     await page.getByTestId('usd-prime-deposit-amount').fill('500');
     await expect(page.getByTestId('usd-prime-deposit-blocker')).toContainText(

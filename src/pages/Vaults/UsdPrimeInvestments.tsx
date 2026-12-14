@@ -8,6 +8,7 @@ import type { Address } from 'viem';
 import type { VaultEntry } from '@/constants/vaults';
 
 import { useBorrowerHistory, useSharePrice } from '@/hooks/Indexer/useIndexer';
+import { useShareValueHistory } from '@/hooks/Vaults/useUsdPrimeOutlook';
 import { useLensInvestments, useMeasuredRate, type VaultSnapshot } from '@/hooks/Vaults/useVaults';
 
 import { pastRateOf } from '@/lib/indexer/growth';
@@ -17,7 +18,7 @@ import { STATUS_IMPAIRED, VENUE_SLICE_INDEX } from '@/lib/vaults/projectedRate';
 import { formatSliceRowRate, fromUsdPrimeLens, VENUE_KEY } from '@/lib/vaults/usdPrimeInvestments';
 
 import Figure from './Figure';
-import { describePastRate, describeRate } from './vaultFigures';
+import { describePastRate, describeUsdPrimeRate } from './vaultFigures';
 import s from './vaults.module.css';
 
 const BORROWER_COLORS = [
@@ -109,13 +110,9 @@ export default function UsdPrimeInvestments({
         )}
         <dl className={s.pastRate}>
           {HAS_INDEXER ? (
-            <IndexedPastRate vault={entry.address} partialTag={partialTag} />
+            <IndexedPastRate vault={vault} partialTag={partialTag} />
           ) : (
-            <MeasuredPastRate
-              entry={entry}
-              shareDecimals={vault.shareDecimals}
-              partialTag={partialTag}
-            />
+            <MeasuredPastRate vault={vault} partialTag={partialTag} />
           )}
         </dl>
       </div>
@@ -124,8 +121,9 @@ export default function UsdPrimeInvestments({
 }
 
 /** One share's past rate as the indexer recorded it. */
-function IndexedPastRate({ vault, partialTag }: { vault: Address; partialTag: ReactNode }) {
-  const sharePrice = useSharePrice(vault);
+function IndexedPastRate({ vault, partialTag }: { vault: VaultSnapshot; partialTag: ReactNode }) {
+  const sharePrice = useSharePrice(vault.entry.address);
+  const history = useShareValueHistory(vault);
   if (sharePrice.data === undefined) {
     return sharePrice.isError ? (
       <PastRate
@@ -148,7 +146,7 @@ function IndexedPastRate({ vault, partialTag }: { vault: Address; partialTag: Re
   }
   return (
     <PastRate
-      {...describeRate(describePastRate(pastRateOf(sharePrice.data)), false)}
+      {...describeUsdPrimeRate(describePastRate(pastRateOf(sharePrice.data)), false, history)}
       partialTag={partialTag}
       isStale={sharePrice.isError}
     />
@@ -156,19 +154,12 @@ function IndexedPastRate({ vault, partialTag }: { vault: Address; partialTag: Re
 }
 
 /** The same, measured from the chain, in a build with no indexer. */
-function MeasuredPastRate({
-  entry,
-  shareDecimals,
-  partialTag,
-}: {
-  entry: VaultEntry;
-  shareDecimals: number;
-  partialTag: ReactNode;
-}) {
-  const rate = useMeasuredRate(entry, shareDecimals);
+function MeasuredPastRate({ vault, partialTag }: { vault: VaultSnapshot; partialTag: ReactNode }) {
+  const rate = useMeasuredRate(vault.entry, vault.shareDecimals);
+  const history = useShareValueHistory(vault);
   return (
     <PastRate
-      {...describeRate(rate.data, rate.isError)}
+      {...describeUsdPrimeRate(rate.data, rate.isError, history)}
       partialTag={partialTag}
       isStale={rate.isError && rate.data != null}
     />
@@ -178,11 +169,14 @@ function MeasuredPastRate({
 function PastRate({
   value,
   detail,
+  isChange = false,
   partialTag,
   isStale = false,
 }: {
   value: string;
   detail?: string;
+  /** The figure is a plain change, because a one-time loss or the like is in it. */
+  isChange?: boolean;
   partialTag: ReactNode;
   /** The figure is the last one read, and reading it again is failing. */
   isStale?: boolean;
@@ -191,11 +185,15 @@ function PastRate({
     <Figure
       label={
         <span className={s.labelWithTip}>
-          30-day rate
-          <InfoTip label="About the 30-day rate" testId="usd-prime-past-rate-info">
+          {isChange ? '30-day change' : '30-day rate'}
+          <InfoTip
+            label={`About the 30-day ${isChange ? 'change' : 'rate'}`}
+            testId="usd-prime-past-rate-info"
+          >
             <span>
-              How much one share grew over the last 30 days, or since launch if that is shorter, as
-              a yearly rate. Past growth, not a promise.
+              {isChange
+                ? 'How much one share’s value changed over the last 30 days, or since launch if that is shorter. Something that happened once would count many times over in a yearly rate.'
+                : 'How much one share grew over the last 30 days, or since launch if that is shorter, as a yearly rate. Past growth, not a promise.'}
             </span>
           </InfoTip>
         </span>

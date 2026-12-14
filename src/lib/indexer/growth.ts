@@ -16,7 +16,15 @@ const PAST_RATE_WINDOW_SECONDS = 30 * DAY_SECONDS;
 const SHORTEST_PAST_RATE_SECONDS = 7 * DAY_SECONDS;
 
 export type PastRate =
-  | { status: 'measured'; yearlyRate: number; windowSeconds: number }
+  | {
+      status: 'measured';
+      yearlyRate: number;
+      windowSeconds: number;
+      /** The price at the window's end over the price at its start, and the blocks those were sampled at. */
+      growth: number;
+      fromBlock: bigint;
+      toBlock: bigint;
+    }
   | { status: 'too-new'; historySeconds: number }
   /** No price at one end of the window. */
   | { status: 'unpriced' };
@@ -43,9 +51,13 @@ export const pastRateOf = ({ assetDecimals, start, hourly, daily }: SharePriceAn
     point[2] == null ? 0 : Number(formatUnits(BigInt(point[2]), assetDecimals));
   if (priceOf(from) <= 0 || latest[2] == null) return { status: 'unpriced' };
   const windowSeconds = latest[0] - from[0];
+  const growth = priceOf(latest) / priceOf(from);
   return {
     status: 'measured',
-    yearlyRate: (priceOf(latest) / priceOf(from)) ** (YEAR_SECONDS / windowSeconds) - 1,
+    yearlyRate: growth ** (YEAR_SECONDS / windowSeconds) - 1,
     windowSeconds,
+    growth,
+    fromBlock: BigInt(from[1]),
+    toBlock: BigInt(latest[1]),
   };
 };

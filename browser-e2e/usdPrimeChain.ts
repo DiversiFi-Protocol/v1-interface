@@ -3,9 +3,12 @@ import {
   type Address,
   erc20Abi,
   type Hex,
+  parseAbi,
   parseUnits,
   stringToHex,
   toFunctionSelector,
+  toHex,
+  zeroHash,
 } from 'viem';
 
 import { usdPrimeLensAbi } from '../src/abi/usdPrimeLens';
@@ -86,10 +89,55 @@ export const asYearlyRate = (aprWad: bigint) =>
   `${((Math.exp(Number(aprWad) / 1e18) - 1) * 100).toFixed(2)}% a year`;
 
 /** Sends a call as the vault's timelock, its admin. */
-const asTimelock = async (call: Parameters<typeof sendAs>[1]) => {
+export const asTimelock = async (call: Parameters<typeof sendAs>[1]) => {
   await testClient.impersonateAccount({ address: USD_PRIME.timelock });
   await testClient.setBalance({ address: USD_PRIME.timelock, value: parseUnits('1', 18) });
   return sendAs(USD_PRIME.timelock, call);
+};
+
+const timelockAbi = parseAbi([
+  'function schedule(address target, uint256 value, bytes data, bytes32 predecessor, bytes32 salt, uint256 delay)',
+  'function execute(address target, uint256 value, bytes payload, bytes32 predecessor, bytes32 salt) payable',
+  'function cancel(bytes32 id)',
+  'function hashOperation(address target, uint256 value, bytes data, bytes32 predecessor, bytes32 salt) view returns (bytes32)',
+  'function getTimestamp(bytes32 id) view returns (uint256)',
+]);
+
+let scheduledChanges = 0;
+
+/**
+ * Schedules a call in the vault's timelock the way the admin does, ready `delaySeconds` from now, and gives back when
+ * it is ready and how to run or cancel it.
+ */
+export const scheduleAdminChange = async (target: Address, data: Hex, delaySeconds: number) => {
+  // A salt of its own, so the same change can be scheduled twice.
+  const salt = toHex((scheduledChanges += 1), { size: 32 });
+  const call = [target, 0n, data, zeroHash, salt] as const;
+  const asProposer = (functionName: string, args: readonly unknown[]) =>
+    sendAs(USD_PRIME.adminProposer, {
+      address: USD_PRIME.timelock,
+      abi: timelockAbi,
+      functionName,
+      args,
+    });
+  await asProposer('schedule', [...call, BigInt(delaySeconds)]);
+  const operationId = await publicClient.readContract({
+    address: USD_PRIME.timelock,
+    abi: timelockAbi,
+    functionName: 'hashOperation',
+    args: call,
+  });
+  const readyAt = await publicClient.readContract({
+    address: USD_PRIME.timelock,
+    abi: timelockAbi,
+    functionName: 'getTimestamp',
+    args: [operationId],
+  });
+  return {
+    readyAt,
+    run: () => asProposer('execute', call),
+    cancel: () => asProposer('cancel', [operationId]),
+  };
 };
 
 /** Sets the vault's fees as its timelock, keeping the deploy's flat fees unless told otherwise. */
@@ -229,6 +277,22 @@ export const lendToSecondBorrower = async (whole: string) => {
 
 const HOUR_SECONDS = 3_600n;
 
+/** Lets `seconds` go by on the chain. */
+export const passTime = async (seconds: number) => {
+  await testClient.increaseTime({ seconds });
+  await testClient.mine({ blocks: 1 });
+};
+
+/** The vault's own answer for what `shares` are worth, now or at the end of a block. */
+export const worthOf = (shares: bigint, blockNumber?: bigint) =>
+  publicClient.readContract({
+    address: vault,
+    abi: usdPrimeVaultAbi,
+    functionName: 'convertToAssets',
+    args: [shares],
+    blockNumber,
+  });
+
 export const borrowerPositionOf = (borrowerId: bigint) =>
   publicClient.readContract({
     address: vault,
@@ -237,28 +301,36 @@ export const borrowerPositionOf = (borrowerId: bigint) =>
     args: [borrowerId],
   });
 
+const AAVE_GAIN = usdc('10');
+
 /**
- * Writes the share price down an hour before, at, and an hour after the start of a 30-day window that ends at the new
- * head, so only the price at its start gives the window's rate. Each lands in an hour of its own, since the indexer
- * samples the first block of each hour. Needs a borrower with more than 30 USDC counted.
+ * Raises the share price an hour before, at, and an hour after the start of a 30-day window that ends at the new head,
+ * so only the price at its start gives the window's rate. Each lands in an hour of its own, since the indexer samples
+ * the first block of each hour. What raises it is interest at Aave, 10 USDC more each time, since the page gives a
+ * yearly rate only for a window with no loss in it. Needs money supplied to Aave.
  */
 export const mineMonthWithPricesAroundItsStart = async () => {
+  await sendAs(ACCOUNTS.whitelistedDepositor, {
+    address: USD_PRIME.usdc,
+    abi: erc20Abi,
+    functionName: 'approve',
+    args: [USD_PRIME.aavePool, 3n * AAVE_GAIN],
+  });
   const latest = await publicClient.getBlock();
   const windowStart = (latest.timestamp / HOUR_SECONDS + 2n) * HOUR_SECONDS;
-  const writeDownAt = async (timestamp: bigint) => {
-    const { counted } = await borrowerPositionOf(USD_PRIME.borrowerId);
+  const raisePriceAt = async (timestamp: bigint) => {
     await testClient.setNextBlockTimestamp({ timestamp });
-    await sendAs(USD_PRIME.timelock, {
-      address: vault,
-      abi: usdPrimeVaultAbi,
-      functionName: 'writeDown',
-      args: [USD_PRIME.borrowerId, counted - usdc('10')],
+    await sendAs(ACCOUNTS.whitelistedDepositor, {
+      address: USD_PRIME.aavePool,
+      abi: parseAbi(['function supply(address asset, uint256 amount, address onBehalfOf, uint16)']),
+      functionName: 'supply',
+      args: [USD_PRIME.usdc, AAVE_GAIN, USD_PRIME.venue, 0],
     });
     return publicClient.getBlock();
   };
-  await writeDownAt(windowStart - HOUR_SECONDS);
-  const start = await writeDownAt(windowStart);
-  await writeDownAt(windowStart + HOUR_SECONDS);
+  await raisePriceAt(windowStart - HOUR_SECONDS);
+  const start = await raisePriceAt(windowStart);
+  await raisePriceAt(windowStart + HOUR_SECONDS);
   await testClient.setNextBlockTimestamp({ timestamp: windowStart + 30n * 86_400n });
   await testClient.mine({ blocks: 1 });
   const head = await publicClient.getBlock();

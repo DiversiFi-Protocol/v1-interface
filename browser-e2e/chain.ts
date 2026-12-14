@@ -62,7 +62,11 @@ export const USD_PRIME = {
   usdc: getAddress(record.usdc),
   lens: getAddress(record.lens),
   venue: getAddress(record.venue),
+  /** The stand-in for Aave's pool, where the venue keeps what the vault supplies. */
+  aavePool: getAddress(record.aavePool),
   timelock: getAddress(record.timelock),
+  /** Schedules, runs and cancels the timelock's changes: the admin Safe's stand-in. */
+  adminProposer: getAddress(record.adminProposer),
   feeRecipient: getAddress(record.feeRecipient),
   borrowerDrawer: getAddress(record.borrowerDrawer),
   borrowerReceiver: getAddress(record.borrowerReceiver),

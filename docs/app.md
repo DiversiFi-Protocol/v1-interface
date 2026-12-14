@@ -73,15 +73,19 @@ The withdrawal form says what the vault could pay out today after every withdraw
 Where the vault list names the vault's lens, the bar's rate is the projected rate: what today's investments would earn over a year after the performance fee, with late borrowers at 0%, marked partial while Aave's balance or rate cannot be read.
 Behind Expand details sit the investments: one pie of the cash, Aave v3 and each borrower, with what each holds and earns and the figures behind the chosen slice, and what a share earned over the last 30 days.
 Where the build names DiversiFi's indexer, it serves that 30-day rate and what each borrower has been lent, has repaid, has had written down and has earned the vault; without one the rate is measured from the chain.
+The page warns a saver before a loss: while a write-down waits in the admin's timelock or a borrower's repayment is late, a box above the figures gives the date, the share value before and after and the saver's own amount, read from the vault and the timelock without the lens.
+The other admin changes waiting there are listed behind one line, and Expand details lists what moved the share value before: losses, repayments after a loss, and forgiveness, which moves nothing.
+A window with a one-time loss in it is given as a plain change, never as a yearly rate, and a check that could not be made is said rather than left out.
 There are no operator, admin or borrower controls and no devnet tools beyond the devnet wallet below.
 
 Plain version: you ask to put money in or take it out, the page shows what it will cost and the most you agreed to pay, and you collect what you are owed once DiversiFi has processed the request.
 Where the list names the lens, the rate shown is an estimate from where the money is lent today; otherwise it is measured from what one share has already earned.
 The withdrawal form says how much could be paid out today, and money you asked to take out still shows as yours until it is paid.
 Opening the details shows a chart of where the vault's money is and what each part pays.
+If a loss is coming or a borrower is late, the page says so at the top, with the date and what it would cost you.
 
-Detail: `docs/reference/vaults.md`, "The USD Prime page", "The investments pie" and "Requests and their history".
-Decided in: `docs/decisions/2026-12-09-usd-prime-depositor-page-ported-from-v2.md`, `docs/decisions/2026-12-09-vault-requests-read-from-the-contracts.md`, `docs/decisions/2026-12-10-usd-prime-investments-inside-expand-details.md`, `docs/decisions/2026-12-13-usd-prime-withdrawal-form-says-what-can-be-paid-today.md`.
+Detail: `docs/reference/vaults.md`, "The USD Prime page", "Warnings and past losses", "The investments pie" and "Requests and their history".
+Decided in: `docs/decisions/2026-12-09-usd-prime-depositor-page-ported-from-v2.md`, `docs/decisions/2026-12-09-vault-requests-read-from-the-contracts.md`, `docs/decisions/2026-12-10-usd-prime-investments-inside-expand-details.md`, `docs/decisions/2026-12-13-usd-prime-withdrawal-form-says-what-can-be-paid-today.md`, `docs/decisions/2026-12-14-usd-prime-page-warns-savers-before-a-loss.md`.
 
 ## The devnet build
 
