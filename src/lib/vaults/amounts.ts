@@ -100,6 +100,28 @@ export const formatUnitsWithSymbol = (
       }`;
 
 /**
+ * A limit the wallet agrees to, such as a max fee, to its last nonzero unit and at least the usual two decimals, since
+ * rounding it would misstate what is agreed to: "20.008 USDC", "20.00 USDC".
+ */
+export const formatExactUnitsWithSymbol = (
+  units: bigint | undefined,
+  decimals: number | undefined,
+  symbol: string | undefined
+) =>
+  units == null || decimals == null
+    ? '-'
+    : formatUnitsWithSymbol(
+        units,
+        decimals,
+        symbol,
+        'down',
+        Math.max(
+          SHOWN_DECIMALS,
+          new BigNumber(units.toString()).shiftedBy(-decimals).decimalPlaces() ?? 0
+        )
+      );
+
+/**
  * One share's value in the asset, to four decimals unless more are asked for, or the asset's own when it has fewer:
  * "1.0014 USDC".
  */

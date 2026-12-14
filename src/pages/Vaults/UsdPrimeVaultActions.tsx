@@ -8,13 +8,15 @@ import { chain } from '@/constants/chain';
 import type { VaultEntry } from '@/constants/vaults';
 
 import { type UsdPrimeFeeQuote, useUsdPrimeFeeQuote } from '@/hooks/Vaults/useUsdPrimeFeeQuote';
-import { useVaultTransaction, useWalletNetwork } from '@/hooks/Vaults/useVaultTransaction';
+import { useVaultFlow } from '@/hooks/Vaults/useVaultFlow';
 import type { VaultSnapshot } from '@/hooks/Vaults/useVaults';
+import { useWalletNetwork } from '@/hooks/Vaults/useWalletNetwork';
 
 import {
   amountAgainstHeld,
   describeWait,
   formatChainMoment,
+  formatExactUnitsWithSymbol,
   formatHeldAmount,
   formatUnitsWithSymbol,
   formatWadPercent,
@@ -26,6 +28,7 @@ import {
   type VaultStepContext,
   vaultFailureMessage,
 } from '@/lib/vaults/steps';
+import { vaultFlowKey } from '@/lib/vaults/transactionFlows';
 import {
   defaultMaxFee,
   OPEN_STATUSES,
@@ -68,19 +71,22 @@ import s from './vaults.module.css';
  * went higher.
  */
 
-/** One-press action (claim, cancel, requeue), with its own failure line. */
+/** One-press action (claim, cancel, requeue), with its own failure line. Its flow is kept under `flowKey`
+ *  (`transactionFlows.ts`), so it stays locked while its transaction is on the way, even after leaving the page. */
 function VaultActionButton({
   testId,
   label,
+  flowKey,
   steps,
 }: {
   testId: string;
   label: string;
+  flowKey: string | undefined;
   steps: VaultStep[];
 }) {
   const signer = useWalletClient();
   const network = useWalletNetwork();
-  const flow = useVaultTransaction();
+  const flow = useVaultFlow({ flowKey, actionLabel: label });
   const busy = flow.isRunning;
   const offersNetworkSwitch = network.isWrongNetwork && !busy;
   return (
@@ -91,7 +97,7 @@ function VaultActionButton({
         onClick={
           offersNetworkSwitch
             ? network.switchToAppChain
-            : () => signer.data != null && void flow.start(steps, signer.data)
+            : () => signer.data != null && void flow.start(steps, signer.data, undefined)
         }
         disabled={offersNetworkSwitch ? network.isSwitching : busy || signer.data == null}
         aria-label={busy ? `${label} pending` : undefined}
@@ -230,11 +236,6 @@ function UsdPrimeRequestForm({
   // What Max picked, or the part of a split that was not sent, to the last unit, sent as it was picked while the field
   // shows it rounded to two decimals, so a balance read again later changes neither the quote nor the request.
   const [exactUnits, setExactUnits] = useState<bigint>();
-  // The split being sent, kept while it runs: the reads that refresh after its first request change what would be
-  // offered now, and the pressed button must stay as it was.
-  const [sendingSplit, setSendingSplit] = useState<WithdrawalSplit>();
-  // Which request of a split failed, and whether it may have been sent all the same.
-  const [splitFailure, setSplitFailure] = useState<SplitFailure>();
   const [maxFeeText, setMaxFeeText] = useState('');
   const [maxFeeEdited, setMaxFeeEdited] = useState(false);
   const [maxFeeOpen, setMaxFeeOpen] = useState(false);
@@ -286,12 +287,49 @@ function UsdPrimeRequestForm({
   const clear = useCallback(() => {
     setAmount('');
     setExactUnits(undefined);
-    setSplitFailure(undefined);
     setMaxFeeEdited(false);
     setMaxFeeOpen(false);
   }, []);
-  const flow = useVaultTransaction({ onSucceeded: clear });
+  // Kept outside the form (`transactionFlows.ts`), so leaving the page and coming back keeps a send locked, a split's
+  // pressed button as it was, and a failure's outcome on the form.
+  const flow = useVaultFlow<RequestFlowInputs>({
+    flowKey: vaultFlowKey(entry.address, `usd-prime-${direction}`, address),
+    actionLabel,
+    onSucceeded: clear,
+  });
   const busy = flow.isRunning;
+  // The split being sent, kept with the flow while it runs: the reads that refresh after its first request change what
+  // would be offered now, and the pressed button must stay as it was.
+  const sendingSplit = busy ? flow.inputs?.split : undefined;
+  const splitFailure = splitFailureOf(flow.inputs, flow.failure, flow.failedStep);
+  // A form mounted while its send runs, or after it failed, shows what the send was for; after a failure the field
+  // holds only what can still be sent without sending anything twice (`fieldAfter`).
+  const flowInputs = flow.inputs;
+  const flowFailure = flow.failure;
+  const flowFailedStep = flow.failedStep?.index;
+  const flowStepCount = flow.failedStep?.of;
+  useEffect(() => {
+    if (flowInputs == null) return;
+    const failedStep =
+      flowFailedStep == null || flowStepCount == null
+        ? undefined
+        : { index: flowFailedStep, of: flowStepCount };
+    const field = fieldAfter(flowInputs, flowFailure, failedStep);
+    if (field == null) {
+      clear();
+      return;
+    }
+    setExactUnits(field.exactUnits);
+    setAmount(
+      field.exactUnits == null
+        ? field.amount
+        : formatHeldAmount(field.exactUnits, tokenDecimals).replace(/,/g, '')
+    );
+    if (field.editedMaxFee != null) {
+      setMaxFeeEdited(true);
+      setMaxFeeText(field.editedMaxFee);
+    }
+  }, [flowInputs, flowFailure, flowFailedStep, flowStepCount, clear, tokenDecimals]);
 
   const shownBalance = balance == null ? '-' : formatHeldAmount(balance, tokenDecimals);
   const fixedRefusal = requestRefusal(state, direction);
@@ -426,35 +464,23 @@ function UsdPrimeRequestForm({
   const failure = flow.failure == null ? null : vaultFailureMessage(flow.failure);
   const inAsset = (value: bigint | undefined) =>
     formatUnitsWithSymbol(value, vault.assetDecimals, vault.assetSymbol);
+  // Max fees are limits the wallet agrees to, shown to their last unit.
+  const capInAsset = (value: bigint | undefined) =>
+    formatExactUnitsWithSymbol(value, vault.assetDecimals, vault.assetSymbol);
 
-  // A request that may have been sent leaves the field empty, so the same press cannot send it twice.
+  const inputsWith = (split: WithdrawalSplit | undefined): RequestFlowInputs => ({
+    amount,
+    exactUnits,
+    editedMaxFee: maxFeeEdited ? maxFeeText : undefined,
+    split,
+  });
   const run = async () => {
     if (signer.data == null || steps.length === 0) return;
-    setSplitFailure(undefined);
-    const failed = await flow.start(steps, signer.data);
-    if (failed != null && failed.step === steps.length - 1 && mayHaveBeenSent(failed.error)) {
-      clear();
-    }
+    await flow.start(steps, signer.data, inputsWith(undefined));
   };
   const runSplit = async () => {
     if (signer.data == null || splitSteps.length === 0 || offeredSplit == null) return;
-    setSplitFailure(undefined);
-    setSendingSplit(offeredSplit);
-    const failed = await flow.start(splitSteps, signer.data);
-    setSendingSplit(undefined);
-    // The two requests are the last two steps; a failed approval before them sent nothing.
-    const firstStep = splitSteps.length - 2;
-    if (failed == null || failed.step < firstStep) return;
-    const part = failed.step === firstStep ? 'first' : 'second';
-    const unknown = mayHaveBeenSent(failed.error);
-    if (unknown) clear();
-    setSplitFailure({ part, mayHaveBeenSent: unknown });
-    // The first is in the queue and the second surely was not sent: the field takes the second's exact shares, so
-    // the rest can still be requested.
-    if (part === 'second' && !unknown) {
-      setExactUnits(offeredSplit.second);
-      setAmount(formatHeldAmount(offeredSplit.second, tokenDecimals).replace(/,/g, ''));
-    }
+    await flow.start(splitSteps, signer.data, inputsWith(offeredSplit));
   };
 
   return (
@@ -501,7 +527,6 @@ function UsdPrimeRequestForm({
             flow.dismissFailure();
             flow.clearSucceeded();
             setExactUnits(undefined);
-            setSplitFailure(undefined);
             setAmount(event.target.value);
           }}
           disabled={busy}
@@ -516,7 +541,6 @@ function UsdPrimeRequestForm({
           onClick={() => {
             flow.dismissFailure();
             flow.clearSucceeded();
-            setSplitFailure(undefined);
             if (balance == null) return;
             setExactUnits(balance);
             setAmount(formatHeldAmount(balance, tokenDecimals).replace(/,/g, ''));
@@ -558,9 +582,9 @@ function UsdPrimeRequestForm({
               <span data-testid={`${testId}-split-fees`}>
                 Split: the two requests are expected to pay{' '}
                 {inAsset(shownSplit.firstFee + shownSplit.secondFee)} in fees, and each keeps its
-                own max fee, {inAsset(shownSplit.firstMaxFee)} and{' '}
-                {inAsset(shownSplit.secondMaxFee)}, so at most{' '}
-                {inAsset(shownSplit.firstMaxFee + shownSplit.secondMaxFee)} in all.
+                own max fee, {capInAsset(shownSplit.firstMaxFee)} and{' '}
+                {capInAsset(shownSplit.secondMaxFee)}, so at most{' '}
+                {capInAsset(shownSplit.firstMaxFee + shownSplit.secondMaxFee)} in all.
               </span>
             )}
             <span className={s.tipMaxFee}>
@@ -589,7 +613,7 @@ function UsdPrimeRequestForm({
               ) : (
                 <>
                   <span className={s.mono} data-testid={`${testId}-max-fee-value`}>
-                    {inAsset(maxFee)}
+                    {capInAsset(maxFee)}
                   </span>
                   <button
                     type="button"
@@ -733,8 +757,57 @@ type WithdrawalSplit = {
   secondReceived: bigint;
 };
 
+/** What the request form held when its send started, kept with its flow so a form mounted later can show it. */
+type RequestFlowInputs = {
+  amount: string;
+  exactUnits: bigint | undefined;
+  /** The max fee as typed, when the wallet modified it. */
+  editedMaxFee: string | undefined;
+  /** The split, when the press was the split's. */
+  split: WithdrawalSplit | undefined;
+};
+
+type FailedStep = { index: number; of: number };
+
 /** Which request of a split failed, and whether it may have been sent all the same (`mayHaveBeenSent`). */
 type SplitFailure = { part: 'first' | 'second'; mayHaveBeenSent: boolean };
+
+/** The split request that failed, or undefined when no split failed at one of its two requests: a failed approval
+ *  before them sent nothing. */
+const splitFailureOf = (
+  inputs: RequestFlowInputs | undefined,
+  failure: unknown,
+  failedStep: FailedStep | undefined
+): SplitFailure | undefined => {
+  if (inputs?.split == null || failure == null || failedStep == null) return undefined;
+  // The two requests are the last two steps.
+  const firstStep = failedStep.of - 2;
+  if (failedStep.index < firstStep) return undefined;
+  return {
+    part: failedStep.index === firstStep ? 'first' : 'second',
+    mayHaveBeenSent: mayHaveBeenSent(failure),
+  };
+};
+
+/**
+ * What the field holds for a flow that runs or failed: what it was sent for, except that a request that may have been
+ * sent leaves it empty (undefined), so the same press cannot send it twice, and a split whose first request was sent
+ * and whose second surely was not holds exactly the second's shares, so the rest can still be requested.
+ */
+const fieldAfter = (
+  inputs: RequestFlowInputs,
+  failure: unknown,
+  failedStep: FailedStep | undefined
+): Omit<RequestFlowInputs, 'split'> | undefined => {
+  if (failure == null || failedStep == null) return inputs;
+  const split = splitFailureOf(inputs, failure, failedStep);
+  if (split != null) {
+    if (split.mayHaveBeenSent) return undefined;
+    return split.part === 'second' ? { ...inputs, exactUnits: inputs.split?.second } : inputs;
+  }
+  // A whole request is its last step; a failed approval before it sent no request.
+  return failedStep.index === failedStep.of - 1 && mayHaveBeenSent(failure) ? undefined : inputs;
+};
 
 /** What a split that failed part way left behind, beside the failure itself; null when nothing was sent. */
 const splitOutcome = ({ part, mayHaveBeenSent: unknown }: SplitFailure) => {
@@ -812,9 +885,11 @@ function AvailableNow({
             withdrawals change it before your request is settled.
           </span>
           <span>
-            Withdrawals are paid whole and in order, so a larger request waits until the vault has
-            the cash for all of it. A split’s first part stays a little under this figure, as the
-            share price rises until settlement, and each part pays its own fees.
+            {isFloor
+              ? 'Withdrawals are paid whole and in order. This figure may be low, so a larger request may still be paid; if not, it waits until the vault has the cash for all of it.'
+              : 'Withdrawals are paid whole and in order, so a larger request waits until the vault has the cash for all of it.'}{' '}
+            A split’s first part stays a little under this figure, as the share price rises until
+            settlement, and each part pays its own fees.
           </span>
           {cash != null && !cash.venueCashKnown && !state.venueUnreadable && (
             <span>Aave’s cash could not be read, so this leaves it out.</span>
@@ -863,12 +938,24 @@ const elapsed = (seconds: bigint) => {
 const showsCancel = (request: UsdPrimeRequest, walletFrozen: boolean) =>
   request.canCancel && !walletFrozen;
 
+/** The flow key of a request row's one-press action: one per request, by where it waits and its id there. */
+const requestFlowKey = (
+  context: VaultStepContext,
+  action: 'cancel' | 'requeue',
+  request: UsdPrimeRequest
+) =>
+  vaultFlowKey(
+    context.vault,
+    `usd-prime-${action}:${request.place}:${request.id}`,
+    context.account
+  );
+
 /**
  * What an open request waits for, or null for one that waits on nothing DiversiFi does: settled, handed back, or held
  * aside while its wallet is frozen, which its own line explains. A screened deposit cannot pass its check while deposits
  * are off, since the check hands it to the vault's own deposit request. A withdrawal also says whether today's cash
- * covers it (`UsdPrimeRequest.cashShortfall`), where that is known, and "up to" a figure that counts withdrawals waiting
- * to be checked ahead of it whole.
+ * covers it (`UsdPrimeRequest.cashShortfall`), where that is known, and that it "may need up to" a figure that counts
+ * withdrawals waiting to be checked ahead of it whole, which may need nothing more.
  */
 const whatItWaitsFor = (
   request: UsdPrimeRequest,
@@ -887,10 +974,15 @@ const whatItWaitsFor = (
   const shortfall = request.cashShortfall;
   if (shortfall == null) return `Waits for ${steps}.`;
   if (shortfall.assets === 0n) return `Waits for ${steps}; today’s cash covers it.`;
-  return (
+  return shortfall.isUpperBound ? (
     <>
-      Waits for {steps} and for {shortfall.isUpperBound ? 'up to ' : ''}
+      Waits for {steps}, and may need up to{' '}
       <span className={s.mono}>{inAsset(shortfall.assets)}</span> more cash.
+    </>
+  ) : (
+    <>
+      Waits for {steps} and for <span className={s.mono}>{inAsset(shortfall.assets)}</span> more
+      cash.
     </>
   );
 };
@@ -945,7 +1037,13 @@ function RequestRow({
         {(request.status === 'screening' || request.status === 'queued') &&
           `, waiting ${elapsed(state.chainTime > request.requestedAt ? state.chainTime - request.requestedAt : 0n)} so far`}
         . Most it accepts in fees:{' '}
-        <span className={s.mono}>{inAsset(screening?.maxFee ?? request.maxFee)}</span>
+        <span className={s.mono} data-testid="usd-prime-request-max-fee">
+          {formatExactUnitsWithSymbol(
+            screening?.maxFee ?? request.maxFee,
+            vault.assetDecimals,
+            vault.assetSymbol
+          )}
+        </span>
         {screening != null && ' in all, screening included'}.
       </p>
       {screening != null && request.place === 'vault' && (
@@ -1033,6 +1131,7 @@ function RequestRow({
         <VaultActionButton
           testId="usd-prime-request-cancel"
           label="Cancel request"
+          flowKey={requestFlowKey(context, 'cancel', request)}
           steps={[
             usdPrimeCancelStep(context, request, state.depositScreener, state.withdrawalScreener),
           ]}
@@ -1042,6 +1141,7 @@ function RequestRow({
         <VaultActionButton
           testId="usd-prime-request-requeue"
           label="Send back to the queue"
+          flowKey={requestFlowKey(context, 'requeue', request)}
           steps={[
             usdPrimeRequeueStep(context, request, state.depositScreener, state.withdrawalScreener),
           ]}
@@ -1099,6 +1199,7 @@ function ClaimsCard({
             {!wallet.isFrozen && (
               <VaultActionButton
                 testId="usd-prime-claim-shares"
+                flowKey={vaultFlowKey(context.vault, 'usd-prime-claim-shares', context.account)}
                 label="Claim shares"
                 steps={[usdPrimeClaimSharesStep(context, wallet.claimableDepositAssets)]}
               />
@@ -1139,6 +1240,7 @@ function ClaimsCard({
             {!wallet.isFrozen && (
               <VaultActionButton
                 testId="usd-prime-claim-assets"
+                flowKey={vaultFlowKey(context.vault, 'usd-prime-claim-assets', context.account)}
                 label={`Claim ${vault.assetSymbol}`}
                 steps={[usdPrimeClaimAssetsStep(context, wallet.claimableRedeemShares)]}
               />
@@ -1156,6 +1258,7 @@ function ClaimsCard({
             {!wallet.isFrozen && (
               <VaultActionButton
                 testId="usd-prime-claim-returned"
+                flowKey={vaultFlowKey(context.vault, 'usd-prime-claim-returned', context.account)}
                 label={`Collect ${vault.assetSymbol}`}
                 steps={[usdPrimeClaimReturnedStep(context)]}
               />
@@ -1172,6 +1275,7 @@ function ClaimsCard({
             />
             <VaultActionButton
               testId="usd-prime-claim-refund"
+              flowKey={vaultFlowKey(context.vault, 'usd-prime-claim-refund', context.account)}
               label={`Collect ${vault.assetSymbol}`}
               steps={[usdPrimeClaimRefundStep(context, state.depositScreener)]}
             />

@@ -1704,7 +1704,9 @@ test('a listed wallet’s withdrawal form says what is available now: today’s 
     await page.getByTestId('usd-prime-withdrawal-available-info').hover();
     const tip = page.getByTestId('usd-prime-withdrawal-available-info-text');
     await expect(tip).toContainText('It is today’s figure, not a promise');
-    await expect(tip).toContainText('Withdrawals are paid whole and in order');
+    await expect(tip).toContainText(
+      'Withdrawals are paid whole and in order, so a larger request waits until the vault has the cash for all of it.'
+    );
   });
 });
 
@@ -1746,6 +1748,11 @@ test('while Aave’s cash cannot be read, Available now is the idle cash as a fl
     await withdrawal.getByTestId('usd-prime-withdrawal-amount').fill('200');
     await expect(withdrawal.getByTestId('usd-prime-withdrawal-over-available')).toHaveText(
       'May be more than is available now. Whole, it would then wait until the vault has the cash.'
+    );
+    await expect(withdrawal.getByTestId('usd-prime-withdrawal-submit')).toBeEnabled();
+    await page.getByTestId('usd-prime-withdrawal-available-info').hover();
+    await expect(page.getByTestId('usd-prime-withdrawal-available-info-text')).toContainText(
+      'This figure may be low, so a larger request may still be paid; if not, it waits until the vault has the cash for all of it.'
     );
   });
 });
@@ -1861,6 +1868,15 @@ test('a screened withdrawal’s split approves the whole amount once and sends t
       'Your wallet first approves exactly 650.00 shares for the screening contract, then sends the request, or both requests of the split.'
     );
     await expect(split).toBeEnabled();
+    // A max fee typed to a tenth of a cent is each request's own cap, shown to its last unit with what they add up to.
+    await withdrawal.getByTestId('usd-prime-withdrawal-fee-info').click();
+    await withdrawal.getByTestId('usd-prime-withdrawal-max-fee-modify').click();
+    await withdrawal.getByTestId('usd-prime-withdrawal-max-fee').fill('12.004');
+    await expect(withdrawal.getByTestId('usd-prime-withdrawal-split-fees')).toContainText(
+      'each keeps its own max fee, 12.004 USDC and 12.004 USDC, so at most 24.008 USDC in all.'
+    );
+    // A press outside the pressed pop-up closes it and takes the focus out of its field.
+    await withdrawal.getByTestId('usd-prime-withdrawal-balance').click();
     const beforeSplit = await publicClient.getBlockNumber();
     const availableBefore = (await cashNow()) - (await valueOfShares(queuedAhead));
     await split.click();
@@ -1905,6 +1921,12 @@ test('a screened withdrawal’s split approves the whole amount once and sends t
       });
     const [firstAsked, secondAsked] = await Promise.all(screenerIds.map(screening));
     expect(firstAsked.shares + secondAsked.shares).toBe(typed);
+    expect([firstAsked.maxFee, secondAsked.maxFee]).toEqual([usdc('12.004'), usdc('12.004')]);
+    const withdrawalRows = requestRows(page).filter({ hasText: /^Withdrawal of/ });
+    await expect(withdrawalRows.getByTestId('usd-prime-request-max-fee')).toHaveText(
+      ['12.004 USDC', '12.004 USDC'],
+      { timeout: 45_000 }
+    );
     // What the first puts in the vault's queue, after its screening fee, is within what was available.
     const feeShares = await screeningFeeShares();
     expect(await valueOfShares(firstAsked.shares - feeShares, beforeSplit)).toBeLessThanOrEqual(
@@ -2057,6 +2079,163 @@ test('when the wallet’s answer to a whole request is lost, the form says it ma
     const ids = await vaultRedeemRequests(whitelistedHolder);
     expect(ids).toHaveLength(1);
     expect((await redeemRecord(ids[0])).amount).toBe(parseUnits('200', 18));
+  });
+});
+
+// Intent: the review of the withdrawal form: a split whose first request may have been sent sends no second one, and
+// the form says so (docs/reference/vaults.md, "may have been sent").
+test('when the wallet’s answer to a split’s first request is lost, the form says it may have been sent and sends no second request', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await investPool();
+    await openConnected(page, vaultPath, whitelistedHolder);
+    const typed = parseUnits('800', 18);
+    const withdrawal = page.getByTestId('usd-prime-withdrawal');
+    const amount = withdrawal.getByTestId('usd-prime-withdrawal-amount');
+    await amount.fill('800');
+    const split = withdrawal.getByTestId('usd-prime-withdrawal-split');
+    await expect(split).toBeEnabled();
+    // A listed wallet needs no approval, so the first transaction is the first request.
+    await failTransactionAfter(page, 0, 'lose-answer');
+    await split.click();
+    await expect(withdrawal.getByTestId('usd-prime-withdrawal-split-outcome')).toHaveText(
+      'The second request was not sent.',
+      { timeout: 60_000 }
+    );
+    await expect(withdrawal.getByTestId('usd-prime-withdrawal-failure')).toHaveText(
+      'First request: Your withdrawal request may have been sent, so check your wallet before you try again.'
+    );
+    await expect(amount).toHaveValue('');
+    await expect(withdrawal.getByTestId('usd-prime-withdrawal-submit')).toBeDisabled();
+    await expect(split).toHaveCount(0);
+    // The wallet did send the first, and only the first.
+    const ids = await vaultRedeemRequests(whitelistedHolder);
+    expect(ids).toHaveLength(1);
+    expect((await redeemRecord(ids[0])).amount).toBeLessThan(typed);
+  });
+});
+
+// Intent: the review of the withdrawal form: a send's lock and outcome outlive the page that started it, as the other
+// vault pages' do (docs/reference/vaults.md, "transactionFlows.ts"), and a notice while the page is left says a request
+// that may have been sent was not confirmed rather than that it failed.
+test('leaving the page while a split is sent keeps it locked, and on return the form says what became of it', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await investPool();
+    await openConnected(page, vaultPath, whitelistedHolder);
+    const typed = parseUnits('800', 18);
+    const menu = page.getByRole('navigation', { name: 'sections' });
+    const withdrawal = page.getByTestId('usd-prime-withdrawal');
+    const amount = withdrawal.getByTestId('usd-prime-withdrawal-amount');
+    const split = withdrawal.getByTestId('usd-prime-withdrawal-split');
+    const submit = withdrawal.getByTestId('usd-prime-withdrawal-submit');
+    const toAccount = async () => {
+      await menu.getByRole('link', { name: 'account', exact: true }).click();
+      await expect(page.getByTestId('account-page')).toBeVisible();
+    };
+    await amount.fill('800');
+    await expect(split).toBeEnabled();
+    await withdrawal.getByTestId('usd-prime-withdrawal-fee-info').click();
+    await withdrawal.getByTestId('usd-prime-withdrawal-max-fee-modify').click();
+    await withdrawal.getByTestId('usd-prime-withdrawal-max-fee').fill('2.005');
+    await expect(withdrawal.getByTestId('usd-prime-withdrawal-split-fees')).toContainText(
+      'each keeps its own max fee, 2.005 USDC and 2.005 USDC, so at most 4.01 USDC in all.'
+    );
+    // A press outside the pressed pop-up closes it and takes the focus out of its field.
+    await withdrawal.getByTestId('usd-prime-withdrawal-balance').click();
+    // The first request is sent and answered; the wallet's answer to the second is lost.
+    await failTransactionAfter(page, 1, 'lose-answer');
+    await testClient.setAutomine(false);
+    try {
+      const firstWaiting = page.waitForResponse(
+        async (response) =>
+          (response.request().postData() ?? '').includes('eth_getTransactionByHash') &&
+          (await response.json()).result != null
+      );
+      await split.click();
+      await firstWaiting;
+      await toAccount();
+      await menu.getByRole('link', { name: 'USD Prime', exact: true }).click();
+      // Back while the first request waits for its block: the split is still being sent, with what it was sent for.
+      await expect(split).toHaveText('waiting…');
+      await expect(split).toBeDisabled();
+      await expect(submit).toBeDisabled();
+      await expect(amount).toHaveValue('800');
+      await expect(amount).toBeDisabled();
+      await withdrawal.getByTestId('usd-prime-withdrawal-fee-info').hover();
+      await expect(withdrawal.getByTestId('usd-prime-withdrawal-max-fee-value')).toHaveText(
+        '2.005 USDC'
+      );
+
+      // Left again, the first request is mined and the second's answer is lost while no page shows the form.
+      await toAccount();
+      await testClient.mine({ blocks: 1 });
+      await expect(page.getByText('Request withdrawal was not confirmed')).toBeVisible({
+        timeout: 60_000,
+      });
+      await expect(
+        page.getByText(
+          'Your withdrawal request may have been sent, so check your wallet before you try again.'
+        )
+      ).toBeVisible();
+      await testClient.mine({ blocks: 1 });
+    } finally {
+      await testClient.setAutomine(true);
+    }
+
+    await menu.getByRole('link', { name: 'USD Prime', exact: true }).click();
+    await expect(withdrawal.getByTestId('usd-prime-withdrawal-split-outcome')).toHaveText(
+      'The first request was sent. Check your requests before you send the rest.'
+    );
+    await expect(withdrawal.getByTestId('usd-prime-withdrawal-failure')).toHaveText(
+      'Second request: Your withdrawal request may have been sent, so check your wallet before you try again.'
+    );
+    await expect(amount).toHaveValue('');
+    await expect(submit).toBeDisabled();
+    const ids = await vaultRedeemRequests(whitelistedHolder);
+    expect(ids).toHaveLength(2);
+    const records = await Promise.all(ids.map(redeemRecord));
+    expect(records[0].amount + records[1].amount).toBe(typed);
+    expect(records.map((record) => record.maxFee)).toEqual([usdc('2.005'), usdc('2.005')]);
+    const withdrawalRows = requestRows(page).filter({ hasText: /^Withdrawal of/ });
+    await expect(withdrawalRows.getByTestId('usd-prime-request-max-fee')).toHaveText(
+      ['2.005 USDC', '2.005 USDC'],
+      { timeout: 45_000 }
+    );
+  });
+});
+
+// Intent: the choice made on review, kept in the withdrawal-form decision record: the split's first part leaves 0.5%
+// of today's cash for the share price's growth even when that leaves no split to offer, and the request can still be
+// sent whole.
+test('when the split’s margin takes all that is available now, no split is offered and the request can still be sent whole', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await investPool();
+    const cash = await cashNow();
+    // A queue ahead that leaves a quarter of a percent of today's cash, under the 0.5% margin.
+    const queuedAhead = await sharesWorth(cash - cash / 400n);
+    await queueWithdrawalAtVault(whitelistedHolder, queuedAhead);
+    await openConnected(page, vaultPath, whitelistedHolder);
+    const withdrawal = page.getByTestId('usd-prime-withdrawal');
+    const available = withdrawal.getByTestId('usd-prime-withdrawal-available');
+    const left = (await cashNow()) - (await valueOfShares(queuedAhead));
+    expect(left).toBeGreaterThan(0n);
+    expect(left).toBeLessThan(cash / 200n);
+    await expect(available).toHaveText(inUsdc(left));
+    await withdrawal.getByTestId('usd-prime-withdrawal-amount').fill('300');
+    await expect(available).toHaveAttribute('data-over', 'true');
+    await expect(withdrawal.getByTestId('usd-prime-withdrawal-over-available')).toHaveText(
+      'More than is available now. Whole, it waits until the vault has the cash.'
+    );
+    await expect(withdrawal.getByTestId('usd-prime-withdrawal-expected-fee')).not.toHaveText('-');
+    await expect(withdrawal.getByTestId('usd-prime-withdrawal-split')).toHaveCount(0);
+    const submit = withdrawal.getByTestId('usd-prime-withdrawal-submit');
+    await expect(submit).toHaveText('Request withdrawal');
+    await expect(submit).toBeEnabled();
   });
 });
 
@@ -2253,7 +2432,7 @@ test('Your deposits counts shares waiting in a withdrawal request instead of rea
 });
 
 // Intent: the review of the withdrawal form: a waiting request's shortfall that counts withdrawals waiting to be checked
-// whole, their screening fees too, is said as an upper bound (docs/reference/vaults.md, "up to").
+// whole, their screening fees too, is said as an upper bound (docs/reference/vaults.md, "may need up to").
 test('a screened withdrawal behind another waiting to be checked says up to how much more cash it needs', async ({
   page,
 }) => {
@@ -2275,7 +2454,7 @@ test('a screened withdrawal behind another waiting to be checked says up to how 
     );
     expect(needed).toBeGreaterThan(cash);
     await expect(behind.getByTestId('usd-prime-request-waits-for')).toHaveText(
-      `Waits for DiversiFi to check it, then to settle it and for up to ${inUsdc(needed - cash)} more cash.`
+      `Waits for DiversiFi to check it, then to settle it, and may need up to ${inUsdc(needed - cash)} more cash.`
     );
     // The request ahead of it has nothing ahead at screening, and today's cash covers it.
     const ahead = requestRows(page)

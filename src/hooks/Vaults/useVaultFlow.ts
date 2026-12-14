@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import { toast } from 'sonner';
 import type { WalletClient } from 'viem';
 
-import { type VaultStep, vaultFailureMessage } from '@/lib/vaults/steps';
+import { mayHaveBeenSent, type VaultStep, vaultFailureMessage } from '@/lib/vaults/steps';
 import {
   dismissVaultFlow,
   getVaultFlow,
@@ -17,7 +17,8 @@ import {
  * A component's view of the vault transaction flow stored under `flowKey` (`lib/vaults/transactionFlows.ts`), and the
  * controls for it. `onSucceeded` runs in whichever component is mounted when the flow is seen to have succeeded, and
  * the flow is then forgotten. A failure stays until it is dismissed; one that lands while no component is showing it
- * is announced in a toast. Ported from v2-interface's `hooks/useTransactionFlow.ts`.
+ * is announced in a toast, which says the action was not confirmed rather than that it failed when it may have been
+ * sent (`mayHaveBeenSent`). Ported from v2-interface's `hooks/useTransactionFlow.ts`.
  *
  * Plain version: the button stays locked while its transaction is on the way, even if you leave the page and come
  * back, and a failure is always said somewhere.
@@ -57,7 +58,10 @@ export function useVaultFlow<Inputs = undefined>({
       if (flowKey == null) return;
       const finished = await startVaultFlow({ key: flowKey, steps, signer, inputs });
       if (finished?.status === 'failed' && !isVaultFlowFailureShown(flowKey)) {
-        toast.error(`${actionLabel} did not go through`, {
+        const title = mayHaveBeenSent(finished.error)
+          ? `${actionLabel} was not confirmed`
+          : `${actionLabel} did not go through`;
+        toast.error(title, {
           description: vaultFailureMessage(finished.error),
         });
       }
@@ -71,6 +75,9 @@ export function useVaultFlow<Inputs = undefined>({
     isRunning: flow?.status === 'running',
     hasSucceeded: flow?.status === 'succeeded' || succeededSinceCleared,
     failure: flow?.status === 'failed' ? flow.error : undefined,
+    /** Which step of the failed flow failed, by its index, and how many steps it had. */
+    failedStep:
+      flow?.status === 'failed' ? { index: flow.stepIndex, of: flow.steps.length } : undefined,
     start,
     clearSucceeded: useCallback(() => setSucceededSinceCleared(false), []),
     dismissFailure: useCallback(() => {

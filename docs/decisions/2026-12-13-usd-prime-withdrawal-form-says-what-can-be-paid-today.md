@@ -27,7 +27,7 @@ What does the page show, and offer, so the saver can decide?
   It reads 0.00 while the vault cannot read its Aave balance, because the vault then settles nothing.
   It reads "At least" while it is only a floor: Aave's own cash cannot be read, so the lens counts it as nothing, or the screened route counts requests waiting to be checked whole, their screening fees too, which never reach the vault's queue.
   It reads `-` when the lens does not answer, and the line is not drawn without the vault's own lens.
-  Its info icon says what it counts, that it is today's figure and not a promise, and that withdrawals are paid whole and in order.
+  Its info icon says what it counts, that it is today's figure and not a promise, and that withdrawals are paid whole and in order, so a larger request waits until the vault has the cash for all of it; over a floor, that a larger request may still be paid.
 - **More than is available.**
   When the shares a request would queue (less the screening fee's shares) are worth more than that, the figure turns amber and one line says: "More than is available now. Whole, it waits until the vault has the cash."
   Over a floor, the request may still fit, so the line says instead: "May be more than is available now. Whole, it would then wait until the vault has the cash."
@@ -40,15 +40,17 @@ What does the page show, and offer, so the saver can decide?
   One press sends, for a screened wallet, one approval of exactly the whole amount, then the two requests in order.
   Each part's most-accepted fee is the typed one when it was modified, otherwise twice that part's expected fee.
   The expected fee's info text says what the two are expected to pay in fees together, and each one's max fee and their sum, since a split can pay two flat fees, and two screening fees for a screened wallet.
+  Max fees are shown to their last unit wherever they are shown, there, in the form's max fee and on each request's row, since rounding a limit to cents would misstate it.
   If the second request is surely not sent after the first was, as when the wallet declines it, the form says so and puts exactly the second part's shares back in the field, to the last unit, so "Request it whole" sends the rest.
 - **A request that may have been sent.**
   A wallet that answers with an error other than a refusal may still have sent the transaction, as when its connection drops after it broadcast; so may one replaced or out of the page's sight.
   The form then says it may have been sent and to check before trying again, and empties the field, whole or split, so the same press cannot send it twice.
+  The send and its outcome are kept outside the form, as the other vault pages keep theirs, so leaving the page and coming back finds the buttons still locked while it runs and the outcome still said once it ends; a notice that lands while the page is left says the request was not confirmed rather than that it failed.
 - **Each waiting request.**
   An open withdrawal's row says what it is worth today ("Worth X USDC today.").
-  Every open row says what it waits for: DiversiFi to check it, DiversiFi to settle it, and for a withdrawal whether today's cash covers it or how much more cash it needs.
+  Every open row says what it waits for: DiversiFi to check it, DiversiFi to settle it, and for a withdrawal whether today's cash covers it or how much more cash it needs, as today's figures say.
   That shortfall is the value of every share ahead of it and its own, less the cash available now; for a request still waiting to be checked it counts the vault's queue too.
-  Behind other requests waiting to be checked it reads "up to" that much, since their screening fees are counted in it.
+  Behind other requests waiting to be checked it is only an upper bound, since their screening fees are counted in it, so the row says it "may need up to" that much, which can be nothing.
   It is left out while it cannot be known: Aave's cash unread, or the vault unable to read its Aave balance.
   A deposit waiting to be checked while deposits are off waits for deposits to reopen first, since the check hands it to the vault's own deposit request, which is refused while deposits are off.
 - **Your deposits.**
@@ -74,7 +76,8 @@ It is taken from all of today's cash rather than from what is left after the que
 
 The split button names whole numbers because it is a choice between two amounts, not a statement of either; the exact amounts stay on the form, at two decimals as everywhere else.
 
-A figure that may be low is called a floor rather than shown as exact, and a shortfall that may be high is called "up to", so the page never tells a saver a request waits when it may not.
+A figure that may be low is called a floor rather than shown as exact, and a shortfall that may be high is one a request "may need up to", so the page never tells a saver a request waits when it may not.
+Every shortfall is today's estimate, as Available now is, not a promise: repaid loans, settled deposits and other withdrawals change it before settlement.
 The screening fees of requests waiting to be checked are left in rather than estimated away, because a request there may also be handed back whole or turned down.
 
 Telling a saver "nothing was sent" about a transaction their wallet may have broadcast invites them to send it again, and a withdrawal sent twice queues twice the shares; saying it may have been sent costs one look at the request list.
@@ -84,5 +87,6 @@ Paying part of a request now and the rest later would need a contract change; tw
 Plain version: the form now says how much the vault could pay you today if you asked now, after everyone already waiting is paid.
 If you ask for more than that, it offers to send two requests instead: one small enough to be paid at the next settlement, and one for the rest, which waits for more cash.
 Each waiting request says what it is worth and what it is waiting for, and the money you asked to take out still shows under Your deposits.
-When a figure could be too low or too high, the page says "at least" or "up to" instead of pretending it is exact.
-If the page cannot tell whether your wallet sent a request, it says so and empties the box, so you do not send it twice by mistake.
+When a figure could be too low or too high, the page says "at least" or "may need up to" instead of pretending it is exact, and says a request may still be paid when it may.
+Every one of these figures is today's guess, which can change before the request is paid.
+If the page cannot tell whether your wallet sent a request, it says so and empties the box, so you do not send it twice by mistake, and it still says so if you leave the page and come back.

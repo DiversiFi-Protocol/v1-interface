@@ -7,7 +7,7 @@ import type { VaultEntry } from '@/constants/vaults';
 
 import { useVaultFlow } from '@/hooks/Vaults/useVaultFlow';
 import { type VaultQuoteDirection, useVaultQuote } from '@/hooks/Vaults/useVaultQuote';
-import { useWalletNetwork } from '@/hooks/Vaults/useVaultTransaction';
+import { useWalletNetwork } from '@/hooks/Vaults/useWalletNetwork';
 
 import {
   amountAgainstHeld,
