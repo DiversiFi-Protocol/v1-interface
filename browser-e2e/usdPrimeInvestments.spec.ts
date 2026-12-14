@@ -100,12 +100,21 @@ const column = (page: Page, name: string, which: 'share' | 'amount' | 'rate') =>
 const details = (page: Page) => page.getByTestId('usd-prime-pie-details');
 const detail = (page: Page, label: string) => details(page).locator(`[data-detail="${label}"] dd`);
 
-/** Points at a figure's info icon and checks the explanation it shows. */
+/**
+ * Points at a figure's info icon and checks the explanation it shows, opened under the value it explains and inside the
+ * details panel, so the value stays readable beside it (`docs/decisions/2026-12-13-usd-prime-page-words-match-what-the-contracts-do.md`).
+ */
 const expectTip = async (page: Page, label: string, text: string) => {
   await details(page).locator(`[data-detail="${label}"] dt button`).hover();
   const tip = details(page).locator(`[data-detail="${label}"] [role="tooltip"]`);
   await expect(tip).toBeVisible();
   await expect(tip).toHaveText(text);
+  const tipBox = (await tip.boundingBox())!;
+  const valueBox = (await detail(page, label).boundingBox())!;
+  const panelBox = (await details(page).boundingBox())!;
+  expect(tipBox.y).toBeGreaterThanOrEqual(valueBox.y + valueBox.height);
+  expect(tipBox.x).toBeGreaterThanOrEqual(panelBox.x);
+  expect(tipBox.x + tipBox.width).toBeLessThanOrEqual(panelBox.x + panelBox.width);
 };
 
 const openDetails = async (page: Page) => {
@@ -333,24 +342,37 @@ test('a borrower with a call past its deadline reads late, earning nothing', asy
   });
 });
 
-/** How many lines each piece of a row's name cell is drawn on: the name, then its tag. */
+/**
+ * How many lines each piece of a row's name cell is drawn on (the name, then its tag), and each word of it, a word
+ * ending at a space or hyphen, where a name may wrap.
+ */
 const linesOfName = (page: Page, name: string) =>
   row(page, name)
     .locator('button > span')
     .first()
     .evaluate((cell) => {
       const range = document.createRange();
+      const lines = () =>
+        new Set([...range.getClientRects()].map((line) => Math.round(line.top))).size;
       return [...cell.childNodes].map((node) => {
         range.selectNodeContents(node);
-        return {
-          text: node.textContent,
-          lines: new Set([...range.getClientRects()].map((line) => Math.round(line.top))).size,
-        };
+        const piece = { text: node.textContent ?? '', lines: lines(), wordLines: [] as number[] };
+        const words =
+          node.nodeType === Node.TEXT_NODE ? (piece.text.match(/[^\s-]+[\s-]*/g) ?? []) : [];
+        let start = 0;
+        for (const word of words) {
+          range.setStart(node, start);
+          range.setEnd(node, start + word.trimEnd().length);
+          piece.wordLines.push(lines());
+          start += word.length;
+        }
+        return piece;
       });
     });
 
-// In a window about 1280 wide the names broke letter by letter, one or two letters a line (`docs/decisions/2026-12-13-usd-prime-page-words-match-what-the-contracts-do.md`).
-test('in a laptop window, every name in the pie and its late tag stay on one line', async ({
+// In a window about 1280 wide the names broke letter by letter, one or two letters a line; at phone width a name may
+// wrap between its words, never inside one (`docs/decisions/2026-12-13-usd-prime-page-words-match-what-the-contracts-do.md`).
+test('in a laptop window, every name in the pie and its late tag stay on one line, and a phone wraps names only between words', async ({
   page,
 }) => {
   await onSnapshot(async () => {
@@ -380,6 +402,18 @@ test('in a laptop window, every name in the pie and its late tag stay on one lin
         BORROWER,
         'late',
       ]);
+    }
+
+    await page.setViewportSize({ width: 390, height: 800 });
+    await openDetails(page);
+    await expect(row(page, BORROWER)).toContainText('late');
+    for (const name of ['Cash', 'Aave v3', BORROWER, SECOND_BORROWER]) {
+      const [namePiece, ...tags] = await linesOfName(page, name);
+      expect(namePiece.text).toBe(name);
+      expect(namePiece.wordLines.length, `${name} split into words`).toBeGreaterThan(0);
+      for (const wordLines of namePiece.wordLines)
+        expect(wordLines, `a word of ${name} at 390 wide`).toBe(1);
+      for (const tag of tags) expect(tag, `${tag.text} at 390 wide`).toMatchObject({ lines: 1 });
     }
   });
 });

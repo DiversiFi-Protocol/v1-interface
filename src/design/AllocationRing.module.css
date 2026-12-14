@@ -144,19 +144,20 @@ button.row[aria-pressed='true'] .name {
   gap: 12px 24px;
   margin: 0;
 }
-/* The info explanation is placed against this label. */
 .details dt {
-  position: relative;
   display: flex;
   align-items: center;
   gap: 4px;
   font-size: 13px;
   color: var(--dim);
 }
-.details dt [role='tooltip'] {
+/* An info explanation opens under the whole figure, within its column, so the value it explains stays readable. */
+.details dl > div {
+  position: relative;
+}
+.details dl > div [role='tooltip'] {
   left: 0;
-  right: auto;
-  width: 220px;
+  right: 0;
 }
 .details dd {
   margin: 4px 0 0;

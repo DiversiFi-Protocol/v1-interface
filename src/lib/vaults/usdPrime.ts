@@ -65,12 +65,16 @@ export type UsdPrimeRequest = {
   maxFee: bigint;
   status: UsdPrimeRequestStatus;
   /** When the wallet made the request; for a request a screener passed into the vault, when it was made at the
-   *  screener, not when it was approved there. */
+   *  screener, not when it was approved there, unless that screener record is not among those read
+   *  (`timeIsQueueEntry`). */
   requestedAt: bigint;
+  /** True when `requestedAt` is only when the request joined the vault's queue: a screened request whose screener
+   *  record is past the newest `REQUESTS_SHOWN`, or one requeued under a new id. */
+  timeIsQueueEntry: boolean;
   /** True when the request came through a screening contract. */
   screened: boolean;
   /** True once DiversiFi has checked a screened request: approved (now in the vault), turned down or handed back at the
-   *  check. A request still waiting to be checked, cancelled or held aside before its check is not. */
+   *  check. A request still waiting to be checked, held aside before its check, or cancelled is not. */
   checked: boolean;
   /** Shares issued (deposit) or USDC set aside (withdrawal), once settled. */
   result: bigint;
@@ -474,8 +478,10 @@ export async function readUsdPrimeState({
       // The vault records a screened request when the screener approves it; the wallet made it earlier, at the
       // screener.
       requestedAt: screenerRecord?.requestedAt ?? record.requestedAt,
+      timeIsQueueEntry: screened && screenerRecord == null,
       screened,
-      checked: screened,
+      // A requeued request's old id reads as cancelled, and a cancelled request is not called checked.
+      checked: screened && status !== 'cancelled',
       result: record.result,
       feePaid: record.feePaid,
       ahead,
@@ -523,6 +529,7 @@ export async function readUsdPrimeState({
       maxFee: record.maxFee,
       status,
       requestedAt: record.requestedAt,
+      timeIsQueueEntry: false,
       screened: true,
       // Cancelled and frozen requests left the screener before their check.
       checked: status === 'rejected' || status === 'returned',

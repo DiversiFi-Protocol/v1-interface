@@ -14,7 +14,12 @@ import {
   useVaultSnapshot,
 } from '@/hooks/Vaults/useVaults';
 
-import { formatDollars, formatSharePrice, formatUnitsWithSymbol } from '@/lib/vaults/amounts';
+import {
+  formatDollars,
+  formatSharePrice,
+  formatUnitsWithSymbol,
+  USD_PRIME_SHARE_PRICE_DECIMALS,
+} from '@/lib/vaults/amounts';
 import { NoVaultContractError } from '@/lib/vaults/overview';
 
 import Figure from './Figure';
@@ -175,7 +180,8 @@ export default function VaultPage() {
                 value={formatSharePrice(
                   vault.assetsPerShare,
                   vault.assetDecimals,
-                  vault.assetSymbol
+                  vault.assetSymbol,
+                  entry.kind === 'usd-prime' ? USD_PRIME_SHARE_PRICE_DECIMALS : undefined
                 )}
                 testId="vault-page-share-price"
               />

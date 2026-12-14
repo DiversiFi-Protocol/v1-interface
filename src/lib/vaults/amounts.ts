@@ -5,9 +5,9 @@ import { BigNumber } from 'bignumber.js';
  * `lib/amountInput.ts`) so the USD Prime forms behave exactly as reviewed there. Every amount is worked from the
  * exact decimal string, never through a float.
  *
- * Plain version: amounts are shown with two decimals (one share's value with six), rounded the way that never
- * flatters, and what you type is
- * either read as exactly that number or refused with a reason.
+ * Plain version: amounts are shown with two decimals (one share's value with four, or six on USD Prime's page),
+ * rounded the way that never flatters, and what you type is either read as exactly that number or refused with a
+ * reason.
  */
 
 export type AmountRounding = 'down' | 'up' | 'nearest';
@@ -23,11 +23,14 @@ const GROUPED_FORMAT = { decimalSeparator: '.', groupSeparator: ',', groupSize: 
 /** How many decimals the Vaults pages show an amount with: two, so every figure reads like money. */
 const SHOWN_DECIMALS = 2;
 
+/** One share's value keeps four decimals, so its slow growth stays visible. */
+const SHARE_PRICE_DECIMALS = 4;
+
 /**
- * One share's value keeps six decimals, all of USDC's, so its slow growth stays visible: a day's interest moves it in
- * the fifth or sixth decimal, which four decimals cut off (1.000196 read 1.0001).
+ * USD Prime's share value keeps six decimals, all of USDC's: a day's interest moves it in the fifth or sixth decimal,
+ * which four decimals cut off (1.000196 read 1.0001).
  */
-const SHARE_PRICE_DECIMALS = 6;
+export const USD_PRIME_SHARE_PRICE_DECIMALS = 6;
 
 /** The most decimals a token amount is ever shown with. */
 const MOST_DECIMALS_SHOWN = 18;
@@ -96,12 +99,16 @@ export const formatUnitsWithSymbol = (
         symbol == null ? '' : ` ${symbol}`
       }`;
 
-/** One share's value in the asset, to six decimals or the asset's own when it has fewer: "1.000196 USDC". */
+/**
+ * One share's value in the asset, to four decimals unless more are asked for, or the asset's own when it has fewer:
+ * "1.0014 USDC".
+ */
 export const formatSharePrice = (
   units: bigint | undefined,
   decimals: number | undefined,
-  symbol: string | undefined
-) => formatUnitsWithSymbol(units, decimals, symbol, 'down', SHARE_PRICE_DECIMALS);
+  symbol: string | undefined,
+  fractionDigits = SHARE_PRICE_DECIMALS
+) => formatUnitsWithSymbol(units, decimals, symbol, 'down', fractionDigits);
 
 /**
  * A fee rate given as a fraction scaled by 1e18 (`wad`), as a percent to two decimals, rounded up so a fee never reads

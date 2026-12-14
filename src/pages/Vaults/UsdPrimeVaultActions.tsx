@@ -216,8 +216,9 @@ function UsdPrimeRequestForm({
     : 'the vault’s minimum';
 
   const [amount, setAmount] = useState('');
-  // Max fills the balance as the form shows it, two decimals; `amountAgainstHeld` then sends every last unit.
-  const [filledByMax, setFilledByMax] = useState(false);
+  // What Max picked, to the last unit, sent as it was picked while the field shows it rounded to two decimals, so a
+  // balance read again later changes neither the quote nor the request.
+  const [maxUnits, setMaxUnits] = useState<bigint>();
   const [maxFeeText, setMaxFeeText] = useState('');
   const [maxFeeEdited, setMaxFeeEdited] = useState(false);
   const [maxFeeOpen, setMaxFeeOpen] = useState(false);
@@ -239,7 +240,7 @@ function UsdPrimeRequestForm({
   } catch {
     parsed = undefined;
   }
-  const units = parsed != null && parsed > 0n ? parsed : undefined;
+  const units = maxUnits ?? (parsed != null && parsed > 0n ? parsed : undefined);
   const feeQuote = useUsdPrimeFeeQuote(entry, state, direction, units, screened);
   const expected = feeQuote.quote?.total;
   // The quote for the amount in the field now, or null while there is none to show.
@@ -266,7 +267,7 @@ function UsdPrimeRequestForm({
 
   const clear = useCallback(() => {
     setAmount('');
-    setFilledByMax(false);
+    setMaxUnits(undefined);
     setMaxFeeEdited(false);
     setMaxFeeOpen(false);
   }, []);
@@ -390,7 +391,7 @@ function UsdPrimeRequestForm({
           onChange={(event) => {
             flow.dismissFailure();
             flow.clearSucceeded();
-            setFilledByMax(false);
+            setMaxUnits(undefined);
             setAmount(event.target.value);
           }}
           disabled={busy}
@@ -406,7 +407,7 @@ function UsdPrimeRequestForm({
             flow.dismissFailure();
             flow.clearSucceeded();
             if (balance == null) return;
-            setFilledByMax(true);
+            setMaxUnits(balance);
             setAmount(formatHeldAmount(balance, tokenDecimals).replace(/,/g, ''));
           }}
         >
@@ -414,7 +415,7 @@ function UsdPrimeRequestForm({
         </button>
       </div>
       <AmountReading parsed={typed} />
-      {againstHeld.note != null && !(filledByMax && againstHeld.isWholeBalance) && (
+      {againstHeld.note != null && maxUnits == null && (
         <p className={s.small} data-testid={`${testId}-held-note`}>
           {againstHeld.note}
         </p>
@@ -609,7 +610,7 @@ function RequestRow({
         </span>
       </div>
       <p className={s.small}>
-        Requested{' '}
+        {request.timeIsQueueEntry ? 'Joined the vault’s queue' : 'Requested'}{' '}
         <span data-testid="usd-prime-request-time">{formatChainMoment(request.requestedAt)}</span>
         {(request.status === 'screening' || request.status === 'queued') &&
           `, waiting ${elapsed(state.chainTime > request.requestedAt ? state.chainTime - request.requestedAt : 0n)} so far`}
@@ -973,9 +974,11 @@ export default function UsdPrimeVaultActions({
           assetSymbol: vault.assetSymbol,
         };
   const openRequests = wallet?.requests.filter((request) => OPEN_STATUSES.includes(request.status));
-  const openWithdrawals = (openRequests ?? []).filter(
-    (request) => request.direction === 'withdrawal'
+  // A withdrawal held aside while its wallet is frozen stands at no step.
+  const movingWithdrawals = (openRequests ?? []).filter(
+    (request) => request.direction === 'withdrawal' && request.status !== 'frozen'
   );
+  const vaultQueueWithdrawals = movingWithdrawals.filter((request) => request.place === 'vault');
 
   return (
     <div
@@ -1014,7 +1017,8 @@ export default function UsdPrimeVaultActions({
         ) : (
           <div className={s.section} style={{ gap: 12 }}>
             <p className={s.small}>
-              {openRequests?.length ?? 0} open. Requests are processed in the order they were made.
+              {openRequests?.length ?? 0} open. Requests are processed in the order they joined
+              their queue.
             </p>
             <ul className={s.requests} data-testid="usd-prime-requests">
               {wallet.requests.map((request) => (
@@ -1041,9 +1045,21 @@ export default function UsdPrimeVaultActions({
               assetSymbol: vault.assetSymbol,
               shareSymbol: vault.symbol,
               estimatedReadySeconds: entry.estimatedReadySeconds,
-              screened: wallet != null && !wallet.isWhitelisted,
-              waitingToBeChecked: openWithdrawals.some((request) => request.place !== 'vault'),
-              inVaultQueue: openWithdrawals.some((request) => request.place === 'vault'),
+              // The guide follows the wallet's withdrawals where it has some, so it agrees with their rows and Cancel
+              // buttons, and its whitelist, which only decides the route of the next request, otherwise.
+              screened:
+                movingWithdrawals.length > 0
+                  ? movingWithdrawals.some((request) => request.screened)
+                  : wallet != null && !wallet.isWhitelisted,
+              waitingToBeChecked: movingWithdrawals.some((request) => request.place !== 'vault'),
+              inVaultQueue: vaultQueueWithdrawals.length > 0,
+              settlementCancellable:
+                vaultQueueWithdrawals.length > 0
+                  ? vaultQueueWithdrawals.some((request) => request.canCancel)
+                  : undefined,
+              heldAside: (openRequests ?? []).some(
+                (request) => request.direction === 'withdrawal' && request.status === 'frozen'
+              ),
               hasClaimable: (wallet?.claimableRedeemShares ?? 0n) > 0n,
             })}
           />

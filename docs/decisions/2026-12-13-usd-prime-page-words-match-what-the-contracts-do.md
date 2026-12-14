@@ -4,7 +4,7 @@ Status: decided.
 Decided by Stephen on 2026-12-13, approving a plan of interface fixes drawn from a role-play of the vault's savers, borrowers, operator and admin, which found these words and layouts wrong.
 And, of the deposits-off notice, in his words: "remove that before launch part of the deposits are off message".
 His standing rule for this interface applies: text stays minimal, and an explanation sits behind a small info icon.
-The exact wording, the six decimals, the word "paused" and where each explanation sits were chosen by the implementing agent, open to his review.
+The exact wording, the six decimals, the word "paused" and where each explanation sits were chosen by the implementing agent, open to his review; an independent review of the change then settled the exact Max amount, the queue-entry time, the guide following open requests, six decimals on USD Prime's page only, and the explanations' placement.
 
 ## Question
 
@@ -16,11 +16,15 @@ Where the USD Prime page said something the contracts do not do, or drew it so i
   A request still waiting to be checked, cancelled, or held aside before its check does not say it.
 - A request's "Requested" time is when the wallet made it.
   For a request a screening contract approved into the vault, that is the time at the screening contract, which the vault's own record replaces with the time of approval.
+  Where the page does not have that screening record (it is past the newest requests read, or the request was requeued under a new id), the row says "Joined the vault's queue" with the vault's time instead of guessing.
+  The list says requests are processed in the order they joined their queue, and the settlement step says the queue is settled in the order requests joined it, since a screened request joins the vault's queue only when it is approved.
 - A settled request whose claim waits says "Claim it above": the claims panel sits above the wallet's requests.
 - For a checked wallet, the first withdrawal step is "Request and check", and a withdrawal still waiting to be checked is marked there.
   The settlement step's "Cannot be cancelled" then marks only requests that can no longer be cancelled.
-- Share value shows six decimals, all of USDC's, so 1.000196 no longer reads 1.0001.
-- Max fills the balance as the form shows it, two decimals, and the request still sends every last unit.
+  The steps follow the wallet's open withdrawals, their route and whether they can be cancelled, and the approved list only for the next request, so they agree with the rows' Cancel buttons; a withdrawal held aside while the wallet is frozen is marked at no step.
+- USD Prime's share value shows six decimals, all of USDC's, so 1.000196 no longer reads 1.0001.
+- Max fills the balance as the form shows it, two decimals, and the quote and the request use exactly the amount it picked, to the last unit, even after the balance is read again.
+- A figure's info explanation opens under its value, so the value it explains stays readable beside it.
 - The investments pie's names and tags never break letter by letter: the legend moves under the ring when beside it would leave the names too little room.
 - A loan's agreed and penalty rates read as the terms state them, such as 10.00% a year.
   Each one's info icon says interest is added every second and gives what that comes to over a full year, such as 10.52%.
@@ -43,10 +47,12 @@ A late loan earns the vault nothing while it is late, but its rate is not zero a
 - Showing the compounded rate under "Agreed rate" with a note beside it: the figure a borrower signed is the one they look for.
 - Writing "0.00% a year (late)": the number is the part that was wrong.
 - Four decimals for every amount: only one share's value grows slowly enough to need more.
+- Six decimals on every vault page's share value: only USD Prime's page was in question.
+- Reading the amount Max filled back from the field: the field shows it rounded, so a balance read again later could change what is sent.
 
 ## Consequences
 
-Every vault page's share value shows up to six decimals, since they share `formatSharePrice`.
-The other vault kinds' Max still fills the balance to its last decimal (`VaultActionForm.tsx`).
+The other vault kinds' share value keeps four decimals, and their Max still fills the balance to its last decimal (`VaultActionForm.tsx`).
+A whitelisted request requeued under a new id still reads "Requested" at the time of the requeue, which the vault records as a new request; telling it apart would need the vault's events, which the page does not read.
 
 Plain version: the page now says only what is true about each request and each loan, shows a share's value down to the smallest unit USDC has, and keeps names readable on a laptop screen.

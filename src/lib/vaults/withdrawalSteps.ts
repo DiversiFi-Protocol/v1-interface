@@ -133,8 +133,8 @@ export const requestVaultWithdrawal = ({
 
 /**
  * A withdrawal at the USD Prime Vault. Like any request-then-claim vault it is priced when it is
- * settled, but here DiversiFi's operator settles the queue, strictly in the order requests were
- * made, and a wallet not on the approved list is checked first, at the withdrawal screening
+ * settled, but here DiversiFi's operator settles the queue, strictly in the order requests joined
+ * it, and a wallet not on the approved list is checked first, at the withdrawal screening
  * contract. A request can be cancelled until it is settled (approved list) or until it is checked
  * (everyone else), by the same rule as deposits.
  *
@@ -149,16 +149,23 @@ export const usdPrimeWithdrawal = ({
   screened,
   waitingToBeChecked,
   inVaultQueue,
+  settlementCancellable,
+  heldAside,
   hasClaimable,
 }: {
   assetSymbol: string;
   shareSymbol: string;
   estimatedReadySeconds?: number;
+  /** Whether the route pictured goes through the screening contract. */
   screened: boolean;
   /** The wallet has a withdrawal at the screening contract that has not been checked yet. */
   waitingToBeChecked: boolean;
-  /** The wallet has a withdrawal in the vault's queue, or held aside there. */
+  /** The wallet has a withdrawal waiting in the vault's queue. */
   inVaultQueue: boolean;
+  /** Whether the wallet's withdrawals in the vault's queue can be cancelled; the route's rule when it has none. */
+  settlementCancellable?: boolean;
+  /** The wallet has a withdrawal held aside while it is frozen, which stands at no step until it is requeued. */
+  heldAside: boolean;
   hasClaimable: boolean;
 }): WithdrawalPicture => {
   const standard = requestVaultWithdrawal({
@@ -171,7 +178,7 @@ export const usdPrimeWithdrawal = ({
   const here = standard.here.filter((key) => key !== 'request');
   return {
     ...standard,
-    here: waitingToBeChecked || here.length === 0 ? ['request', ...here] : here,
+    here: waitingToBeChecked || (here.length === 0 && !heldAside) ? ['request', ...here] : here,
     steps: standard.steps.map((step) =>
       step.key === 'request'
         ? {
@@ -191,8 +198,8 @@ export const usdPrimeWithdrawal = ({
               ...step,
               actor: 'DiversiFi',
               detail:
-                'DiversiFi settles the queue in the order requests were made, everyone in one batch at the same share price. If the fees due then are above your maximum, the request is handed back whole.',
-              cancellable: !screened,
+                'DiversiFi settles the queue in the order requests joined it, everyone in one batch at the same share price. If the fees due then are above your maximum, the request is handed back whole.',
+              cancellable: settlementCancellable ?? !screened,
             }
           : step
     ),
