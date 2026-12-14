@@ -603,6 +603,46 @@ test('a screened deposit the operator rejects keeps only the screening fee', asy
   });
 });
 
+// The deposit screener refuses a deposit whose rest, after the screening fee, the vault's deposit fee would use up
+// (dfi-vaults' `docs/decisions/2026-12-13-usd-prime-screened-requests-must-outweigh-their-fees.md`). The form refuses one
+// itself at the fee it last read, so the contract's refusal reaches a saver when the fee rises after the press.
+test('a screened deposit the vault’s fee outgrows while it is being approved is refused in plain words, and takes nothing', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await openConnected(page, vaultPath, screenedHolder);
+    const form = page.getByTestId('usd-prime-deposit');
+    const usdcBefore = await balanceOf(USD_PRIME.usdc, screenedHolder);
+    await form.getByTestId('usd-prime-deposit-amount').fill('155');
+    // The 5 USDC screening fee and the vault's 1 USDC.
+    await expect(form.getByTestId('usd-prime-deposit-expected-fee')).toHaveText('6.00 USDC');
+
+    const waitingTransactions = async () => (await testClient.getTxpoolStatus()).pending;
+    await withMiningPaused(async () => {
+      await form.getByTestId('usd-prime-deposit-submit').click();
+      await expect.poll(waitingTransactions).toBe(1);
+      // One block holds the approval and the fee rise, so the page checks the request only once the fee is 150 USDC, all
+      // that the screening fee leaves of the deposit.
+      const feeRise = setFees({ flatDepositFee: usdc('150') });
+      await expect.poll(waitingTransactions).toBe(2);
+      await testClient.mine({ blocks: 1 });
+      await feeRise;
+    });
+
+    await expect(form.getByTestId('usd-prime-deposit-failure')).toHaveText(
+      'This request is worth no more than its fees, so nothing was sent.'
+    );
+    expect(await balanceOf(USD_PRIME.usdc, screenedHolder)).toBe(usdcBefore);
+    const [, requestsMade] = await publicClient.readContract({
+      address: USD_PRIME.depositScreener,
+      abi: screenerAbi,
+      functionName: 'requestsOf',
+      args: [screenedHolder, 0n, 0n],
+    });
+    expect(requestsMade).toBe(0n);
+  });
+});
+
 test('a whitelisted withdrawal request is settled by the operator and claimed as USDC', async ({
   page,
 }) => {
