@@ -7,6 +7,7 @@ import {
   type Hex,
   parseAbi,
   parseUnits,
+  toHex,
 } from 'viem';
 
 import { usdPrimeVaultAbi } from '../src/abi/usdPrimeVault';
@@ -814,6 +815,71 @@ test('when the late loans or the timelock cannot be read, the page says it could
   });
 });
 
+// The page keeps what it read of the timelock, and a node can answer for an older block than the last one it read.
+test('a scheduled loss stays in the box while the timelock’s newest events cannot be read, and one cancelled after the block shown still waits', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await investPool();
+    const loss = await scheduleAdminChange(vault, await writeDownBy('120'), 5 * DAY);
+    let isRefused: (read: EventRead) => boolean = () => false;
+    await onEventReads(page, (route, read) =>
+      read.contract === USD_PRIME.timelock.toLowerCase() && isRefused(read)
+        ? route.abort()
+        : route.fallback()
+    );
+    const unchecked = page.getByTestId('usd-prime-outlook-unchecked');
+    const expectWarnedWhileUnchecked = async () => {
+      await expect(unchecked).toHaveText('Could not check for scheduled losses. Trying again.');
+      await expect(title(page)).toHaveText(
+        `If no more is repaid, a loss of about 12% lands ${await dayOf(loss.readyAt)}`
+      );
+    };
+    await page.goto(vaultPath);
+    await expect(warning(page)).toBeVisible();
+    await expect(unchecked).toHaveCount(0);
+
+    // The node gives the older of the blocks asked again, and not the newer ones, where the loss was scheduled.
+    const shown = Number(await publicClient.getBlockNumber()) + 1;
+    isRefused = ({ to }) => to === shown;
+    await testClient.mine({ blocks: 1 });
+    await expectWarnedWhileUnchecked();
+
+    isRefused = () => false;
+    await onSnapshot(async () => {
+      await loss.cancel();
+      await expect(warning(page)).toHaveCount(0);
+      await expect(unchecked).toHaveCount(0);
+      await page.goto('about:blank');
+    });
+
+    // The next visit's node has not seen the block the loss was cancelled in.
+    isRefused = () => true;
+    await page.goto(vaultPath);
+    await expectWarnedWhileUnchecked();
+
+    // Nor does it say whether it is on the same chain: the block the page asks that of is 64 below the last one read.
+    let refusedChecks = 0;
+    await page.route(
+      (url) => url.origin === new URL(RPC_URL).origin,
+      (route) => {
+        const { method, params } = route.request().postDataJSON() as {
+          method: string;
+          params: unknown[];
+        };
+        if (method !== 'eth_getBlockByNumber' || params[0] !== toHex(shown + 1 - 64)) {
+          return route.fallback();
+        }
+        refusedChecks += 1;
+        return route.abort();
+      }
+    );
+    await page.goto(vaultPath);
+    await expectWarnedWhileUnchecked();
+    expect(refusedChecks).toBeGreaterThan(0);
+  });
+});
+
 test('while Aave cannot be read, a scheduled loss is given in USDC and no share value is worked out', async ({
   page,
 }) => {
@@ -1118,6 +1184,46 @@ test('each reading of the vault’s history starts where the last one got to, wh
     expect(startsOf(fourth)).toEqual(startAfter(fourth));
     const caughtUp = await mine(1);
     await expect.poll(() => startsOf(caughtUp)).toEqual(startAfter(caughtUp));
+  });
+});
+
+// A node that takes fewer blocks than the page first asks for is asked for them in smaller ranges.
+test('a reading left behind for a newer block’s keeps the ranges that were answered before it', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await investPool();
+    const deadline = await callIn('400');
+    await passTime(Number(deadline - (await now())) + DAY + 3600);
+    await bookLossOf('120')();
+    await testClient.mine({ blocks: 300 });
+
+    const asked: EventRead[] = [];
+    let answered: EventRead | undefined;
+    const held: (() => void)[] = [];
+    await onEventReads(page, async (route, read) => {
+      if (read.contract !== vault.toLowerCase()) return route.fallback();
+      asked.push(read);
+      if (read.to - read.from >= 200) {
+        const { id } = route.request().postDataJSON() as { id: number };
+        const error = { code: -32602, message: 'query exceeds max block range 200' };
+        return route.fulfill({ json: { jsonrpc: '2.0', id, error } });
+      }
+      if (read.from - 1 === answered?.to) {
+        await new Promise<void>((release) => held.push(release));
+      }
+      answered ??= read;
+      return route.fallback();
+    });
+
+    await page.goto(vaultPath);
+    await expect.poll(() => held.length).toBeGreaterThan(0);
+    await expect(detail(page)).toContainText('to no less than');
+    await testClient.mine({ blocks: 1 });
+    const newest = Number(await publicClient.getBlockNumber());
+    await expect(detail(page)).toContainText('to about');
+    expect(asked.find(({ to }) => to === newest)?.from).toBe(answered!.to - 63);
+    held.splice(0).forEach((release) => release());
   });
 });
 

@@ -213,26 +213,26 @@ type RangeRead = { logs: StoredLog[]; readThrough: bigint | undefined; failed: b
 /**
  * Reads `[fromBlock, toBlock]`, halving a range the node refuses until it answers or is down to
  * the smallest size. Reports how far it read without a gap, so the caller keeps only a prefix.
- * Once `signal` is aborted it asks nothing more and reports the range as failed.
+ * `ask` gives undefined once the scan is stopped, which fails the range without halving it.
  */
 const readRange = async (
-  query: (fromBlock: bigint, toBlock: bigint) => Promise<readonly RawLog[]>,
+  ask: (fromBlock: bigint, toBlock: bigint) => Promise<readonly RawLog[] | undefined>,
   fromBlock: bigint,
-  toBlock: bigint,
-  signal: AbortSignal | undefined
+  toBlock: bigint
 ): Promise<RangeRead> => {
-  if (signal?.aborted) return { logs: [], readThrough: undefined, failed: true };
   try {
-    const logs = (await query(fromBlock, toBlock)).flatMap((log) => storedOf(log) ?? []);
+    const answer = await ask(fromBlock, toBlock);
+    if (answer == null) return { logs: [], readThrough: undefined, failed: true };
+    const logs = answer.flatMap((log) => storedOf(log) ?? []);
     return { logs, readThrough: toBlock, failed: false };
   } catch {
     if (toBlock - fromBlock + 1n <= LOG_SCAN_SMALLEST_RANGE_BLOCKS) {
       return { logs: [], readThrough: undefined, failed: true };
     }
     const middle = fromBlock + (toBlock - fromBlock) / 2n;
-    const lower = await readRange(query, fromBlock, middle, signal);
+    const lower = await readRange(ask, fromBlock, middle);
     if (lower.failed) return lower;
-    const upper = await readRange(query, middle + 1n, toBlock, signal);
+    const upper = await readRange(ask, middle + 1n, toBlock);
     return {
       logs: [...lower.logs, ...upper.logs],
       readThrough: upper.readThrough ?? lower.readThrough,
@@ -297,6 +297,13 @@ async function scanFromKept({
     signal?.addEventListener('abort', () => resolve(undefined), { once: true });
   });
 
+  // A request still unanswered when the scan is stopped is left behind, for the next scan is waiting. It is each request
+  // that is, not the scan as a whole, so the ranges before it that did answer are kept.
+  const ask = (fromBlock: bigint, toBlock: bigint) =>
+    signal?.aborted
+      ? Promise.resolve(undefined)
+      : Promise.race([query(fromBlock, toBlock), aborted]);
+
   const hashAt = (blockNumber: bigint) =>
     blockNumber === head.number ? Promise.resolve(head.hash) : blockHashAt(blockNumber);
 
@@ -304,6 +311,8 @@ async function scanFromKept({
   let trusted: { anchor: bigint; through: bigint; throughHash: Hex; logs: StoredLog[] } | undefined;
   if (remembered != null) {
     const through = BigInt(remembered.scannedThroughBlock);
+    // Past an older head, what is kept has not happened yet: a call run or cancelled there still waits at the head.
+    const logs = remembered.logs.filter((log) => BigInt(log.blockNumber) <= head.number);
     const anchor = BigInt(remembered.anchorBlock);
     // A head behind the anchor means the chain was reset: nothing kept can be trusted. One only behind the last scan is
     // an older block read late, or a node a little behind, and the anchor still says whether it is the same chain.
@@ -313,15 +322,10 @@ async function scanFromKept({
         : await Promise.race([hashAt(anchor), aborted]);
     // The check itself did not get an answer: keep what was kept, and say the scan is short.
     if (anchorHashNow === undefined) {
-      return { logs: remembered.logs, complete: false, readThrough: undefined };
+      return { logs, complete: false, readThrough: undefined };
     }
     if (anchorHashNow === remembered.anchorHash) {
-      trusted = {
-        anchor,
-        through,
-        throughHash: remembered.scannedThroughHash,
-        logs: remembered.logs,
-      };
+      trusted = { anchor, through, throughHash: remembered.scannedThroughHash, logs };
     } else {
       cache.forget(key);
     }
@@ -346,15 +350,7 @@ async function scanFromKept({
   let failed = false;
   for (let start = 0; start < chunks.length && !failed; start += LOG_SCAN_CHUNKS_AT_ONCE) {
     const batch = chunks.slice(start, start + LOG_SCAN_CHUNKS_AT_ONCE);
-    // A request still unanswered when the scan is stopped is left behind, for the next scan is waiting.
-    const reads = await Promise.race([
-      Promise.all(batch.map(([from, to]) => readRange(query, from, to, signal))),
-      aborted,
-    ]);
-    if (reads == null) {
-      failed = true;
-      break;
-    }
+    const reads = await Promise.all(batch.map(([from, to]) => readRange(ask, from, to)));
     for (const read of reads) {
       found.push(...read.logs);
       if (read.readThrough != null) readThrough = read.readThrough;
@@ -370,8 +366,11 @@ async function scanFromKept({
     return { logs: trusted?.logs ?? [], complete: false, readThrough: trusted?.anchor };
   }
 
+  // Kept logs past a read that stopped short are still given, as they are when nothing read.
   const logs = [
-    ...(trusted?.logs ?? []).filter((log) => BigInt(log.blockNumber) < fromBlock),
+    ...(trusted?.logs ?? []).filter(
+      ({ blockNumber }) => BigInt(blockNumber) < fromBlock || BigInt(blockNumber) > readThrough
+    ),
     ...found,
   ].sort(byPosition);
 
