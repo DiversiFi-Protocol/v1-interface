@@ -106,10 +106,11 @@ export async function createRoleReader(
         cache: browserLogScanCache,
         signal,
       });
+      // Each grantee is asked about at the reader's block, so a grant on a block since replaced adds no holder.
       const grants = parseEventLogs({
         abi: accessControlAbi,
         eventName: 'RoleGranted',
-        logs: asLogs(scan.logs),
+        logs: asLogs([...scan.logs, ...scan.unverified]),
       }).map((log) => ({ role: log.args.role, account: log.args.account }));
       return { grants, scan };
     },

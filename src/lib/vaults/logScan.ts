@@ -65,13 +65,16 @@ export type LogScanCache = {
 };
 
 export type LogScanResult = {
+  /** Every log through `readThrough`, and none past it. */
   logs: StoredLog[];
-  /** False when part of the range did not read; `logs` then covers only what did. */
-  complete: boolean;
   /**
-   * The last block `logs` is known to cover, from the deployment block on; undefined when no block is. Kept logs past it
-   * may be of blocks a reorganisation has since replaced.
+   * Kept from an earlier scan, of blocks past `readThrough` that did not read again. A reorganisation may have replaced
+   * them since, so one of these names something to ask the chain about and settles nothing by itself.
    */
+  unverified: StoredLog[];
+  /** False when part of the range did not read. */
+  complete: boolean;
+  /** The last block `logs` covers, from the deployment block on; undefined when no block is. */
   readThrough: bigint | undefined;
 };
 
@@ -241,6 +244,20 @@ const readRange = async (
   }
 };
 
+const resultOf = (
+  logs: StoredLog[],
+  complete: boolean,
+  readThrough: bigint | undefined
+): LogScanResult => {
+  const isRead = (log: StoredLog) => readThrough != null && BigInt(log.blockNumber) <= readThrough;
+  return {
+    logs: logs.filter(isRead),
+    unverified: logs.filter((log) => !isRead(log)),
+    complete,
+    readThrough,
+  };
+};
+
 type LogScan = {
   key: string;
   deploymentBlock: bigint;
@@ -291,8 +308,8 @@ async function scanFromKept({
   cache,
   signal,
 }: LogScan): Promise<LogScanResult> {
-  if (head.number < deploymentBlock) return { logs: [], complete: true, readThrough: head.number };
-  if (signal?.aborted) return { logs: [], complete: false, readThrough: undefined };
+  if (head.number < deploymentBlock) return resultOf([], true, head.number);
+  if (signal?.aborted) return resultOf([], false, undefined);
   const aborted = new Promise<undefined>((resolve) => {
     signal?.addEventListener('abort', () => resolve(undefined), { once: true });
   });
@@ -322,7 +339,7 @@ async function scanFromKept({
         : await Promise.race([hashAt(anchor), aborted]);
     // The check itself did not get an answer: keep what was kept, and say the scan is short.
     if (anchorHashNow === undefined) {
-      return { logs, complete: false, readThrough: undefined };
+      return resultOf(logs, false, undefined);
     }
     if (anchorHashNow === remembered.anchorHash) {
       trusted = { anchor, through, throughHash: remembered.scannedThroughHash, logs };
@@ -333,7 +350,7 @@ async function scanFromKept({
 
   // Nothing new since the last scan, and the block it ran through is still the head.
   if (trusted != null && trusted.through === head.number && trusted.throughHash === head.hash) {
-    return { logs: trusted.logs, complete: true, readThrough: head.number };
+    return resultOf(trusted.logs, true, head.number);
   }
 
   const fromBlock =
@@ -363,10 +380,10 @@ async function scanFromKept({
 
   // Nothing read: what was kept is still given, but only the anchor's hash was checked, so it is known up to there.
   if (readThrough == null) {
-    return { logs: trusted?.logs ?? [], complete: false, readThrough: trusted?.anchor };
+    return resultOf(trusted?.logs ?? [], false, trusted?.anchor);
   }
 
-  // Kept logs past a read that stopped short are still given, as they are when nothing read.
+  // Kept logs past a read that stopped short are given too, as unverified.
   const logs = [
     ...(trusted?.logs ?? []).filter(
       ({ blockNumber }) => BigInt(blockNumber) < fromBlock || BigInt(blockNumber) > readThrough
@@ -376,7 +393,7 @@ async function scanFromKept({
 
   // What is kept already reaches further, and its overlap is read again next time.
   if (trusted != null && readThrough < trusted.through) {
-    return { logs, complete: !failed, readThrough };
+    return resultOf(logs, !failed, readThrough);
   }
 
   const anchorBlock = overlapStart(readThrough, deploymentBlock);
@@ -390,7 +407,7 @@ async function scanFromKept({
       logs,
     });
   }
-  return { logs, complete: !failed, readThrough };
+  return resultOf(logs, !failed, readThrough);
 }
 
 /** Kept logs back in the shape viem decodes. Only the fields decoding reads are present. */

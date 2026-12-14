@@ -30,7 +30,8 @@ export type WaitingCalls = {
  * Every call waiting in a timelock at one block. The timelock keeps no list of them, so its events say which were
  * scheduled and neither run nor cancelled since, and then it is asked when each of those can run: an answer of 0 or 1
  * settles one whose last event did not read. Asking only about what still waits keeps the read small however long the
- * timelock's history grows.
+ * timelock's history grows. An event of a block that may since have been replaced can only add to what is asked: a call
+ * run or cancelled there may still wait.
  *
  * Plain version: every change that has been announced and has neither happened nor been called off.
  */
@@ -62,11 +63,20 @@ export async function readWaitingCalls({
     cache: browserLogScanCache,
     signal,
   });
-  const waiting = new Map<Hex, Omit<WaitingCall, 'readyAt'>[]>();
-  for (const log of parseEventLogs({ abi: timelockControllerAbi, logs: asLogs(found.logs) })) {
+  // By operation, then by the call's place in it, so a call scheduled on both a replaced block and a newer one is one.
+  const waiting = new Map<Hex, Map<bigint, Omit<WaitingCall, 'readyAt'>>>();
+  for (const log of [
+    ...parseEventLogs({ abi: timelockControllerAbi, logs: asLogs(found.logs) }),
+    ...parseEventLogs({
+      abi: timelockControllerAbi,
+      eventName: 'CallScheduled',
+      logs: asLogs(found.unverified),
+    }),
+  ]) {
     if (log.eventName === 'CallScheduled') {
-      const { id, target, data } = log.args;
-      waiting.set(id, [...(waiting.get(id) ?? []), { operationId: id, target, data }]);
+      const { id, index, target, data } = log.args;
+      const operation = waiting.get(id) ?? new Map<bigint, Omit<WaitingCall, 'readyAt'>>();
+      waiting.set(id, operation.set(index, { operationId: id, target, data }));
     } else if (log.eventName === 'CallExecuted' || log.eventName === 'Cancelled') {
       waiting.delete(log.args.id);
     }
@@ -94,7 +104,7 @@ export async function readWaitingCalls({
     const readyAt = readyTimes.get(id);
     // An unread one is not listed, and `complete` is false.
     return readyAt != null && readyAt > TIMELOCK_DONE_TIMESTAMP
-      ? operation.map((call) => ({ ...call, readyAt }))
+      ? [...operation.values()].map((call) => ({ ...call, readyAt }))
       : [];
   });
   calls.sort((a, b) => (a.readyAt === b.readyAt ? 0 : a.readyAt < b.readyAt ? -1 : 1));

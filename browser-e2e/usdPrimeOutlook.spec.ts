@@ -215,7 +215,7 @@ const [LEDGER_EVENT] = encodeEventTopics({ abi: usdPrimeVaultAbi, eventName: 'Bo
 const [FORGIVEN_EVENT] = encodeEventTopics({ abi: usdPrimeVaultAbi, eventName: 'Forgiven' });
 
 /** Schedules a change that moves no money, whose line on the page shows that the timelock has been read. */
-const scheduleHarmlessChange = () =>
+const scheduleHarmlessChange = (salt?: Hex) =>
   scheduleAdminChange(
     vault,
     encodeFunctionData({
@@ -223,8 +223,19 @@ const scheduleHarmlessChange = () =>
       functionName: 'setRequestMinimums',
       args: [usdc('25'), 0n],
     }),
-    20 * DAY
+    20 * DAY,
+    salt
   );
+
+/** The box for a scheduled loss of 120 of about 1,000 USDC, while part of the timelock's history does not read. */
+const expectWarnedWhileUnchecked = async (page: Page, loss: { readyAt: bigint }) => {
+  await expect(page.getByTestId('usd-prime-outlook-unchecked')).toHaveText(
+    'Could not check for scheduled losses. Trying again.'
+  );
+  await expect(title(page)).toHaveText(
+    `If no more is repaid, a loss of about 12% lands ${await dayOf(loss.readyAt)}`
+  );
+};
 
 test('a scheduled loss is warned of with its date, the share value before and after and the saver’s own amount, until it lands as foretold', async ({
   page,
@@ -829,12 +840,6 @@ test('a scheduled loss stays in the box while the timelock’s newest events can
         : route.fallback()
     );
     const unchecked = page.getByTestId('usd-prime-outlook-unchecked');
-    const expectWarnedWhileUnchecked = async () => {
-      await expect(unchecked).toHaveText('Could not check for scheduled losses. Trying again.');
-      await expect(title(page)).toHaveText(
-        `If no more is repaid, a loss of about 12% lands ${await dayOf(loss.readyAt)}`
-      );
-    };
     await page.goto(vaultPath);
     await expect(warning(page)).toBeVisible();
     await expect(unchecked).toHaveCount(0);
@@ -843,7 +848,7 @@ test('a scheduled loss stays in the box while the timelock’s newest events can
     const shown = Number(await publicClient.getBlockNumber()) + 1;
     isRefused = ({ to }) => to === shown;
     await testClient.mine({ blocks: 1 });
-    await expectWarnedWhileUnchecked();
+    await expectWarnedWhileUnchecked(page, loss);
 
     isRefused = () => false;
     await onSnapshot(async () => {
@@ -856,7 +861,7 @@ test('a scheduled loss stays in the box while the timelock’s newest events can
     // The next visit's node has not seen the block the loss was cancelled in.
     isRefused = () => true;
     await page.goto(vaultPath);
-    await expectWarnedWhileUnchecked();
+    await expectWarnedWhileUnchecked(page, loss);
 
     // Nor does it say whether it is on the same chain: the block the page asks that of is 64 below the last one read.
     let refusedChecks = 0;
@@ -875,8 +880,51 @@ test('a scheduled loss stays in the box while the timelock’s newest events can
       }
     );
     await page.goto(vaultPath);
-    await expectWarnedWhileUnchecked();
+    await expectWarnedWhileUnchecked(page, loss);
     expect(refusedChecks).toBeGreaterThan(0);
+  });
+});
+
+// Only the timelock can say whether a change still waits when the blocks that cancelled it have been replaced.
+test('after the chain replaces blocks, a loss cancelled only on the old ones still has its box, and a change on both is counted once, while the new ones cannot be read', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await investPool();
+    const writeDown = await writeDownBy('120');
+    const scheduleBoth = async () => {
+      await scheduleHarmlessChange(toHex('request minimums', { size: 32 }));
+      return scheduleAdminChange(vault, writeDown, 5 * DAY, toHex('write-down', { size: 32 }));
+    };
+    let replacedHead = 0n;
+    await onSnapshot(async () => {
+      await testClient.mine({ blocks: 40 });
+      const loss = await scheduleBoth();
+      await page.goto(vaultPath);
+      await expect(warning(page)).toBeVisible();
+      await loss.cancel();
+      replacedHead = await publicClient.getBlockNumber();
+      await expect(warning(page)).toHaveCount(0);
+      await expect(changesLine(page)).toContainText('1 admin change is scheduled');
+      await expect(page.getByTestId('usd-prime-outlook-unchecked')).toHaveCount(0);
+      await page.goto('about:blank');
+    });
+
+    // Early enough to be among the older of the blocks asked again, which are all the node gives.
+    const loss = await scheduleBoth();
+    const head = replacedHead + 1n;
+    await testClient.mine({ blocks: Number(head - (await publicClient.getBlockNumber())) });
+    let timelockReadsAnswered = 0;
+    await onEventReads(page, (route, read) => {
+      if (read.contract !== USD_PRIME.timelock.toLowerCase()) return route.fallback();
+      if (read.to === Number(head)) return route.abort();
+      timelockReadsAnswered += 1;
+      return route.fallback();
+    });
+    await page.goto(vaultPath);
+    await expectWarnedWhileUnchecked(page, loss);
+    await expect(changesLine(page)).toContainText('1 other admin change is scheduled');
+    expect(timelockReadsAnswered).toBeGreaterThan(0);
   });
 });
 
@@ -1312,7 +1360,7 @@ test('when the vault’s events cannot be read, no yearly rate is given and the 
 });
 
 // What the page read of a block says nothing of the block that has since taken its place.
-test('after the chain replaces blocks whose events were read, no yearly rate is given until the new ones are read', async ({
+test('after the chain replaces blocks whose events were read, they neither make the rate yearly nor put a loss in it until the new ones are read', async ({
   page,
 }) => {
   await onSnapshot(async () => {
@@ -1332,21 +1380,38 @@ test('after the chain replaces blocks whose events were read, no yearly rate is 
       await page.goto('about:blank');
     });
 
-    // Small enough that the month's interest still outweighs it, so the share value alone does not give it away.
-    await bookLossOf('1')();
-    await passTime(10 * DAY);
-    expect(await publicClient.getBlockNumber()).toBe(replacedHead);
-    const letEventReadsThrough = await refuseEventReads(page);
-    await page.goto(vaultPath);
-    await page.getByTestId('vault-info-details').getByText('Expand details').click();
-    await expect(pastRate).toHaveText(/^\+\d\.\d\d%\s*$/);
-    await expect(investments).toContainText(
-      'Not a yearly rate, because it has not been checked for a one-time loss.'
-    );
+    const openWithEventsUnread = async () => {
+      expect(await publicClient.getBlockNumber()).toBe(replacedHead);
+      const letEventReadsThrough = await refuseEventReads(page);
+      await page.goto(vaultPath);
+      await page.getByTestId('vault-info-details').getByText('Expand details').click();
+      await expect(pastRate).toHaveText(/^\+\d\.\d\d%\s*$/);
+      await expect(investments).toContainText(
+        'Not a yearly rate, because it has not been checked for a one-time loss.'
+      );
+      return letEventReadsThrough;
+    };
+    const losses = page.getByTestId('share-value-move');
+    await onSnapshot(async () => {
+      // Small enough that the month's interest still outweighs it, so the share value alone does not give it away.
+      await bookLossOf('1')();
+      await passTime(10 * DAY);
+      const letEventReadsThrough = await openWithEventsUnread();
+      letEventReadsThrough();
+      await expect(investments).toContainText(
+        'Not a yearly rate, because it includes a one-time loss.'
+      );
+      await expect(losses).toHaveCount(1);
+      await page.goto('about:blank');
+    });
 
+    // The blocks with the loss are replaced in turn, by ones without it.
+    await passTime(5 * DAY);
+    await passTime(5 * DAY);
+    const letEventReadsThrough = await openWithEventsUnread();
+    await expect(page.getByTestId('share-value-moves-unchecked')).toBeVisible();
+    await expect(losses).toHaveCount(0);
     letEventReadsThrough();
-    await expect(investments).toContainText(
-      'Not a yearly rate, because it includes a one-time loss.'
-    );
+    await expect(pastRate).toHaveText(/^\d\.\d\d% a year\s*$/);
   });
 });

@@ -4,6 +4,7 @@ import {
   ContractFunctionRevertedError,
   getAbiItem,
   type Hex,
+  isAddressEqual,
   parseEventLogs,
   type PublicClient,
 } from 'viem';
@@ -164,26 +165,33 @@ export async function readAsyncVaultRequests(args: ScanArgs): Promise<AsyncVault
 
   type FoundRequest = { id: bigint; named: boolean; latestBlock: bigint | undefined };
   const requestsOf = (
-    logs: LogScanResult['logs'],
+    { logs, unverified }: LogScanResult,
     eventName: 'DepositRequest' | 'RedeemRequest'
   ): FoundRequest[] => {
-    // Each request number with the latest block it was requested in.
-    const found = new Map<bigint, bigint>();
-    for (const log of parseEventLogs({ abi: erc7540VaultAbi, eventName, logs: asLogs(logs) })) {
-      if (log.args.controller.toLowerCase() !== account.toLowerCase()) continue;
-      const known = found.get(log.args.requestId);
-      if (known == null || log.blockNumber > known) found.set(log.args.requestId, log.blockNumber);
+    const madeHere = (stored: LogScanResult['logs']) =>
+      parseEventLogs({ abi: erc7540VaultAbi, eventName, logs: asLogs(stored) }).filter(
+        (log) => log.args.controller.toLowerCase() === account.toLowerCase()
+      );
+    // Each request number with the latest block it was requested in, or none where that block may have been replaced: the
+    // vault is still asked about it, and may not know it.
+    const found = new Map<bigint, bigint | undefined>();
+    for (const { args: request, blockNumber } of madeHere(logs)) {
+      const known = found.get(request.requestId);
+      if (known == null || blockNumber > known) found.set(request.requestId, blockNumber);
+    }
+    for (const { args: request } of madeHere(unverified)) {
+      if (!found.has(request.requestId)) found.set(request.requestId, undefined);
     }
     const numbered = [...found.entries()]
       .filter(([id]) => id !== AGGREGATE_REQUEST_ID)
       .sort(([first], [second]) => (first < second ? -1 : 1));
     if (numbered.length > 0) {
-      return numbered.map(([id, latestBlock]) => ({ id, named: true, latestBlock }));
+      return numbered.map(([id, latestBlock]) => ({ id, named: latestBlock != null, latestBlock }));
     }
     return [
       {
         id: AGGREGATE_REQUEST_ID,
-        named: found.has(AGGREGATE_REQUEST_ID),
+        named: found.get(AGGREGATE_REQUEST_ID) != null,
         latestBlock: found.get(AGGREGATE_REQUEST_ID),
       },
     ];
@@ -219,8 +227,8 @@ export async function readAsyncVaultRequests(args: ScanArgs): Promise<AsyncVault
     }
   };
 
-  const depositRequests = requestsOf(deposits.logs, 'DepositRequest');
-  const redeemRequests = requestsOf(redeems.logs, 'RedeemRequest');
+  const depositRequests = requestsOf(deposits, 'DepositRequest');
+  const redeemRequests = requestsOf(redeems, 'RedeemRequest');
   const [
     pendingDeposits,
     pendingRedeems,
@@ -361,8 +369,12 @@ export async function readQueuedWithdrawals(args: ScanArgs): Promise<QueuedWithd
   const requests = parseEventLogs({
     abi: stakedRailAbi,
     eventName: 'WithdrawalRequested',
-    logs: asLogs(requested.logs),
-  }).filter((log) => log.args.receiver.toLowerCase() === account.toLowerCase());
+    logs: asLogs([...requested.logs, ...requested.unverified]),
+  }).filter(
+    ({ args: { receiver, requestId } }, index, all) =>
+      receiver.toLowerCase() === account.toLowerCase() &&
+      all.findIndex((log) => log.args.requestId === requestId) === index
+  );
   if (requests.length === 0) return { open: [], complete: requested.complete };
 
   const atHead = { address: vault, abi: stakedRailAbi, blockNumber: head.number } as const;
@@ -375,7 +387,7 @@ export async function readQueuedWithdrawals(args: ScanArgs): Promise<QueuedWithd
 
   const states = await Promise.all(
     requests.map(async (log) => {
-      const [[, claimed, assets], isClaimable] = await Promise.all([
+      const [[receiver, claimed, assets], isClaimable] = await Promise.all([
         client.readContract({
           ...atHead,
           functionName: 'withdrawalRequest',
@@ -387,13 +399,15 @@ export async function readQueuedWithdrawals(args: ScanArgs): Promise<QueuedWithd
           args: [log.args.requestId],
         }),
       ]);
-      return { log, claimed, assets, isClaimable };
+      // A number given out on a block since replaced can be nobody's now, or another request's.
+      const isSameRequest = isAddressEqual(receiver, account) && assets === log.args.assets;
+      return { log, isOpen: isSameRequest && !claimed, assets, isClaimable };
     })
   );
 
   return {
     open: states
-      .filter(({ claimed }) => !claimed)
+      .filter(({ isOpen }) => isOpen)
       .map(({ log, assets, isClaimable }) => ({
         requestId: log.args.requestId,
         assets,

@@ -119,10 +119,15 @@ const asProposer = (functionName: string, args: readonly unknown[]) =>
 
 /**
  * Schedules a call in the vault's timelock the way the admin does, ready `delaySeconds` from now, and gives back when
- * it is ready and how to run or cancel it.
+ * it is ready and how to run or cancel it. The same call with the same salt is the same operation.
  */
-export const scheduleAdminChange = async (target: Address, data: Hex, delaySeconds: number) => {
-  const call = [target, 0n, data, zeroHash, nextSalt()] as const;
+export const scheduleAdminChange = async (
+  target: Address,
+  data: Hex,
+  delaySeconds: number,
+  salt: Hex = nextSalt()
+) => {
+  const call = [target, 0n, data, zeroHash, salt] as const;
   await asProposer('schedule', [...call, BigInt(delaySeconds)]);
   const operationId = await publicClient.readContract({
     address: USD_PRIME.timelock,
