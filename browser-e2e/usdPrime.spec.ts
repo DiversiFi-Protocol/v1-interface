@@ -40,6 +40,7 @@ import {
   sendAs,
   testClient,
   USD_PRIME,
+  withMiningPaused,
 } from './chain';
 import { expect, test } from './test';
 import {
@@ -300,8 +301,7 @@ const sendThenCancel = async (
   const form = page.getByTestId(`usd-prime-${direction}`);
   await form.getByTestId(`usd-prime-${direction}-amount`).fill('200');
   await expect(form.getByTestId(`usd-prime-${direction}-expected-fee`)).not.toHaveText('-');
-  await testClient.setAutomine(false);
-  try {
+  await withMiningPaused(async () => {
     const seenWaiting = page.waitForResponse(
       async (response) =>
         (response.request().postData() ?? '').includes('eth_getTransactionByHash') &&
@@ -321,9 +321,7 @@ const sendThenCancel = async (
       maxPriorityFeePerGas: parseGwei('100'),
     });
     await testClient.mine({ blocks: 1 });
-  } finally {
-    await testClient.setAutomine(true);
-  }
+  });
 };
 
 // Intent: the same decision record, for the lines a sent transaction can leave on a form.
@@ -1113,8 +1111,7 @@ test('a deposit and a withdrawal with the same id each keep their own Cancel', a
     await expect(withdrawalCancel).toBeEnabled();
 
     // While the withdrawal's cancel waits for its block, only its own Cancel waits.
-    await testClient.setAutomine(false);
-    try {
+    await withMiningPaused(async () => {
       const cancelSent = page.waitForResponse(
         async (response) =>
           (response.request().postData() ?? '').includes('eth_getTransactionByHash') &&
@@ -1127,9 +1124,7 @@ test('a deposit and a withdrawal with the same id each keep their own Cancel', a
       await expect(depositCancel).toHaveText('Cancel request');
       await expect(depositCancel).toBeEnabled();
       await testClient.mine({ blocks: 1 });
-    } finally {
-      await testClient.setAutomine(true);
-    }
+    });
     await expect(withdrawalRow).toHaveAttribute('data-status', 'cancelled', { timeout: 60_000 });
     await expect(depositRow).toHaveAttribute('data-status', 'queued');
     await expect(depositCancel).toBeEnabled();
@@ -2009,27 +2004,24 @@ test('a withdrawal larger than what is available now offers a split; the first p
     // Blocks are mined by hand while the split is sent, so the chain still holds the state the page priced the split
     // from when its first request arrives. The test chain cannot be relied on to read an earlier block: once an older,
     // identical copy of a block mined again after a snapshot ages out of anvil's kept states, that block is unreadable.
-    await testClient.setAutomine(false);
-    let first: bigint;
-    let atPress: { firstValue: bigint; firstPayout: bigint; secondPayout: bigint; fees: bigint };
-    try {
+    const { first, atPress } = await withMiningPaused(async () => {
       const firstWaiting = transactionWaiting(page);
       await split.click();
       const firstRequest = await firstWaiting;
-      first = decodeFunctionData({ abi: requestRedeemAbi, data: firstRequest.input }).args[0];
-      atPress = {
-        firstValue: await valueOfShares(first),
-        firstPayout: await expectedPayout(first),
-        secondPayout: await expectedPayout(typed - first),
-        fees: (await redeemFee(first)) + (await redeemFee(typed - first)),
+      const firstShares = decodeFunctionData({ abi: requestRedeemAbi, data: firstRequest.input })
+        .args[0];
+      const pricedAtPress = {
+        firstValue: await valueOfShares(firstShares),
+        firstPayout: await expectedPayout(firstShares),
+        secondPayout: await expectedPayout(typed - firstShares),
+        fees: (await redeemFee(firstShares)) + (await redeemFee(typed - firstShares)),
       };
       const secondWaiting = transactionWaiting(page, firstRequest.hash);
       await testClient.mine({ blocks: 1 });
       await secondWaiting;
       await testClient.mine({ blocks: 1 });
-    } finally {
-      await testClient.setAutomine(true);
-    }
+      return { first: firstShares, atPress: pricedAtPress };
+    });
     const second = typed - first;
     await expect(amount).toHaveValue('', { timeout: 60_000 });
     // Sent, the amount is never offered again: no send button became pressable on the way to the empty field.
@@ -2389,8 +2381,7 @@ test('leaving the page while a split is sent keeps it locked, and on return the 
     await withdrawal.getByTestId('usd-prime-withdrawal-balance').click();
     // The first request is sent and answered; the wallet's answer to the second is lost.
     await failTransactionAfter(page, 1, 'lose-answer');
-    await testClient.setAutomine(false);
-    try {
+    await withMiningPaused(async () => {
       const firstWaiting = page.waitForResponse(
         async (response) =>
           (response.request().postData() ?? '').includes('eth_getTransactionByHash') &&
@@ -2423,9 +2414,7 @@ test('leaving the page while a split is sent keeps it locked, and on return the 
         )
       ).toBeVisible();
       await testClient.mine({ blocks: 1 });
-    } finally {
-      await testClient.setAutomine(true);
-    }
+    });
 
     await menu.getByRole('link', { name: 'USD Prime', exact: true }).click();
     await expect(withdrawal.getByTestId('usd-prime-withdrawal-split-outcome')).toHaveText(

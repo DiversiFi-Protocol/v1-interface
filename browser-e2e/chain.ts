@@ -139,6 +139,45 @@ export const sendAs = async (
   return receipt;
 };
 
+/** Drops every transaction the chain was sent and has not mined. */
+const dropWaitingTransactions = async () => {
+  const { pending, queued } = await testClient.getTxpoolContent();
+  for (const byNonce of [...Object.values(pending), ...Object.values(queued)]) {
+    for (const transaction of Object.values(byNonce)) {
+      await testClient.dropTransaction({ hash: transaction.hash });
+    }
+  }
+};
+
+/**
+ * Runs `body` with automatic mining off, so the test mines each block itself, and turns it back on afterwards.
+ *
+ * Whatever is still waiting by then, as when `body` failed before mining it, is dropped first. Mining it as automatic
+ * mining resumes would race the revert that follows: anvil can then keep that one block on top of the reverted chain
+ * with the blocks below it gone, and every later test in the run reads a chain that is not as it was found.
+ */
+export const withMiningPaused = async <Result>(body: () => Promise<Result>) => {
+  await testClient.setAutomine(false);
+  try {
+    return await body();
+  } finally {
+    await dropWaitingTransactions();
+    await testClient.setAutomine(true);
+  }
+};
+
+/**
+ * Reverts to `snapshotId` with mining off, and drops what is waiting before mining resumes. The page is still open
+ * while `onSnapshot` reverts and can send a transaction then, which mined during the revert would break the chain as
+ * `withMiningPaused` says.
+ */
+const revertTo = async (snapshotId: Hex) => {
+  await testClient.setAutomine(false);
+  await testClient.revert({ id: snapshotId });
+  await dropWaitingTransactions();
+  await testClient.setAutomine(true);
+};
+
 /** The snapshots `onSnapshot` has taken and not yet reverted, oldest first. */
 const openSnapshots: Hex[] = [];
 
@@ -156,7 +195,7 @@ export const onSnapshot = async (body: () => Promise<void>) => {
     const index = openSnapshots.indexOf(snapshotId);
     if (index !== -1) {
       openSnapshots.splice(index);
-      await testClient.revert({ id: snapshotId });
+      await revertTo(snapshotId);
     }
   }
 };
@@ -166,5 +205,5 @@ export const revertOpenSnapshots = async () => {
   const oldest = openSnapshots[0];
   if (oldest == null) return;
   openSnapshots.length = 0;
-  await testClient.revert({ id: oldest });
+  await revertTo(oldest);
 };
