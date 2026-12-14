@@ -44,6 +44,7 @@ import {
   lensInvestments,
   onContractRead,
   setFees,
+  setRequestMinimums,
   setWhitelisted,
   settleDeposits,
   settleRedemptions,
@@ -781,7 +782,7 @@ test('a screened withdrawal can be cancelled until it is checked, comes back who
 
 // A request set aside while its wallet is frozen does not move until it is requeued, so no step says the wallet is
 // there (`docs/decisions/2026-12-13-usd-prime-page-words-match-what-the-contracts-do.md`).
-test('a withdrawal held aside while its wallet is frozen is marked at no step', async ({
+test('a frozen wallet’s withdrawal cannot be cancelled on its row or in the steps, and once held aside is marked at no step', async ({
   page,
 }) => {
   await onSnapshot(async () => {
@@ -789,8 +790,12 @@ test('a withdrawal held aside while its wallet is frozen is marked at no step', 
     await openConnected(page, vaultPath, whitelistedHolder);
     await request(page, 'usd-prime-withdrawal', '200');
     const steps = page.getByTestId('withdrawal-steps');
-    await expect(steps.locator('[data-step="settlement"]')).toHaveAttribute('data-here', 'true');
+    const settlementStep = steps.locator('[data-step="settlement"]');
+    await expect(settlementStep).toHaveAttribute('data-here', 'true');
+    await expect(settlementStep.getByTestId('withdrawal-step-cancel')).toHaveCount(0);
     const requestId = await newestVaultRedeemRequest(whitelistedHolder);
+    const row = page.locator(`[data-request-key="vault-withdrawal-${requestId}"]`);
+    await expect(row.getByTestId('usd-prime-request-cancel')).toBeVisible();
 
     await asOperator({
       address: vault,
@@ -798,16 +803,82 @@ test('a withdrawal held aside while its wallet is frozen is marked at no step', 
       functionName: 'setFrozen',
       args: [whitelistedHolder, true],
     });
+    await expect(page.getByTestId('usd-prime-frozen')).toBeVisible({ timeout: 45_000 });
+    await expect(row.getByTestId('usd-prime-request-cancel')).toHaveCount(0);
+    await expect(settlementStep.getByTestId('withdrawal-step-cancel')).toHaveText(
+      'Cannot be cancelled'
+    );
     await asOperator({
       address: vault,
       abi: coreAbi,
       functionName: 'setAsideFrozen',
       args: [1, requestId],
     });
-    await expect(
-      page.locator(`[data-request-key="vault-withdrawal-${requestId}"]`)
-    ).toHaveAttribute('data-status', 'frozen', { timeout: 45_000 });
+    await expect(row).toHaveAttribute('data-status', 'frozen', { timeout: 45_000 });
     await expect(steps.locator('[data-here="true"]')).toHaveCount(0);
+  });
+});
+
+// The steps say what each request's own Cancel button says; when a direct withdrawal that can still be cancelled waits
+// in the queue beside a checked one that cannot, the settlement step claims neither and points to each request
+// (`docs/decisions/2026-12-13-usd-prime-page-words-match-what-the-contracts-do.md`).
+test('when queued withdrawals differ in whether they can be cancelled, the steps point to each request’s Cancel', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await giveShares(whitelistedHolder, '800');
+    await openConnected(page, vaultPath, whitelistedHolder);
+    await request(page, 'usd-prime-withdrawal', '200');
+    const directRow = page.locator(
+      `[data-request-key="vault-withdrawal-${await newestVaultRedeemRequest(whitelistedHolder)}"]`
+    );
+    await expect(directRow).toHaveAttribute('data-status', 'queued');
+
+    await setWhitelisted(whitelistedHolder, false);
+    await expect(page.getByTestId('usd-prime-actions')).toHaveAttribute('data-route', 'screened', {
+      timeout: 45_000,
+    });
+    await request(page, 'usd-prime-withdrawal', '300');
+    await asOperator({
+      address: USD_PRIME.withdrawalScreener,
+      abi: screenerAbi,
+      functionName: 'approve',
+      args: [await newestScreenerRequest(USD_PRIME.withdrawalScreener, whitelistedHolder)],
+    });
+    const checkedRow = page.locator(
+      `[data-request-key="vault-withdrawal-${await newestVaultRedeemRequest(whitelistedHolder)}"]`
+    );
+    await expect(checkedRow).toHaveAttribute('data-status', 'queued', { timeout: 45_000 });
+
+    await expect(directRow.getByTestId('usd-prime-request-cancel')).toBeVisible();
+    await expect(checkedRow.getByTestId('usd-prime-request-cancel')).toHaveCount(0);
+    const settlementStep = page.getByTestId('withdrawal-steps').locator('[data-step="settlement"]');
+    await expect(settlementStep).toHaveAttribute('data-here', 'true');
+    await expect(settlementStep.getByTestId('withdrawal-step-cancel')).toHaveCount(0);
+    await expect(page.getByTestId('withdrawal-cancel')).toHaveText(
+      'Each request shows Cancel while it can still be cancelled.'
+    );
+  });
+});
+
+// Max on an empty balance leaves nothing to quote or send, as an empty field does, instead of waiting on a fee quote
+// that is never asked for (`docs/decisions/2026-12-13-usd-prime-page-words-match-what-the-contracts-do.md`).
+test('Max on an empty balance leaves the form as an empty field does', async ({ page }) => {
+  await onSnapshot(async () => {
+    // No withdrawal minimum, so a zero amount meets no refusal of its own.
+    await setRequestMinimums(usdc('100'), 0n);
+    await openConnected(page, vaultPath, whitelistedHolder);
+    const withdrawal = page.getByTestId('usd-prime-withdrawal');
+    await expect(withdrawal.getByTestId('usd-prime-withdrawal-minimum')).toHaveText(
+      'Minimum 0.00 shares',
+      { timeout: 45_000 }
+    );
+    await expect(withdrawal.getByTestId('usd-prime-withdrawal-balance')).toHaveText('0.00');
+    await withdrawal.getByRole('button', { name: 'Max', exact: true }).click();
+    await expect(withdrawal.getByTestId('usd-prime-withdrawal-amount')).toHaveValue('0.00');
+    await expect(withdrawal.getByTestId('usd-prime-withdrawal-blocker')).toHaveCount(0);
+    await expect(withdrawal.getByTestId('usd-prime-withdrawal-expected-fee')).toHaveText('-');
+    await expect(withdrawal.getByTestId('usd-prime-withdrawal-submit')).toBeDisabled();
   });
 });
 

@@ -240,7 +240,9 @@ function UsdPrimeRequestForm({
   } catch {
     parsed = undefined;
   }
-  const units = maxUnits ?? (parsed != null && parsed > 0n ? parsed : undefined);
+  const picked = maxUnits ?? parsed;
+  // Nothing to quote or send until the amount is above zero, whether typed or picked by Max on an empty balance.
+  const units = picked != null && picked > 0n ? picked : undefined;
   const feeQuote = useUsdPrimeFeeQuote(entry, state, direction, units, screened);
   const expected = feeQuote.quote?.total;
   // The quote for the amount in the field now, or null while there is none to show.
@@ -567,6 +569,10 @@ const elapsed = (seconds: bigint) => {
 };
 
 /** One of the wallet's requests, with what it can still do about it. */
+/** Whether a request's row offers Cancel now, which the withdrawal guide follows too: never while its wallet is frozen. */
+const showsCancel = (request: UsdPrimeRequest, walletFrozen: boolean) =>
+  request.canCancel && !walletFrozen;
+
 function RequestRow({
   request,
   vault,
@@ -693,7 +699,7 @@ function RequestRow({
             : 'This wallet is no longer frozen, so the request can go back to the end of the queue.'}
         </p>
       )}
-      {request.canCancel && !walletFrozen && (
+      {showsCancel(request, walletFrozen) && (
         <VaultActionButton
           testId="usd-prime-request-cancel"
           label="Cancel request"
@@ -978,7 +984,8 @@ export default function UsdPrimeVaultActions({
   const movingWithdrawals = (openRequests ?? []).filter(
     (request) => request.direction === 'withdrawal' && request.status !== 'frozen'
   );
-  const vaultQueueWithdrawals = movingWithdrawals.filter((request) => request.place === 'vault');
+  const cancelShown = (requests: UsdPrimeRequest[]) =>
+    requests.map((request) => showsCancel(request, wallet?.isFrozen ?? false));
 
   return (
     <div
@@ -1051,12 +1058,12 @@ export default function UsdPrimeVaultActions({
                 movingWithdrawals.length > 0
                   ? movingWithdrawals.some((request) => request.screened)
                   : wallet != null && !wallet.isWhitelisted,
-              waitingToBeChecked: movingWithdrawals.some((request) => request.place !== 'vault'),
-              inVaultQueue: vaultQueueWithdrawals.length > 0,
-              settlementCancellable:
-                vaultQueueWithdrawals.length > 0
-                  ? vaultQueueWithdrawals.some((request) => request.canCancel)
-                  : undefined,
+              cancelShownWaitingToBeChecked: cancelShown(
+                movingWithdrawals.filter((request) => request.place !== 'vault')
+              ),
+              cancelShownInVaultQueue: cancelShown(
+                movingWithdrawals.filter((request) => request.place === 'vault')
+              ),
               heldAside: (openRequests ?? []).some(
                 (request) => request.direction === 'withdrawal' && request.status === 'frozen'
               ),

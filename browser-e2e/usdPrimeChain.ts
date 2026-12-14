@@ -85,11 +85,16 @@ export const lensInvestments = () =>
 export const asYearlyRate = (aprWad: bigint) =>
   `${((Math.exp(Number(aprWad) / 1e18) - 1) * 100).toFixed(2)}% a year`;
 
-/** Sets the vault's fees as its timelock, keeping the deploy's flat fees. */
-export const setFees = async ({ depositFeeWad = 0n, performanceFeeWad = 0n }) => {
+/** Sends a call as the vault's timelock, its admin. */
+const asTimelock = async (call: Parameters<typeof sendAs>[1]) => {
   await testClient.impersonateAccount({ address: USD_PRIME.timelock });
   await testClient.setBalance({ address: USD_PRIME.timelock, value: parseUnits('1', 18) });
-  await sendAs(USD_PRIME.timelock, {
+  return sendAs(USD_PRIME.timelock, call);
+};
+
+/** Sets the vault's fees as its timelock, keeping the deploy's flat fees. */
+export const setFees = ({ depositFeeWad = 0n, performanceFeeWad = 0n }) =>
+  asTimelock({
     address: vault,
     abi: usdPrimeVaultAbi,
     functionName: 'setFees',
@@ -104,7 +109,15 @@ export const setFees = async ({ depositFeeWad = 0n, performanceFeeWad = 0n }) =>
       },
     ],
   });
-};
+
+/** Sets the vault's smallest deposit request, in USDC units, and smallest withdrawal request, in share units. */
+export const setRequestMinimums = (minimumDepositAssets: bigint, minimumRedeemShares: bigint) =>
+  asTimelock({
+    address: vault,
+    abi: usdPrimeVaultAbi,
+    functionName: 'setRequestMinimums',
+    args: [minimumDepositAssets, minimumRedeemShares],
+  });
 
 /** Puts money in the pool, part of it in Aave and part lent to the devnet's borrower, with a performance fee. */
 export const investPool = async () => {

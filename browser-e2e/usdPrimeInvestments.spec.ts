@@ -102,10 +102,12 @@ const detail = (page: Page, label: string) => details(page).locator(`[data-detai
 
 /**
  * Points at a figure's info icon and checks the explanation it shows, opened under the value it explains and inside the
- * details panel, so the value stays readable beside it (`docs/decisions/2026-12-13-usd-prime-page-words-match-what-the-contracts-do.md`).
+ * details panel, so the value stays readable beside it, and still open once the pointer has crossed the value onto it
+ * (`docs/decisions/2026-12-13-usd-prime-page-words-match-what-the-contracts-do.md`).
  */
 const expectTip = async (page: Page, label: string, text: string) => {
-  await details(page).locator(`[data-detail="${label}"] dt button`).hover();
+  const icon = details(page).locator(`[data-detail="${label}"] dt button`);
+  await icon.hover();
   const tip = details(page).locator(`[data-detail="${label}"] [role="tooltip"]`);
   await expect(tip).toBeVisible();
   await expect(tip).toHaveText(text);
@@ -115,6 +117,14 @@ const expectTip = async (page: Page, label: string, text: string) => {
   expect(tipBox.y).toBeGreaterThanOrEqual(valueBox.y + valueBox.height);
   expect(tipBox.x).toBeGreaterThanOrEqual(panelBox.x);
   expect(tipBox.x + tipBox.width).toBeLessThanOrEqual(panelBox.x + panelBox.width);
+
+  const iconBox = (await icon.boundingBox())!;
+  await page.mouse.move(iconBox.x + iconBox.width / 2, tipBox.y + tipBox.height / 2, {
+    steps: 12,
+  });
+  await expect(tip).toBeVisible();
+  await page.mouse.move(0, 0);
+  await expect(tip).toBeHidden();
 };
 
 const openDetails = async (page: Page) => {

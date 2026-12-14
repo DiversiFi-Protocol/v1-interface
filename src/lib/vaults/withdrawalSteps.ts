@@ -24,7 +24,7 @@ export type WithdrawalStep = {
   /** How long the step takes, in a few words. */
   timing: string;
   detail: string;
-  /** Whether the step can be undone; undefined where there is nothing to undo. */
+  /** Whether the step can be undone; undefined where there is nothing to undo or the requests at it differ. */
   cancellable?: boolean;
 };
 
@@ -141,15 +141,18 @@ export const requestVaultWithdrawal = ({
  * For a checked wallet the check belongs to the first step, the last one at which a request can be cancelled, so a
  * request still waiting at the screening contract is shown there and the settlement step's "cannot be cancelled" only
  * ever marks a request that truly cannot be.
+ *
+ * Where the wallet has withdrawals at a step, that step says what their own Cancel buttons say, so a frozen wallet's or a
+ * checked request's missing button is never contradicted; where they differ, the step says nothing and the savers are
+ * pointed to each request's own button.
  */
 export const usdPrimeWithdrawal = ({
   assetSymbol,
   shareSymbol,
   estimatedReadySeconds,
   screened,
-  waitingToBeChecked,
-  inVaultQueue,
-  settlementCancellable,
+  cancelShownWaitingToBeChecked,
+  cancelShownInVaultQueue,
   heldAside,
   hasClaimable,
 }: {
@@ -158,16 +161,27 @@ export const usdPrimeWithdrawal = ({
   estimatedReadySeconds?: number;
   /** Whether the route pictured goes through the screening contract. */
   screened: boolean;
-  /** The wallet has a withdrawal at the screening contract that has not been checked yet. */
-  waitingToBeChecked: boolean;
-  /** The wallet has a withdrawal waiting in the vault's queue. */
-  inVaultQueue: boolean;
-  /** Whether the wallet's withdrawals in the vault's queue can be cancelled; the route's rule when it has none. */
-  settlementCancellable?: boolean;
+  /** For each of the wallet's withdrawals at the screening contract not yet checked, whether its row shows Cancel. */
+  cancelShownWaitingToBeChecked: boolean[];
+  /** For each of the wallet's withdrawals waiting in the vault's queue, whether its row shows Cancel. */
+  cancelShownInVaultQueue: boolean[];
   /** The wallet has a withdrawal held aside while it is frozen, which stands at no step until it is requeued. */
   heldAside: boolean;
   hasClaimable: boolean;
 }): WithdrawalPicture => {
+  const waitingToBeChecked = cancelShownWaitingToBeChecked.length > 0;
+  const inVaultQueue = cancelShownInVaultQueue.length > 0;
+  const cancelDiffers = [cancelShownWaitingToBeChecked, cancelShownInVaultQueue].some(
+    (cancelShown) => cancelShown.some(Boolean) && !cancelShown.every(Boolean)
+  );
+  const cancellableAt = (cancelShown: boolean[], routeRule: boolean) =>
+    cancelShown.length === 0
+      ? routeRule
+      : cancelShown.every(Boolean)
+        ? true
+        : cancelShown.some(Boolean)
+          ? undefined
+          : false;
   const standard = requestVaultWithdrawal({
     assetSymbol,
     shareSymbol,
@@ -191,7 +205,7 @@ export const usdPrimeWithdrawal = ({
             detail: screened
               ? `Your ${shareSymbol} shares go to the screening contract, and DiversiFi checks the request before it joins the vault’s queue. A screening fee is taken in shares, even if it is turned down.`
               : `Your ${shareSymbol} shares wait with the vault, in its queue.`,
-            cancellable: true,
+            cancellable: cancellableAt(cancelShownWaitingToBeChecked, true),
           }
         : step.key === 'settlement'
           ? {
@@ -199,15 +213,17 @@ export const usdPrimeWithdrawal = ({
               actor: 'DiversiFi',
               detail:
                 'DiversiFi settles the queue in the order requests joined it, everyone in one batch at the same share price. If the fees due then are above your maximum, the request is handed back whole.',
-              cancellable: settlementCancellable ?? !screened,
+              cancellable: cancellableAt(cancelShownInVaultQueue, !screened),
             }
           : step
     ),
     worstWait:
       'No limit on chain: DiversiFi decides when it settles, and nothing on chain makes it settle by any time.',
-    cancelling: screened
-      ? 'You can cancel until DiversiFi has checked the request, and get your shares back whole.'
-      : 'You can cancel until the request is settled, and get your shares back whole.',
+    cancelling: cancelDiffers
+      ? 'Each request shows Cancel while it can still be cancelled.'
+      : screened
+        ? 'You can cancel until DiversiFi has checked the request, and get your shares back whole.'
+        : 'You can cancel until the request is settled, and get your shares back whole.',
   };
 };
 

@@ -4,7 +4,7 @@ Status: decided.
 Decided by Stephen on 2026-12-13, approving a plan of interface fixes drawn from a role-play of the vault's savers, borrowers, operator and admin, which found these words and layouts wrong.
 And, of the deposits-off notice, in his words: "remove that before launch part of the deposits are off message".
 His standing rule for this interface applies: text stays minimal, and an explanation sits behind a small info icon.
-The exact wording, the six decimals, the word "paused" and where each explanation sits were chosen by the implementing agent, open to his review; an independent review of the change then settled the exact Max amount, the queue-entry time, the guide following open requests, six decimals on USD Prime's page only, and the explanations' placement.
+The exact wording, the six decimals, the word "paused" and where each explanation sits were chosen by the implementing agent, open to his review; an independent review of the change then settled the exact Max amount, the queue-entry time, the guide following open requests and their own Cancel buttons, Max on an empty balance asking for nothing, six decimals on USD Prime's page only, and the explanations' placement and hover path.
 
 ## Question
 
@@ -21,10 +21,10 @@ Where the USD Prime page said something the contracts do not do, or drew it so i
 - A settled request whose claim waits says "Claim it above": the claims panel sits above the wallet's requests.
 - For a checked wallet, the first withdrawal step is "Request and check", and a withdrawal still waiting to be checked is marked there.
   The settlement step's "Cannot be cancelled" then marks only requests that can no longer be cancelled.
-  The steps follow the wallet's open withdrawals, their route and whether they can be cancelled, and the approved list only for the next request, so they agree with the rows' Cancel buttons; a withdrawal held aside while the wallet is frozen is marked at no step.
+  The steps follow the wallet's open withdrawals, their route and whether each one's row shows Cancel, and the approved list only for the next request, so they agree with the rows' Cancel buttons, a frozen wallet's included; where the requests at a step differ, the step claims neither and points to each request's own button; a withdrawal held aside while the wallet is frozen is marked at no step.
 - USD Prime's share value shows six decimals, all of USDC's, so 1.000196 no longer reads 1.0001.
-- Max fills the balance as the form shows it, two decimals, and the quote and the request use exactly the amount it picked, to the last unit, even after the balance is read again.
-- A figure's info explanation opens under its value, so the value it explains stays readable beside it.
+- Max fills the balance as the form shows it, two decimals, and the quote and the request use exactly the amount it picked, to the last unit, even after the balance is read again; on an empty balance it asks for nothing, as an empty field does.
+- A figure's info explanation opens under its value, so the value it explains stays readable beside it, and stays open while the pointer crosses the value to it.
 - The investments pie's names and tags never break letter by letter: the legend moves under the ring when beside it would leave the names too little room.
 - A loan's agreed and penalty rates read as the terms state them, such as 10.00% a year.
   Each one's info icon says interest is added every second and gives what that comes to over a full year, such as 10.52%.

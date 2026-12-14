@@ -159,6 +159,19 @@ button.row[aria-pressed='true'] .name {
   left: 0;
   right: 0;
 }
+/*
+ * While the explanation is open, the figure and the gap under it count as the icon, so the pointer can cross the value,
+ * however many lines it takes, to the explanation without closing it. Only the figure is positioned, so it is the
+ * box this covers; until the icon is hovered it covers nothing.
+ */
+.details dl > div dt > span:hover > button::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: -8px;
+  left: 0;
+}
 .details dd {
   margin: 4px 0 0;
   font-family: var(--mono);
