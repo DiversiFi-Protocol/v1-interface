@@ -131,6 +131,16 @@ export const requestVaultWithdrawal = ({
   cancelling: STANDARD_HAS_NO_CANCEL,
 });
 
+/** One of the wallet's open USD Prime withdrawals, as its row shows it. */
+export type UsdPrimeWithdrawalRow = {
+  /** It came through the screening contract. */
+  screened: boolean;
+  /** It is still at the screening contract, not yet checked. */
+  waitingToBeChecked: boolean;
+  /** Its row shows Cancel now. */
+  cancelShown: boolean;
+};
+
 /**
  * A withdrawal at the USD Prime Vault. Like any request-then-claim vault it is priced when it is
  * settled, but here DiversiFi's operator settles the queue, strictly in the order requests joined
@@ -142,37 +152,49 @@ export const requestVaultWithdrawal = ({
  * request still waiting at the screening contract is shown there and the settlement step's "cannot be cancelled" only
  * ever marks a request that truly cannot be.
  *
- * Where the wallet has withdrawals at a step, that step says what their own Cancel buttons say, so a frozen wallet's or a
- * checked request's missing button is never contradicted; where they differ, the step says nothing and the savers are
- * pointed to each request's own button.
+ * The guide is drawn from the wallet's withdrawals as their rows show them, and from the route of its next request only
+ * where it has none, so it never contradicts a row: a step says what the Cancel buttons of the requests at it say, and
+ * says nothing where they differ; Cancelling gives the route's rule only while every request shares that route and
+ * shows Cancel exactly as the rule says (not while the wallet is frozen), and otherwise points to each request's own
+ * button.
  */
 export const usdPrimeWithdrawal = ({
   assetSymbol,
   shareSymbol,
   estimatedReadySeconds,
-  screened,
-  cancelShownWaitingToBeChecked,
-  cancelShownInVaultQueue,
+  nextRequestScreened,
+  withdrawals,
   heldAside,
   hasClaimable,
 }: {
   assetSymbol: string;
   shareSymbol: string;
   estimatedReadySeconds?: number;
-  /** Whether the route pictured goes through the screening contract. */
-  screened: boolean;
-  /** For each of the wallet's withdrawals at the screening contract not yet checked, whether its row shows Cancel. */
-  cancelShownWaitingToBeChecked: boolean[];
-  /** For each of the wallet's withdrawals waiting in the vault's queue, whether its row shows Cancel. */
-  cancelShownInVaultQueue: boolean[];
+  /** Whether the wallet's next request would go through the screening contract. */
+  nextRequestScreened: boolean;
+  /** The wallet's withdrawals waiting to be checked or settled, as their rows show them. */
+  withdrawals: UsdPrimeWithdrawalRow[];
   /** The wallet has a withdrawal held aside while it is frozen, which stands at no step until it is requeued. */
   heldAside: boolean;
   hasClaimable: boolean;
 }): WithdrawalPicture => {
+  const screened =
+    withdrawals.length > 0
+      ? withdrawals.some((withdrawal) => withdrawal.screened)
+      : nextRequestScreened;
+  const cancelShownWaitingToBeChecked = withdrawals
+    .filter((withdrawal) => withdrawal.waitingToBeChecked)
+    .map((withdrawal) => withdrawal.cancelShown);
+  const cancelShownInVaultQueue = withdrawals
+    .filter((withdrawal) => !withdrawal.waitingToBeChecked)
+    .map((withdrawal) => withdrawal.cancelShown);
   const waitingToBeChecked = cancelShownWaitingToBeChecked.length > 0;
   const inVaultQueue = cancelShownInVaultQueue.length > 0;
-  const cancelDiffers = [cancelShownWaitingToBeChecked, cancelShownInVaultQueue].some(
-    (cancelShown) => cancelShown.some(Boolean) && !cancelShown.every(Boolean)
+  // By the route's rule, a direct request can be cancelled until it is settled, and a screened one until it is checked.
+  const routeRuleHolds = withdrawals.every(
+    (withdrawal) =>
+      withdrawal.screened === screened &&
+      withdrawal.cancelShown === (!withdrawal.screened || withdrawal.waitingToBeChecked)
   );
   const cancellableAt = (cancelShown: boolean[], routeRule: boolean) =>
     cancelShown.length === 0
@@ -219,7 +241,7 @@ export const usdPrimeWithdrawal = ({
     ),
     worstWait:
       'No limit on chain: DiversiFi decides when it settles, and nothing on chain makes it settle by any time.',
-    cancelling: cancelDiffers
+    cancelling: !routeRuleHolds
       ? 'Each request shows Cancel while it can still be cancelled.'
       : screened
         ? 'You can cancel until DiversiFi has checked the request, and get your shares back whole.'

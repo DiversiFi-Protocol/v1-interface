@@ -984,8 +984,6 @@ export default function UsdPrimeVaultActions({
   const movingWithdrawals = (openRequests ?? []).filter(
     (request) => request.direction === 'withdrawal' && request.status !== 'frozen'
   );
-  const cancelShown = (requests: UsdPrimeRequest[]) =>
-    requests.map((request) => showsCancel(request, wallet?.isFrozen ?? false));
 
   return (
     <div
@@ -1052,18 +1050,12 @@ export default function UsdPrimeVaultActions({
               assetSymbol: vault.assetSymbol,
               shareSymbol: vault.symbol,
               estimatedReadySeconds: entry.estimatedReadySeconds,
-              // The guide follows the wallet's withdrawals where it has some, so it agrees with their rows and Cancel
-              // buttons, and its whitelist, which only decides the route of the next request, otherwise.
-              screened:
-                movingWithdrawals.length > 0
-                  ? movingWithdrawals.some((request) => request.screened)
-                  : wallet != null && !wallet.isWhitelisted,
-              cancelShownWaitingToBeChecked: cancelShown(
-                movingWithdrawals.filter((request) => request.place !== 'vault')
-              ),
-              cancelShownInVaultQueue: cancelShown(
-                movingWithdrawals.filter((request) => request.place === 'vault')
-              ),
+              nextRequestScreened: wallet != null && !wallet.isWhitelisted,
+              withdrawals: movingWithdrawals.map((request) => ({
+                screened: request.screened,
+                waitingToBeChecked: request.place !== 'vault',
+                cancelShown: showsCancel(request, wallet?.isFrozen ?? false),
+              })),
               heldAside: (openRequests ?? []).some(
                 (request) => request.direction === 'withdrawal' && request.status === 'frozen'
               ),

@@ -796,6 +796,10 @@ test('a frozen wallet’s withdrawal cannot be cancelled on its row or in the st
     const requestId = await newestVaultRedeemRequest(whitelistedHolder);
     const row = page.locator(`[data-request-key="vault-withdrawal-${requestId}"]`);
     await expect(row.getByTestId('usd-prime-request-cancel')).toBeVisible();
+    const cancelling = page.getByTestId('withdrawal-cancel');
+    await expect(cancelling).toHaveText(
+      'You can cancel until the request is settled, and get your shares back whole.'
+    );
 
     await asOperator({
       address: vault,
@@ -808,6 +812,9 @@ test('a frozen wallet’s withdrawal cannot be cancelled on its row or in the st
     await expect(settlementStep.getByTestId('withdrawal-step-cancel')).toHaveText(
       'Cannot be cancelled'
     );
+    await expect(cancelling).toHaveText(
+      'Each request shows Cancel while it can still be cancelled.'
+    );
     await asOperator({
       address: vault,
       abi: coreAbi,
@@ -819,10 +826,10 @@ test('a frozen wallet’s withdrawal cannot be cancelled on its row or in the st
   });
 });
 
-// The steps say what each request's own Cancel button says; when a direct withdrawal that can still be cancelled waits
-// in the queue beside a checked one that cannot, the settlement step claims neither and points to each request
-// (`docs/decisions/2026-12-13-usd-prime-page-words-match-what-the-contracts-do.md`).
-test('when queued withdrawals differ in whether they can be cancelled, the steps point to each request’s Cancel', async ({
+// The steps and Cancelling say what each request's own Cancel button says; a direct withdrawal, cancellable until it is
+// settled, beside a screened one, first at the screener and then checked, follows a different rule, so the guide points
+// to each request (`docs/decisions/2026-12-13-usd-prime-page-words-match-what-the-contracts-do.md`).
+test('when a wallet’s withdrawals differ in route or in whether they can be cancelled, the steps point to each request’s Cancel', async ({
   page,
 }) => {
   await onSnapshot(async () => {
@@ -839,6 +846,14 @@ test('when queued withdrawals differ in whether they can be cancelled, the steps
       timeout: 45_000,
     });
     await request(page, 'usd-prime-withdrawal', '300');
+    const cancelling = page.getByTestId('withdrawal-cancel');
+    const screeningRow = page.locator('[data-testid="usd-prime-request"][data-status="screening"]');
+    await expect(screeningRow.getByTestId('usd-prime-request-cancel')).toBeVisible();
+    await expect(directRow.getByTestId('usd-prime-request-cancel')).toBeVisible();
+    await expect(cancelling).toHaveText(
+      'Each request shows Cancel while it can still be cancelled.'
+    );
+
     await asOperator({
       address: USD_PRIME.withdrawalScreener,
       abi: screenerAbi,
@@ -855,7 +870,7 @@ test('when queued withdrawals differ in whether they can be cancelled, the steps
     const settlementStep = page.getByTestId('withdrawal-steps').locator('[data-step="settlement"]');
     await expect(settlementStep).toHaveAttribute('data-here', 'true');
     await expect(settlementStep.getByTestId('withdrawal-step-cancel')).toHaveCount(0);
-    await expect(page.getByTestId('withdrawal-cancel')).toHaveText(
+    await expect(cancelling).toHaveText(
       'Each request shows Cancel while it can still be cancelled.'
     );
   });
