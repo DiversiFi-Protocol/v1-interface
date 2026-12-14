@@ -1651,13 +1651,12 @@ const lensPool = () =>
   });
 /** What the vault can pay out now, as its lens reads it: its idle cash and what Aave would hand back. */
 const cashNow = async () => (await lensPool()).liquidity.liquidNow;
-const valueOfShares = (shares: bigint, blockNumber?: bigint) =>
+const valueOfShares = (shares: bigint) =>
   publicClient.readContract({
     address: vault,
     abi: coreAbi,
     functionName: 'convertToAssets',
     args: [shares],
-    blockNumber,
   });
 const sharesWorth = (assets: bigint) =>
   publicClient.readContract({
@@ -1710,17 +1709,33 @@ const screeningFeeShares = () =>
     functionName: 'screeningFeeShares',
   });
 
-/** What a whitelisted withdrawal of `shares` is expected to pay out at `blockNumber`: their value less the vault's fee
- *  on them. */
-const expectedPayout = async (shares: bigint, blockNumber: bigint) =>
-  (await valueOfShares(shares, blockNumber)) -
-  (await publicClient.readContract({
+/** The vault's fee on a withdrawal of `shares` today. */
+const redeemFee = (shares: bigint) =>
+  publicClient.readContract({
     address: vault,
     abi: usdPrimeVaultAbi,
     functionName: 'quoteRedeemFee',
     args: [shares],
-    blockNumber,
-  }));
+  });
+/** What a whitelisted withdrawal of `shares` is expected to pay out today: their value less the vault's fee on them. */
+const expectedPayout = async (shares: bigint) =>
+  (await valueOfShares(shares)) - (await redeemFee(shares));
+
+/** The vault's withdrawal request, as the page sends it with its max fee. */
+const requestRedeemAbi = parseAbi([
+  'function requestRedeem(uint256 shares, address controller, address owner, uint256 maxFee) returns (uint256)',
+]);
+
+/** The page's next sent transaction the chain answers for, other than `otherThan`: its hash and call. Mining paused, it
+ *  waits there for a block. */
+const transactionWaiting = (page: Page, otherThan?: Hex) =>
+  page
+    .waitForResponse(async (response) => {
+      if (!(response.request().postData() ?? '').includes('eth_getTransactionByHash')) return false;
+      const sent = (await response.json()).result as { hash: Hex } | null;
+      return sent != null && sent.hash !== otherThan;
+    })
+    .then(async (response) => (await response.json()).result as { hash: Hex; input: Hex });
 
 /** The transactions `holder` sent in the blocks after `afterBlock`, oldest first: each one's target and call. */
 const callsSentAfter = async (holder: Address, afterBlock: bigint) => {
@@ -1989,45 +2004,55 @@ test('a withdrawal larger than what is available now offers a split; the first p
     const label = await split.textContent();
     await withdrawal.getByTestId('usd-prime-withdrawal-fee-info').hover();
     const splitFees = await withdrawal.getByTestId('usd-prime-withdrawal-split-fees').textContent();
-    const beforeSplit = await publicClient.getBlockNumber();
 
     const sendUnlocks = await watchSendUnlocks(page, 'usd-prime-withdrawal');
-    await split.click();
+    // Blocks are mined by hand while the split is sent, so the chain still holds the state the page priced the split
+    // from when its first request arrives. The test chain cannot be relied on to read an earlier block: once an older,
+    // identical copy of a block mined again after a snapshot ages out of anvil's kept states, that block is unreadable.
+    await testClient.setAutomine(false);
+    let first: bigint;
+    let atPress: { firstValue: bigint; firstPayout: bigint; secondPayout: bigint; fees: bigint };
+    try {
+      const firstWaiting = transactionWaiting(page);
+      await split.click();
+      const firstRequest = await firstWaiting;
+      first = decodeFunctionData({ abi: requestRedeemAbi, data: firstRequest.input }).args[0];
+      atPress = {
+        firstValue: await valueOfShares(first),
+        firstPayout: await expectedPayout(first),
+        secondPayout: await expectedPayout(typed - first),
+        fees: (await redeemFee(first)) + (await redeemFee(typed - first)),
+      };
+      const secondWaiting = transactionWaiting(page, firstRequest.hash);
+      await testClient.mine({ blocks: 1 });
+      await secondWaiting;
+      await testClient.mine({ blocks: 1 });
+    } finally {
+      await testClient.setAutomine(true);
+    }
+    const second = typed - first;
     await expect(amount).toHaveValue('', { timeout: 60_000 });
     // Sent, the amount is never offered again: no send button became pressable on the way to the empty field.
     expect(await sendUnlocks()).toEqual([]);
     const ids = await vaultRedeemRequests(whitelistedHolder);
     expect(ids).toHaveLength(2);
-    const [first, second] = (await Promise.all(ids.map(redeemRecord))).map(
-      (record) => record.amount
-    );
-    // The typed shares between them, each at least the vault's minimum, and the first within today's cash, close to
-    // all of it.
-    expect(first + second).toBe(typed);
+    const records = await Promise.all(ids.map(redeemRecord));
+    // The first part and the rest of the typed shares, each at least the vault's minimum, and the first within today's
+    // cash, close to all of it.
+    expect(records.map((record) => record.amount)).toEqual([first, second]);
     const minimum = await vaultMinimumShares();
     expect(first).toBeGreaterThanOrEqual(minimum);
     expect(second).toBeGreaterThanOrEqual(minimum);
-    const firstValue = await valueOfShares(first, beforeSplit);
-    expect(firstValue).toBeLessThanOrEqual(cash);
-    expect(firstValue).toBeGreaterThan(cash - cash / 100n);
+    expect(atPress.firstValue).toBeLessThanOrEqual(cash);
+    expect(atPress.firstValue).toBeGreaterThan(cash - cash / 100n);
     // The button named what each request was expected to pay out when it was pressed.
     expect(label).toBe(
-      `Split: ${wholeUsdc(await expectedPayout(first, beforeSplit))} now, ${wholeUsdc(await expectedPayout(second, beforeSplit))} later`
+      `Split: ${wholeUsdc(atPress.firstPayout)} now, ${wholeUsdc(atPress.secondPayout)} later`
     );
     // The fee tip gave both requests' expected fees together, and the max fee each was then sent with and their sum.
-    const redeemFee = (shares: bigint) =>
-      publicClient.readContract({
-        address: vault,
-        abi: usdPrimeVaultAbi,
-        functionName: 'quoteRedeemFee',
-        args: [shares],
-        blockNumber: beforeSplit,
-      });
-    const [firstMaxFee, secondMaxFee] = (await Promise.all(ids.map(redeemRecord))).map(
-      (record) => record.maxFee
-    );
+    const [firstMaxFee, secondMaxFee] = records.map((record) => record.maxFee);
     expect(splitFees).toBe(
-      `Split: the two requests are expected to pay ${inUsdc((await redeemFee(first)) + (await redeemFee(second)))} in fees, and each keeps its own max fee, ${inUsdc(firstMaxFee)} and ${inUsdc(secondMaxFee)}, so at most ${inUsdc(firstMaxFee + secondMaxFee)} in all.`
+      `Split: the two requests are expected to pay ${inUsdc(atPress.fees)} in fees, and each keeps its own max fee, ${inUsdc(firstMaxFee)} and ${inUsdc(secondMaxFee)}, so at most ${inUsdc(firstMaxFee + secondMaxFee)} in all.`
     );
 
     await settleRedemptions();
@@ -2080,7 +2105,12 @@ test('a screened withdrawal’s split approves the whole amount once and sends t
     // A press outside the pressed pop-up closes it and takes the focus out of its field.
     await withdrawal.getByTestId('usd-prime-withdrawal-balance').click();
     const beforeSplit = await publicClient.getBlockNumber();
-    const availableBefore = (await cashNow()) - (await valueOfShares(queuedAhead));
+    // Today's cash after the queue ahead, and the screening fee, in shares as the page priced the split: read now, not at
+    // an earlier block, which this test chain can lose once a snapshot is restored.
+    const availableSharesBefore = await sharesWorth(
+      (await cashNow()) - (await valueOfShares(queuedAhead))
+    );
+    const feeShares = await screeningFeeShares();
     await split.click();
     await expect(amount).toHaveValue('', { timeout: 60_000 });
     // One approval, of exactly the typed shares to the screening contract, then the two requests to it.
@@ -2130,10 +2160,7 @@ test('a screened withdrawal’s split approves the whole amount once and sends t
       { timeout: 45_000 }
     );
     // What the first puts in the vault's queue, after its screening fee, is within what was available.
-    const feeShares = await screeningFeeShares();
-    expect(await valueOfShares(firstAsked.shares - feeShares, beforeSplit)).toBeLessThanOrEqual(
-      availableBefore
-    );
+    expect(firstAsked.shares - feeShares).toBeLessThanOrEqual(availableSharesBefore);
 
     for (const id of screenerIds) {
       await asOperator({
@@ -2456,12 +2483,7 @@ test('when the split’s margin takes all that is available now, no split is off
     const partsWithoutMargin = [firstWithoutMargin, typed - firstWithoutMargin];
     const receivedWithoutMargin: bigint[] = [];
     for (const part of partsWithoutMargin) {
-      const fee = await publicClient.readContract({
-        address: vault,
-        abi: usdPrimeVaultAbi,
-        functionName: 'quoteRedeemFee',
-        args: [part],
-      });
+      const fee = await redeemFee(part);
       const value = await valueOfShares(part);
       expect(fee).toBeLessThan(value);
       receivedWithoutMargin.push(value - fee);
