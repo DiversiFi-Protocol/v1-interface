@@ -65,7 +65,10 @@ export type LogScanResult = {
   logs: StoredLog[];
   /** False when part of the range did not read; `logs` then covers only what did. */
   complete: boolean;
-  /** The last block `logs` is known to cover, from the deployment block on; undefined when no block is. */
+  /**
+   * The last block `logs` is known to cover, from the deployment block on; undefined when no block is. Kept logs past it
+   * may be of blocks a reorganisation has since replaced.
+   */
   readThrough: bigint | undefined;
 };
 
@@ -272,7 +275,7 @@ export async function scanLogs({
     blockNumber === head.number ? Promise.resolve(head.hash) : blockHashAt(blockNumber);
 
   const remembered = cache.get(key);
-  let trusted: { through: bigint; throughHash: Hex; logs: StoredLog[] } | undefined;
+  let trusted: { anchor: bigint; through: bigint; throughHash: Hex; logs: StoredLog[] } | undefined;
   if (remembered != null) {
     const through = BigInt(remembered.scannedThroughBlock);
     const anchor = BigInt(remembered.anchorBlock);
@@ -284,7 +287,12 @@ export async function scanLogs({
       return { logs: remembered.logs, complete: false, readThrough: undefined };
     }
     if (anchorHashNow === remembered.anchorHash) {
-      trusted = { through, throughHash: remembered.scannedThroughHash, logs: remembered.logs };
+      trusted = {
+        anchor,
+        through,
+        throughHash: remembered.scannedThroughHash,
+        logs: remembered.logs,
+      };
     } else {
       cache.forget(key);
     }
@@ -315,9 +323,9 @@ export async function scanLogs({
     }
   }
 
-  // Nothing new read: what was kept still stands, as far as it went.
+  // Nothing read: what was kept is still given, but only the anchor's hash was checked, so it is known up to there.
   if (readThrough == null) {
-    return { logs: trusted?.logs ?? [], complete: false, readThrough: trusted?.through };
+    return { logs: trusted?.logs ?? [], complete: false, readThrough: trusted?.anchor };
   }
 
   const logs = [

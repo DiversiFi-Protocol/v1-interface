@@ -23,7 +23,7 @@ What does the page say ahead of a loss, and how does it describe one that has al
   It sits in the Vault info bar, above the figures, and only while there is something to warn of.
   A scheduled loss leads: its size as a share of the share value, the first moment it can run, the share value now and after, and what it takes from this saver.
   Past that moment it "can land any time now".
-  The figures are labelled as what is lost if no more is repaid: a loan is normally closed in one operation with a last repayment from the borrower's money, and any repayment before then makes the loss smaller too.
+  The headline itself opens with "If no more is repaid", and the condition covers every figure under it: a loan is normally closed in one operation with a last repayment from the borrower's money, and any repayment before then makes the loss smaller too, or leaves none.
   With no scheduled loss, a late borrower does: how many days late, when the payment was due, and, worded as a possibility, what the share value and the saver's holding would be if the late payment never came.
   With both, the box leads with the loss and still says how late the borrower is.
   Its info icon names each borrower and amount, says a scheduled loss can still be cancelled, and says who bears a loss.
@@ -32,8 +32,9 @@ What does the page say ahead of a loss, and how does it describe one that has al
   Several are taken in the order they can run, so a loan written down and then closed is not counted twice.
   A write-down that would take nothing, because the borrower has paid since, is listed with the other changes instead.
 - **What a late payment puts at risk.**
-  The unpaid part of the late calls, never more than the loan is counted at, and on a loan already written down no more than what the share value still counts beyond the part that is not late.
+  The unpaid part of the late calls, less what has already been written off that loan, and never more than the loan is counted at.
   Late fees and penalty interest are left out, because the share value never counts them before they are paid.
+  While what was written off cannot be read, the page gives the most the late payment could take and says so: the share value "no less than", the saver's own amount "up to".
 - **The saver's own amount.**
   The shares in the wallet, in its withdrawal requests and in settled deposits not yet collected, since every one of them bears the loss.
   It says "at least", rounded down, when some of the wallet's requests may not have been read, and that the amount can't be worked out when those may be all the wallet has.
@@ -44,7 +45,7 @@ What does the page say ahead of a loss, and how does it describe one that has al
 - **What moved the share value.**
   Expand details lists the newest losses, repayments of money already booked as lost, and forgiveness, each with its date, its amount and the share value before and after.
   Forgiveness reads "No change".
-  A repayment is listed only up to the loss its loan took; late interest and fees beyond that are earnings, not a loss undone.
+  A repayment is listed only up to the loss its loan took and that was not let go since; late interest and fees beyond that are earnings, not a loss undone.
   A loan closed is a loss of what was still counted of it, and what was owed beyond that is not called forgiven, because DiversiFi still pursues it off the chain.
 - **The 30-day figure.**
   It is a yearly rate only when the window holds no loss and no repayment after one, the share value did not fall, and the page has checked up to the window's last price.
@@ -53,7 +54,7 @@ What does the page say ahead of a loss, and how does it describe one that has al
   One line, "Deposits are off", or "Deposits are off until then" beneath a scheduled loss, with the reason behind its info icon.
 - **When a read fails.**
   The page says it could not check for late loans or scheduled losses, where the box would be, and tries again.
-  A write-down or closing it knows of keeps the box and its date while the loans cannot be read, with no amount.
+  A write-down or closing it knows of keeps the box and its date while the loans cannot be read, named as what is scheduled rather than as a loss: whether it takes anything depends on what the loan is still counted at.
   While Aave cannot be read, a loss is given in USDC and no share value is worked out.
 
 ## Reasoning
@@ -76,7 +77,12 @@ A loss at Aave has no event of its own, so a share value that fell is never made
 Forgiveness lowers what the borrower owes and never what the vault counts, so it cannot move the share value.
 It is listed because a saver who reads that debt was forgiven would otherwise wonder what it cost them.
 
-This scans a few of the vault's rarest events, with the scan's progress kept in the browser, and does not bring back the vault-wide activity table that `docs/decisions/2026-12-09-vault-requests-read-from-the-contracts.md` ruled out.
+What is written off a loan comes from the vault's events rather than from the difference between what is owed and what is counted.
+That difference also holds late fees, the vault charges each at the terms in force when the payment went late, and those terms can have been replaced since, so it cannot be split into the two without the events anyway.
+
+A block that was read once and may have been replaced since counts as unread for the 30-day figure: a loss in its replacement would otherwise pass as checked.
+
+This keeps only the events that book, undo or let go of a loss, with the scan's progress kept in the browser, and does not bring back the vault-wide activity table that `docs/decisions/2026-12-09-vault-requests-read-from-the-contracts.md` ruled out.
 
 ## Alternatives considered
 

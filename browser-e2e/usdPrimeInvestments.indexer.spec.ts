@@ -189,22 +189,30 @@ test('a loss in the indexer’s last 30 days is given as a plain change, never a
   });
 });
 
-/** Makes the page's node answer as one that has seen no block after `head`, as a node behind the indexer's does. */
-const holdNodeAt = (page: Page, head: bigint) =>
-  page.route(
+/**
+ * Makes the page's node answer as one that has seen no block after `head`, as a node behind the indexer's does, until
+ * the function it gives back is called.
+ */
+const holdNodeAt = async (page: Page, head: bigint) => {
+  let isHeld = true;
+  await page.route(
     (url) => url.origin === new URL(RPC_URL).origin,
     (route) => {
       const message = route.request().postDataJSON() as { method: string; params: unknown[] };
-      return message.method === 'eth_getBlockByNumber' && message.params[0] === 'latest'
+      return isHeld && message.method === 'eth_getBlockByNumber' && message.params[0] === 'latest'
         ? route.fallback({
             postData: JSON.stringify({ ...message, params: [numberToHex(head), false] }),
           })
         : route.fallback();
     }
   );
+  return () => {
+    isHeld = false;
+  };
+};
 
 // The same decision record: a yearly rate is given only for a window the page has checked to its end.
-test('a price newer than the events the page has read is given as a plain change, not as a yearly rate', async ({
+test('a price newer than the events the page has read is given as a plain change, and stays one once they show money paid back after a loss', async ({
   page,
 }) => {
   test.setTimeout(240_000);
@@ -232,15 +240,22 @@ test('a price newer than the events the page has read is given as a plain change
 
     const stopIndexer = await startIndexer();
     try {
-      await holdNodeAt(page, seenByPage);
+      const letNodeCatchUp = await holdNodeAt(page, seenByPage);
       await page.goto(vaultPath);
       await page.getByTestId('vault-info-details').getByText('Expand details').click();
-      await expect(page.getByTestId('usd-prime-past-rate')).toHaveText(
-        `+${(change * 100).toFixed(2)}%`
-      );
-      await expect(page.getByTestId('usd-prime-investments')).toContainText(
+      const pastRate = page.getByTestId('usd-prime-past-rate');
+      const investments = page.getByTestId('usd-prime-investments');
+      const plainChange = `+${(change * 100).toFixed(2)}%`;
+      await expect(pastRate).toHaveText(plainChange);
+      await expect(investments).toContainText(
         'Not a yearly rate, because it has not been checked for a one-time loss.'
       );
+
+      letNodeCatchUp();
+      await expect(investments).toContainText(
+        'Not a yearly rate, because it includes money paid back after a loss.'
+      );
+      await expect(pastRate).toHaveText(plainChange);
     } finally {
       stopIndexer();
     }

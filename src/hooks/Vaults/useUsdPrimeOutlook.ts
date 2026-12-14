@@ -1,5 +1,11 @@
-import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { Address } from 'viem';
+import {
+  keepPreviousData,
+  type QueryClient,
+  queryOptions,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
+import type { Address, PublicClient } from 'viem';
 import { usePublicClient } from 'wagmi';
 
 import { usdPrimeVaultAbi } from '@/abi/usdPrimeVault';
@@ -27,6 +33,42 @@ export type UsdPrimeOutlookRead = {
   state: UsdPrimeState;
   outlook: UsdPrimeOutlook;
 };
+
+/** The vault's history up to the page's block, for the hook below and for a read that needs it inside its own. */
+const shareValueHistoryQueryOptions = (
+  client: PublicClient | undefined,
+  queryClient: QueryClient,
+  vault: VaultSnapshot | undefined
+) =>
+  queryOptions({
+    queryKey: [
+      VAULT_QUERY_SCOPE,
+      'shareValueHistory',
+      chain.id,
+      vault?.entry.address,
+      vault?.blockNumber.toString(),
+    ],
+    queryFn: async ({ signal }) => {
+      if (client == null || vault == null) throw new Error('No vault to read.');
+      const { address } = vault.entry;
+      const [creation, block] = await Promise.all([
+        queryClient.fetchQuery(creationBlockQueryOptions(client, address)),
+        client.getBlock({ blockNumber: vault.blockNumber }),
+      ]);
+      if (block.hash == null) throw new Error('The block came back without a hash.');
+      const read = await readShareValueMoves({
+        client,
+        vault: address,
+        assetDecimals: vault.assetDecimals,
+        creationBlock: creation.block,
+        head: { number: vault.blockNumber, hash: block.hash },
+        signal,
+      });
+      signal.throwIfAborted();
+      return read;
+    },
+    staleTime: ({ state: { data } }) => (data?.complete === false ? 0 : Infinity),
+  });
 
 /** Null when the outlook could not be read; undefined before the first answer. `isUpdating` while it is an older block's. */
 export function useUsdPrimeOutlook(
@@ -60,6 +102,8 @@ export function useUsdPrimeOutlook(
         blockNumber: vault.blockNumber,
         creationBlockOf: async (contract) =>
           (await queryClient.fetchQuery(creationBlockQueryOptions(client, contract))).block,
+        readHistory: () =>
+          queryClient.fetchQuery(shareValueHistoryQueryOptions(client, queryClient, vault)),
         signal,
       });
       return { vault, state, outlook };
@@ -71,7 +115,10 @@ export function useUsdPrimeOutlook(
     staleTime: Infinity,
     refetchInterval: ({ state: { data, status } }) =>
       status === 'error' ||
-      (data != null && (data.outlook.loans == null || data.outlook.schedule?.complete !== true))
+      (data != null &&
+        (data.outlook.loans == null ||
+          data.outlook.loans.borrowers.some(({ late }) => late?.isAtMost) ||
+          data.outlook.schedule?.complete !== true))
         ? VAULT_POLL_MS
         : false,
   });
@@ -84,35 +131,9 @@ export function useShareValueHistory(vault: VaultSnapshot | undefined, enabled =
   const client = usePublicClient({ chainId: chain.id });
   const queryClient = useQueryClient();
   const history = useQuery({
-    queryKey: [
-      VAULT_QUERY_SCOPE,
-      'shareValueHistory',
-      chain.id,
-      vault?.entry.address,
-      vault?.blockNumber.toString(),
-    ],
-    queryFn: async ({ signal }) => {
-      if (client == null || vault == null) throw new Error('No vault to read.');
-      const { address } = vault.entry;
-      const [creation, block] = await Promise.all([
-        queryClient.fetchQuery(creationBlockQueryOptions(client, address)),
-        client.getBlock({ blockNumber: vault.blockNumber }),
-      ]);
-      if (block.hash == null) throw new Error('The block came back without a hash.');
-      const read = await readShareValueMoves({
-        client,
-        vault: address,
-        assetDecimals: vault.assetDecimals,
-        creationBlock: creation.block,
-        head: { number: vault.blockNumber, hash: block.hash },
-        signal,
-      });
-      signal.throwIfAborted();
-      return read;
-    },
+    ...shareValueHistoryQueryOptions(client, queryClient, vault),
     enabled: enabled && client != null && vault?.entry.kind === 'usd-prime',
     placeholderData: keepPreviousData,
-    staleTime: Infinity,
     refetchInterval: ({ state: { data, status } }) =>
       status === 'error' || data?.complete === false ? VAULT_POLL_MS : false,
   });

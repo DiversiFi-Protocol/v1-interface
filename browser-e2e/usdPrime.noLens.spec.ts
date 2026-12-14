@@ -148,7 +148,7 @@ test('with no lens listed, a scheduled loss is still warned of, and a loss in th
 
     await page.goto(vaultPath);
     await expect(page.getByTestId('usd-prime-warning-title')).toContainText(
-      'A loss of about 12% lands'
+      'If no more is repaid, a loss of about 12% lands'
     );
     const rate = page.getByTestId('vault-page-rate');
     await expect(rate).toHaveText(/^\d\.\d\d% a year$/);

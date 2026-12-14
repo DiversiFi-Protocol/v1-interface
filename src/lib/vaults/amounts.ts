@@ -314,7 +314,7 @@ export const formatRoughAmount = (
   { rounding }: { rounding: AmountRounding } = { rounding: 'nearest' }
 ) => {
   const value = new BigNumber(units.toString()).shiftedBy(-decimals);
-  if (value.gt(0) && value.lt(0.01)) return `under 0.01 ${symbol}`;
+  if (value.gt(0) && value.lt(0.01) && rounding !== 'up') return `under 0.01 ${symbol}`;
   return `${value.toFormat(value.lt(100) ? SHOWN_DECIMALS : 0, BIG_NUMBER_ROUNDING[rounding], GROUPED_FORMAT)} ${symbol}`;
 };
 

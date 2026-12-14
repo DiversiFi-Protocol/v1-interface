@@ -16,7 +16,14 @@ import { asLogs, browserLogScanCache, scanLogs } from './logScan';
  */
 
 const MOVE_EVENTS = (
-  ['WrittenDown', 'WriteDownCleared', 'Repaid', 'Forgiven', 'BorrowerClosed'] as const
+  [
+    'WrittenDown',
+    'WriteDownCleared',
+    'Repaid',
+    'Forgiven',
+    'BorrowerLedger',
+    'BorrowerClosed',
+  ] as const
 ).map((name) => getAbiItem({ abi: usdPrimeVaultAbi, name }));
 
 export type ShareValueMoveKind = 'loss' | 'repayment' | 'forgiveness';
@@ -36,7 +43,11 @@ export type ShareValueHistory = {
   complete: boolean;
   /** The last block every move up to which is among `moves`; undefined when no block is. */
   readThrough: bigint | undefined;
+  /** What write-downs took off each loan that has neither come back nor been let go, by borrower. */
+  writtenOff: ReadonlyMap<bigint, bigint>;
 };
+
+const bigintMin = (a: bigint, b: bigint) => (a < b ? a : b);
 
 export async function readShareValueMoves({
   client,
@@ -57,8 +68,19 @@ export async function readShareValueMoves({
     key: `shareValueMoves:${client.chain?.id ?? 0}:${vault.toLowerCase()}:${creationBlock}`,
     deploymentBlock: creationBlock,
     head,
-    query: (fromBlock, toBlock) =>
-      client.getLogs({ address: vault, events: MOVE_EVENTS, fromBlock, toBlock }),
+    query: async (fromBlock, toBlock) => {
+      const logs = await client.getLogs({
+        address: vault,
+        events: MOVE_EVENTS,
+        fromBlock,
+        toBlock,
+      });
+      const names = logs.map(({ eventName }) => eventName);
+      // The vault writes a ledger after every change. Only a forgiveness's is kept, for what it leaves counted.
+      return logs.filter(
+        (_, index) => names[index] !== 'BorrowerLedger' || names[index - 1] === 'Forgiven'
+      );
+    },
     blockHashAt: (blockNumber) =>
       client.getBlock({ blockNumber }).then(
         (block) => block.hash ?? undefined,
@@ -78,13 +100,12 @@ export async function readShareValueMoves({
     if (inSameBlock != null) inSameBlock.assets += assets;
     else moves.push({ kind, blockNumber, assets });
   };
-  // What write-downs took off each loan that has not come back.
-  const lostOn = new Map<bigint, bigint>();
+  const writtenOff = new Map<bigint, bigint>();
   const addRepayment = (borrowerId: bigint, blockNumber: bigint, gain: bigint) => {
     // Money over what is counted undoes a loss only up to that loss; the rest is late interest and fees, which are earnings.
-    const lost = lostOn.get(borrowerId) ?? 0n;
-    const recovered = gain < lost ? gain : lost;
-    lostOn.set(borrowerId, lost - recovered);
+    const lost = writtenOff.get(borrowerId) ?? 0n;
+    const recovered = bigintMin(gain, lost);
+    writtenOff.set(borrowerId, lost - recovered);
     add('repayment', blockNumber, recovered);
   };
   const logs = parseEventLogs({ abi: usdPrimeVaultAbi, logs: asLogs(found.logs) });
@@ -94,7 +115,7 @@ export async function readShareValueMoves({
       case 'WrittenDown': {
         const { borrowerId, countedBefore, countedAfter } = log.args;
         const loss = countedBefore - countedAfter;
-        lostOn.set(borrowerId, (lostOn.get(borrowerId) ?? 0n) + loss);
+        writtenOff.set(borrowerId, (writtenOff.get(borrowerId) ?? 0n) + loss);
         add('loss', blockNumber, loss);
         break;
       }
@@ -110,22 +131,31 @@ export async function readShareValueMoves({
         ) {
           addRepayment(borrowerId, blockNumber, next.args.gain);
         }
-        lostOn.delete(borrowerId);
+        writtenOff.delete(borrowerId);
         break;
       }
       case 'Repaid':
         addRepayment(log.args.borrowerId, blockNumber, log.args.gain);
         break;
-      case 'Forgiven':
-        add('forgiveness', blockNumber, log.args.owedBefore - log.args.owedAfter);
+      case 'Forgiven': {
+        const { borrowerId, owedBefore, owedAfter } = log.args;
+        add('forgiveness', blockNumber, owedBefore - owedAfter);
+        // Only what is still owed beyond the counted part can come back. The vault never forgives into the counted part.
+        const ledger = logs[index + 1];
+        const counted = ledger?.eventName === 'BorrowerLedger' ? ledger.args.counted : 0n;
+        writtenOff.set(
+          borrowerId,
+          bigintMin(writtenOff.get(borrowerId) ?? 0n, owedAfter - counted)
+        );
         break;
+      }
       case 'BorrowerClosed':
         // What was owed beyond this is not forgiven: the claim on the borrower goes on off the chain.
         add('loss', blockNumber, log.args.countedDropped);
         break;
     }
   });
-  return { moves, complete: found.complete, readThrough: found.readThrough };
+  return { moves, complete: found.complete, readThrough: found.readThrough, writtenOff };
 }
 
 /** Why a window's growth is not given as a yearly rate. */
