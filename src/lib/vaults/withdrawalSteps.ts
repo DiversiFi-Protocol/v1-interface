@@ -155,8 +155,8 @@ export type UsdPrimeWithdrawalRow = {
  * The guide is drawn from the wallet's withdrawals as their rows show them, and from the route of its next request only
  * where it has none, so it never contradicts a row: a step says what the Cancel buttons of the requests at it say, and
  * says nothing where they differ; Cancelling gives the route's rule only while every request shares that route and
- * shows Cancel exactly as the rule says (not while the wallet is frozen), and otherwise points to each request's own
- * button.
+ * shows Cancel exactly as the rule says (not while the wallet is frozen or a request is held aside), and otherwise
+ * points to each request's own button.
  */
 export const usdPrimeWithdrawal = ({
   assetSymbol,
@@ -191,11 +191,14 @@ export const usdPrimeWithdrawal = ({
   const waitingToBeChecked = cancelShownWaitingToBeChecked.length > 0;
   const inVaultQueue = cancelShownInVaultQueue.length > 0;
   // By the route's rule, a direct request can be cancelled until it is settled, and a screened one until it is checked.
-  const routeRuleHolds = withdrawals.every(
-    (withdrawal) =>
-      withdrawal.screened === screened &&
-      withdrawal.cancelShown === (!withdrawal.screened || withdrawal.waitingToBeChecked)
-  );
+  // A request held aside is at no step and cannot be cancelled, so it never follows the rule.
+  const routeRuleHolds =
+    !heldAside &&
+    withdrawals.every(
+      (withdrawal) =>
+        withdrawal.screened === screened &&
+        withdrawal.cancelShown === (!withdrawal.screened || withdrawal.waitingToBeChecked)
+    );
   const cancellableAt = (cancelShown: boolean[], routeRule: boolean) =>
     cancelShown.length === 0
       ? routeRule

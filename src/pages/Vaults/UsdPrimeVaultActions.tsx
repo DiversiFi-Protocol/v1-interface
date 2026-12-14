@@ -568,11 +568,11 @@ const elapsed = (seconds: bigint) => {
   return 'under a minute';
 };
 
-/** One of the wallet's requests, with what it can still do about it. */
 /** Whether a request's row offers Cancel now, which the withdrawal guide follows too: never while its wallet is frozen. */
 const showsCancel = (request: UsdPrimeRequest, walletFrozen: boolean) =>
   request.canCancel && !walletFrozen;
 
+/** One of the wallet's requests, with what it can still do about it. */
 function RequestRow({
   request,
   vault,

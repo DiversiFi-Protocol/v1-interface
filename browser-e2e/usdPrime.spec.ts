@@ -780,14 +780,21 @@ test('a screened withdrawal can be cancelled until it is checked, comes back who
   });
 });
 
-// A request set aside while its wallet is frozen does not move until it is requeued, so no step says the wallet is
-// there (`docs/decisions/2026-12-13-usd-prime-page-words-match-what-the-contracts-do.md`).
+// With no withdrawal open, Cancelling gives the next request's rule. A request set aside while its wallet is frozen does
+// not move until it is requeued and cannot be cancelled, so no step says the wallet is there and Cancelling points to its
+// row, not to the next request's rule
+// (`docs/decisions/2026-12-13-usd-prime-page-words-match-what-the-contracts-do.md`).
 test('a frozen wallet’s withdrawal cannot be cancelled on its row or in the steps, and once held aside is marked at no step', async ({
   page,
 }) => {
   await onSnapshot(async () => {
     await giveShares(whitelistedHolder, '300');
     await openConnected(page, vaultPath, whitelistedHolder);
+    await expect(page.getByTestId('usd-prime-actions')).toHaveAttribute('data-route', 'vault');
+    const cancelling = page.getByTestId('withdrawal-cancel');
+    const directRule =
+      'You can cancel until the request is settled, and get your shares back whole.';
+    await expect(cancelling).toHaveText(directRule);
     await request(page, 'usd-prime-withdrawal', '200');
     const steps = page.getByTestId('withdrawal-steps');
     const settlementStep = steps.locator('[data-step="settlement"]');
@@ -796,10 +803,7 @@ test('a frozen wallet’s withdrawal cannot be cancelled on its row or in the st
     const requestId = await newestVaultRedeemRequest(whitelistedHolder);
     const row = page.locator(`[data-request-key="vault-withdrawal-${requestId}"]`);
     await expect(row.getByTestId('usd-prime-request-cancel')).toBeVisible();
-    const cancelling = page.getByTestId('withdrawal-cancel');
-    await expect(cancelling).toHaveText(
-      'You can cancel until the request is settled, and get your shares back whole.'
-    );
+    await expect(cancelling).toHaveText(directRule);
 
     await asOperator({
       address: vault,
@@ -823,6 +827,10 @@ test('a frozen wallet’s withdrawal cannot be cancelled on its row or in the st
     });
     await expect(row).toHaveAttribute('data-status', 'frozen', { timeout: 45_000 });
     await expect(steps.locator('[data-here="true"]')).toHaveCount(0);
+    await expect(row.getByTestId('usd-prime-request-cancel')).toHaveCount(0);
+    await expect(cancelling).toHaveText(
+      'Each request shows Cancel while it can still be cancelled.'
+    );
   });
 });
 
