@@ -27,7 +27,7 @@ function installTestWallet({ rpcUrl, account }: { rpcUrl: string; account: strin
     if (body.error) throw Object.assign(new Error(body.error.message), body.error);
     return body.result;
   };
-  const flags = window as unknown as { __testWalletRejectNext?: boolean };
+  const flags = window as unknown as { __testWalletSendsBeforeReject?: number };
   const provider = {
     async request({ method, params }: { method: string; params?: unknown[] }) {
       switch (method) {
@@ -54,11 +54,12 @@ function installTestWallet({ rpcUrl, account }: { rpcUrl: string; account: strin
             code: 4200,
           });
         case 'eth_sendTransaction':
-          // Declined in the wallet, as a person pressing Reject would: see `rejectNextTransaction`.
-          if (flags.__testWalletRejectNext === true) {
-            flags.__testWalletRejectNext = false;
+          // Declined in the wallet, as a person pressing Reject would: see `rejectTransactionAfter`.
+          if (flags.__testWalletSendsBeforeReject === 0) {
+            flags.__testWalletSendsBeforeReject = undefined;
             throw Object.assign(new Error('User rejected the request.'), { code: 4001 });
           }
+          if (flags.__testWalletSendsBeforeReject != null) flags.__testWalletSendsBeforeReject -= 1;
           return forward(method, params);
         default:
           return forward(method, params);
@@ -87,12 +88,17 @@ function installTestWallet({ rpcUrl, account }: { rpcUrl: string; account: strin
   announce();
 }
 
-/** Has the test wallet decline the next transaction it is asked to send, as a person would. */
-export async function rejectNextTransaction(page: Page) {
-  await page.evaluate(() => {
-    (window as unknown as { __testWalletRejectNext?: boolean }).__testWalletRejectNext = true;
-  });
+/** Has the test wallet send the next `sends` transactions it is asked to send, then decline one, as a person would. */
+export async function rejectTransactionAfter(page: Page, sends: number) {
+  await page.evaluate((count) => {
+    (
+      window as unknown as { __testWalletSendsBeforeReject?: number }
+    ).__testWalletSendsBeforeReject = count;
+  }, sends);
 }
+
+/** Has the test wallet decline the next transaction it is asked to send, as a person would. */
+export const rejectNextTransaction = (page: Page) => rejectTransactionAfter(page, 0);
 
 /** Opens `path` with the test wallet connected as `account`, through the app's own connect button and wallet list. */
 export async function openConnected(page: Page, path: string, account: Address) {

@@ -298,6 +298,9 @@
   color: var(--fg);
   font-variant-numeric: tabular-nums;
 }
+.formLine .overAvailable {
+  color: var(--warn);
+}
 /* A token's logo stays with its word, and sits on the text's own line so the words around it keep one baseline. */
 .tokenName {
   white-space: nowrap;

@@ -7,7 +7,7 @@ import { useAccount, usePublicClient, useWalletClient } from 'wagmi';
 import { chain } from '@/constants/chain';
 import type { VaultEntry } from '@/constants/vaults';
 
-import { useUsdPrimeFeeQuote } from '@/hooks/Vaults/useUsdPrimeFeeQuote';
+import { type UsdPrimeFeeQuote, useUsdPrimeFeeQuote } from '@/hooks/Vaults/useUsdPrimeFeeQuote';
 import { useVaultTransaction, useWalletNetwork } from '@/hooks/Vaults/useVaultTransaction';
 import type { VaultSnapshot } from '@/hooks/Vaults/useVaults';
 
@@ -25,6 +25,7 @@ import {
   defaultMaxFee,
   OPEN_STATUSES,
   USD_PRIME_STATUS_WORDS,
+  type UsdPrimeCash,
   type UsdPrimeRequest,
   type UsdPrimeState,
 } from '@/lib/vaults/usdPrime';
@@ -176,6 +177,11 @@ const requestRefusal = (state: UsdPrimeState, direction: 'deposit' | 'withdrawal
  * settings, and below that what it is expected to receive (shares for a deposit, the asset for a withdrawal). The most
  * the wallet accepts in fees is set automatically to twice the expected fee and sits, with a Modify button, in the
  * expected fee's info pop-up. The form carries no explanatory sentences: they sit behind its info icons.
+ *
+ * With the vault's lens, the withdrawal form also says what is available now (`UsdPrimeCash`). A request that would
+ * put more in the vault's queue than that is paid whole and in order, so it waits until the vault has the cash for all
+ * of it; the form then offers to split it into two requests, the first sized to today's cash, beside requesting it
+ * whole.
  */
 function UsdPrimeRequestForm({
   entry,
@@ -216,9 +222,14 @@ function UsdPrimeRequestForm({
     : 'the vault’s minimum';
 
   const [amount, setAmount] = useState('');
-  // What Max picked, to the last unit, sent as it was picked while the field shows it rounded to two decimals, so a
-  // balance read again later changes neither the quote nor the request.
-  const [maxUnits, setMaxUnits] = useState<bigint>();
+  // What Max picked, or the part of a split that was not sent, to the last unit, sent as it was picked while the field
+  // shows it rounded to two decimals, so a balance read again later changes neither the quote nor the request.
+  const [exactUnits, setExactUnits] = useState<bigint>();
+  // The split being sent, kept while it runs: the reads that refresh after its first request change what would be
+  // offered now, and the pressed button must stay as it was.
+  const [sendingSplit, setSendingSplit] = useState<WithdrawalSplit>();
+  // The shares of a split's second request, when the first was sent and the second was not.
+  const [unsentSecond, setUnsentSecond] = useState<bigint>();
   const [maxFeeText, setMaxFeeText] = useState('');
   const [maxFeeEdited, setMaxFeeEdited] = useState(false);
   const [maxFeeOpen, setMaxFeeOpen] = useState(false);
@@ -240,7 +251,7 @@ function UsdPrimeRequestForm({
   } catch {
     parsed = undefined;
   }
-  const picked = maxUnits ?? parsed;
+  const picked = exactUnits ?? parsed;
   // Nothing to quote or send until the amount is above zero, whether typed or picked by Max on an empty balance.
   const units = picked != null && picked > 0n ? picked : undefined;
   const feeQuote = useUsdPrimeFeeQuote(entry, state, direction, units, screened);
@@ -269,7 +280,8 @@ function UsdPrimeRequestForm({
 
   const clear = useCallback(() => {
     setAmount('');
-    setMaxUnits(undefined);
+    setExactUnits(undefined);
+    setUnsentSecond(undefined);
     setMaxFeeEdited(false);
     setMaxFeeOpen(false);
   }, []);
@@ -319,27 +331,90 @@ function UsdPrimeRequestForm({
     currentAllowance != null &&
     (isDeposit || screened) &&
     currentAllowance < units;
+  // One exact approval of the whole amount, whether it is then requested whole or split.
+  const approvalSteps: VaultStep[] =
+    context == null || units == null || !needsApproval
+      ? []
+      : [
+          usdPrimeApprovalStep(
+            context,
+            isDeposit ? vault.asset : entry.address,
+            target,
+            units,
+            isDeposit ? vault.assetSymbol : vault.symbol,
+            isDeposit ? undefined : 'your share approval'
+          ),
+        ];
   const steps: VaultStep[] =
     context == null || units == null || maxFee == null || blocker != null
       ? []
       : [
-          ...(needsApproval
-            ? [
-                usdPrimeApprovalStep(
-                  context,
-                  isDeposit ? vault.asset : entry.address,
-                  target,
-                  units,
-                  isDeposit ? vault.assetSymbol : vault.symbol,
-                  isDeposit ? undefined : 'your share approval'
-                ),
-              ]
-            : []),
+          ...approvalSteps,
           isDeposit
             ? usdPrimeRequestDepositStep(context, target, screened, units, maxFee)
             : usdPrimeRequestRedeemStep(context, target, screened, units, maxFee),
         ];
-  const label = needsApproval ? `Approve and ${actionLabel.toLowerCase()}` : actionLabel;
+  const cash = isDeposit ? undefined : state.cash;
+  const isOverAvailable =
+    cash != null && units != null && queuedSharesOf(units, state, screened) > cash.availableShares;
+  const splitParts = isOverAvailable ? splitWithdrawal(units, minimum, state, screened) : undefined;
+  const firstQuote = useUsdPrimeFeeQuote(entry, state, direction, splitParts?.first, screened);
+  const secondQuote = useUsdPrimeFeeQuote(entry, state, direction, splitParts?.second, screened);
+  // Each part carries its own max fee: the one the wallet typed, or twice that part's own expected fee.
+  const partMaxFee = (partQuote: UsdPrimeFeeQuote | undefined) =>
+    partQuote == null
+      ? undefined
+      : maxFeeEdited
+        ? maxFee
+        : defaultMaxFee(partQuote.total, vault.assetDecimals);
+  const offeredSplit = ((): WithdrawalSplit | undefined => {
+    if (splitParts == null || blocker != null) return undefined;
+    const first = firstQuote.quote;
+    const second = secondQuote.quote;
+    const firstMaxFee = partMaxFee(first);
+    const secondMaxFee = partMaxFee(second);
+    if (first == null || second == null || firstMaxFee == null || secondMaxFee == null) {
+      return undefined;
+    }
+    // Each part must be worth more than its own fees and keep them under its max fee.
+    const partHolds = (quote: UsdPrimeFeeQuote, partMax: bigint) =>
+      quote.total < quote.grossAssets && partMax >= quote.total;
+    if (!partHolds(first, firstMaxFee) || !partHolds(second, secondMaxFee)) return undefined;
+    return {
+      ...splitParts,
+      firstMaxFee,
+      secondMaxFee,
+      firstReceived: first.expectedReceived,
+      secondReceived: second.expectedReceived,
+    };
+  })();
+  const shownSplit = busy ? sendingSplit : offeredSplit;
+  const splitSteps: VaultStep[] =
+    context == null || offeredSplit == null || steps.length === 0
+      ? []
+      : [
+          ...approvalSteps,
+          usdPrimeRequestRedeemStep(
+            context,
+            target,
+            screened,
+            offeredSplit.first,
+            offeredSplit.firstMaxFee
+          ),
+          usdPrimeRequestRedeemStep(
+            context,
+            target,
+            screened,
+            offeredSplit.second,
+            offeredSplit.secondMaxFee
+          ),
+        ];
+  const label =
+    shownSplit != null
+      ? 'Request it whole'
+      : needsApproval
+        ? `Approve and ${actionLabel.toLowerCase()}`
+        : actionLabel;
   const offersNetworkSwitch = network.isWrongNetwork && !busy;
   const failure = flow.failure == null ? null : vaultFailureMessage(flow.failure);
   const inAsset = (value: bigint | undefined) =>
@@ -347,7 +422,22 @@ function UsdPrimeRequestForm({
 
   const run = async () => {
     if (signer.data == null || steps.length === 0) return;
+    setUnsentSecond(undefined);
     await flow.start(steps, signer.data);
+  };
+  const runSplit = async () => {
+    if (signer.data == null || splitSteps.length === 0 || offeredSplit == null) return;
+    setUnsentSecond(undefined);
+    setSendingSplit(offeredSplit);
+    const failedStep = await flow.start(splitSteps, signer.data);
+    setSendingSplit(undefined);
+    // The second request is the last step: when only it failed, the first is in the queue, and the field takes the
+    // second's exact shares so the rest can still be requested.
+    if (failedStep === splitSteps.length - 1) {
+      setUnsentSecond(offeredSplit.second);
+      setExactUnits(offeredSplit.second);
+      setAmount(formatHeldAmount(offeredSplit.second, tokenDecimals).replace(/,/g, ''));
+    }
   };
 
   return (
@@ -393,7 +483,8 @@ function UsdPrimeRequestForm({
           onChange={(event) => {
             flow.dismissFailure();
             flow.clearSucceeded();
-            setMaxUnits(undefined);
+            setExactUnits(undefined);
+            setUnsentSecond(undefined);
             setAmount(event.target.value);
           }}
           disabled={busy}
@@ -408,8 +499,9 @@ function UsdPrimeRequestForm({
           onClick={() => {
             flow.dismissFailure();
             flow.clearSucceeded();
+            setUnsentSecond(undefined);
             if (balance == null) return;
-            setMaxUnits(balance);
+            setExactUnits(balance);
             setAmount(formatHeldAmount(balance, tokenDecimals).replace(/,/g, ''));
           }}
         >
@@ -417,7 +509,7 @@ function UsdPrimeRequestForm({
         </button>
       </div>
       <AmountReading parsed={typed} />
-      {againstHeld.note != null && maxUnits == null && (
+      {againstHeld.note != null && exactUnits == null && (
         <p className={s.small} data-testid={`${testId}-held-note`}>
           {againstHeld.note}
         </p>
@@ -510,6 +602,15 @@ function UsdPrimeRequestForm({
           )}
         </span>
       </div>
+      {cash !== undefined && (
+        <AvailableNow
+          cash={cash}
+          state={state}
+          screened={screened}
+          vault={vault}
+          isOver={isOverAvailable}
+        />
+      )}
       {network.isWrongNetwork && (
         <p className={s.small}>
           Your wallet is on another network. Switch it to {network.appChainName} to{' '}
@@ -521,33 +622,170 @@ function UsdPrimeRequestForm({
           {blocker}
         </p>
       )}
+      {isOverAvailable && blocker == null && (
+        <p className={s.small} data-testid={`${testId}-over-available`}>
+          More than is available now. Whole, it waits until the vault has the cash.
+        </p>
+      )}
       {needsApproval && blocker == null && units != null && (
         <p className={s.small} data-testid={`${testId}-approval`}>
           Your wallet first approves exactly{' '}
           {formatUnitsWithSymbol(units, tokenDecimals, tokenSymbol)} for{' '}
-          {screened ? 'the screening contract' : 'this vault'}, then sends the request.
+          {screened ? 'the screening contract' : 'this vault'}, then sends the request
+          {shownSplit != null ? ', or both requests of the split' : ''}.
         </p>
       )}
       {busy && <p className={s.small}>Waiting for your wallet and the network.</p>}
-      {failure != null && (
-        <p className={s.smallCrit} data-testid={`${testId}-failure`}>
-          {failure}
+      {unsentSecond != null && (
+        <p className={s.small} data-testid={`${testId}-split-unsent`}>
+          The first request was sent. The second was not, so its shares are back in the field.
         </p>
       )}
-      <button
-        type="button"
-        className={`btn btn-primary ${s.actionButton}`}
-        onClick={offersNetworkSwitch ? network.switchToAppChain : run}
-        disabled={
-          offersNetworkSwitch
-            ? network.isSwitching
-            : busy || steps.length === 0 || signer.data == null
-        }
-        aria-label={busy ? `${actionLabel} pending` : undefined}
-        data-testid={`${testId}-submit`}
+      {failure != null && (
+        <p className={s.smallCrit} data-testid={`${testId}-failure`}>
+          {unsentSecond != null ? `Second request: ${failure}` : failure}
+        </p>
+      )}
+      {shownSplit != null && (
+        <button
+          type="button"
+          className={`btn btn-primary ${s.actionButton}`}
+          onClick={offersNetworkSwitch ? network.switchToAppChain : runSplit}
+          disabled={
+            offersNetworkSwitch
+              ? network.isSwitching
+              : busy || splitSteps.length === 0 || signer.data == null
+          }
+          aria-label={busy && sendingSplit != null ? 'Split pending' : undefined}
+          data-testid={`${testId}-split`}
+        >
+          {busy && sendingSplit != null
+            ? 'waiting…'
+            : offersNetworkSwitch
+              ? `Switch to ${network.appChainName}`
+              : `Split: ${wholeUnits(shownSplit.firstReceived, vault.assetDecimals)} now, ${wholeUnits(shownSplit.secondReceived, vault.assetDecimals)} later`}
+        </button>
+      )}
+      {!(shownSplit != null && offersNetworkSwitch) && (
+        <button
+          type="button"
+          className={`btn ${shownSplit != null ? 'btn-secondary' : 'btn-primary'} ${s.actionButton}`}
+          onClick={offersNetworkSwitch ? network.switchToAppChain : run}
+          disabled={
+            offersNetworkSwitch
+              ? network.isSwitching
+              : busy || steps.length === 0 || signer.data == null
+          }
+          aria-label={busy && sendingSplit == null ? `${actionLabel} pending` : undefined}
+          data-testid={`${testId}-submit`}
+        >
+          {busy && sendingSplit == null
+            ? 'waiting…'
+            : offersNetworkSwitch
+              ? `Switch to ${network.appChainName}`
+              : label}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** A withdrawal split in two: the first part sized to today's cash, the second the rest, with each part's max fee and
+ *  what each is expected to pay out. */
+type WithdrawalSplit = {
+  first: bigint;
+  second: bigint;
+  firstMaxFee: bigint;
+  secondMaxFee: bigint;
+  firstReceived: bigint;
+  secondReceived: bigint;
+};
+
+/** The shares a withdrawal of `units` puts in the vault's queue: all of them, or for a screened one those left after the
+ *  screening fee in shares, which screening takes first. */
+const queuedSharesOf = (units: bigint, state: UsdPrimeState, screened: boolean) => {
+  const feeShares = screened ? state.withdrawalScreeningFeeShares : 0n;
+  return units > feeShares ? units - feeShares : 0n;
+};
+
+/**
+ * How a withdrawal of `units` splits: a first part as large as today's cash allows (`UsdPrimeCash.splitFirstShares`,
+ * plus the screening fee in shares, which screening takes before the queue), but leaving the second at least the
+ * form's `minimum`; undefined when the first would be under the minimum, as when nothing is available.
+ */
+const splitWithdrawal = (
+  units: bigint | undefined,
+  minimum: bigint,
+  state: UsdPrimeState,
+  screened: boolean
+) => {
+  const cash = state.cash;
+  if (cash == null || units == null || units < minimum * 2n) return undefined;
+  const feeShares = screened ? state.withdrawalScreeningFeeShares : 0n;
+  const largestFirst = cash.splitFirstShares + feeShares;
+  const first = largestFirst < units - minimum ? largestFirst : units - minimum;
+  if (first < minimum) return undefined;
+  return { first, second: units - first };
+};
+
+/** An amount of the asset in whole units, rounded down, as the split button names its parts: "50,302". */
+const wholeUnits = (units: bigint, decimals: number) =>
+  formatUnitsWithSymbol(units, decimals, undefined, 'down', 0);
+
+/**
+ * The withdrawal form's Available now line (`UsdPrimeCash.availableNow`), amber when the request is larger. It reads
+ * "At least" while Aave's cash did not read, which counts it as nothing, and a dash while the lens did not answer.
+ */
+function AvailableNow({
+  cash,
+  state,
+  screened,
+  vault,
+  isOver,
+}: {
+  cash: UsdPrimeCash | null;
+  state: UsdPrimeState;
+  screened: boolean;
+  vault: VaultSnapshot;
+  isOver: boolean;
+}) {
+  const isFloor = cash != null && !cash.venueCashKnown && !state.venueUnreadable;
+  // Without a wallet the route is unknown, and the figure counts what waits to be checked too.
+  const countsScreening = screened || state.wallet == null;
+  return (
+    <div className={s.formLine}>
+      <span className={s.formLineFigure}>
+        Available now
+        <InfoTip label="About what is available now" testId="usd-prime-withdrawal-available-info">
+          <span>
+            What the vault could pay out today: its cash and what Aave can hand back now, less the
+            withdrawals already waiting ahead of a new request
+            {countsScreening ? ', those waiting to be checked included' : ''}.
+          </span>
+          <span>
+            It is today’s figure, not a promise: repaid loans, settled deposits and other
+            withdrawals change it before your request is settled.
+          </span>
+          <span>
+            Withdrawals are paid whole and in order, so a larger request waits until the vault has
+            the cash for all of it. A split’s first part stays a little under this figure, as the
+            share price rises until settlement, and each part pays its own fees.
+          </span>
+          {isFloor && <span>Aave’s cash could not be read, so this leaves it out.</span>}
+          {state.venueUnreadable && (
+            <span>The vault can’t read its Aave balance, so it pays out nothing until it can.</span>
+          )}
+        </InfoTip>
+      </span>
+      <span
+        className={`${s.mono} ${isOver ? s.overAvailable : ''}`}
+        data-testid="usd-prime-withdrawal-available"
+        data-over={isOver}
       >
-        {busy ? 'waiting…' : offersNetworkSwitch ? `Switch to ${network.appChainName}` : label}
-      </button>
+        {cash == null
+          ? '-'
+          : `${isFloor ? 'At least ' : ''}${formatUnitsWithSymbol(cash.availableNow, vault.assetDecimals, vault.assetSymbol)}`}
+      </span>
     </div>
   );
 }
@@ -571,6 +809,36 @@ const elapsed = (seconds: bigint) => {
 /** Whether a request's row offers Cancel now, which the withdrawal guide follows too: never while its wallet is frozen. */
 const showsCancel = (request: UsdPrimeRequest, walletFrozen: boolean) =>
   request.canCancel && !walletFrozen;
+
+/**
+ * What an open request waits for, or null for one that waits on nothing DiversiFi does: settled, handed back, or held
+ * aside while its wallet is frozen, which its own line explains. A screened deposit cannot pass its check while deposits
+ * are off, since the check hands it to the vault's own deposit request. A withdrawal also says whether today's cash
+ * covers it (`UsdPrimeRequest.cashShortfall`), where that is known.
+ */
+const whatItWaitsFor = (
+  request: UsdPrimeRequest,
+  state: UsdPrimeState,
+  inAsset: (value: bigint) => string
+) => {
+  const isScreening = request.status === 'screening';
+  if (!isScreening && request.status !== 'queued') return null;
+  if (request.direction === 'deposit') {
+    if (!isScreening) return 'Waits for DiversiFi to settle it.';
+    return state.depositsOpen
+      ? 'Waits for DiversiFi to check it, then to settle it.'
+      : 'Waits for deposits to reopen, then for DiversiFi to check it and settle it.';
+  }
+  const steps = isScreening ? 'DiversiFi to check it, then to settle it' : 'DiversiFi to settle it';
+  const shortfall = request.cashShortfall;
+  if (shortfall == null) return `Waits for ${steps}.`;
+  if (shortfall === 0n) return `Waits for ${steps}; today’s cash covers it.`;
+  return (
+    <>
+      Waits for {steps} and for <span className={s.mono}>{inAsset(shortfall)}</span> more cash.
+    </>
+  );
+};
 
 /** One of the wallet's requests, with what it can still do about it. */
 function RequestRow({
@@ -599,6 +867,7 @@ function RequestRow({
     request.place === 'vault' ? 'vault' : isDeposit ? 'deposit-screener' : 'withdrawal-screener';
   const key = `${placeName}-${request.direction}-${request.id.toString()}`;
   const walletFrozen = state.wallet?.isFrozen ?? false;
+  const waitsFor = whatItWaitsFor(request, state, inAsset);
   return (
     <li
       className={s.request}
@@ -650,6 +919,12 @@ function RequestRow({
           )}
         </p>
       )}
+      {!isDeposit && request.valueInAssets != null && (
+        <p data-testid="usd-prime-request-value">
+          Worth <span className={s.mono}>{inAsset(request.valueInAssets)}</span> today.
+        </p>
+      )}
+      {waitsFor != null && <p data-testid="usd-prime-request-waits-for">{waitsFor}</p>}
       {request.status === 'settled' && (
         <p>
           {isDeposit

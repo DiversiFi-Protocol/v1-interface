@@ -14,6 +14,7 @@ import {
 } from '@/lib/vaults/amounts';
 import type { MeasuredRate } from '@/lib/vaults/history';
 import type { ProjectedRate } from '@/lib/vaults/projectedRate';
+import { OPEN_STATUSES } from '@/lib/vaults/usdPrime';
 
 /**
  * Whether the app has a real dollar price for a vault's asset: DFiUSD and the coins in its reserve basket, each at
@@ -139,4 +140,38 @@ export const describeWalletPosition = (
         ? 'Only your most recent requests are read, so this may leave some out.'
         : 'Your requests here did not all read, so this may leave some out.';
   return { position, waitingLines, leftOutNote };
+};
+
+/**
+ * Your deposits on the USD Prime page: the shares the wallet holds and everything it has in requests
+ * (`waitingPosition`), in USDC at today's price, so shares put in a withdrawal request still count instead of reading
+ * 0.00. The detail says where it sits when any of it is in a request. "At least" when the wallet has more requests of
+ * some kind than are read. Undefined until the wallet and its requests have read.
+ */
+export const describeUsdPrimeDeposits = (vault: VaultSnapshot) => {
+  const wallet = vault.wallet;
+  const requests =
+    vault.requests?.kind === 'usd-prime' ? vault.requests.usdPrime.wallet : undefined;
+  if (wallet == null || requests == null) return undefined;
+  const { waiting } = waitingPosition('usd-prime', vault.requests);
+  const inAsset = (units: bigint) =>
+    formatUnitsWithSymbol(units, vault.assetDecimals, vault.assetSymbol);
+  const inRequests = waiting?.inAssets ?? 0n;
+  const value = `${requests.complete ? '' : 'At least '}${inAsset(wallet.sharesInAssets + inRequests)}`;
+  if (waiting?.kind !== 'requests' || inRequests === 0n) return { value, detail: null };
+  const onlyOpenWithdrawals =
+    waiting.pendingDepositAssets === 0n &&
+    waiting.claimableRedeemAssets === 0n &&
+    waiting.claimableDepositShares === 0n &&
+    waiting.returnedAssets === 0n;
+  const openWithdrawals = requests.requests.filter(
+    (request) => request.direction === 'withdrawal' && OPEN_STATUSES.includes(request.status)
+  ).length;
+  const detail =
+    wallet.shares > 0n
+      ? `Includes ${inAsset(inRequests)} in your requests`
+      : onlyOpenWithdrawals
+        ? `In your withdrawal request${openWithdrawals === 1 ? '' : 's'}`
+        : 'In your requests';
+  return { value, detail };
 };

@@ -69,6 +69,7 @@ A whitelisted wallet requests at the core vault; every other wallet goes through
 The wallet's requests are listed from the contracts' own per-wallet request lists, so the page needs no indexer; there is no vault-wide activity history.
 The vault's lens, a separate read-only contract, gives the share value, quotes a deposit's fee and says what is ahead of a request in the vault's queues.
 A list that names no lens of this vault gets a page that cannot send a deposit request, and takes the share value from the vault instead.
+The withdrawal form says what the vault could pay out today after every withdrawal already waiting, and offers to split a larger request into one that fits and one for the rest; each waiting request says what it is worth and what it waits for, and Your deposits counts shares in requests.
 Where the vault list names the vault's lens, the bar's rate is the projected rate: what today's investments would earn over a year after the performance fee, with late borrowers at 0%, marked partial while Aave's balance or rate cannot be read.
 Behind Expand details sit the investments: one pie of the cash, Aave v3 and each borrower, with what each holds and earns and the figures behind the chosen slice, and what a share earned over the last 30 days.
 Where the build names DiversiFi's indexer, it serves that 30-day rate and what each borrower has been lent, has repaid, has had written down and has earned the vault; without one the rate is measured from the chain.
@@ -76,10 +77,11 @@ There are no operator, admin or borrower controls and no devnet tools beyond the
 
 Plain version: you ask to put money in or take it out, the page shows what it will cost and the most you agreed to pay, and you collect what you are owed once DiversiFi has processed the request.
 Where the list names the lens, the rate shown is an estimate from where the money is lent today; otherwise it is measured from what one share has already earned.
+The withdrawal form says how much could be paid out today, and money you asked to take out still shows as yours until it is paid.
 Opening the details shows a chart of where the vault's money is and what each part pays.
 
 Detail: `docs/reference/vaults.md`, "The USD Prime page", "The investments pie" and "Requests and their history".
-Decided in: `docs/decisions/2026-12-09-usd-prime-depositor-page-ported-from-v2.md`, `docs/decisions/2026-12-09-vault-requests-read-from-the-contracts.md`, `docs/decisions/2026-12-10-usd-prime-investments-inside-expand-details.md`.
+Decided in: `docs/decisions/2026-12-09-usd-prime-depositor-page-ported-from-v2.md`, `docs/decisions/2026-12-09-vault-requests-read-from-the-contracts.md`, `docs/decisions/2026-12-10-usd-prime-investments-inside-expand-details.md`, `docs/decisions/2026-12-13-usd-prime-withdrawal-form-says-what-can-be-paid-today.md`.
 
 ## The devnet build
 

@@ -27,7 +27,12 @@ import InstantVaultActions from './InstantVaultActions';
 import QueuedWithdrawalActions from './QueuedWithdrawalActions';
 import RequestVaultActions from './RequestVaultActions';
 import UsdPrimeVaultActions, { UsdPrimeVaultInfo } from './UsdPrimeVaultActions';
-import { describeProjectedRate, describeRate, isDollarAsset } from './vaultFigures';
+import {
+  describeProjectedRate,
+  describeRate,
+  describeUsdPrimeDeposits,
+  isDollarAsset,
+} from './vaultFigures';
 import s from './vaults.module.css';
 
 /**
@@ -51,6 +56,7 @@ export default function VaultPage() {
   // What withdrawals already requested are owed, which a queued-withdrawal vault's total leaves out.
   const queueTiming = useQueueTiming(entry).data;
   const usdPrimeState = vault?.requests?.kind === 'usd-prime' ? vault.requests.usdPrime : undefined;
+  const usdPrimeDeposits = vault == null ? undefined : describeUsdPrimeDeposits(vault);
 
   // On public networks USD Prime's page keeps the reviewed text on how the vault can lose money.
   const isDescriptionHidden = entry?.kind === 'usd-prime' && chain.id === hardhat.id;
@@ -238,11 +244,17 @@ export default function VaultPage() {
                     ? account == null
                       ? 'Connect a wallet'
                       : '-'
-                    : formatUnitsWithSymbol(
+                    : (usdPrimeDeposits?.value ??
+                      formatUnitsWithSymbol(
                         vault.wallet.sharesInAssets,
                         vault.assetDecimals,
                         vault.assetSymbol
-                      )
+                      ))
+                }
+                detail={
+                  usdPrimeDeposits?.detail == null ? undefined : (
+                    <span data-testid="vault-page-position-detail">{usdPrimeDeposits.detail}</span>
+                  )
                 }
                 testId="vault-page-position"
               />

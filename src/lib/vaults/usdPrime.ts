@@ -5,6 +5,7 @@ import {
   type Address,
   erc20Abi,
   isAddressEqual,
+  maxUint256,
   parseAbi,
   type PublicClient,
   zeroAddress,
@@ -97,6 +98,13 @@ export type UsdPrimeRequest = {
    * record is not among those read.
    */
   screening?: { requested: bigint; fee: bigint; maxFee: bigint };
+  /**
+   * For a withdrawal waiting to be checked or in the vault's queue: the USDC today's cash lacks to pay everything queued
+   * ahead of it and the request itself (`UsdPrimeCash`), 0 when today's cash covers them. Undefined when that is not
+   * known: no lens of this vault, a position that did not read, Aave's cash unread while today's known cash falls
+   * short, or a venue the vault cannot read, when it settles nothing at all.
+   */
+  cashShortfall?: bigint;
 };
 
 /** Where a request stands, in the words the vault page uses. */
@@ -142,8 +150,46 @@ export type UsdPrimeState = {
   /** The withdrawal screening fee in shares at today's price, rounded up. */
   withdrawalScreeningFeeShares: bigint;
   chainTime: bigint;
+  /** Today's cash, read from the vault's lens: undefined without a lens of this vault, null when it did not read. */
+  cash?: UsdPrimeCash | null;
   wallet?: UsdPrimeWalletState;
 };
+
+/**
+ * What a new withdrawal could be paid from at the next settlement, for the wallet's route (a screened route when no
+ * wallet is connected), read at the snapshot's block. Settlement pays withdrawals whole and in order, at one price per
+ * call, pulling from Aave what the vault's idle cash lacks, and stops at the first one it cannot pay (dfi-vaults
+ * `UsdPrimeRequestBook.settleRedemptions`). So a new request is paid then only if today's cash covers everything queued
+ * ahead of it as well as itself. This is today's figure, not a promise: loans repaid, deposits settled, interest and
+ * other withdrawals all move it before then.
+ *
+ * Plain version: how much money the vault could hand out today, after the people already in line ahead of you.
+ */
+export type UsdPrimeCash = {
+  /** The vault's idle cash plus what Aave would hand back for its whole position now (the lens's `liquidNow`). */
+  liquidNow: bigint;
+  /** False when what Aave would hand back did not read: `liquidNow` then counts it as nothing, so it is only a floor. */
+  venueCashKnown: boolean;
+  /** The shares in waiting requests of the vault's redemption queue. */
+  vaultQueueShares: bigint;
+  /** What waits ahead of a new withdrawal, in USDC at today's price: the vault's redemption queue, and for a screened
+   *  route the shares waiting to be checked too, since screening passes requests into the vault's queue in order. */
+  queuedAheadAssets: bigint;
+  /** `liquidNow` less `queuedAheadAssets`, floored at 0, and 0 while the vault cannot read its venue: it then settles
+   *  nothing. */
+  availableNow: bigint;
+  /** `availableNow` in shares at today's price, rounded down. */
+  availableShares: bigint;
+  /**
+   * The most shares a split's first part may put in the vault's queue: `availableNow` less a margin of `liquidNow`
+   * over `SPLIT_MARGIN_DIVISOR`, in shares, rounded down. The share price keeps rising until settlement on everything
+   * queued, and a request that outgrows today's cash by one unit waits whole, so the first part keeps that margin.
+   */
+  splitFirstShares: bigint;
+};
+
+/** A split's first part keeps `liquidNow / 200`, 0.5% of today's cash, under `availableNow`. */
+export const SPLIT_MARGIN_DIVISOR = 200n;
 
 export type UsdPrimeWalletState = {
   account: Address;
@@ -297,6 +343,15 @@ export async function readUsdPrimeState({
       blockNumber,
     } as unknown as Parameters<typeof client.readContract>[0]) as Promise<T>;
 
+  const lensRead = <T>(lensAddress: Address, functionName: string, args: readonly unknown[] = []) =>
+    client.readContract({
+      address: lensAddress,
+      abi: usdPrimeLensAbi,
+      functionName,
+      args,
+      blockNumber,
+    } as unknown as Parameters<typeof client.readContract>[0]) as Promise<T>;
+
   const [
     depositsOpen,
     feeConfig,
@@ -338,6 +393,42 @@ export async function readUsdPrimeState({
     depositScreenerListed &&
     withdrawalScreenerListed;
 
+  // Today's cash for a route: what the lens says the vault can pay now, less what the queues ahead would take of it.
+  const readCash = async (screenedRoute: boolean): Promise<UsdPrimeCash | null | undefined> => {
+    if (lens == null) return undefined;
+    try {
+      const [pool, vaultQueueShares, screeningQueueShares] = await Promise.all([
+        lensRead<{ liquidity: { liquidNow: bigint; venuePayableKnown: boolean } }>(lens, 'pool'),
+        // An id past the queue's end counts every waiting request in it.
+        lensRead<bigint>(lens, 'redeemSharesAhead', [maxUint256]),
+        screenedRoute ? withdrawalScreen<bigint>('sharesAhead', [maxUint256]) : 0n,
+      ]);
+      const { liquidNow, venuePayableKnown } = pool.liquidity;
+      const aheadShares = vaultQueueShares + screeningQueueShares;
+      const queuedAheadAssets =
+        aheadShares === 0n ? 0n : await core<bigint>('convertToAssets', [aheadShares]);
+      const availableNow =
+        venueUnreadable || queuedAheadAssets >= liquidNow ? 0n : liquidNow - queuedAheadAssets;
+      const margin = liquidNow / SPLIT_MARGIN_DIVISOR;
+      const splitBudget = availableNow > margin ? availableNow - margin : 0n;
+      const [availableShares, splitFirstShares] = await Promise.all([
+        availableNow === 0n ? 0n : core<bigint>('convertToShares', [availableNow]),
+        splitBudget === 0n ? 0n : core<bigint>('convertToShares', [splitBudget]),
+      ]);
+      return {
+        liquidNow,
+        venueCashKnown: venuePayableKnown,
+        vaultQueueShares,
+        queuedAheadAssets,
+        availableNow,
+        availableShares,
+        splitFirstShares,
+      };
+    } catch {
+      return null;
+    }
+  };
+
   const state: UsdPrimeState = {
     depositScreener,
     withdrawalScreener,
@@ -358,7 +449,8 @@ export async function readUsdPrimeState({
     withdrawalScreeningFeeShares,
     chainTime,
   };
-  if (account == null) return state;
+  // With no wallet, the route is not known, so the figure counts what waits to be checked too.
+  if (account == null) return { ...state, cash: await readCash(true) };
 
   const asset = await core<Address>('asset');
   const [
@@ -422,6 +514,16 @@ export async function readUsdPrimeState({
       withdrawalScreen<readonly [readonly bigint[], bigint]>('requestsOf', [account, start, count])
     ),
   ]);
+
+  const cash = await readCash(!isWhitelisted);
+  // What today's cash lacks to pay `sharesThrough`, the shares queued up to and including a request.
+  const shortfallThrough = async (sharesThrough: bigint) => {
+    if (cash == null || venueUnreadable) return undefined;
+    const needed = await core<bigint>('convertToAssets', [sharesThrough]);
+    if (needed <= cash.liquidNow) return 0n;
+    // Aave's cash counted as nothing makes a shortfall look larger than it is.
+    return cash.venueCashKnown ? needed - cash.liquidNow : undefined;
+  };
 
   // A screener's record of each request it approved, by the vault request it became.
   const screeningOf = new Map<
@@ -489,6 +591,10 @@ export async function readUsdPrimeState({
       canCancel: status === 'queued' && !screened && isAddressEqual(record.owner, account),
       valueInAssets: await openValue(direction, status, record.amount),
       screening: screenerRecord?.screening,
+      cashShortfall:
+        direction === 'withdrawal' && status === 'queued' && ahead != null
+          ? await shortfallThrough(ahead + record.amount)
+          : undefined,
     };
     return request;
   };
@@ -521,6 +627,17 @@ export async function readUsdPrimeState({
         : undefined;
     // USDC for a deposit; a rejected withdrawal pays its screening fee in shares, which `screening` carries.
     const fee = place === 'deposit-screener' ? (record.screeningFeePaid ?? 0n) : 0n;
+    const shares = record.shares ?? 0n;
+    // Once checked, it joins the end of the vault's queue less today's screening fee in shares. What waits to be checked
+    // ahead of it is counted whole, fees and all, so the shortfall errs high by those requests' fees.
+    const cashShortfall =
+      place === 'withdrawal-screener' && status === 'screening' && ahead != null && cash != null
+        ? await shortfallThrough(
+            cash.vaultQueueShares +
+              ahead +
+              (shares > withdrawalScreeningFeeShares ? shares - withdrawalScreeningFeeShares : 0n)
+          )
+        : undefined;
     const request: UsdPrimeRequest = {
       place,
       direction: place === 'deposit-screener' ? 'deposit' : 'withdrawal',
@@ -552,6 +669,7 @@ export async function readUsdPrimeState({
               maxFee: record.maxFee,
             }
           : undefined,
+      cashShortfall,
     };
     return request;
   };
@@ -589,6 +707,7 @@ export async function readUsdPrimeState({
 
   return {
     ...state,
+    cash,
     wallet: {
       pendingDepositAssets,
       pendingRedeemShares,

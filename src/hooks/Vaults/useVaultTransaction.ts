@@ -9,9 +9,10 @@ import type { VaultStep } from '@/lib/vaults/steps';
 
 /**
  * Runs one vault action's steps in order (an approval, then the request), each only after the one before it
- * confirmed, and stops at the first that fails, keeping its error for the form to say. A second press while a run is
- * in flight does nothing, so the wallet is never asked twice. This is the part of v2-interface's
- * `useTransactionFlow` the Vaults section uses.
+ * confirmed, and stops at the first that fails, keeping its error for the form to say. `start` resolves to the index of
+ * the step that failed, so a form whose action sends more than one request can say which were sent; undefined when
+ * every step went through or nothing ran. A second press while a run is in flight does nothing, so the wallet is never
+ * asked twice. This is the part of v2-interface's `useTransactionFlow` the Vaults section uses.
  *
  * Plain version: pressing a vault button asks the wallet for each step in turn, and if one step fails it stops and
  * says why.
@@ -25,21 +26,22 @@ export function useVaultTransaction({ onSucceeded }: { onSucceeded?: () => void 
   succeededCallback.current = onSucceeded;
 
   const start = useCallback(async (steps: VaultStep[], signer: WalletClient) => {
-    if (running.current || steps.length === 0) return;
+    if (running.current || steps.length === 0) return undefined;
     running.current = true;
     setIsRunning(true);
     setFailure(undefined);
     setHasSucceeded(false);
     try {
-      for (const step of steps) {
+      for (const [index, step] of steps.entries()) {
         const result = await step.execute(signer);
         if (!result.success) {
           setFailure(result.error ?? new Error('The step did not go through.'));
-          return;
+          return index;
         }
       }
       setHasSucceeded(true);
       succeededCallback.current?.();
+      return undefined;
     } finally {
       running.current = false;
       setIsRunning(false);

@@ -1,7 +1,17 @@
 import type { Page } from '@playwright/test';
+import { parseUnits } from 'viem';
 
-import { ACCOUNTS, publicClient, onSnapshot, RPC_URL, testClient, USD_PRIME } from './chain';
+import {
+  ACCOUNTS,
+  balanceOf,
+  publicClient,
+  onSnapshot,
+  RPC_URL,
+  testClient,
+  USD_PRIME,
+} from './chain';
 import { expect, test } from './test';
+import { investPool } from './usdPrimeChain';
 import { openConnected } from './wallet';
 
 /**
@@ -78,4 +88,30 @@ test('with no lens listed, a deposit cannot be quoted or requested', async ({ pa
     'The vault did not quote the fees for this amount.'
   );
   await expect(deposit.getByTestId('usd-prime-deposit-submit')).toBeDisabled();
+});
+
+// Intent: the rule that a vault list naming no lens of this vault gets no lens figures; Available now and its split
+// come from the lens (the withdrawal-form decision record,
+// docs/decisions/2026-12-13-usd-prime-withdrawal-form-says-what-can-be-paid-today.md).
+test('with no lens listed, the withdrawal form shows no Available now line or split, and a large withdrawal is sent whole', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await investPool();
+    const holder = ACCOUNTS.whitelistedDepositor;
+    const sharesBefore = await balanceOf(USD_PRIME.vault, holder);
+    await openConnected(page, vaultPath, holder);
+    const withdrawal = page.getByTestId('usd-prime-withdrawal');
+    await withdrawal.getByTestId('usd-prime-withdrawal-amount').fill('800');
+    await expect(withdrawal.getByTestId('usd-prime-withdrawal-expected-fee')).not.toHaveText('-');
+    await expect(withdrawal.getByTestId('usd-prime-withdrawal-available')).toHaveCount(0);
+    await expect(withdrawal.getByTestId('usd-prime-withdrawal-split')).toHaveCount(0);
+    const submit = withdrawal.getByTestId('usd-prime-withdrawal-submit');
+    await expect(submit).toHaveText('Request withdrawal');
+    await submit.click();
+    await expect(withdrawal.getByTestId('usd-prime-withdrawal-amount')).toHaveValue('', {
+      timeout: 60_000,
+    });
+    expect(await balanceOf(USD_PRIME.vault, holder)).toBe(sharesBefore - parseUnits('800', 18));
+  });
 });
