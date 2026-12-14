@@ -137,35 +137,50 @@ export const requestVaultWithdrawal = ({
  * made, and a wallet not on the approved list is checked first, at the withdrawal screening
  * contract. A request can be cancelled until it is settled (approved list) or until it is checked
  * (everyone else), by the same rule as deposits.
+ *
+ * For a checked wallet the check belongs to the first step, the last one at which a request can be cancelled, so a
+ * request still waiting at the screening contract is shown there and the settlement step's "cannot be cancelled" only
+ * ever marks a request that truly cannot be.
  */
 export const usdPrimeWithdrawal = ({
   assetSymbol,
   shareSymbol,
   estimatedReadySeconds,
   screened,
-  hasPending,
+  waitingToBeChecked,
+  inVaultQueue,
   hasClaimable,
 }: {
   assetSymbol: string;
   shareSymbol: string;
   estimatedReadySeconds?: number;
   screened: boolean;
-  hasPending: boolean;
+  /** The wallet has a withdrawal at the screening contract that has not been checked yet. */
+  waitingToBeChecked: boolean;
+  /** The wallet has a withdrawal in the vault's queue, or held aside there. */
+  inVaultQueue: boolean;
   hasClaimable: boolean;
 }): WithdrawalPicture => {
   const standard = requestVaultWithdrawal({
     assetSymbol,
     shareSymbol,
     estimatedReadySeconds,
-    hasPending,
+    hasPending: inVaultQueue,
     hasClaimable,
   });
+  const here = standard.here.filter((key) => key !== 'request');
   return {
     ...standard,
+    here: waitingToBeChecked || here.length === 0 ? ['request', ...here] : here,
     steps: standard.steps.map((step) =>
       step.key === 'request'
         ? {
             ...step,
+            ...(screened && {
+              title: 'Request and check',
+              actor: 'You, then DiversiFi',
+              timing: 'One transaction, then the check',
+            }),
             detail: screened
               ? `Your ${shareSymbol} shares go to the screening contract, and DiversiFi checks the request before it joins the vault’s queue. A screening fee is taken in shares, even if it is turned down.`
               : `Your ${shareSymbol} shares wait with the vault, in its queue.`,

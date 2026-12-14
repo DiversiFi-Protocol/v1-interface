@@ -34,7 +34,7 @@ export default function AllocationRing({
   colorOf: (slice: AllocationSlice, index: number) => string;
   formatAmount: (amount: bigint) => string;
   /** Given for a pie whose slices earn: each row then says what its slice earns now. */
-  formatRate?: (rateWad: bigint | undefined) => string;
+  formatRate?: (slice: AllocationSlice) => string;
   /** What the middle of the ring says, such as the total. */
   center: ReactNode;
   /** The slice whose details are listed until another is chosen; the first with details when not given. */
@@ -98,7 +98,7 @@ export default function AllocationRing({
                 <span data-column="amount">
                   {slice.amount == null ? 'Unknown' : formatAmount(slice.amount)}
                 </span>
-                {formatRate != null && <span data-column="rate">{formatRate(slice.rateWad)}</span>}
+                {formatRate != null && <span data-column="rate">{formatRate(slice)}</span>}
               </>
             );
             return (

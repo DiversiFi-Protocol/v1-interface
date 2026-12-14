@@ -57,8 +57,13 @@
   list-style: none;
   font-size: 14px;
 }
+/*
+ * A row's figures (share, amount and rate, their gaps and the row's padding) take about 400px, so the legend stays
+ * beside the ring only while it is wide enough to leave each name room as well, and otherwise moves under the ring at
+ * the whole width. Squeezed beside the ring, the name column shrank to a few pixels and names broke letter by letter.
+ */
 .withRates {
-  flex-basis: 300px;
+  flex-basis: 560px;
   grid-template-columns: 8px minmax(0, 1fr) auto auto auto;
 }
 .legend li,
@@ -110,6 +115,7 @@ button.row[aria-pressed='true'] .name {
   overflow-wrap: anywhere;
 }
 .tag {
+  white-space: nowrap;
   font-size: 11px;
   color: var(--warn);
   border: 1px solid currentColor;
@@ -163,8 +169,11 @@ button.row[aria-pressed='true'] .name {
   margin-left: 8px;
 }
 
-/* With a rate to show too, a narrow page gives each slice's amount and rate a second line under its name and share. */
-@container (max-width: 500px) {
+/*
+ * With a rate to show too, a narrow page gives each slice's amount and rate a second line under its name and share,
+ * from the width at which one line would leave a name under about 160px.
+ */
+@container (max-width: 560px) {
   .withRates {
     grid-template-columns: 8px minmax(0, 1fr) auto;
   }

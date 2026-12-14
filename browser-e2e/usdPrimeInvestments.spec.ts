@@ -100,6 +100,14 @@ const column = (page: Page, name: string, which: 'share' | 'amount' | 'rate') =>
 const details = (page: Page) => page.getByTestId('usd-prime-pie-details');
 const detail = (page: Page, label: string) => details(page).locator(`[data-detail="${label}"] dd`);
 
+/** Points at a figure's info icon and checks the explanation it shows. */
+const expectTip = async (page: Page, label: string, text: string) => {
+  await details(page).locator(`[data-detail="${label}"] dt button`).hover();
+  const tip = details(page).locator(`[data-detail="${label}"] [role="tooltip"]`);
+  await expect(tip).toBeVisible();
+  await expect(tip).toHaveText(text);
+};
+
 const openDetails = async (page: Page) => {
   await page.goto(vaultPath);
   await page.getByTestId('vault-info-details').getByText('Expand details').click();
@@ -235,8 +243,20 @@ test('a slice of the ring or its row lists that slice’s figures', async ({ pag
     await expect(detail(page, 'Late part')).toHaveText('0.00 USDC');
     await expect(detail(page, 'Open calls')).toHaveText('None');
     await expect(detail(page, 'Next deadline')).toHaveText('None');
-    await expect(detail(page, 'Agreed rate')).toHaveText('10.52% a year');
-    await expect(detail(page, 'Penalty rate')).toHaveText('16.18% a year');
+    // The rates read as the terms state them, 10% and 15% a year, and each info icon gives what that comes to over a
+    // year compounded each second (`docs/decisions/2026-12-13-usd-prime-page-words-match-what-the-contracts-do.md`).
+    await expect(detail(page, 'Agreed rate')).toHaveText('10.00% a year');
+    await expect(detail(page, 'Penalty rate')).toHaveText('15.00% a year');
+    await expectTip(
+      page,
+      'Agreed rate',
+      'Interest is added every second, so over a full year it comes to 10.52%.'
+    );
+    await expectTip(
+      page,
+      'Penalty rate',
+      'Charged on the late part instead of the agreed rate. Interest is added every second, so over a full year it comes to 16.18%.'
+    );
     await expect(detail(page, 'Draw room')).toHaveText(inUsdc(drawRoom));
     await expect(detail(page, 'Notice period')).toHaveText('7 days');
     // A build with no indexer lists no lifetime figure.
@@ -295,15 +315,72 @@ test('a borrower with a call past its deadline reads late, earning nothing', asy
     await openDetails(page);
     await expect(page.getByTestId('vault-page-rate')).toHaveText(rateAfter);
     await expect(row(page, BORROWER)).toContainText('late');
-    await expect(column(page, BORROWER, 'rate')).toHaveText('0.00% a year');
+    // The vault counts no interest on it while late, which the row says rather than a rate of 0.00% (`docs/decisions/2026-12-13-usd-prime-page-words-match-what-the-contracts-do.md`).
+    await expect(column(page, BORROWER, 'rate')).toHaveText('paused');
     await expect(row(page, SECOND_BORROWER)).not.toContainText('late');
     await expect(column(page, SECOND_BORROWER, 'rate')).toHaveText('12.75% a year');
     await row(page, BORROWER).getByRole('button').click();
     await expect(detail(page, 'Late part')).toHaveText(inUsdc(position.lateOwed));
-    await expect(detail(page, 'Agreed rate')).toHaveText('10.52% a year');
+    await expectTip(
+      page,
+      'Late part',
+      'Owed on repayments not made by their deadline. While any is unpaid, the vault counts no interest on this loan, so the share price does not grow from it. The borrower still owes that interest.'
+    );
+    await expect(detail(page, 'Agreed rate')).toHaveText('10.00% a year');
     await expect(detail(page, 'Next deadline')).toHaveText(
       `${formatChainMoment(nextDeadline)}, passed`
     );
+  });
+});
+
+/** How many lines each piece of a row's name cell is drawn on: the name, then its tag. */
+const linesOfName = (page: Page, name: string) =>
+  row(page, name)
+    .locator('button > span')
+    .first()
+    .evaluate((cell) => {
+      const range = document.createRange();
+      return [...cell.childNodes].map((node) => {
+        range.selectNodeContents(node);
+        return {
+          text: node.textContent,
+          lines: new Set([...range.getClientRects()].map((line) => Math.round(line.top))).size,
+        };
+      });
+    });
+
+// In a window about 1280 wide the names broke letter by letter, one or two letters a line (`docs/decisions/2026-12-13-usd-prime-page-words-match-what-the-contracts-do.md`).
+test('in a laptop window, every name in the pie and its late tag stay on one line', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await investPool();
+    await lendToSecondBorrower('60');
+    await asOperator({
+      address: vault,
+      abi: usdPrimeVaultAbi,
+      functionName: 'makeCall',
+      args: [USD_PRIME.borrowerId, usdc('100')],
+    });
+    const { terms } = await lensBorrower();
+    await testClient.increaseTime({ seconds: Number(terms.noticePeriod) + 60 });
+    await testClient.mine({ blocks: 1 });
+
+    for (const width of [1280, 1440]) {
+      await page.setViewportSize({ width, height: 800 });
+      await openDetails(page);
+      await expect(row(page, BORROWER)).toContainText('late');
+      for (const name of ['Cash', 'Aave v3', BORROWER, SECOND_BORROWER]) {
+        const pieces = await linesOfName(page, name);
+        expect(pieces[0].text).toBe(name);
+        for (const piece of pieces)
+          expect(piece, `${piece.text} at ${width} wide`).toMatchObject({ lines: 1 });
+      }
+      expect((await linesOfName(page, BORROWER)).map((piece) => piece.text)).toEqual([
+        BORROWER,
+        'late',
+      ]);
+    }
   });
 });
 

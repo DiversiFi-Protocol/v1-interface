@@ -23,6 +23,7 @@ import {
 import { type VaultStep, type VaultStepContext, vaultFailureMessage } from '@/lib/vaults/steps';
 import {
   defaultMaxFee,
+  OPEN_STATUSES,
   USD_PRIME_STATUS_WORDS,
   type UsdPrimeRequest,
   type UsdPrimeState,
@@ -215,6 +216,8 @@ function UsdPrimeRequestForm({
     : 'the vault’s minimum';
 
   const [amount, setAmount] = useState('');
+  // Max fills the balance as the form shows it, two decimals; `amountAgainstHeld` then sends every last unit.
+  const [filledByMax, setFilledByMax] = useState(false);
   const [maxFeeText, setMaxFeeText] = useState('');
   const [maxFeeEdited, setMaxFeeEdited] = useState(false);
   const [maxFeeOpen, setMaxFeeOpen] = useState(false);
@@ -263,6 +266,7 @@ function UsdPrimeRequestForm({
 
   const clear = useCallback(() => {
     setAmount('');
+    setFilledByMax(false);
     setMaxFeeEdited(false);
     setMaxFeeOpen(false);
   }, []);
@@ -386,6 +390,7 @@ function UsdPrimeRequestForm({
           onChange={(event) => {
             flow.dismissFailure();
             flow.clearSucceeded();
+            setFilledByMax(false);
             setAmount(event.target.value);
           }}
           disabled={busy}
@@ -400,14 +405,20 @@ function UsdPrimeRequestForm({
           onClick={() => {
             flow.dismissFailure();
             flow.clearSucceeded();
-            if (balance != null) setAmount(formatUnits(balance, tokenDecimals));
+            if (balance == null) return;
+            setFilledByMax(true);
+            setAmount(formatHeldAmount(balance, tokenDecimals).replace(/,/g, ''));
           }}
         >
           Max
         </button>
       </div>
       <AmountReading parsed={typed} />
-      {againstHeld.note != null && <p className={s.small}>{againstHeld.note}</p>}
+      {againstHeld.note != null && !(filledByMax && againstHeld.isWholeBalance) && (
+        <p className={s.small} data-testid={`${testId}-held-note`}>
+          {againstHeld.note}
+        </p>
+      )}
       <div className={s.formLine}>
         <span data-testid={`${testId}-minimum`}>
           Minimum {formatUnitsWithSymbol(minimum, tokenDecimals, undefined, 'up')}{' '}
@@ -591,14 +602,15 @@ function RequestRow({
       <div className={s.requestHead}>
         <span className={s.requestTitle}>
           {isDeposit ? 'Deposit' : 'Withdrawal'} of <span className={s.mono}>{amount}</span>
-          {request.screened ? ', checked' : ''}
+          {request.checked ? ', checked' : ''}
         </span>
         <span className={s.status} data-testid="usd-prime-request-status">
           {USD_PRIME_STATUS_WORDS[request.status]}
         </span>
       </div>
       <p className={s.small}>
-        Requested {formatChainMoment(request.requestedAt)}
+        Requested{' '}
+        <span data-testid="usd-prime-request-time">{formatChainMoment(request.requestedAt)}</span>
         {(request.status === 'screening' || request.status === 'queued') &&
           `, waiting ${elapsed(state.chainTime > request.requestedAt ? state.chainTime - request.requestedAt : 0n)} so far`}
         . Most it accepts in fees:{' '}
@@ -649,7 +661,7 @@ function RequestRow({
             : (isDeposit
                   ? (state.wallet?.claimableDepositShares ?? 0n)
                   : (state.wallet?.claimableRedeemAssets ?? 0n)) > 0n
-              ? ' Claim it below.'
+              ? ' Claim it above.'
               : ' Claimed.'}
         </p>
       )}
@@ -923,9 +935,9 @@ export function UsdPrimeVaultInfo({
       )}
       {!state.depositsOpen && (
         <p className={s.warn} data-testid="usd-prime-deposits-closed">
-          Deposits are switched off at this vault right now: DiversiFi keeps them off before launch
-          and while it writes a loss into the share price, and switches them on when it is ready to
-          take money. Withdrawal requests are open, and requests already made stay in their queue.
+          Deposits are switched off at this vault right now: DiversiFi keeps them off while it
+          writes a loss into the share price, and switches them on when it is ready to take money.
+          Withdrawal requests are open, and requests already made stay in their queue.
         </p>
       )}
     </>
@@ -960,8 +972,9 @@ export default function UsdPrimeVaultActions({
           shareSymbol: vault.symbol,
           assetSymbol: vault.assetSymbol,
         };
-  const openRequests = wallet?.requests.filter((request) =>
-    ['screening', 'queued', 'frozen'].includes(request.status)
+  const openRequests = wallet?.requests.filter((request) => OPEN_STATUSES.includes(request.status));
+  const openWithdrawals = (openRequests ?? []).filter(
+    (request) => request.direction === 'withdrawal'
   );
 
   return (
@@ -1029,7 +1042,8 @@ export default function UsdPrimeVaultActions({
               shareSymbol: vault.symbol,
               estimatedReadySeconds: entry.estimatedReadySeconds,
               screened: wallet != null && !wallet.isWhitelisted,
-              hasPending: (wallet?.pendingRedeemShares ?? 0n) > 0n,
+              waitingToBeChecked: openWithdrawals.some((request) => request.place !== 'vault'),
+              inVaultQueue: openWithdrawals.some((request) => request.place === 'vault'),
               hasClaimable: (wallet?.claimableRedeemShares ?? 0n) > 0n,
             })}
           />

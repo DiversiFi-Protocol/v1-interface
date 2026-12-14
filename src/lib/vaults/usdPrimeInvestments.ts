@@ -12,7 +12,7 @@ import { BORROWER_NAMES } from '@/constants/borrowers';
 
 import type { BorrowerTotals } from '@/lib/indexer/indexer';
 
-import { describeWait, formatChainMoment, formatYearlyGrowth } from './amounts';
+import { describeWait, formatChainMoment, formatRatePercent, formatYearlyGrowth } from './amounts';
 import { STATUS_IMPAIRED, VENUE_SLICE_INDEX, yearlyGrowth } from './projectedRate';
 
 export type LensInvestments = ReadContractReturnType<typeof usdPrimeLensAbi, 'investments'>;
@@ -81,8 +81,25 @@ export const readLensBorrowers = (client: PublicClient, lens: Address, blockNumb
   });
 
 /** What a slice earns now, as the pie says it. */
-export const formatSliceRate = (rateWad: bigint | undefined) =>
+const formatSliceRate = (rateWad: bigint | undefined) =>
   rateWad == null ? 'Unknown' : formatYearlyGrowth(yearlyGrowth(rateWad));
+
+/**
+ * What a slice's row says it earns now. The lens reads a borrower's rate as 0 while any of its calls is late, because
+ * the vault then stops counting interest on the loan; the row says the interest is paused, not that the loan was made
+ * at 0.00%.
+ */
+export const formatSliceRowRate = (slice: AllocationSlice) =>
+  slice.status === 'late' ? 'paused' : formatSliceRate(slice.rateWad);
+
+/**
+ * A loan's rate as its terms state it: the rate the vault compounds every second, not the growth that comes to over a
+ * year, which the pie's rows show ("10.00% a year" grows 10.52% in a year).
+ */
+const formatTermsRate = (rateWad: bigint) => formatYearlyGrowth(Number(rateWad) / 1e18);
+
+const compoundingNote = (rateWad: bigint) =>
+  `Interest is added every second, so over a full year it comes to ${formatRatePercent(yearlyGrowth(rateWad))}.`;
 
 /**
  * The indexer's totals for one borrower, with what the pool counted on it at the block they run through, so that what
@@ -186,7 +203,11 @@ const borrowerDetails = ({
 }): SliceDetail[] => {
   const live: SliceDetail[] = [
     { label: 'Owed', value: formatAsset(position.owed) },
-    { label: 'Late part', value: formatAsset(position.lateOwed) },
+    {
+      label: 'Late part',
+      value: formatAsset(position.lateOwed),
+      tip: 'Owed on repayments not made by their deadline. While any is unpaid, the vault counts no interest on this loan, so the share price does not grow from it. The borrower still owes that interest.',
+    },
     {
       label: 'Open calls',
       value:
@@ -200,11 +221,15 @@ const borrowerDetails = ({
           ? 'None'
           : `${formatChainMoment(nextDeadline)}${nextDeadline <= chainTime ? ', passed' : ''}`,
     },
-    { label: 'Agreed rate', value: formatSliceRate(terms.rateWad) },
+    {
+      label: 'Agreed rate',
+      value: formatTermsRate(terms.rateWad),
+      tip: compoundingNote(terms.rateWad),
+    },
     {
       label: 'Penalty rate',
-      value: formatSliceRate(terms.penaltyRateWad),
-      tip: 'Charged on the late part instead of the agreed rate.',
+      value: formatTermsRate(terms.penaltyRateWad),
+      tip: `Charged on the late part instead of the agreed rate. ${compoundingNote(terms.penaltyRateWad)}`,
     },
     { label: 'Draw room', value: formatAsset(drawRoom) },
     {

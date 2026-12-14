@@ -14,7 +14,7 @@ import { pastRateOf } from '@/lib/indexer/growth';
 import { HAS_INDEXER } from '@/lib/indexer/indexer';
 import { formatUnitsWithSymbol } from '@/lib/vaults/amounts';
 import { STATUS_IMPAIRED, VENUE_SLICE_INDEX } from '@/lib/vaults/projectedRate';
-import { formatSliceRate, fromUsdPrimeLens, VENUE_KEY } from '@/lib/vaults/usdPrimeInvestments';
+import { formatSliceRowRate, fromUsdPrimeLens, VENUE_KEY } from '@/lib/vaults/usdPrimeInvestments';
 
 import Figure from './Figure';
 import { describePastRate, describeRate } from './vaultFigures';
@@ -96,7 +96,7 @@ export default function UsdPrimeInvestments({
             colorOf={colorOf}
             defaultKey={VENUE_KEY}
             formatAmount={formatAsset}
-            formatRate={formatSliceRate}
+            formatRate={formatSliceRowRate}
             center={
               <>
                 <span className={s.centerLabel}>total {partialTag}</span>

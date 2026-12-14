@@ -5,7 +5,7 @@ import { BigNumber } from 'bignumber.js';
  * `lib/amountInput.ts`) so the USD Prime forms behave exactly as reviewed there. Every amount is worked from the
  * exact decimal string, never through a float.
  *
- * Plain version: amounts are shown with two decimals (one share's value with four), rounded the way that never
+ * Plain version: amounts are shown with two decimals (one share's value with six), rounded the way that never
  * flatters, and what you type is
  * either read as exactly that number or refused with a reason.
  */
@@ -23,8 +23,11 @@ const GROUPED_FORMAT = { decimalSeparator: '.', groupSeparator: ',', groupSize: 
 /** How many decimals the Vaults pages show an amount with: two, so every figure reads like money. */
 const SHOWN_DECIMALS = 2;
 
-/** One share's value keeps four decimals, so its slow growth stays visible. */
-const SHARE_PRICE_DECIMALS = 4;
+/**
+ * One share's value keeps six decimals, all of USDC's, so its slow growth stays visible: a day's interest moves it in
+ * the fifth or sixth decimal, which four decimals cut off (1.000196 read 1.0001).
+ */
+const SHARE_PRICE_DECIMALS = 6;
 
 /** The most decimals a token amount is ever shown with. */
 const MOST_DECIMALS_SHOWN = 18;
@@ -93,7 +96,7 @@ export const formatUnitsWithSymbol = (
         symbol == null ? '' : ` ${symbol}`
       }`;
 
-/** One share's value in the asset, to four decimals: "1.0014 USDC". */
+/** One share's value in the asset, to six decimals or the asset's own when it has fewer: "1.000196 USDC". */
 export const formatSharePrice = (
   units: bigint | undefined,
   decimals: number | undefined,
@@ -268,9 +271,12 @@ export const describeWait = (seconds: number): string => {
   return `about ${days} days`;
 };
 
+/** A rate given as a fraction, as a percent to two decimals: "4.50%". */
+export const formatRatePercent = (rate: number) =>
+  `${(rate * 100).toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
+
 /** A rate given as yearly growth, a fraction: "4.50% a year". */
-export const formatYearlyGrowth = (yearlyRate: number) =>
-  `${(yearlyRate * 100).toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}% a year`;
+export const formatYearlyGrowth = (yearlyRate: number) => `${formatRatePercent(yearlyRate)} a year`;
 
 /** A moment on the chain's clock, as the Vaults pages print one. */
 export const formatChainMoment = (secondsSince1970: bigint) =>

@@ -17,7 +17,11 @@ import { hardhat } from 'viem/chains';
 
 import { usdPrimeLensAbi } from '../src/abi/usdPrimeLens';
 import { usdPrimeVaultAbi } from '../src/abi/usdPrimeVault';
-import { formatSharePrice, formatUnitsWithSymbol } from '../src/lib/vaults/amounts';
+import {
+  formatChainMoment,
+  formatSharePrice,
+  formatUnitsWithSymbol,
+} from '../src/lib/vaults/amounts';
 import {
   ACCOUNTS,
   balanceOf,
@@ -155,8 +159,8 @@ test('the side menu’s USD Prime entry opens the USD Prime vault’s page', asy
   await expect(page).toHaveURL(new RegExp(`/vaults/${vault}$`));
   await expect(page.getByTestId('vault-page-name')).toContainText('USD Prime Vault');
   await expect(page.getByTestId('vault-page-name')).toContainText('DFiPRIMEUSD');
-  // A fresh deployment's seed sets the price at one dollar, read from the chain.
-  await expect(page.getByTestId('vault-page-share-price')).toHaveText('1.0000 USDC');
+  // A fresh deployment's seed sets the price at one dollar, read from the chain, to all six of USDC's decimals.
+  await expect(page.getByTestId('vault-page-share-price')).toHaveText('1.000000 USDC');
   await expect(page.getByTestId('usd-prime-route')).toHaveText(
     'Connect a wallet to see how your requests are handled.'
   );
@@ -393,7 +397,11 @@ test('a whitelisted deposit request is settled by the operator and claimed as sh
 
     await settleDeposits();
     await expect(row).toHaveAttribute('data-status', 'settled', { timeout: 45_000 });
-    await expect(row).toContainText('Claim it below.');
+    // The row points to the claim button, which sits above the wallet's requests (`docs/decisions/2026-12-13-usd-prime-page-words-match-what-the-contracts-do.md`).
+    await expect(row).toContainText('Claim it above.');
+    const claimButton = await page.getByTestId('usd-prime-claim-shares').boundingBox();
+    const rowBox = await row.boundingBox();
+    expect(claimButton!.y + claimButton!.height).toBeLessThan(rowBox!.y);
     const claimable = await publicClient.readContract({
       address: vault,
       abi: coreAbi,
@@ -491,17 +499,28 @@ test('a screened deposit shows its screening fee and maximum fee, and once appro
       'Nothing is ahead of it: it is the next to be checked.'
     );
     await expect(row).toContainText(`Most it accepts in fees: ${inUsdc(usdc('20'))}`);
+    // Not checked yet, so not called checked (`docs/decisions/2026-12-13-usd-prime-page-words-match-what-the-contracts-do.md`).
+    await expect(row).toContainText('Deposit of 400.00 USDC');
+    await expect(row).not.toContainText('400.00 USDC, checked');
+    const requestedAt = await row.getByTestId('usd-prime-request-time').textContent();
 
+    // The check comes two hours later, so its time reads differently from the time the wallet asked.
+    await testClient.increaseTime({ seconds: 2 * 3_600 });
     await asOperator({
       address: USD_PRIME.depositScreener,
       abi: screenerAbi,
       functionName: 'approve',
       args: [await newestScreenerRequest(USD_PRIME.depositScreener, screenedHolder)],
     });
-    // Approved, it waits in the vault's queue, can no longer be cancelled, and reads as the wallet made it.
+    const approvedAt = (await publicClient.getBlock()).timestamp;
+    expect(formatChainMoment(approvedAt)).not.toBe(requestedAt);
+    // Approved, it waits in the vault's queue, can no longer be cancelled, and reads as the wallet made it: checked
+    // now, and still requested when the wallet asked.
     await expect(row).toHaveAttribute('data-status', 'queued', { timeout: 45_000 });
     await expect(row.getByTestId('usd-prime-request-cancel')).toHaveCount(0);
     await expect(row).toContainText('Deposit of 400.00 USDC, checked');
+    await expect(row.getByTestId('usd-prime-request-time')).toHaveText(requestedAt!);
+    await expect(row).toContainText('waiting 2 hours so far');
     await expect(row.getByTestId('usd-prime-request-screening')).toContainText(
       `a screening fee of ${inUsdc(screeningFee)} was kept, and ${inUsdc(usdc('400') - screeningFee)} entered the vault’s queue`
     );
@@ -553,13 +572,22 @@ test('a whitelisted withdrawal request is settled by the operator and claimed as
   page,
 }) => {
   await onSnapshot(async () => {
-    await giveShares(whitelistedHolder, '800');
+    // Part of a cent past whole shares, so the balance has more decimals than the form shows.
+    await giveShares(whitelistedHolder, '800.123456');
     await openConnected(page, vaultPath, whitelistedHolder);
     const steps = page.getByTestId('withdrawal-steps');
     await expect(steps.locator('[data-step="request"]')).toHaveAttribute('data-here', 'true');
 
+    const shares = await balanceOf(vault, whitelistedHolder);
+    const cents = shares / 10n ** 16n;
+    expect(cents * 10n ** 16n).not.toBe(shares);
+    // Max fills the balance as the form shows it, two decimals rounded down, and still sends every share (`docs/decisions/2026-12-13-usd-prime-page-words-match-what-the-contracts-do.md`).
     const withdrawal = page.getByTestId('usd-prime-withdrawal');
     await withdrawal.getByRole('button', { name: 'Max', exact: true }).click();
+    await expect(withdrawal.getByTestId('usd-prime-withdrawal-amount')).toHaveValue(
+      `${cents / 100n}.${(cents % 100n).toString().padStart(2, '0')}`
+    );
+    await expect(withdrawal.getByTestId('usd-prime-withdrawal-held-note')).toHaveCount(0);
     await expect(withdrawal.getByTestId('usd-prime-withdrawal-expected-fee')).not.toHaveText('-');
     // The owner requests its own shares at the vault, so no approval is asked for.
     await expect(withdrawal.getByTestId('usd-prime-withdrawal-approval')).toHaveCount(0);
@@ -618,6 +646,17 @@ test('a screened withdrawal approves its shares to the screener, then is settled
     ).toBe(0n);
     const row = requestRows(page).first();
     await expect(row).toHaveAttribute('data-status', 'screening');
+    // Waiting to be checked, it can still be cancelled: the steps mark it on the step that covers the check, which
+    // does not say it cannot be cancelled, and its row does not call it checked (`docs/decisions/2026-12-13-usd-prime-page-words-match-what-the-contracts-do.md`).
+    const steps = page.getByTestId('withdrawal-steps');
+    const requestStep = steps.locator('[data-step="request"]');
+    const settlementStep = steps.locator('[data-step="settlement"]');
+    await expect(row.getByTestId('usd-prime-request-cancel')).toBeVisible();
+    await expect(row).not.toContainText(', checked');
+    await expect(requestStep).toHaveAttribute('data-here', 'true');
+    await expect(requestStep.getByTestId('withdrawal-step-title')).toHaveText('Request and check');
+    await expect(requestStep.getByTestId('withdrawal-step-cancel')).toHaveCount(0);
+    await expect(settlementStep).toHaveAttribute('data-here', 'false');
 
     await asOperator({
       address: USD_PRIME.withdrawalScreener,
@@ -626,6 +665,14 @@ test('a screened withdrawal approves its shares to the screener, then is settled
       args: [await newestScreenerRequest(USD_PRIME.withdrawalScreener, screenedHolder)],
     });
     await expect(row).toHaveAttribute('data-status', 'queued', { timeout: 45_000 });
+    // Checked, it can no longer be cancelled, and the step it is on says so.
+    await expect(row.getByTestId('usd-prime-request-cancel')).toHaveCount(0);
+    await expect(row).toContainText(', checked');
+    await expect(settlementStep).toHaveAttribute('data-here', 'true');
+    await expect(settlementStep.getByTestId('withdrawal-step-cancel')).toHaveText(
+      'Cannot be cancelled'
+    );
+    await expect(requestStep).toHaveAttribute('data-here', 'false');
     await settleRedemptions();
     await expect(row).toHaveAttribute('data-status', 'settled', { timeout: 45_000 });
     const usdcBefore = await balanceOf(USD_PRIME.usdc, screenedHolder);
@@ -649,6 +696,9 @@ test('a screened deposit can be cancelled until it is checked, and comes back wh
     await expect(row).toHaveAttribute('data-status', 'cancelled', { timeout: 60_000 });
     await expect(row.getByTestId('usd-prime-request-cancel')).toHaveCount(0);
     expect(await balanceOf(USD_PRIME.usdc, screenedHolder)).toBe(before);
+    // Cancelled before its check, it was never checked (`docs/decisions/2026-12-13-usd-prime-page-words-match-what-the-contracts-do.md`).
+    await expect(row).toContainText('Deposit of 300.00 USDC');
+    await expect(row).not.toContainText('300.00 USDC, checked');
   });
 });
 
@@ -812,8 +862,9 @@ test('deposits switched off are said in plain words and refuse a deposit request
       functionName: 'setDepositsOpen',
       args: [false],
     });
-    await expect(page.getByTestId('usd-prime-deposits-closed')).toContainText(
-      'Deposits are switched off at this vault right now',
+    // The notice does not mention launch (`docs/decisions/2026-12-13-usd-prime-page-words-match-what-the-contracts-do.md`).
+    await expect(page.getByTestId('usd-prime-deposits-closed')).toHaveText(
+      'Deposits are switched off at this vault right now: DiversiFi keeps them off while it writes a loss into the share price, and switches them on when it is ready to take money. Withdrawal requests are open, and requests already made stay in their queue.',
       { timeout: 45_000 }
     );
     await page.getByTestId('usd-prime-deposit-amount').fill('500');
@@ -943,7 +994,10 @@ const onLensRead = (
     handle
   );
 
-/** A share price no vault on the test chain converts to, so the page shows which contract it asked. */
+/**
+ * A share price no vault on the test chain converts to, so the page shows which contract it asked, with growth in the
+ * sixth decimal, which four decimals cut off (`docs/decisions/2026-12-13-usd-prime-page-words-match-what-the-contracts-do.md`).
+ */
 const answerSharePrice = (page: Page) =>
   onLensRead(page, 'sharePrice', (route, requestId) =>
     route.fulfill({
@@ -953,7 +1007,7 @@ const answerSharePrice = (page: Page) =>
         result: encodeFunctionResult({
           abi: usdPrimeLensAbi,
           functionName: 'sharePrice',
-          result: parseUnits('1.0203', 18),
+          result: parseUnits('1.000196', 18),
         }),
       },
     })
@@ -979,7 +1033,7 @@ test('the share value is the lens’s share price, and the vault’s conversion 
   await answerSharePrice(page);
   await page.goto(vaultPath);
   const shareValue = page.getByTestId('vault-page-share-price');
-  await expect(shareValue).toHaveText('1.0203 USDC');
+  await expect(shareValue).toHaveText('1.000196 USDC');
 
   await onLensRead(page, 'sharePrice', (route) => route.abort());
   await page.reload();

@@ -64,9 +64,14 @@ export type UsdPrimeRequest = {
   amount: bigint;
   maxFee: bigint;
   status: UsdPrimeRequestStatus;
+  /** When the wallet made the request; for a request a screener passed into the vault, when it was made at the
+   *  screener, not when it was approved there. */
   requestedAt: bigint;
   /** True when the request came through a screening contract. */
   screened: boolean;
+  /** True once DiversiFi has checked a screened request: approved (now in the vault), turned down or handed back at the
+   *  check. A request still waiting to be checked, cancelled or held aside before its check is not. */
+  checked: boolean;
   /** Shares issued (deposit) or USDC set aside (withdrawal), once settled. */
   result: bigint;
   /** Fee charged so far, in USDC: the vault's at settlement, or a screener's at screening. */
@@ -414,7 +419,11 @@ export async function readUsdPrimeState({
     ),
   ]);
 
-  const screeningOf = new Map<string, NonNullable<UsdPrimeRequest['screening']>>();
+  // A screener's record of each request it approved, by the vault request it became.
+  const screeningOf = new Map<
+    string,
+    { screening: NonNullable<UsdPrimeRequest['screening']>; requestedAt: bigint }
+  >();
   const isScreener = (owner: Address) =>
     isAddressEqual(owner, depositScreener) || isAddressEqual(owner, withdrawalScreener);
 
@@ -450,6 +459,11 @@ export async function readUsdPrimeState({
             .catch(() => undefined)
         : undefined;
     const screened = isScreener(record.owner);
+    const screenerRecord = screened
+      ? screeningOf.get(
+          `${direction === 'deposit' ? 'deposit-screener' : 'withdrawal-screener'}-${id}`
+        )
+      : undefined;
     const request: UsdPrimeRequest = {
       place: 'vault',
       direction,
@@ -457,19 +471,18 @@ export async function readUsdPrimeState({
       amount: record.amount,
       maxFee: record.maxFee,
       status,
-      requestedAt: record.requestedAt,
+      // The vault records a screened request when the screener approves it; the wallet made it earlier, at the
+      // screener.
+      requestedAt: screenerRecord?.requestedAt ?? record.requestedAt,
       screened,
+      checked: screened,
       result: record.result,
       feePaid: record.feePaid,
       ahead,
       // Only the owner cancels at the vault, so a request passed in by a screener cannot be.
       canCancel: status === 'queued' && !screened && isAddressEqual(record.owner, account),
       valueInAssets: await openValue(direction, status, record.amount),
-      screening: screened
-        ? screeningOf.get(
-            `${direction === 'deposit' ? 'deposit-screener' : 'withdrawal-screener'}-${id}`
-          )
-        : undefined,
+      screening: screenerRecord?.screening,
     };
     return request;
   };
@@ -482,14 +495,17 @@ export async function readUsdPrimeState({
     );
     const status = SCREENER_STATUS[record.status];
     // Approved requests are listed from the vault, where they now wait or were settled; what was asked
-    // for and the screening fee are kept for that listing.
+    // for, the screening fee and when it was asked are kept for that listing.
     if (status === 'approved') {
       screeningOf.set(`${place}-${record.coreRequestId}`, {
-        requested: (place === 'deposit-screener' ? record.assets : record.shares) ?? 0n,
-        fee:
-          (place === 'deposit-screener' ? record.screeningFeePaid : record.screeningFeeShares) ??
-          0n,
-        maxFee: record.maxFee,
+        screening: {
+          requested: (place === 'deposit-screener' ? record.assets : record.shares) ?? 0n,
+          fee:
+            (place === 'deposit-screener' ? record.screeningFeePaid : record.screeningFeeShares) ??
+            0n,
+          maxFee: record.maxFee,
+        },
+        requestedAt: record.requestedAt,
       });
     }
     if (status == null || status === 'approved') return null;
@@ -508,6 +524,8 @@ export async function readUsdPrimeState({
       status,
       requestedAt: record.requestedAt,
       screened: true,
+      // Cancelled and frozen requests left the screener before their check.
+      checked: status === 'rejected' || status === 'returned',
       result: 0n,
       feePaid: fee,
       ahead,
