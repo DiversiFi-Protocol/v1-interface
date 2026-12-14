@@ -20,7 +20,12 @@ import {
   formatWadPercent,
   parseAmountInput,
 } from '@/lib/vaults/amounts';
-import { type VaultStep, type VaultStepContext, vaultFailureMessage } from '@/lib/vaults/steps';
+import {
+  mayHaveBeenSent,
+  type VaultStep,
+  type VaultStepContext,
+  vaultFailureMessage,
+} from '@/lib/vaults/steps';
 import {
   defaultMaxFee,
   OPEN_STATUSES,
@@ -228,8 +233,8 @@ function UsdPrimeRequestForm({
   // The split being sent, kept while it runs: the reads that refresh after its first request change what would be
   // offered now, and the pressed button must stay as it was.
   const [sendingSplit, setSendingSplit] = useState<WithdrawalSplit>();
-  // The shares of a split's second request, when the first was sent and the second was not.
-  const [unsentSecond, setUnsentSecond] = useState<bigint>();
+  // Which request of a split failed, and whether it may have been sent all the same.
+  const [splitFailure, setSplitFailure] = useState<SplitFailure>();
   const [maxFeeText, setMaxFeeText] = useState('');
   const [maxFeeEdited, setMaxFeeEdited] = useState(false);
   const [maxFeeOpen, setMaxFeeOpen] = useState(false);
@@ -281,7 +286,7 @@ function UsdPrimeRequestForm({
   const clear = useCallback(() => {
     setAmount('');
     setExactUnits(undefined);
-    setUnsentSecond(undefined);
+    setSplitFailure(undefined);
     setMaxFeeEdited(false);
     setMaxFeeOpen(false);
   }, []);
@@ -305,7 +310,7 @@ function UsdPrimeRequestForm({
                 ? 'The vault did not quote the fees for this amount.'
                 : feeQuote.quote == null
                   ? 'Reading the fees for this amount from the vault.'
-                  : feeQuote.quote.total >= feeQuote.quote.grossAssets
+                  : !feeQuote.quote.worthMoreThanFees
                     ? 'This request is worth no more than its fees, so enter a larger amount.'
                     : maxFee == null
                       ? 'Enter a max fee.'
@@ -376,12 +381,14 @@ function UsdPrimeRequestForm({
     if (first == null || second == null || firstMaxFee == null || secondMaxFee == null) {
       return undefined;
     }
-    // Each part must be worth more than its own fees and keep them under its max fee.
+    // Each part must pass the same fee rule a request of its size meets, and keep its fees under its max fee.
     const partHolds = (quote: UsdPrimeFeeQuote, partMax: bigint) =>
-      quote.total < quote.grossAssets && partMax >= quote.total;
+      quote.worthMoreThanFees && partMax >= quote.total;
     if (!partHolds(first, firstMaxFee) || !partHolds(second, secondMaxFee)) return undefined;
     return {
       ...splitParts,
+      firstFee: first.total,
+      secondFee: second.total,
       firstMaxFee,
       secondMaxFee,
       firstReceived: first.expectedReceived,
@@ -420,21 +427,31 @@ function UsdPrimeRequestForm({
   const inAsset = (value: bigint | undefined) =>
     formatUnitsWithSymbol(value, vault.assetDecimals, vault.assetSymbol);
 
+  // A request that may have been sent leaves the field empty, so the same press cannot send it twice.
   const run = async () => {
     if (signer.data == null || steps.length === 0) return;
-    setUnsentSecond(undefined);
-    await flow.start(steps, signer.data);
+    setSplitFailure(undefined);
+    const failed = await flow.start(steps, signer.data);
+    if (failed != null && failed.step === steps.length - 1 && mayHaveBeenSent(failed.error)) {
+      clear();
+    }
   };
   const runSplit = async () => {
     if (signer.data == null || splitSteps.length === 0 || offeredSplit == null) return;
-    setUnsentSecond(undefined);
+    setSplitFailure(undefined);
     setSendingSplit(offeredSplit);
-    const failedStep = await flow.start(splitSteps, signer.data);
+    const failed = await flow.start(splitSteps, signer.data);
     setSendingSplit(undefined);
-    // The second request is the last step: when only it failed, the first is in the queue, and the field takes the
-    // second's exact shares so the rest can still be requested.
-    if (failedStep === splitSteps.length - 1) {
-      setUnsentSecond(offeredSplit.second);
+    // The two requests are the last two steps; a failed approval before them sent nothing.
+    const firstStep = splitSteps.length - 2;
+    if (failed == null || failed.step < firstStep) return;
+    const part = failed.step === firstStep ? 'first' : 'second';
+    const unknown = mayHaveBeenSent(failed.error);
+    if (unknown) clear();
+    setSplitFailure({ part, mayHaveBeenSent: unknown });
+    // The first is in the queue and the second surely was not sent: the field takes the second's exact shares, so
+    // the rest can still be requested.
+    if (part === 'second' && !unknown) {
       setExactUnits(offeredSplit.second);
       setAmount(formatHeldAmount(offeredSplit.second, tokenDecimals).replace(/,/g, ''));
     }
@@ -484,7 +501,7 @@ function UsdPrimeRequestForm({
             flow.dismissFailure();
             flow.clearSucceeded();
             setExactUnits(undefined);
-            setUnsentSecond(undefined);
+            setSplitFailure(undefined);
             setAmount(event.target.value);
           }}
           disabled={busy}
@@ -499,7 +516,7 @@ function UsdPrimeRequestForm({
           onClick={() => {
             flow.dismissFailure();
             flow.clearSucceeded();
-            setUnsentSecond(undefined);
+            setSplitFailure(undefined);
             if (balance == null) return;
             setExactUnits(balance);
             setAmount(formatHeldAmount(balance, tokenDecimals).replace(/,/g, ''));
@@ -535,6 +552,15 @@ function UsdPrimeRequestForm({
               <span>
                 Includes a {inAsset(quote.screeningFee)} screening fee, kept even if the request is
                 turned down.
+              </span>
+            )}
+            {shownSplit != null && (
+              <span data-testid={`${testId}-split-fees`}>
+                Split: the two requests are expected to pay{' '}
+                {inAsset(shownSplit.firstFee + shownSplit.secondFee)} in fees, and each keeps its
+                own max fee, {inAsset(shownSplit.firstMaxFee)} and{' '}
+                {inAsset(shownSplit.secondMaxFee)}, so at most{' '}
+                {inAsset(shownSplit.firstMaxFee + shownSplit.secondMaxFee)} in all.
               </span>
             )}
             <span className={s.tipMaxFee}>
@@ -624,7 +650,9 @@ function UsdPrimeRequestForm({
       )}
       {isOverAvailable && blocker == null && (
         <p className={s.small} data-testid={`${testId}-over-available`}>
-          More than is available now. Whole, it waits until the vault has the cash.
+          {cash?.isFloor
+            ? 'May be more than is available now. Whole, it would then wait until the vault has the cash.'
+            : 'More than is available now. Whole, it waits until the vault has the cash.'}
         </p>
       )}
       {needsApproval && blocker == null && units != null && (
@@ -636,14 +664,16 @@ function UsdPrimeRequestForm({
         </p>
       )}
       {busy && <p className={s.small}>Waiting for your wallet and the network.</p>}
-      {unsentSecond != null && (
-        <p className={s.small} data-testid={`${testId}-split-unsent`}>
-          The first request was sent. The second was not, so its shares are back in the field.
+      {splitFailure != null && splitOutcome(splitFailure) != null && (
+        <p className={s.small} data-testid={`${testId}-split-outcome`}>
+          {splitOutcome(splitFailure)}
         </p>
       )}
       {failure != null && (
         <p className={s.smallCrit} data-testid={`${testId}-failure`}>
-          {unsentSecond != null ? `Second request: ${failure}` : failure}
+          {splitFailure == null
+            ? failure
+            : `${splitFailure.part === 'first' ? 'First' : 'Second'} request: ${failure}`}
         </p>
       )}
       {shownSplit != null && (
@@ -690,15 +720,30 @@ function UsdPrimeRequestForm({
   );
 }
 
-/** A withdrawal split in two: the first part sized to today's cash, the second the rest, with each part's max fee and
- *  what each is expected to pay out. */
+/** A withdrawal split in two: the first part sized to today's cash, the second the rest, with each part's expected fee,
+ *  its own max fee and what each is expected to pay out. */
 type WithdrawalSplit = {
   first: bigint;
   second: bigint;
+  firstFee: bigint;
+  secondFee: bigint;
   firstMaxFee: bigint;
   secondMaxFee: bigint;
   firstReceived: bigint;
   secondReceived: bigint;
+};
+
+/** Which request of a split failed, and whether it may have been sent all the same (`mayHaveBeenSent`). */
+type SplitFailure = { part: 'first' | 'second'; mayHaveBeenSent: boolean };
+
+/** What a split that failed part way left behind, beside the failure itself; null when nothing was sent. */
+const splitOutcome = ({ part, mayHaveBeenSent: unknown }: SplitFailure) => {
+  if (part === 'second') {
+    return unknown
+      ? 'The first request was sent. Check your requests before you send the rest.'
+      : 'The first request was sent. The second was not, so its shares are back in the field.';
+  }
+  return unknown ? 'The second request was not sent.' : null;
 };
 
 /** The shares a withdrawal of `units` puts in the vault's queue: all of them, or for a screened one those left after the
@@ -734,7 +779,7 @@ const wholeUnits = (units: bigint, decimals: number) =>
 
 /**
  * The withdrawal form's Available now line (`UsdPrimeCash.availableNow`), amber when the request is larger. It reads
- * "At least" while Aave's cash did not read, which counts it as nothing, and a dash while the lens did not answer.
+ * "At least" while the figure is only a floor (`UsdPrimeCash.isFloor`), and a dash while the lens did not answer.
  */
 function AvailableNow({
   cash,
@@ -749,7 +794,7 @@ function AvailableNow({
   vault: VaultSnapshot;
   isOver: boolean;
 }) {
-  const isFloor = cash != null && !cash.venueCashKnown && !state.venueUnreadable;
+  const isFloor = cash?.isFloor ?? false;
   // Without a wallet the route is unknown, and the figure counts what waits to be checked too.
   const countsScreening = screened || state.wallet == null;
   return (
@@ -771,7 +816,15 @@ function AvailableNow({
             the cash for all of it. A split’s first part stays a little under this figure, as the
             share price rises until settlement, and each part pays its own fees.
           </span>
-          {isFloor && <span>Aave’s cash could not be read, so this leaves it out.</span>}
+          {cash != null && !cash.venueCashKnown && !state.venueUnreadable && (
+            <span>Aave’s cash could not be read, so this leaves it out.</span>
+          )}
+          {cash != null && cash.screeningQueueShares > 0n && (
+            <span>
+              Withdrawals waiting to be checked count whole, their screening fees too, so this may
+              be a little low.
+            </span>
+          )}
           {state.venueUnreadable && (
             <span>The vault can’t read its Aave balance, so it pays out nothing until it can.</span>
           )}
@@ -814,7 +867,8 @@ const showsCancel = (request: UsdPrimeRequest, walletFrozen: boolean) =>
  * What an open request waits for, or null for one that waits on nothing DiversiFi does: settled, handed back, or held
  * aside while its wallet is frozen, which its own line explains. A screened deposit cannot pass its check while deposits
  * are off, since the check hands it to the vault's own deposit request. A withdrawal also says whether today's cash
- * covers it (`UsdPrimeRequest.cashShortfall`), where that is known.
+ * covers it (`UsdPrimeRequest.cashShortfall`), where that is known, and "up to" a figure that counts withdrawals waiting
+ * to be checked ahead of it whole.
  */
 const whatItWaitsFor = (
   request: UsdPrimeRequest,
@@ -832,10 +886,11 @@ const whatItWaitsFor = (
   const steps = isScreening ? 'DiversiFi to check it, then to settle it' : 'DiversiFi to settle it';
   const shortfall = request.cashShortfall;
   if (shortfall == null) return `Waits for ${steps}.`;
-  if (shortfall === 0n) return `Waits for ${steps}; today’s cash covers it.`;
+  if (shortfall.assets === 0n) return `Waits for ${steps}; today’s cash covers it.`;
   return (
     <>
-      Waits for {steps} and for <span className={s.mono}>{inAsset(shortfall)}</span> more cash.
+      Waits for {steps} and for {shortfall.isUpperBound ? 'up to ' : ''}
+      <span className={s.mono}>{inAsset(shortfall.assets)}</span> more cash.
     </>
   );
 };

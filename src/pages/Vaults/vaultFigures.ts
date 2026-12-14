@@ -146,7 +146,9 @@ export const describeWalletPosition = (
  * Your deposits on the USD Prime page: the shares the wallet holds and everything it has in requests
  * (`waitingPosition`), in USDC at today's price, so shares put in a withdrawal request still count instead of reading
  * 0.00. The detail says where it sits when any of it is in a request. "At least" when the wallet has more requests of
- * some kind than are read. Undefined until the wallet and its requests have read.
+ * some kind than are read, or while it is frozen with settled requests to claim: the vault then reads what they pay
+ * (`maxMint`, `maxWithdraw`) as nothing, so they are left out, and the detail says so. Undefined until the wallet and
+ * its requests have read.
  */
 export const describeUsdPrimeDeposits = (vault: VaultSnapshot) => {
   const wallet = vault.wallet;
@@ -157,7 +159,13 @@ export const describeUsdPrimeDeposits = (vault: VaultSnapshot) => {
   const inAsset = (units: bigint) =>
     formatUnitsWithSymbol(units, vault.assetDecimals, vault.assetSymbol);
   const inRequests = waiting?.inAssets ?? 0n;
-  const value = `${requests.complete ? '' : 'At least '}${inAsset(wallet.sharesInAssets + inRequests)}`;
+  const heldForClaim =
+    requests.isFrozen &&
+    (requests.claimableDepositAssets > 0n || requests.claimableRedeemShares > 0n);
+  const value = `${requests.complete && !heldForClaim ? '' : 'At least '}${inAsset(wallet.sharesInAssets + inRequests)}`;
+  if (heldForClaim) {
+    return { value, detail: 'Leaves out what is ready to claim while this wallet is frozen' };
+  }
   if (waiting?.kind !== 'requests' || inRequests === 0n) return { value, detail: null };
   const onlyOpenWithdrawals =
     waiting.pendingDepositAssets === 0n &&

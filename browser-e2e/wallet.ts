@@ -27,7 +27,9 @@ function installTestWallet({ rpcUrl, account }: { rpcUrl: string; account: strin
     if (body.error) throw Object.assign(new Error(body.error.message), body.error);
     return body.result;
   };
-  const flags = window as unknown as { __testWalletSendsBeforeReject?: number };
+  const flags = window as unknown as {
+    __testWalletFault?: { sendsFirst: number; fault: 'decline' | 'lose-answer' };
+  };
   const provider = {
     async request({ method, params }: { method: string; params?: unknown[] }) {
       switch (method) {
@@ -53,14 +55,22 @@ function installTestWallet({ rpcUrl, account }: { rpcUrl: string; account: strin
           throw Object.assign(new Error(`${method} is not supported by this wallet.`), {
             code: 4200,
           });
-        case 'eth_sendTransaction':
-          // Declined in the wallet, as a person pressing Reject would: see `rejectTransactionAfter`.
-          if (flags.__testWalletSendsBeforeReject === 0) {
-            flags.__testWalletSendsBeforeReject = undefined;
+        case 'eth_sendTransaction': {
+          // See `failTransactionAfter`.
+          const fault = flags.__testWalletFault;
+          if (fault == null) return forward(method, params);
+          if (fault.sendsFirst > 0) {
+            fault.sendsFirst -= 1;
+            return forward(method, params);
+          }
+          flags.__testWalletFault = undefined;
+          if (fault.fault === 'decline') {
             throw Object.assign(new Error('User rejected the request.'), { code: 4001 });
           }
-          if (flags.__testWalletSendsBeforeReject != null) flags.__testWalletSendsBeforeReject -= 1;
-          return forward(method, params);
+          // Sent, and then the answer is lost, as when the wallet's connection drops after it broadcast.
+          await forward(method, params);
+          throw Object.assign(new Error('The wallet lost its connection.'), { code: -32603 });
+        }
         default:
           return forward(method, params);
       }
@@ -88,17 +98,27 @@ function installTestWallet({ rpcUrl, account }: { rpcUrl: string; account: strin
   announce();
 }
 
-/** Has the test wallet send the next `sends` transactions it is asked to send, then decline one, as a person would. */
-export async function rejectTransactionAfter(page: Page, sends: number) {
-  await page.evaluate((count) => {
-    (
-      window as unknown as { __testWalletSendsBeforeReject?: number }
-    ).__testWalletSendsBeforeReject = count;
-  }, sends);
+/**
+ * Has the test wallet send the next `sends` transactions it is asked to send, then fail the one after: `decline` it as
+ * a person pressing Reject would, so it is not sent, or `lose-answer`: send it and then answer with an error, as a
+ * wallet whose connection drops after it broadcast, so the page cannot know it was sent.
+ */
+export async function failTransactionAfter(
+  page: Page,
+  sends: number,
+  fault: 'decline' | 'lose-answer'
+) {
+  await page.evaluate(
+    (walletFault) => {
+      (window as unknown as { __testWalletFault?: typeof walletFault }).__testWalletFault =
+        walletFault;
+    },
+    { sendsFirst: sends, fault }
+  );
 }
 
 /** Has the test wallet decline the next transaction it is asked to send, as a person would. */
-export const rejectNextTransaction = (page: Page) => rejectTransactionAfter(page, 0);
+export const rejectNextTransaction = (page: Page) => failTransactionAfter(page, 0, 'decline');
 
 /** Opens `path` with the test wallet connected as `account`, through the app's own connect button and wallet list. */
 export async function openConnected(page: Page, path: string, account: Address) {

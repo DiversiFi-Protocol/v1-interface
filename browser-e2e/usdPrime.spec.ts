@@ -3,11 +3,16 @@ import {
   type AbiFunction,
   type Address,
   createWalletClient,
+  decodeFunctionData,
+  encodeFunctionData,
   encodeFunctionResult,
   erc20Abi,
+  formatUnits,
   getAbiItem,
+  getAddress,
   type Hex,
   http,
+  isAddressEqual,
   parseAbi,
   parseGwei,
   parseUnits,
@@ -53,7 +58,7 @@ import {
   VENUE_THAT_REVERTS,
   venueWithNoRate,
 } from './usdPrimeChain';
-import { openConnected, rejectNextTransaction, rejectTransactionAfter } from './wallet';
+import { failTransactionAfter, openConnected, rejectNextTransaction } from './wallet';
 
 /**
  * The Vaults section and the USD Prime Vault's page, the way a depositor meets them, on a private chain where
@@ -1531,12 +1536,13 @@ const lensPool = () =>
   });
 /** What the vault can pay out now, as its lens reads it: its idle cash and what Aave would hand back. */
 const cashNow = async () => (await lensPool()).liquidity.liquidNow;
-const valueOfShares = (shares: bigint) =>
+const valueOfShares = (shares: bigint, blockNumber?: bigint) =>
   publicClient.readContract({
     address: vault,
     abi: coreAbi,
     functionName: 'convertToAssets',
     args: [shares],
+    blockNumber,
   });
 const sharesWorth = (assets: bigint) =>
   publicClient.readContract({
@@ -1576,38 +1582,66 @@ const wholeUsdc = (units: bigint) => (units / 10n ** 6n).toLocaleString('en-US')
 /** A share amount as the form's field takes it back: two decimals rounded down, with no thousands commas. */
 const fieldShares = (units: bigint) => shareFigure(units).replace(/,/g, '');
 
-/**
- * A split's first part keeps 1/200 of today's cash under Available now: `SPLIT_MARGIN_DIVISOR` in
- * `src/lib/vaults/usdPrime.ts`, typed here because that module reads the app's Vite settings when it loads.
- */
-const SPLIT_MARGIN_DIVISOR = 200n;
-
-/**
- * The parts a listed wallet's withdrawal of `typed` shares splits into while nothing else is queued, by the rule in
- * `docs/reference/vaults.md`: the first is the shares today's cash, less its 1/200 margin, buys, but leaves the second
- * at least the vault's minimum.
- */
-const whitelistedSplit = async (typed: bigint) => {
-  const cash = await cashNow();
-  const minimum = await publicClient.readContract({
+const vaultMinimumShares = () =>
+  publicClient.readContract({
     address: vault,
     abi: usdPrimeVaultAbi,
     functionName: 'minRedeemShares',
   });
-  const largestFirst = await sharesWorth(cash - cash / SPLIT_MARGIN_DIVISOR);
-  const first = largestFirst < typed - minimum ? largestFirst : typed - minimum;
-  return { first, second: typed - first };
-};
+const screeningFeeShares = () =>
+  publicClient.readContract({
+    address: USD_PRIME.withdrawalScreener,
+    abi: usdPrimeWithdrawalScreenerAbi,
+    functionName: 'screeningFeeShares',
+  });
 
-/** What a whitelisted withdrawal of `shares` is expected to pay out today: their value less the vault's fee on them. */
-const expectedPayout = async (shares: bigint) =>
-  (await valueOfShares(shares)) -
+/** What a whitelisted withdrawal of `shares` is expected to pay out at `blockNumber`: their value less the vault's fee
+ *  on them. */
+const expectedPayout = async (shares: bigint, blockNumber: bigint) =>
+  (await valueOfShares(shares, blockNumber)) -
   (await publicClient.readContract({
     address: vault,
     abi: usdPrimeVaultAbi,
     functionName: 'quoteRedeemFee',
     args: [shares],
+    blockNumber,
   }));
+
+/** The transactions `holder` sent in the blocks after `afterBlock`, oldest first: each one's target and call. */
+const callsSentAfter = async (holder: Address, afterBlock: bigint) => {
+  const latest = await publicClient.getBlockNumber();
+  const calls: { to: Address | null; input: Hex }[] = [];
+  for (let blockNumber = afterBlock + 1n; blockNumber <= latest; blockNumber++) {
+    const block = await publicClient.getBlock({ blockNumber, includeTransactions: true });
+    for (const transaction of block.transactions) {
+      if (isAddressEqual(transaction.from, holder)) {
+        calls.push({ to: transaction.to, input: transaction.input });
+      }
+    }
+  }
+  return calls;
+};
+
+/** Counts the page's reads of `convertToAssets(shares)` from the vault that the chain has answered. */
+const countValueReads = (page: Page, shares: bigint) => {
+  const data = encodeFunctionData({
+    abi: coreAbi,
+    functionName: 'convertToAssets',
+    args: [shares],
+  });
+  const rpcOrigin = new URL(RPC_URL).origin;
+  let answered = 0;
+  page.on('requestfinished', (finished) => {
+    if (new URL(finished.url()).origin !== rpcOrigin) return;
+    const message = finished.postDataJSON() as {
+      method?: string;
+      params?: { to?: string; data?: string }[];
+    } | null;
+    const call = message?.method === 'eth_call' ? message.params?.[0] : undefined;
+    if (call?.to?.toLowerCase() === vault.toLowerCase() && call.data === data) answered += 1;
+  });
+  return () => answered;
+};
 
 /** Sends a withdrawal request of `shares` from `holder` straight to the vault's queue, as a listed wallet does. */
 const queueWithdrawalAtVault = async (holder: Address, shares: bigint) => {
@@ -1674,15 +1708,20 @@ test('a listed wallet’s withdrawal form says what is available now: today’s 
   });
 });
 
-// Intent: the withdrawal-form decision record: a screened wallet's Available now also leaves out what waits to be checked.
-test('a screened wallet’s Available now also leaves out the withdrawals waiting to be checked ahead of it', async ({
+// Intent: the withdrawal-form decision record: a screened wallet's Available now also leaves out what waits to be
+// checked, counted whole with its screening fees, so it is marked as a floor.
+test('a screened wallet’s Available now also leaves out the withdrawals waiting to be checked ahead of it, as a floor', async ({
   page,
 }) => {
   await onSnapshot(async () => {
     const { inVaultQueue, beingChecked } = await poolWithWithdrawalsWaiting();
     await openConnected(page, vaultPath, screenedHolder);
     await expect(page.getByTestId('usd-prime-withdrawal-available')).toHaveText(
-      inUsdc((await cashNow()) - (await valueOfShares(inVaultQueue + beingChecked)))
+      `At least ${inUsdc((await cashNow()) - (await valueOfShares(inVaultQueue + beingChecked)))}`
+    );
+    await page.getByTestId('usd-prime-withdrawal-available-info').hover();
+    await expect(page.getByTestId('usd-prime-withdrawal-available-info-text')).toContainText(
+      'Withdrawals waiting to be checked count whole, their screening fees too, so this may be a little low.'
     );
   });
 });
@@ -1702,6 +1741,12 @@ test('while Aave’s cash cannot be read, Available now is the idle cash as a fl
     await expect(page.getByTestId('usd-prime-withdrawal-available')).toHaveText(
       `At least ${inUsdc(liquidity.idleAssets)}`
     );
+    // Over a floor, the request may still fit, so the form does not say it waits.
+    const withdrawal = page.getByTestId('usd-prime-withdrawal');
+    await withdrawal.getByTestId('usd-prime-withdrawal-amount').fill('200');
+    await expect(withdrawal.getByTestId('usd-prime-withdrawal-over-available')).toHaveText(
+      'May be more than is available now. Whole, it would then wait until the vault has the cash.'
+    );
   });
 });
 
@@ -1714,39 +1759,71 @@ test('a withdrawal larger than what is available now offers a split; the first p
     await investPool();
     await openConnected(page, vaultPath, whitelistedHolder);
     const withdrawal = page.getByTestId('usd-prime-withdrawal');
+    const amount = withdrawal.getByTestId('usd-prime-withdrawal-amount');
+    const available = withdrawal.getByTestId('usd-prime-withdrawal-available');
+    const split = withdrawal.getByTestId('usd-prime-withdrawal-split');
+    const submit = withdrawal.getByTestId('usd-prime-withdrawal-submit');
+    // An amount today's cash covers is sent whole, with no split offered.
+    await amount.fill('300');
+    await expect(available).toHaveAttribute('data-over', 'false');
+    await expect(withdrawal.getByTestId('usd-prime-withdrawal-over-available')).toHaveCount(0);
+    await expect(split).toHaveCount(0);
+    await expect(submit).toHaveText('Request withdrawal');
+
     const typed = parseUnits('800', 18);
-    await withdrawal.getByTestId('usd-prime-withdrawal-amount').fill('800');
-    await expect(withdrawal.getByTestId('usd-prime-withdrawal-expected-fee')).not.toHaveText('-');
-    await expect(withdrawal.getByTestId('usd-prime-withdrawal-available')).toHaveText(
-      inUsdc(await cashNow())
-    );
-    await expect(withdrawal.getByTestId('usd-prime-withdrawal-available')).toHaveAttribute(
-      'data-over',
-      'true'
-    );
+    await amount.fill('800');
+    const cash = await cashNow();
+    await expect(available).toHaveText(inUsdc(cash));
+    await expect(available).toHaveAttribute('data-over', 'true');
     await expect(withdrawal.getByTestId('usd-prime-withdrawal-over-available')).toHaveText(
       'More than is available now. Whole, it waits until the vault has the cash.'
     );
-    const { first, second } = await whitelistedSplit(typed);
-    const split = withdrawal.getByTestId('usd-prime-withdrawal-split');
-    await expect(split).toHaveText(
-      `Split: ${wholeUsdc(await expectedPayout(first))} now, ${wholeUsdc(await expectedPayout(second))} later`
-    );
-    await expect(withdrawal.getByTestId('usd-prime-withdrawal-submit')).toHaveText(
-      'Request it whole'
-    );
+    await expect(split).toHaveText(/^Split: [\d,]+ now, [\d,]+ later$/);
+    await expect(submit).toHaveText('Request it whole');
+    const label = await split.textContent();
+    await withdrawal.getByTestId('usd-prime-withdrawal-fee-info').hover();
+    const splitFees = await withdrawal.getByTestId('usd-prime-withdrawal-split-fees').textContent();
+    const beforeSplit = await publicClient.getBlockNumber();
 
     await split.click();
-    await expect(withdrawal.getByTestId('usd-prime-withdrawal-amount')).toHaveValue('', {
-      timeout: 60_000,
-    });
-    const [firstId, secondId] = await vaultRedeemRequests(whitelistedHolder);
-    expect((await redeemRecord(firstId)).amount).toBe(first);
-    expect((await redeemRecord(secondId)).amount).toBe(second);
+    await expect(amount).toHaveValue('', { timeout: 60_000 });
+    const ids = await vaultRedeemRequests(whitelistedHolder);
+    expect(ids).toHaveLength(2);
+    const [first, second] = (await Promise.all(ids.map(redeemRecord))).map(
+      (record) => record.amount
+    );
+    // The typed shares between them, each at least the vault's minimum, and the first within today's cash, close to
+    // all of it.
+    expect(first + second).toBe(typed);
+    const minimum = await vaultMinimumShares();
+    expect(first).toBeGreaterThanOrEqual(minimum);
+    expect(second).toBeGreaterThanOrEqual(minimum);
+    const firstValue = await valueOfShares(first, beforeSplit);
+    expect(firstValue).toBeLessThanOrEqual(cash);
+    expect(firstValue).toBeGreaterThan(cash - cash / 100n);
+    // The button named what each request was expected to pay out when it was pressed.
+    expect(label).toBe(
+      `Split: ${wholeUsdc(await expectedPayout(first, beforeSplit))} now, ${wholeUsdc(await expectedPayout(second, beforeSplit))} later`
+    );
+    // The fee tip gave both requests' expected fees together, and the max fee each was then sent with and their sum.
+    const redeemFee = (shares: bigint) =>
+      publicClient.readContract({
+        address: vault,
+        abi: usdPrimeVaultAbi,
+        functionName: 'quoteRedeemFee',
+        args: [shares],
+        blockNumber: beforeSplit,
+      });
+    const [firstMaxFee, secondMaxFee] = (await Promise.all(ids.map(redeemRecord))).map(
+      (record) => record.maxFee
+    );
+    expect(splitFees).toBe(
+      `Split: the two requests are expected to pay ${inUsdc((await redeemFee(first)) + (await redeemFee(second)))} in fees, and each keeps its own max fee, ${inUsdc(firstMaxFee)} and ${inUsdc(secondMaxFee)}, so at most ${inUsdc(firstMaxFee + secondMaxFee)} in all.`
+    );
 
     await settleRedemptions();
-    expect((await redeemRecord(firstId)).status).toBe(SETTLED);
-    expect((await redeemRecord(secondId)).status).toBe(QUEUED);
+    expect((await redeemRecord(ids[0])).status).toBe(SETTLED);
+    expect((await redeemRecord(ids[1])).status).toBe(QUEUED);
     const waitingRow = requestRows(page).and(page.locator('[data-status="queued"]'));
     await expect(waitingRow).toHaveCount(1, { timeout: 45_000 });
     const shortfall = (await valueOfShares(second)) - (await cashNow());
@@ -1764,18 +1841,40 @@ test('a screened withdrawal’s split approves the whole amount once and sends t
     await investPool();
     await giveShares(screenedHolder, '700');
     // A listed saver's large withdrawal is ahead, so only part of today's cash is left for the next one.
-    await queueWithdrawalAtVault(whitelistedHolder, parseUnits('900', 18));
+    const queuedAhead = parseUnits('900', 18);
+    await queueWithdrawalAtVault(whitelistedHolder, queuedAhead);
     await openConnected(page, vaultPath, screenedHolder);
     const withdrawal = page.getByTestId('usd-prime-withdrawal');
+    const amount = withdrawal.getByTestId('usd-prime-withdrawal-amount');
+    const split = withdrawal.getByTestId('usd-prime-withdrawal-split');
+    // An amount today's cash covers is offered no split.
+    await amount.fill('120');
+    await expect(withdrawal.getByTestId('usd-prime-withdrawal-available')).toHaveAttribute(
+      'data-over',
+      'false'
+    );
+    await expect(split).toHaveCount(0);
+
     const typed = parseUnits('650', 18);
-    await withdrawal.getByTestId('usd-prime-withdrawal-amount').fill('650');
+    await amount.fill('650');
     await expect(withdrawal.getByTestId('usd-prime-withdrawal-approval')).toHaveText(
       'Your wallet first approves exactly 650.00 shares for the screening contract, then sends the request, or both requests of the split.'
     );
-    await withdrawal.getByTestId('usd-prime-withdrawal-split').click();
-    await expect(withdrawal.getByTestId('usd-prime-withdrawal-amount')).toHaveValue('', {
-      timeout: 60_000,
-    });
+    await expect(split).toBeEnabled();
+    const beforeSplit = await publicClient.getBlockNumber();
+    const availableBefore = (await cashNow()) - (await valueOfShares(queuedAhead));
+    await split.click();
+    await expect(amount).toHaveValue('', { timeout: 60_000 });
+    // One approval, of exactly the typed shares to the screening contract, then the two requests to it.
+    const sent = await callsSentAfter(screenedHolder, beforeSplit);
+    expect(sent.map(({ to }) => (to == null ? null : getAddress(to)))).toEqual([
+      getAddress(vault),
+      getAddress(USD_PRIME.withdrawalScreener),
+      getAddress(USD_PRIME.withdrawalScreener),
+    ]);
+    const approval = decodeFunctionData({ abi: erc20Abi, data: sent[0].input });
+    expect(approval.functionName).toBe('approve');
+    expect(approval.args).toEqual([getAddress(USD_PRIME.withdrawalScreener), typed]);
     expect(
       await publicClient.readContract({
         address: vault,
@@ -1806,6 +1905,11 @@ test('a screened withdrawal’s split approves the whole amount once and sends t
       });
     const [firstAsked, secondAsked] = await Promise.all(screenerIds.map(screening));
     expect(firstAsked.shares + secondAsked.shares).toBe(typed);
+    // What the first puts in the vault's queue, after its screening fee, is within what was available.
+    const feeShares = await screeningFeeShares();
+    expect(await valueOfShares(firstAsked.shares - feeShares, beforeSplit)).toBeLessThanOrEqual(
+      availableBefore
+    );
 
     for (const id of screenerIds) {
       await asOperator({
@@ -1863,25 +1967,24 @@ test('when the wallet declines a split’s second request, the first stays sent 
     const typed = parseUnits('800', 18);
     const withdrawal = page.getByTestId('usd-prime-withdrawal');
     await withdrawal.getByTestId('usd-prime-withdrawal-amount').fill('800');
-    const { first, second } = await whitelistedSplit(typed);
     const split = withdrawal.getByTestId('usd-prime-withdrawal-split');
     await expect(split).toBeEnabled();
     // A listed wallet needs no approval, so the first request is the first transaction and the second is declined.
-    await rejectTransactionAfter(page, 1);
+    await failTransactionAfter(page, 1, 'decline');
     await split.click();
-    await expect(withdrawal.getByTestId('usd-prime-withdrawal-split-unsent')).toHaveText(
+    await expect(withdrawal.getByTestId('usd-prime-withdrawal-split-outcome')).toHaveText(
       'The first request was sent. The second was not, so its shares are back in the field.',
       { timeout: 60_000 }
     );
     await expect(withdrawal.getByTestId('usd-prime-withdrawal-failure')).toHaveText(
       'Second request: You declined the request in your wallet, so nothing was sent.'
     );
+    const sentIds = await vaultRedeemRequests(whitelistedHolder);
+    expect(sentIds).toHaveLength(1);
+    const second = typed - (await redeemRecord(sentIds[0])).amount;
     await expect(withdrawal.getByTestId('usd-prime-withdrawal-amount')).toHaveValue(
       fieldShares(second)
     );
-    const [firstId] = await vaultRedeemRequests(whitelistedHolder);
-    expect(await vaultRedeemRequests(whitelistedHolder)).toHaveLength(1);
-    expect((await redeemRecord(firstId)).amount).toBe(first);
 
     // The field holds the second part to the last unit, not only the two decimals it shows.
     await expect(withdrawal.getByTestId('usd-prime-withdrawal-expected-fee')).not.toHaveText('-');
@@ -1891,6 +1994,160 @@ test('when the wallet declines a split’s second request, the first stays sent 
     });
     const [, secondId] = await vaultRedeemRequests(whitelistedHolder);
     expect((await redeemRecord(secondId)).amount).toBe(second);
+  });
+});
+
+// Intent: the review of the withdrawal form: a request whose wallet answer was lost may have been sent, so the form says
+// so and never offers it again as unsent (docs/reference/vaults.md, "may have been sent").
+test('when the wallet’s answer to a split’s second request is lost, the form says it may have been sent and offers nothing to resend', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await investPool();
+    await openConnected(page, vaultPath, whitelistedHolder);
+    const typed = parseUnits('800', 18);
+    const withdrawal = page.getByTestId('usd-prime-withdrawal');
+    const amount = withdrawal.getByTestId('usd-prime-withdrawal-amount');
+    await amount.fill('800');
+    const split = withdrawal.getByTestId('usd-prime-withdrawal-split');
+    await expect(split).toBeEnabled();
+    await failTransactionAfter(page, 1, 'lose-answer');
+    await split.click();
+    await expect(withdrawal.getByTestId('usd-prime-withdrawal-split-outcome')).toHaveText(
+      'The first request was sent. Check your requests before you send the rest.',
+      { timeout: 60_000 }
+    );
+    await expect(withdrawal.getByTestId('usd-prime-withdrawal-failure')).toHaveText(
+      'Second request: Your withdrawal request may have been sent, so check your wallet before you try again.'
+    );
+    await expect(amount).toHaveValue('');
+    await expect(withdrawal.getByTestId('usd-prime-withdrawal-submit')).toBeDisabled();
+    await expect(split).toHaveCount(0);
+    // The wallet did send it: both requests wait in the vault's queue, the typed shares between them.
+    const ids = await vaultRedeemRequests(whitelistedHolder);
+    expect(ids).toHaveLength(2);
+    const records = await Promise.all(ids.map(redeemRecord));
+    expect(records[0].amount + records[1].amount).toBe(typed);
+    await expect(requestRows(page).and(page.locator('[data-status="queued"]'))).toHaveCount(2, {
+      timeout: 45_000,
+    });
+  });
+});
+
+// Intent: the review of the withdrawal form: the same holds for a request sent whole (docs/reference/vaults.md, "may
+// have been sent").
+test('when the wallet’s answer to a whole request is lost, the form says it may have been sent and empties the field', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await giveShares(whitelistedHolder, '600');
+    await openConnected(page, vaultPath, whitelistedHolder);
+    const withdrawal = page.getByTestId('usd-prime-withdrawal');
+    const amount = withdrawal.getByTestId('usd-prime-withdrawal-amount');
+    await amount.fill('200');
+    await expect(withdrawal.getByTestId('usd-prime-withdrawal-expected-fee')).not.toHaveText('-');
+    await failTransactionAfter(page, 0, 'lose-answer');
+    await withdrawal.getByTestId('usd-prime-withdrawal-submit').click();
+    await expect(withdrawal.getByTestId('usd-prime-withdrawal-failure')).toHaveText(
+      'Your withdrawal request may have been sent, so check your wallet before you try again.',
+      { timeout: 60_000 }
+    );
+    await expect(amount).toHaveValue('');
+    await expect(withdrawal.getByTestId('usd-prime-withdrawal-submit')).toBeDisabled();
+    const ids = await vaultRedeemRequests(whitelistedHolder);
+    expect(ids).toHaveLength(1);
+    expect((await redeemRecord(ids[0])).amount).toBe(parseUnits('200', 18));
+  });
+});
+
+// Intent: the review of the withdrawal form: a split's parts, like a whole request, are held to the withdrawal
+// screener's own fee rule, which weighs the vault's fee on all of a request's shares before the screening fee is taken
+// (dfi-vaults UsdPrimeWithdrawalScreener.requestRedeem), so the form never offers a request the screener refuses.
+test('a screened request the screener would refuse for its fees is offered neither whole nor as a split’s part', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await investPool();
+    // Shares handed over rather than bought, so the pool's cash stays under what the screened saver holds, and a split's
+    // first part keeps only a small margin under it.
+    await sendAs(whitelistedHolder, {
+      address: vault,
+      abi: erc20Abi,
+      functionName: 'transfer',
+      args: [screenedHolder, parseUnits('700', 18)],
+    });
+    // A 5% withdrawal fee beside the flat 1 USDC and the 5 USDC screening fee. A request worth a little over 6 USDC
+    // then clears the fees the vault takes on what reaches it, but not the fees the screener weighs on all of it.
+    await setFees({
+      withdrawalFeeWad: parseUnits('0.05', 18),
+      performanceFeeWad: parseUnits('0.1', 18),
+    });
+    const minimumDeposit = await publicClient.readContract({
+      address: vault,
+      abi: usdPrimeVaultAbi,
+      functionName: 'minDeposit',
+    });
+    await setRequestMinimums(minimumDeposit, await sharesWorth(usdc('1.2')));
+    const minimum = (await vaultMinimumShares()) + (await screeningFeeShares());
+    const requestAtScreener = (shares: bigint) =>
+      publicClient.simulateContract({
+        account: screenedHolder,
+        address: USD_PRIME.withdrawalScreener,
+        abi: usdPrimeWithdrawalScreenerAbi,
+        functionName: 'requestRedeem',
+        args: [shares, screenedHolder, screenedHolder, usdc('100')],
+      });
+    await expect(requestAtScreener(minimum)).rejects.toThrow('FeesExceedRequest');
+
+    await openConnected(page, vaultPath, screenedHolder);
+    const withdrawal = page.getByTestId('usd-prime-withdrawal');
+    const amount = withdrawal.getByTestId('usd-prime-withdrawal-amount');
+    const split = withdrawal.getByTestId('usd-prime-withdrawal-split');
+    await amount.fill(formatUnits(minimum, 18));
+    await expect(withdrawal.getByTestId('usd-prime-withdrawal-blocker')).toHaveText(
+      'This request is worth no more than its fees, so enter a larger amount.'
+    );
+
+    // Over what is available by less than the minimum, so a split's second part would be the minimum itself.
+    const typed = await sharesWorth((await cashNow()) + usdc('6'));
+    await amount.fill(formatUnits(typed, 18));
+    const secondPartValueReads = countValueReads(page, minimum);
+    await expect(withdrawal.getByTestId('usd-prime-withdrawal-over-available')).toBeVisible();
+    // Quoted twice, the poll's interval apart, so the first answer has been drawn before the split is looked for.
+    await expect.poll(secondPartValueReads, { timeout: 30_000 }).toBeGreaterThanOrEqual(2);
+    await expect(split).toHaveCount(0);
+    await expect(withdrawal.getByTestId('usd-prime-withdrawal-submit')).toBeEnabled();
+
+    // A higher minimum makes the second part one the screener takes, and the split is offered and sent.
+    await setRequestMinimums(minimumDeposit, await sharesWorth(usdc('1.6')));
+    await expect(split).toBeEnabled({ timeout: 45_000 });
+    await split.click();
+    await expect(amount).toHaveValue('', { timeout: 60_000 });
+    const [, total] = await publicClient.readContract({
+      address: USD_PRIME.withdrawalScreener,
+      abi: screenerAbi,
+      functionName: 'requestsOf',
+      args: [screenedHolder, 0n, 0n],
+    });
+    const [screenerIds] = await publicClient.readContract({
+      address: USD_PRIME.withdrawalScreener,
+      abi: screenerAbi,
+      functionName: 'requestsOf',
+      args: [screenedHolder, 0n, total],
+    });
+    expect(screenerIds).toHaveLength(2);
+    const [firstAsked, secondAsked] = await Promise.all(
+      screenerIds.map((id) =>
+        publicClient.readContract({
+          address: USD_PRIME.withdrawalScreener,
+          abi: usdPrimeWithdrawalScreenerAbi,
+          functionName: 'screeningRequest',
+          args: [id],
+        })
+      )
+    );
+    expect(firstAsked.shares + secondAsked.shares).toBe(typed);
+    expect(await valueOfShares(secondAsked.shares)).toBeLessThan(usdc('7'));
   });
 });
 
@@ -1992,5 +2249,78 @@ test('Your deposits counts shares waiting in a withdrawal request instead of rea
       timeout: 45_000,
     });
     await expect(detail).toHaveText(`Includes ${inUsdc(queuedValue)} in your requests`);
+  });
+});
+
+// Intent: the review of the withdrawal form: a waiting request's shortfall that counts withdrawals waiting to be checked
+// whole, their screening fees too, is said as an upper bound (docs/reference/vaults.md, "up to").
+test('a screened withdrawal behind another waiting to be checked says up to how much more cash it needs', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    const { inVaultQueue, beingChecked } = await poolWithWithdrawalsWaiting();
+    // More waiting in the vault's queue, so today's cash covers the request ahead and not the saver's own.
+    const moreInVaultQueue = parseUnits('700', 18);
+    await queueWithdrawalAtVault(whitelistedHolder, moreInVaultQueue);
+    await openConnected(page, vaultPath, screenedHolder);
+    await request(page, 'usd-prime-withdrawal', '500');
+    const ownShares = parseUnits('500', 18);
+    const feeShares = await screeningFeeShares();
+    const cash = await cashNow();
+    const behind = page.locator(
+      `[data-request-key="withdrawal-screener-withdrawal-${await newestScreenerRequest(USD_PRIME.withdrawalScreener, screenedHolder)}"]`
+    );
+    const needed = await valueOfShares(
+      inVaultQueue + moreInVaultQueue + beingChecked + ownShares - feeShares
+    );
+    expect(needed).toBeGreaterThan(cash);
+    await expect(behind.getByTestId('usd-prime-request-waits-for')).toHaveText(
+      `Waits for DiversiFi to check it, then to settle it and for up to ${inUsdc(needed - cash)} more cash.`
+    );
+    // The request ahead of it has nothing ahead at screening, and today's cash covers it.
+    const ahead = requestRows(page)
+      .and(page.locator('[data-status="screening"]'))
+      .filter({ hasText: 'Withdrawal of 150.00' });
+    await expect(ahead.getByTestId('usd-prime-request-waits-for')).toHaveText(
+      'Waits for DiversiFi to check it, then to settle it; today’s cash covers it.'
+    );
+  });
+});
+
+// Intent: the review of the withdrawal form: Your deposits never reads a frozen wallet's settled requests as nothing,
+// which the vault's claim reads do while it is frozen (docs/reference/vaults.md, "Your deposits").
+test('while a wallet is frozen, Your deposits says it leaves out what is ready to claim', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await giveShares(whitelistedHolder, '800');
+    await openConnected(page, vaultPath, whitelistedHolder);
+    await request(page, 'usd-prime-withdrawal', '300');
+    await settleRedemptions();
+    const readyToClaim = await publicClient.readContract({
+      address: vault,
+      abi: coreAbi,
+      functionName: 'maxWithdraw',
+      args: [whitelistedHolder],
+    });
+    expect(readyToClaim).toBeGreaterThan(0n);
+    const held = await balanceOf(vault, whitelistedHolder);
+    const position = page.getByTestId('vault-page-position');
+    await expect(position).toHaveText(inUsdc((await valueOfShares(held)) + readyToClaim), {
+      timeout: 45_000,
+    });
+
+    await asOperator({
+      address: vault,
+      abi: coreAbi,
+      functionName: 'setFrozen',
+      args: [whitelistedHolder, true],
+    });
+    await expect(position).toHaveText(`At least ${inUsdc(await valueOfShares(held))}`, {
+      timeout: 45_000,
+    });
+    await expect(page.getByTestId('vault-page-position-detail')).toHaveText(
+      'Leaves out what is ready to claim while this wallet is frozen'
+    );
   });
 });

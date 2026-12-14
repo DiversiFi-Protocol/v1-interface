@@ -93,7 +93,7 @@ const asTimelock = async (call: Parameters<typeof sendAs>[1]) => {
 };
 
 /** Sets the vault's fees as its timelock, keeping the deploy's flat fees. */
-export const setFees = ({ depositFeeWad = 0n, performanceFeeWad = 0n }) =>
+export const setFees = ({ depositFeeWad = 0n, withdrawalFeeWad = 0n, performanceFeeWad = 0n }) =>
   asTimelock({
     address: vault,
     abi: usdPrimeVaultAbi,
@@ -101,7 +101,7 @@ export const setFees = ({ depositFeeWad = 0n, performanceFeeWad = 0n }) =>
     args: [
       {
         depositFeeWad,
-        withdrawalFeeWad: 0n,
+        withdrawalFeeWad,
         flatDepositFee: usdc('1'),
         flatWithdrawalFee: usdc('1'),
         performanceFeeWad,

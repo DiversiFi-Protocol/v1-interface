@@ -26,6 +26,14 @@ export type UsdPrimeFeeQuote = {
    *  deposit (what is left after fees, converted at today's share price), USDC for a withdrawal
    *  (what the shares are worth, less fees). */
   expectedReceived: bigint;
+  /**
+   * False when the contract taking the request would refuse it as worth no more than its fees. The vault weighs its own
+   * fee on the request. The withdrawal screener weighs its flat fee and the vault's fee quoted on all the shares, before
+   * the screening fee is taken from them, so it refuses some withdrawals whose `total` is under `grossAssets`
+   * (dfi-vaults `UsdPrimeWithdrawalScreener.requestRedeem`). A deposit is held to `total` under its amount, which is
+   * the vault's own rule on what reaches it.
+   */
+  worthMoreThanFees: boolean;
 };
 
 /**
@@ -37,7 +45,8 @@ export type UsdPrimeFeeQuote = {
  * settlement and the screener at screening, so this is today's estimate; the request's maximum fee
  * protects the wallet from a change before then. It also reads what the request is expected to
  * receive: the shares the deposit's USDC after fees buys at today's price (`convertToShares`), or
- * the USDC the withdrawn shares are worth after fees.
+ * the USDC the withdrawn shares are worth after fees, and whether the contract taking the request would refuse it as
+ * worth no more than its fees (`worthMoreThanFees`).
  *
  * Plain version: this asks the contracts how much a request this size would pay in fees today, and
  * what you would get back for it at today's price.
@@ -90,18 +99,34 @@ export function useUsdPrimeFeeQuote(
         const total = screeningFee + vaultFee;
         const invested = amount > total ? amount - total : 0n;
         const expectedReceived = invested === 0n ? 0n : await read('convertToShares', [invested]);
-        return { screeningFee, vaultFee, total, grossAssets: amount, expectedReceived };
+        return {
+          screeningFee,
+          vaultFee,
+          total,
+          grossAssets: amount,
+          expectedReceived,
+          worthMoreThanFees: total < amount,
+        };
       }
       const feeShares = screened ? state.withdrawalScreeningFeeShares : 0n;
       const passedShares = amount > feeShares ? amount - feeShares : 0n;
-      const [grossAssets, vaultFee] = await Promise.all([
+      const [grossAssets, vaultFee, vaultFeeOnAllShares] = await Promise.all([
         read('convertToAssets', [amount]),
         passedShares === 0n ? Promise.resolve(0n) : read('quoteRedeemFee', [passedShares]),
+        screened ? read('quoteRedeemFee', [amount]) : undefined,
       ]);
       const screeningFee = screened ? state.withdrawalScreeningFee : 0n;
       const total = screeningFee + vaultFee;
       const expectedReceived = grossAssets > total ? grossAssets - total : 0n;
-      return { screeningFee, vaultFee, total, grossAssets, expectedReceived };
+      const feesWeighed = screeningFee + (vaultFeeOnAllShares ?? vaultFee);
+      return {
+        screeningFee,
+        vaultFee,
+        total,
+        grossAssets,
+        expectedReceived,
+        worthMoreThanFees: feesWeighed < grossAssets,
+      };
     },
     enabled: client != null && state != null && amount != null && amount > 0n,
     refetchInterval: FEE_QUOTE_POLL_MS,

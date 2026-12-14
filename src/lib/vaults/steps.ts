@@ -5,6 +5,7 @@ import {
   BaseError,
   ContractFunctionRevertedError,
   ContractFunctionZeroDataError,
+  type Hash,
   type PublicClient,
   type WalletClient,
   UserRejectedRequestError,
@@ -109,12 +110,19 @@ export const stepOf = ({
         ...call,
         account,
       } as unknown as Parameters<PublicClient['estimateContractGas']>[0]);
-      const hash = await signer.writeContract({
-        ...call,
-        account,
-        chain,
-        gas: withGasHeadroom(gasEstimate),
-      } as unknown as Parameters<WalletClient['writeContract']>[0]);
+      let hash: Hash;
+      try {
+        hash = await signer.writeContract({
+          ...call,
+          account,
+          chain,
+          gas: withGasHeadroom(gasEstimate),
+        } as unknown as Parameters<WalletClient['writeContract']>[0]);
+      } catch (error) {
+        // Only a refusal says the wallet did not send it: any other error can come after the wallet broadcast it.
+        if (isWalletRejection(error)) throw error;
+        throw new SendOutcomeUnknownError(description, error);
+      }
       const receipt = await waitForTransactionConfirmation({ client, hash, description });
       if (receipt.status !== 'success') {
         // Passed its simulation and still reverted: replayed at its block, its refusal is named.
@@ -206,9 +214,33 @@ export const VAULT_REFUSAL_SENTENCE: Record<string, string> = {
   WithdrawalAlreadyClaimed: 'This withdrawal has already been claimed, so nothing was sent.',
 };
 
+/** A step whose wallet answered with an error other than a refusal: the transaction may have been sent all the same. */
+export class SendOutcomeUnknownError extends Error {
+  readonly walletError: unknown;
+
+  constructor(description: string, walletError: unknown) {
+    super(
+      `${description.charAt(0).toUpperCase()}${description.slice(1)} may have been sent, so check your wallet before you try again.`
+    );
+    this.name = 'SendOutcomeUnknownError';
+    this.walletError = walletError;
+  }
+}
+
+/**
+ * True when a failed step may still have happened: its wallet's answer was lost, or the transaction was replaced or
+ * could not be followed. A form must then not offer the same request again as if nothing was sent. A refusal before
+ * or in the wallet, a cancellation and a revert are known failures.
+ */
+export const mayHaveBeenSent = (error: unknown) =>
+  error instanceof SendOutcomeUnknownError ||
+  (error instanceof TransactionNotConfirmedError && error.reason !== 'cancelled');
+
 /** A failed vault transaction, in the sentence written for it. */
 export const vaultFailureMessage = (error: unknown) => {
-  if (error instanceof TransactionNotConfirmedError) return error.message;
+  if (error instanceof TransactionNotConfirmedError || error instanceof SendOutcomeUnknownError) {
+    return error.message;
+  }
   if (isWalletRejection(error))
     return 'You declined the request in your wallet, so nothing was sent.';
   const refusal = contractRevertName(error);
