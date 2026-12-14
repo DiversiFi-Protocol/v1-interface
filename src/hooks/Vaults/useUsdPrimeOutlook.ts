@@ -32,9 +32,14 @@ export type UsdPrimeOutlookRead = {
   vault: VaultSnapshot;
   state: UsdPrimeState;
   outlook: UsdPrimeOutlook;
+  /**
+   * What write-downs took off each loan up to that block, by borrower. Undefined until the vault's events have read that
+   * far, which is asked only when a late loan is written down.
+   */
+  writtenOff: ReadonlyMap<bigint, bigint> | undefined;
 };
 
-/** The vault's history up to the page's block, for the hook below and for a read that needs it inside its own. */
+/** The vault's history up to a snapshot's block. A read that failed or came back short is tried again. */
 const shareValueHistoryQueryOptions = (
   client: PublicClient | undefined,
   queryClient: QueryClient,
@@ -68,6 +73,8 @@ const shareValueHistoryQueryOptions = (
       return read;
     },
     staleTime: ({ state: { data } }) => (data?.complete === false ? 0 : Infinity),
+    refetchInterval: ({ state: { data, status } }) =>
+      status === 'error' || data?.complete === false ? VAULT_POLL_MS : false,
   });
 
 /** Null when the outlook could not be read; undefined before the first answer. `isUpdating` while it is an older block's. */
@@ -87,7 +94,7 @@ export function useUsdPrimeOutlook(
       vault?.blockNumber.toString(),
       account,
     ],
-    queryFn: async ({ signal }): Promise<UsdPrimeOutlookRead> => {
+    queryFn: async ({ signal }): Promise<Omit<UsdPrimeOutlookRead, 'writtenOff'>> => {
       if (client == null || vault == null || state == null) throw new Error('No vault to read.');
       const outlook = await readUsdPrimeOutlook({
         client,
@@ -102,8 +109,6 @@ export function useUsdPrimeOutlook(
         blockNumber: vault.blockNumber,
         creationBlockOf: async (contract) =>
           (await queryClient.fetchQuery(creationBlockQueryOptions(client, contract))).block,
-        readHistory: () =>
-          queryClient.fetchQuery(shareValueHistoryQueryOptions(client, queryClient, vault)),
         signal,
       });
       return { vault, state, outlook };
@@ -115,15 +120,32 @@ export function useUsdPrimeOutlook(
     staleTime: Infinity,
     refetchInterval: ({ state: { data, status } }) =>
       status === 'error' ||
-      (data != null &&
-        (data.outlook.loans == null ||
-          data.outlook.loans.borrowers.some(({ late }) => late?.isAtMost) ||
-          data.outlook.schedule?.complete !== true))
+      (data != null && (data.outlook.loans == null || data.outlook.schedule?.complete !== true))
         ? VAULT_POLL_MS
         : false,
   });
+  // A query of its own, so a warning never waits for a scan of the vault's whole history.
+  const needsWrittenOff =
+    client != null &&
+    read.data?.outlook.loans?.borrowers.some(({ late }) => late?.writtenDown) === true;
+  const history = useQuery({
+    ...shareValueHistoryQueryOptions(client, queryClient, read.data?.vault),
+    enabled: needsWrittenOff,
+  });
+  // The page's own block too, so its history is usually there once its outlook lands.
+  useQuery({
+    ...shareValueHistoryQueryOptions(client, queryClient, vault),
+    enabled: needsWrittenOff && vault != null,
+  });
   if (read.isError) return null;
-  return read.data == null ? undefined : { ...read.data, isUpdating: read.isPlaceholderData };
+  if (read.data == null) return undefined;
+  const { readThrough, writtenOff } = history.data ?? {};
+  return {
+    ...read.data,
+    writtenOff:
+      readThrough != null && readThrough >= read.data.vault.blockNumber ? writtenOff : undefined,
+    isUpdating: read.isPlaceholderData,
+  };
 }
 
 /** Null when the vault's history could not be read; undefined before the first answer, or while not `enabled`. */
@@ -134,8 +156,6 @@ export function useShareValueHistory(vault: VaultSnapshot | undefined, enabled =
     ...shareValueHistoryQueryOptions(client, queryClient, vault),
     enabled: enabled && client != null && vault?.entry.kind === 'usd-prime',
     placeholderData: keepPreviousData,
-    refetchInterval: ({ state: { data, status } }) =>
-      status === 'error' || data?.complete === false ? VAULT_POLL_MS : false,
   });
   return history.isError ? null : history.data;
 }

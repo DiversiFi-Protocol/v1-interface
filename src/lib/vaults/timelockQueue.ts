@@ -4,7 +4,8 @@ import { TIMELOCK_DONE_TIMESTAMP, timelockControllerAbi } from '@/abi/timelockCo
 
 import { asLogs, browserLogScanCache, scanLogs } from './logScan';
 
-const CALL_EVENTS = (['CallScheduled', 'CallExecuted', 'Cancelled'] as const).map((name) =>
+const CALL_EVENT_NAMES = ['CallScheduled', 'CallExecuted', 'Cancelled'] as const;
+const CALL_EVENTS = CALL_EVENT_NAMES.map((name) =>
   getAbiItem({ abi: timelockControllerAbi, name })
 );
 
@@ -48,7 +49,7 @@ export async function readWaitingCalls({
   signal?: AbortSignal;
 }): Promise<WaitingCalls> {
   const found = await scanLogs({
-    key: `timelockCalls:${client.chain?.id ?? 0}:${timelock.toLowerCase()}:${deploymentBlock}`,
+    key: `timelockCalls:${CALL_EVENT_NAMES.join('+')}:${client.chain?.id ?? 0}:${timelock.toLowerCase()}:${deploymentBlock}`,
     deploymentBlock,
     head,
     query: (fromBlock, toBlock) =>

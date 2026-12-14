@@ -1,4 +1,11 @@
-import { type Address, getAbiItem, type Hex, parseEventLogs, type PublicClient } from 'viem';
+import {
+  type Address,
+  getAbiItem,
+  type Hex,
+  type Log,
+  parseEventLogs,
+  type PublicClient,
+} from 'viem';
 
 import { usdPrimeVaultAbi } from '@/abi/usdPrimeVault';
 
@@ -15,16 +22,15 @@ import { asLogs, browserLogScanCache, scanLogs } from './logScan';
  * Plain version: the dates money was lost, came back after being lost, or was let go.
  */
 
-const MOVE_EVENTS = (
-  [
-    'WrittenDown',
-    'WriteDownCleared',
-    'Repaid',
-    'Forgiven',
-    'BorrowerLedger',
-    'BorrowerClosed',
-  ] as const
-).map((name) => getAbiItem({ abi: usdPrimeVaultAbi, name }));
+const MOVE_EVENT_NAMES = [
+  'WrittenDown',
+  'WriteDownCleared',
+  'Repaid',
+  'Forgiven',
+  'BorrowerLedger',
+  'BorrowerClosed',
+] as const;
+const MOVE_EVENTS = MOVE_EVENT_NAMES.map((name) => getAbiItem({ abi: usdPrimeVaultAbi, name }));
 
 export type ShareValueMoveKind = 'loss' | 'repayment' | 'forgiveness';
 
@@ -49,6 +55,26 @@ export type ShareValueHistory = {
 
 const bigintMin = (a: bigint, b: bigint) => (a < b ? a : b);
 
+const parseMoves = (logs: Log[]) => parseEventLogs({ abi: usdPrimeVaultAbi, logs });
+
+/**
+ * The ledger the vault writes straight after the forgiveness at `index`, for what that left counted. It throws where an
+ * answer lacks it: the answer is short, and any amount put in its place would say how much of a loss can still come back.
+ */
+const ledgerOfForgiveness = (logs: ReturnType<typeof parseMoves>, index: number) => {
+  const forgiven = logs[index];
+  const ledger = logs[index + 1];
+  if (
+    forgiven.eventName !== 'Forgiven' ||
+    ledger?.eventName !== 'BorrowerLedger' ||
+    ledger.transactionHash !== forgiven.transactionHash ||
+    ledger.args.borrowerId !== forgiven.args.borrowerId
+  ) {
+    throw new Error('A forgiveness came back without its ledger.');
+  }
+  return ledger;
+};
+
 export async function readShareValueMoves({
   client,
   vault,
@@ -65,20 +91,19 @@ export async function readShareValueMoves({
   signal?: AbortSignal;
 }): Promise<ShareValueHistory> {
   const found = await scanLogs({
-    key: `shareValueMoves:${client.chain?.id ?? 0}:${vault.toLowerCase()}:${creationBlock}`,
+    key: `shareValueMoves:${MOVE_EVENT_NAMES.join('+')}:${client.chain?.id ?? 0}:${vault.toLowerCase()}:${creationBlock}`,
     deploymentBlock: creationBlock,
     head,
     query: async (fromBlock, toBlock) => {
-      const logs = await client.getLogs({
-        address: vault,
-        events: MOVE_EVENTS,
-        fromBlock,
-        toBlock,
-      });
-      const names = logs.map(({ eventName }) => eventName);
-      // The vault writes a ledger after every change. Only a forgiveness's is kept, for what it leaves counted.
+      const logs = parseMoves(
+        await client.getLogs({ address: vault, events: MOVE_EVENTS, fromBlock, toBlock })
+      );
+      const ledgersOfForgiveness = logs.flatMap(({ eventName }, index) =>
+        eventName === 'Forgiven' ? ledgerOfForgiveness(logs, index) : []
+      );
+      // The vault writes a ledger after every change, and the others are not needed.
       return logs.filter(
-        (_, index) => names[index] !== 'BorrowerLedger' || names[index - 1] === 'Forgiven'
+        (log) => log.eventName !== 'BorrowerLedger' || ledgersOfForgiveness.includes(log)
       );
     },
     blockHashAt: (blockNumber) =>
@@ -108,7 +133,7 @@ export async function readShareValueMoves({
     writtenOff.set(borrowerId, lost - recovered);
     add('repayment', blockNumber, recovered);
   };
-  const logs = parseEventLogs({ abi: usdPrimeVaultAbi, logs: asLogs(found.logs) });
+  const logs = parseMoves(asLogs(found.logs));
   logs.forEach((log, index) => {
     const { blockNumber } = log;
     switch (log.eventName) {
@@ -141,8 +166,7 @@ export async function readShareValueMoves({
         const { borrowerId, owedBefore, owedAfter } = log.args;
         add('forgiveness', blockNumber, owedBefore - owedAfter);
         // Only what is still owed beyond the counted part can come back. The vault never forgives into the counted part.
-        const ledger = logs[index + 1];
-        const counted = ledger?.eventName === 'BorrowerLedger' ? ledger.args.counted : 0n;
+        const { counted } = ledgerOfForgiveness(logs, index).args;
         writtenOff.set(
           borrowerId,
           bigintMin(writtenOff.get(borrowerId) ?? 0n, owedAfter - counted)

@@ -1,5 +1,13 @@
-import type { Page } from '@playwright/test';
-import { type Address, encodeFunctionData, erc20Abi, type Hex, parseAbi, parseUnits } from 'viem';
+import type { Page, Route } from '@playwright/test';
+import {
+  type Address,
+  encodeEventTopics,
+  encodeFunctionData,
+  erc20Abi,
+  type Hex,
+  parseAbi,
+  parseUnits,
+} from 'viem';
 
 import { usdPrimeVaultAbi } from '../src/abi/usdPrimeVault';
 import {
@@ -114,13 +122,13 @@ const writeDownTo = (borrowerId: bigint, counted: bigint) =>
 const bookLossOf = (whole: string) => async () =>
   writeDownTo(borrower, (await borrowerPositionOf(borrower)).counted - usdc(whole));
 
-/** Asks the devnet's borrower for 400 of its 500 USDC, due in its 7 days' notice, and gives back the deadline. */
-const call400 = async () => {
+/** Asks the devnet's borrower to repay `whole` USDC, due in its 7 days' notice, and gives back the deadline. */
+const callIn = async (whole: string) => {
   await asOperator({
     address: vault,
     abi: usdPrimeVaultAbi,
     functionName: 'makeCall',
-    args: [borrower, usdc('400')],
+    args: [borrower, usdc(whole)],
   });
   const [call] = await publicClient.readContract({
     address: vault,
@@ -131,20 +139,52 @@ const call400 = async () => {
   return call.deadline;
 };
 
-/** Makes the page's event scans fail while its other reads go through, until the function it gives back is called. */
-const refuseEventReads = async (page: Page) => {
-  let isRefusing = true;
+/**
+ * Hands each of the page's event scans to `handle`, with the contract asked, until the function it gives back is
+ * called. The page's other reads go through.
+ */
+const onEventReads = async (
+  page: Page,
+  handle: (route: Route, contract: string) => Promise<void>
+) => {
+  let isOn = true;
   await page.route(
     (url) => url.origin === new URL(RPC_URL).origin,
-    (route) =>
-      isRefusing && (route.request().postDataJSON() as { method: string }).method === 'eth_getLogs'
-        ? route.abort()
-        : route.fallback()
+    (route) => {
+      const { method, params } = route.request().postDataJSON() as {
+        method: string;
+        params: { address: string }[];
+      };
+      return isOn && method === 'eth_getLogs'
+        ? handle(route, params[0].address.toLowerCase())
+        : route.fallback();
+    }
   );
   return () => {
-    isRefusing = false;
+    isOn = false;
   };
 };
+const refuseEventReads = (page: Page) => onEventReads(page, (route) => route.abort());
+
+/** Holds the page's scans of the vault's own events, and nothing else, until `letThrough` is called. */
+const holdVaultEventReads = async (page: Page) => {
+  const held: (() => void)[] = [];
+  const stopHolding = await onEventReads(page, async (route, contract) => {
+    if (contract === vault.toLowerCase()) {
+      await new Promise<void>((release) => held.push(release));
+    }
+    await route.fallback();
+  });
+  return {
+    held,
+    letThrough: () => {
+      stopHolding();
+      held.splice(0).forEach((release) => release());
+    },
+  };
+};
+
+const [LEDGER_EVENT] = encodeEventTopics({ abi: usdPrimeVaultAbi, eventName: 'BorrowerLedger' });
 
 /** Schedules a change that moves no money, whose line on the page shows that the timelock has been read. */
 const scheduleHarmlessChange = () =>
@@ -284,7 +324,7 @@ test('a late borrower is warned of with the days, the due date and what losing t
 }) => {
   await onSnapshot(async () => {
     await investPool();
-    const deadline = await call400();
+    const deadline = await callIn('400');
     await scheduleHarmlessChange();
 
     await openConnected(page, vaultPath, saver);
@@ -325,24 +365,31 @@ test('after a write-down, a borrower still late is warned of with only what the 
 }) => {
   await onSnapshot(async () => {
     await investPool();
-    const deadline = await call400();
+    const deadline = await callIn('400');
     await passTime(Number(deadline - (await now())) + DAY + 3600);
     await bookLossOf('120')();
-    const letEventReadsThrough = await refuseEventReads(page);
+    const loss = await scheduleAdminChange(vault, await writeDownBy('60'), 5 * DAY);
+
+    // Neither warning waits for the vault's events, which can take long to read the first time.
+    const { held, letThrough } = await holdVaultEventReads(page);
     await openConnected(page, vaultPath, saver);
-    await expect(title(page)).toContainText('A borrower is 1 day late');
-    // What is written off comes from the vault's events. Until they read, all the share value still counts, about 380
-    // USDC, is the most the 400 that is late could take.
+    await expect(title(page)).toContainText(`lands ${await dayOf(loss.readyAt)}`);
+    await expect(detail(page)).toContainText('USDC less. A borrower is 1 day late.');
+    await loss.cancel();
+    await expect(title(page)).toContainText('A borrower is 1 day late: payment was due');
+    expect(held.length).toBeGreaterThan(0);
+    // What is written off comes from those events. Until they read, all the share value still counts, about 380 USDC,
+    // is the most the 400 that is late could take.
     await expect(detail(page)).toHaveText(
       / to no less than 0\.\d{4} USDC\. For you: up to (379|38[01]) USDC less\.$/
     );
     await page.getByTestId('usd-prime-warning-title-info').focus();
     await expect(page.getByTestId('usd-prime-warning-title-info-text')).toContainText(
-      'What was already written off could not be read, so this is the most it could be.'
+      'What was already written off is not read yet, so this is the most it could be.'
     );
 
     // With the 120 known to be written off already, about 280 is left to lose.
-    letEventReadsThrough();
+    letThrough();
     await expect(detail(page)).toHaveText(
       / to about 0\.\d{4} USDC\. For you: about (27[89]|28[01]) USDC less\.$/
     );
@@ -360,7 +407,7 @@ test('what a late payment puts at risk is the same whatever late fee the borrowe
 }) => {
   await onSnapshot(async () => {
     await investPool();
-    const deadline = await call400();
+    const deadline = await callIn('400');
     await passTime(Number(deadline - (await now())) + DAY + 3600);
     await bookLossOf('120')();
     const agreeToLateFee = async (lateFee: bigint) => {
@@ -768,6 +815,32 @@ test('while Aave cannot be read, a scheduled loss is given in USDC and no share 
   });
 });
 
+test('while neither Aave nor the vault’s events can be read, the most a late payment could take is rounded up', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await investPool();
+    const deadline = await callIn('400');
+    await passTime(Number(deadline - (await now())) + DAY + 3600);
+    await bookLossOf('120')();
+    await testClient.setCode({ address: USD_PRIME.venue, bytecode: VENUE_THAT_REVERTS });
+    await testClient.mine({ blocks: 1 });
+    const { counted } = await borrowerPositionOf(borrower);
+    const aCent = usdc('0.01');
+    expect(counted % aCent).toBeGreaterThan(0n);
+    const withoutLatePayment = (amount: string) =>
+      `Without the late payment the vault has ${amount} USDC less. What that does to the share value can’t be worked out while Aave can’t be read.`;
+
+    const letEventReadsThrough = await refuseEventReads(page);
+    await page.goto(vaultPath);
+    await expect(detail(page)).toHaveText(
+      withoutLatePayment(`up to ${(Number(counted / aCent + 1n) / 100).toFixed(2)}`)
+    );
+    letEventReadsThrough();
+    await expect(detail(page)).toHaveText(withoutLatePayment('280.00'));
+  });
+});
+
 test('what moved the share value is listed with its date and its step, and late interest on a sound loan is not', async ({
   page,
 }) => {
@@ -871,6 +944,63 @@ test('debt that was let go is not listed as paid back when a late fee is paid la
       'Debt forgiven: 119.00 USDC',
       'Loss: 120.00 USDC',
     ]);
+  });
+});
+
+// What a forgiveness leaves counted is in a second event, and says how much of an earlier loss can still come back.
+test('a forgiveness whose second event is missing, from the node or from an earlier visit, counts as not read', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await investPool();
+    await bookLossOf('120')();
+    await asTimelock({
+      address: vault,
+      abi: usdPrimeVaultAbi,
+      functionName: 'forgive',
+      args: [borrower, usdc('100')],
+    });
+    const deadline = await callIn('350');
+    await passTime(Number(deadline - (await now())) + DAY + 3600);
+    // More blocks than a later visit reads again.
+    await testClient.mine({ blocks: 100 });
+    // Of the 120 written off, 20 was not let go, so 330 of the 350 that is late is still counted.
+    const { shareValue } = await foretold(ONE_SHARE, bookLossOf('330'));
+    const { shareValue: atMost } = await foretold(ONE_SHARE, bookLossOf('350'));
+    const ifNeverPaid = (words: string) => `If the late payment never comes: share value ${words}`;
+
+    const giveLedgersBack = await onEventReads(page, async (route) => {
+      const response = await route.fetch();
+      const answer = (await response.json()) as { result: { topics: Hex[] }[] };
+      const result = answer.result.filter(({ topics }) => topics[0] !== LEDGER_EVENT);
+      await route.fulfill({ response, json: { ...answer, result } });
+    });
+    await page.goto(vaultPath);
+    await page.getByTestId('vault-info-details').getByText('Expand details').click();
+    await expect(page.getByTestId('share-value-moves-unchecked')).toBeVisible();
+    await expect(detail(page)).toHaveText(
+      ifNeverPaid(atMost.replace('to about', 'to no less than'))
+    );
+
+    giveLedgersBack();
+    await expect(detail(page)).toHaveText(ifNeverPaid(shareValue));
+    await expect(page.getByTestId('share-value-moves-unchecked')).toHaveCount(0);
+
+    // A version of the page that did not ask for the second event kept its scan under a name without the events.
+    await page.evaluate((ledgerEvent) => {
+      const kept = Object.keys(localStorage).filter((key) => key.includes(':shareValueMoves:'));
+      if (kept.length !== 1) throw new Error(`Expected one kept scan, found ${kept.length}.`);
+      const record = JSON.parse(localStorage.getItem(kept[0])!) as { logs: { topics: string[] }[] };
+      const logs = record.logs.filter(({ topics }) => topics[0] !== ledgerEvent);
+      if (logs.length === record.logs.length) throw new Error('The scan kept no second event.');
+      localStorage.removeItem(kept[0]);
+      localStorage.setItem(
+        kept[0].replace(/:shareValueMoves:[A-Za-z+]+:/, ':shareValueMoves:'),
+        JSON.stringify({ ...record, logs })
+      );
+    }, LEDGER_EVENT);
+    await page.reload();
+    await expect(detail(page)).toHaveText(ifNeverPaid(shareValue));
   });
 });
 

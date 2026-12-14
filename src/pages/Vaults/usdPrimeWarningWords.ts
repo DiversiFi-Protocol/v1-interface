@@ -9,10 +9,11 @@ import {
   formatUnitsWithSymbol,
   USD_PRIME_SHARE_PRICE_DECIMALS,
 } from '@/lib/vaults/amounts';
-import type {
-  ScheduledLoss,
-  UsdPrimeBorrower,
-  UsdPrimeOutlook,
+import {
+  type LateBorrower,
+  lossIfNeverPaid,
+  type ScheduledLoss,
+  type UsdPrimeOutlook,
 } from '@/lib/vaults/usdPrimeOutlook';
 import { assetsOfShares, type UsdPrimePool } from '@/lib/vaults/usdPrimePricing';
 
@@ -36,8 +37,6 @@ const total = <Item>(items: readonly Item[], assetsOf: (item: Item) => bigint) =
   items.reduce((sum, item) => sum + assetsOf(item), 0n);
 
 const earliest = (moments: readonly bigint[]) => moments.reduce((a, b) => (b < a ? b : a));
-
-type LateBorrower = UsdPrimeBorrower & Required<Pick<UsdPrimeBorrower, 'late'>>;
 
 const describeDaysLate = (borrowers: readonly LateBorrower[], chainTime: bigint) => {
   const days = (chainTime - earliest(borrowers.map(({ late }) => late.since))) / DAY_SECONDS;
@@ -105,10 +104,10 @@ const CANNOT_WORK_OUT =
   'What that does to the share value can’t be worked out while Aave can’t be read.';
 
 export const describeLossWarning = (read: UsdPrimeOutlookRead): LossWarning | undefined => {
-  const { vault, outlook } = read;
+  const { vault, outlook, writtenOff } = read;
   const { chainTime, loans, schedule } = outlook;
-  const inAsset = (units: bigint) =>
-    formatUnitsWithSymbol(units, vault.assetDecimals, vault.assetSymbol);
+  const inAsset = (units: bigint, rounding?: 'up') =>
+    formatUnitsWithSymbol(units, vault.assetDecimals, vault.assetSymbol, rounding);
   const losses = (schedule?.calls ?? []).flatMap(({ loss }) => loss ?? []);
   const lateBorrowers = (loans?.borrowers ?? []).filter(
     (borrower): borrower is LateBorrower => borrower.late != null
@@ -177,9 +176,10 @@ export const describeLossWarning = (read: UsdPrimeOutlookRead): LossWarning | un
   }
 
   if (loans == null || lateBorrowers.length === 0) return undefined;
-  const atRisk = total(lateBorrowers, ({ late }) => late.atRisk);
-  const isAtMost = lateBorrowers.some(({ late }) => late.isAtMost);
-  const effect = describeEffect(read, loans.pool, atRisk, isAtMost);
+  const atRisk = lateBorrowers.map((borrower) => lossIfNeverPaid(borrower, writtenOff));
+  const assets = total(atRisk, (loss) => loss.assets);
+  const isAtMost = atRisk.some((loss) => loss.isAtMost);
+  const effect = describeEffect(read, loans.pool, assets, isAtMost);
   const firstMissed = formatChainDay(
     earliest(lateBorrowers.map(({ late }) => late.since)),
     chainTime
@@ -190,20 +190,20 @@ export const describeLossWarning = (read: UsdPrimeOutlookRead): LossWarning | un
       isOne ? 'payment was due' : 'the first payment was due'
     } ${firstMissed}`,
     detail:
-      atRisk === 0n
+      assets === 0n
         ? `The share value already leaves the late payment${isOne ? '' : 's'} out, so it would not fall further.`
         : effect == null
-          ? `Without the late payment${isOne ? '' : 's'} the vault has ${isAtMost ? 'up to ' : ''}${inAsset(atRisk)} less. ${CANNOT_WORK_OUT}`
+          ? `Without the late payment${isOne ? '' : 's'} the vault has ${isAtMost ? `up to ${inAsset(assets, 'up')}` : inAsset(assets)} less. ${CANNOT_WORK_OUT}`
           : `If the late ${isOne ? 'payment never comes' : 'payments never come'}: share value ${effect.shareValue}.${effect.forWallet}`,
     explanation: [
       ...aboutLateLoans,
       ...(isAtMost
-        ? ['What was already written off could not be read, so this is the most it could be.']
+        ? ['What was already written off is not read yet, so this is the most it could be.']
         : []),
       ...(schedule?.complete === true
         ? ['No loss is scheduled. If one is, its date shows here first.']
         : []),
-      ...(atRisk === 0n ? [] : [WHO_BEARS_IT]),
+      ...(assets === 0n ? [] : [WHO_BEARS_IT]),
     ],
     scheduled: null,
   };

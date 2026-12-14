@@ -10,7 +10,6 @@ import {
 import { timelockControllerAbi } from '@/abi/timelockController';
 import { usdPrimeVaultAbi } from '@/abi/usdPrimeVault';
 
-import type { ShareValueHistory } from './shareValueMoves';
 import { readWaitingCalls, type WaitingCall, type WaitingCalls } from './timelockQueue';
 import { borrowerName } from './usdPrimeInvestments';
 import type { UsdPrimePool } from './usdPrimePricing';
@@ -34,12 +33,12 @@ export type UsdPrimeBorrower = {
     since: bigint;
     /** What is unpaid of the payments asked for and missed, without late fees or penalty interest. */
     missed: bigint;
-    /** What the share value would lose if those payments never came and the rest of the loan did. */
-    atRisk: bigint;
-    /** `atRisk` is the most it could be: part of it may be written off already, and that could not be read. */
-    isAtMost: boolean;
+    /** Part of the loan is written off, which can be part of what is late. */
+    writtenDown: boolean;
   };
 };
+
+export type LateBorrower = UsdPrimeBorrower & Required<Pick<UsdPrimeBorrower, 'late'>>;
 
 /**
  * A loss waiting in the timelock: a write-down below what the vault counts now, or a loan closed with some counted.
@@ -70,6 +69,24 @@ export type UsdPrimeOutlook = {
 const bigintMin = (a: bigint, b: bigint) => (a < b ? a : b);
 const bigintMax = (a: bigint, b: bigint) => (a > b ? a : b);
 
+/**
+ * What the share value would lose if the late payments never came and the rest of the loan did: they cost only what is
+ * not written off already. `isAtMost` while that is not known, and `assets` is then the most it could be. It comes from
+ * the vault's events, since what is owed beyond the counted part holds late fees too, charged under terms that may have
+ * changed.
+ */
+export const lossIfNeverPaid = (
+  { borrowerId, counted, late }: LateBorrower,
+  /** What write-downs took off each loan, by borrower; undefined until the vault's events have read. */
+  writtenOff: ReadonlyMap<bigint, bigint> | undefined
+): { assets: bigint; isAtMost: boolean } => {
+  const alreadyOff = late.writtenDown ? writtenOff?.get(borrowerId) : 0n;
+  return {
+    assets: bigintMin(bigintMax(late.missed - (alreadyOff ?? 0n), 0n), counted),
+    isAtMost: alreadyOff == null,
+  };
+};
+
 /** What the page has already read of the pool at the block the outlook is read at. */
 type KnownPricing = Omit<UsdPrimePool, 'totalSupply' | 'highWaterMark'>;
 
@@ -80,7 +97,6 @@ async function readLoans({
   pricing,
   blockNumber,
   chainTime,
-  readHistory,
 }: {
   client: PublicClient;
   vault: Address;
@@ -88,16 +104,8 @@ async function readLoans({
   pricing: KnownPricing;
   blockNumber: bigint;
   chainTime: bigint;
-  readHistory: () => Promise<ShareValueHistory>;
 }) {
   const core = { address: vault, abi: usdPrimeVaultAbi, blockNumber } as const;
-  /** What is already written off a loan, or undefined when the vault's events do not read up to this block. */
-  const readWrittenOff = async (borrowerId: bigint) => {
-    const history = await readHistory().catch(() => null);
-    return history?.readThrough != null && history.readThrough >= blockNumber
-      ? (history.writtenOff.get(borrowerId) ?? 0n)
-      : undefined;
-  };
   const readBorrower = async (borrowerId: bigint): Promise<UsdPrimeBorrower> => {
     const [terms, position] = await Promise.all([
       client.readContract({ ...core, functionName: 'borrowerTerms', args: [borrowerId] }),
@@ -112,17 +120,12 @@ async function readLoans({
       args: [borrowerId],
     });
     const lateCalls = calls.filter(({ deadline }) => deadline <= chainTime);
-    const missed = lateCalls.reduce((sum, { amount, paid }) => sum + (amount - paid), 0n);
-    // With the rest of the loan paid, a late payment costs only what is not written off already. That comes from the
-    // events: what is owed beyond the counted part holds late fees too, charged under terms that may since have changed.
-    const writtenOff = writtenDown ? await readWrittenOff(borrowerId) : 0n;
     return {
       ...borrower,
       late: {
         since: lateCalls.map(({ deadline }) => deadline).reduce(bigintMin, chainTime),
-        missed,
-        atRisk: bigintMin(bigintMax(missed - (writtenOff ?? 0n), 0n), counted),
-        isAtMost: writtenOff == null,
+        missed: lateCalls.reduce((sum, { amount, paid }) => sum + (amount - paid), 0n),
+        writtenDown,
       },
     };
   };
@@ -189,7 +192,6 @@ export async function readUsdPrimeOutlook({
   pricing,
   blockNumber,
   creationBlockOf,
-  readHistory,
   signal,
 }: {
   client: PublicClient;
@@ -199,8 +201,6 @@ export async function readUsdPrimeOutlook({
   blockNumber: bigint;
   /** The block a contract appeared in, or any block before it. */
   creationBlockOf: (contract: Address) => Promise<bigint>;
-  /** What has moved the share value up to this block. Asked for only when a late loan has been written down. */
-  readHistory: () => Promise<ShareValueHistory>;
   signal?: AbortSignal;
 }): Promise<UsdPrimeOutlook> {
   const block = await client.getBlock({ blockNumber });
@@ -234,7 +234,6 @@ export async function readUsdPrimeOutlook({
       pricing,
       blockNumber,
       chainTime: block.timestamp,
-      readHistory,
     }).catch(() => null),
     readSchedule().catch(() => null),
   ]);

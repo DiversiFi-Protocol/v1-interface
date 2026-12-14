@@ -34,7 +34,7 @@ What does the page say ahead of a loss, and how does it describe one that has al
 - **What a late payment puts at risk.**
   The unpaid part of the late calls, less what has already been written off that loan, and never more than the loan is counted at.
   Late fees and penalty interest are left out, because the share value never counts them before they are paid.
-  While what was written off cannot be read, the page gives the most the late payment could take and says so: the share value "no less than", the saver's own amount "up to".
+  Until what was written off has been read, the page gives the most the late payment could take and says so: the share value "no less than", the saver's own amount "up to".
 - **The saver's own amount.**
   The shares in the wallet, in its withdrawal requests and in settled deposits not yet collected, since every one of them bears the loss.
   It says "at least", rounded down, when some of the wallet's requests may not have been read, and that the amount can't be worked out when those may be all the wallet has.
@@ -65,6 +65,7 @@ What a loss takes from a saver is worked out from the pool, the loans and the wa
 
 The warning reads the vault and its timelock, not the lens, so a vault listed without a lens still warns its savers.
 It reads them apart from the rest of the page, so the forms and balances never wait for a scan of the timelock's history.
+The vault's own history is read apart from the warning in turn: the first scan of a long history can take a while, and all it adds is how much of a late payment is written off already.
 
 The vault's `admin()` is a timelock that keeps no list of what waits in it, so its events say what was scheduled, run or cancelled, and it is then asked when each remaining call can run.
 That answer is what settles whether a call still waits; the events only keep the question small.
