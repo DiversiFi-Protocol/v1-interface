@@ -46,10 +46,11 @@ What does the page show, and offer, so the saver can decide?
   A wallet that answers with an error other than a refusal may still have sent the transaction, as when its connection drops after it broadcast; so may one replaced or out of the page's sight.
   The form then says it may have been sent and to check before trying again, and empties the field, whole or split, so the same press cannot send it twice.
   The send and its outcome are kept outside the form, as the other vault pages keep theirs, so leaving the page and coming back finds the buttons still locked while it runs and the outcome still said once it ends; a notice that lands while the page is left says the request was not confirmed rather than that it failed.
+  The form takes a send's outcome in the same render that first sees the send end, and a send that succeeded keeps its buttons locked until the field is cleared, so no render offers again the amount just sent.
 - **Each waiting request.**
   An open withdrawal's row says what it is worth today ("Worth X USDC today.").
   Every open row says what it waits for: DiversiFi to check it, DiversiFi to settle it, and for a withdrawal whether today's cash covers it or how much more cash it needs, as today's figures say.
-  That shortfall is the value of every share ahead of it and its own, less the cash available now; for a request still waiting to be checked it counts the vault's queue too.
+  That shortfall is the value of every share ahead of it and its own, less all of today's cash (`liquidNow`), since the shares ahead are already counted; for a request still waiting to be checked it counts the vault's queue too.
   Behind other requests waiting to be checked it is only an upper bound, since their screening fees are counted in it, so the row says it "may need up to" that much, which can be nothing.
   It is left out while it cannot be known: Aave's cash unread, or the vault unable to read its Aave balance.
   A deposit waiting to be checked while deposits are off waits for deposits to reopen first, since the check hands it to the vault's own deposit request, which is refused while deposits are off.
@@ -85,7 +86,8 @@ Telling a saver "nothing was sent" about a transaction their wallet may have bro
 Paying part of a request now and the rest later would need a contract change; two ordinary requests give the saver the same outcome with the contracts as they are.
 
 Plain version: the form now says how much the vault could pay you today if you asked now, after everyone already waiting is paid.
-If you ask for more than that, it offers to send two requests instead: one small enough to be paid at the next settlement, and one for the rest, which waits for more cash.
+If you ask for more than that, it offers to send two requests instead: one sized a little under today's figure, so it should be paid at the next settlement if the cash stays as it is today, and one for the rest, which waits for more cash.
+When today's figure leaves too little room for that, it offers no split, and you can still send the whole request.
 Each waiting request says what it is worth and what it is waiting for, and the money you asked to take out still shows under Your deposits.
 When a figure could be too low or too high, the page says "at least" or "may need up to" instead of pretending it is exact, and says a request may still be paid when it may.
 Every one of these figures is today's guess, which can change before the request is paid.

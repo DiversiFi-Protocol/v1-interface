@@ -72,7 +72,9 @@ export function useVaultFlow<Inputs = undefined>({
   return {
     /** What the form held when the running or failed flow started. */
     inputs: flow?.status === 'succeeded' ? undefined : flow?.inputs,
-    isRunning: flow?.status === 'running',
+    /** True while the flow runs, and in a render that sees it succeed before `onSucceeded` has run: the form still
+     *  holds what was just sent, so nothing can be sent again from it. */
+    isRunning: flow?.status === 'running' || flow?.status === 'succeeded',
     hasSucceeded: flow?.status === 'succeeded' || succeededSinceCleared,
     failure: flow?.status === 'failed' ? flow.error : undefined,
     /** Which step of the failed flow failed, by its index, and how many steps it had. */

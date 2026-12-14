@@ -47,6 +47,7 @@ import {
   asYearlyRate,
   giveShares,
   investPool,
+  lendToSecondBorrower,
   lensInvestments,
   onContractRead,
   setFees,
@@ -76,6 +77,8 @@ import { failTransactionAfter, openConnected, rejectNextTransaction } from './wa
 const vault = USD_PRIME.vault;
 const whitelistedHolder = ACCOUNTS.whitelistedDepositor;
 const screenedHolder = ACCOUNTS.screenedDepositor;
+/** A listed saver of the chain's own, apart from the page's wallet, whose requests and shares only shape the vault. */
+const otherSaver = '0x14dC79964da2C08b23698B3D3cc7Ca32193d9955' as Address;
 const vaultPath = `/vaults/${vault}`;
 
 const coreAbi = parseAbi([
@@ -1021,6 +1024,118 @@ test('a whitelisted request can be cancelled until it is settled, and comes back
   });
 });
 
+// Intent: the review of the request rows: the vault numbers deposit and withdrawal requests apart, so a wallet's
+// deposit and withdrawal can share an id, and neither's Cancel may show the other's send as its own.
+test('a deposit and a withdrawal with the same id each keep their own Cancel', async ({ page }) => {
+  await onSnapshot(async () => {
+    await giveShares(whitelistedHolder, '600');
+    // Another listed wallet's requests bring the vault's two request counters level, so the holder's next deposit and
+    // withdrawal requests take the same id.
+    await sendAs(otherSaver, {
+      address: USD_PRIME.usdc,
+      abi: mintableAbi,
+      functionName: 'mint',
+      args: [otherSaver, usdc('3000')],
+    });
+    await giveShares(otherSaver, '1500');
+    await setWhitelisted(otherSaver, true);
+    await sendAs(otherSaver, {
+      address: USD_PRIME.usdc,
+      abi: erc20Abi,
+      functionName: 'approve',
+      args: [vault, usdc('1500')],
+    });
+    const nextIds = async () => {
+      const [[, deposit], [, redeem]] = await Promise.all([
+        publicClient.readContract({
+          address: vault,
+          abi: usdPrimeVaultAbi,
+          functionName: 'depositQueue',
+        }),
+        publicClient.readContract({
+          address: vault,
+          abi: usdPrimeVaultAbi,
+          functionName: 'redeemQueue',
+        }),
+      ]);
+      return { deposit, redeem };
+    };
+    for (let next = await nextIds(); next.deposit !== next.redeem; next = await nextIds()) {
+      await sendAs(
+        otherSaver,
+        next.deposit < next.redeem
+          ? {
+              address: vault,
+              abi: coreAbi,
+              functionName: 'requestDeposit',
+              args: [usdc('100'), otherSaver, otherSaver, usdc('10')],
+            }
+          : {
+              address: vault,
+              abi: coreAbi,
+              functionName: 'requestRedeem',
+              args: [parseUnits('100', 18), otherSaver, otherSaver, usdc('10')],
+            }
+      );
+    }
+    await sendAs(whitelistedHolder, {
+      address: USD_PRIME.usdc,
+      abi: erc20Abi,
+      functionName: 'approve',
+      args: [vault, usdc('150')],
+    });
+    await sendAs(whitelistedHolder, {
+      address: vault,
+      abi: coreAbi,
+      functionName: 'requestDeposit',
+      args: [usdc('150'), whitelistedHolder, whitelistedHolder, usdc('10')],
+    });
+    await queueWithdrawalAtVault(whitelistedHolder, parseUnits('100', 18));
+    const sharedId = await newestVaultDepositRequest(whitelistedHolder);
+    expect(await newestVaultRedeemRequest(whitelistedHolder)).toBe(sharedId);
+
+    await openConnected(page, vaultPath, whitelistedHolder);
+    const depositRow = page.locator(`[data-request-key="vault-deposit-${sharedId}"]`);
+    const withdrawalRow = page.locator(`[data-request-key="vault-withdrawal-${sharedId}"]`);
+    const depositCancel = depositRow.getByTestId('usd-prime-request-cancel');
+    const withdrawalCancel = withdrawalRow.getByTestId('usd-prime-request-cancel');
+    await expect(depositCancel).toBeEnabled();
+    await expect(withdrawalCancel).toBeEnabled();
+
+    // Declined in the wallet, the deposit's Cancel says so; the withdrawal's says nothing and can still be pressed.
+    await rejectNextTransaction(page);
+    await depositCancel.click();
+    await expect(depositRow.getByTestId('usd-prime-request-cancel-failure')).toHaveText(
+      'You declined the request in your wallet, so nothing was sent.'
+    );
+    await expect(withdrawalRow.getByTestId('usd-prime-request-cancel-failure')).toHaveCount(0);
+    await expect(withdrawalCancel).toHaveText('Cancel request');
+    await expect(withdrawalCancel).toBeEnabled();
+
+    // While the withdrawal's cancel waits for its block, only its own Cancel waits.
+    await testClient.setAutomine(false);
+    try {
+      const cancelSent = page.waitForResponse(
+        async (response) =>
+          (response.request().postData() ?? '').includes('eth_getTransactionByHash') &&
+          (await response.json()).result != null
+      );
+      await withdrawalCancel.click();
+      await cancelSent;
+      await expect(withdrawalCancel).toHaveText('waiting…');
+      await expect(withdrawalCancel).toBeDisabled();
+      await expect(depositCancel).toHaveText('Cancel request');
+      await expect(depositCancel).toBeEnabled();
+      await testClient.mine({ blocks: 1 });
+    } finally {
+      await testClient.setAutomine(true);
+    }
+    await expect(withdrawalRow).toHaveAttribute('data-status', 'cancelled', { timeout: 60_000 });
+    await expect(depositRow).toHaveAttribute('data-status', 'queued');
+    await expect(depositCancel).toBeEnabled();
+  });
+});
+
 test('a waiting request says what is ahead of it and how long it has waited', async ({ page }) => {
   await onSnapshot(async () => {
     // Another approved depositor's request is ahead in the vault's queue.
@@ -1643,6 +1758,79 @@ const countValueReads = (page: Page, shares: bigint) => {
   return () => answered;
 };
 
+/**
+ * Starts watching a request form's send buttons, and answers a reader of what the form's amount field held each time
+ * one of them became pressable since then. Read from the page's own change records, in order, so a button left
+ * pressable for a single render is seen too: its `disabled` removed, or a send button added without it, beside the
+ * field's `value` attribute, which React keeps equal to what the field holds.
+ */
+const watchSendUnlocks = async (page: Page, formTestId: string) => {
+  await page.evaluate((testId) => {
+    const form = document.querySelector(`[data-testid="${testId}"]`);
+    const field = form?.querySelector(`[data-testid="${testId}-amount"]`);
+    if (form == null || field == null) throw new Error(`No ${testId} form on the page`);
+    const isSendButton = (node: Node): node is HTMLButtonElement =>
+      node instanceof HTMLButtonElement &&
+      [`${testId}-submit`, `${testId}-split`].includes(node.dataset.testid ?? '');
+    type Change =
+      | { kind: 'value'; oldValue: string | null }
+      | { kind: 'disabled'; button: HTMLButtonElement; oldValue: string | null }
+      | { kind: 'added'; button: HTMLButtonElement };
+    const changes: Change[] = [];
+    new MutationObserver((records) => {
+      for (const record of records) {
+        if (record.type === 'attributes' && record.attributeName === 'value') {
+          if (record.target === field) changes.push({ kind: 'value', oldValue: record.oldValue });
+        } else if (record.type === 'attributes') {
+          if (isSendButton(record.target)) {
+            changes.push({ kind: 'disabled', button: record.target, oldValue: record.oldValue });
+          }
+        } else {
+          for (const added of record.addedNodes) {
+            const buttons =
+              added instanceof Element ? [added, ...added.querySelectorAll('button')] : [];
+            for (const button of buttons.filter(isSendButton))
+              changes.push({ kind: 'added', button });
+          }
+        }
+      }
+    }).observe(form, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeOldValue: true,
+      attributeFilter: ['value', 'disabled'],
+    });
+    const wasUnlock = (change: Change, index: number) => {
+      // A `disabled` that had a value before the change was removed.
+      if (change.kind === 'disabled') return change.oldValue !== null;
+      if (change.kind === 'value') return false;
+      // An added button was pressable if the first change to it after it was added locked it, or none did and it is
+      // pressable now.
+      const next = changes
+        .slice(index + 1)
+        .find((later) => later.kind === 'disabled' && later.button === change.button);
+      return next?.kind === 'disabled' ? next.oldValue === null : !change.button.disabled;
+    };
+    (window as unknown as { sendUnlocks: () => (string | null)[] }).sendUnlocks = () => {
+      // Walked from the newest change back: the field held, at each change, what its next value change says it had
+      // before, or what it holds now.
+      let value = field.getAttribute('value');
+      const unlockedWith: (string | null)[] = [];
+      for (let index = changes.length - 1; index >= 0; index -= 1) {
+        const change = changes[index];
+        if (change.kind === 'value') value = change.oldValue;
+        else if (wasUnlock(change, index)) unlockedWith.unshift(value);
+      }
+      return unlockedWith;
+    };
+  }, formTestId);
+  return () =>
+    page.evaluate(() =>
+      (window as unknown as { sendUnlocks: () => (string | null)[] }).sendUnlocks()
+    );
+};
+
 /** Sends a withdrawal request of `shares` from `holder` straight to the vault's queue, as a listed wallet does. */
 const queueWithdrawalAtVault = async (holder: Address, shares: bigint) => {
   const listed = holder === whitelistedHolder;
@@ -1684,6 +1872,17 @@ const poolWithWithdrawalsWaiting = async () => {
   await queueWithdrawalAtVault(whitelistedHolder, inVaultQueue);
   await queueWithdrawalAtScreener(screenedHolder, beingChecked);
   return { inVaultQueue, beingChecked };
+};
+
+/**
+ * The invested pool, with the listed saver given 1,000 more shares and the vault lending them out, so today's cash stays
+ * about 500 USDC while the saver holds well over 800 shares. After a split's first request the saver still holds more
+ * than the whole amount typed, so the balance check alone does not stop it being sent again.
+ */
+const poolWithSaverHoldingMoreThanItsCash = async () => {
+  await investPool();
+  await giveShares(whitelistedHolder, '1000');
+  await lendToSecondBorrower('1000');
 };
 
 // Intent: the withdrawal form says what is available now, less what is already queued ahead, and its info icon says it
@@ -1792,8 +1991,11 @@ test('a withdrawal larger than what is available now offers a split; the first p
     const splitFees = await withdrawal.getByTestId('usd-prime-withdrawal-split-fees').textContent();
     const beforeSplit = await publicClient.getBlockNumber();
 
+    const sendUnlocks = await watchSendUnlocks(page, 'usd-prime-withdrawal');
     await split.click();
     await expect(amount).toHaveValue('', { timeout: 60_000 });
+    // Sent, the amount is never offered again: no send button became pressable on the way to the empty field.
+    expect(await sendUnlocks()).toEqual([]);
     const ids = await vaultRedeemRequests(whitelistedHolder);
     expect(ids).toHaveLength(2);
     const [first, second] = (await Promise.all(ids.map(redeemRecord))).map(
@@ -1984,7 +2186,7 @@ test('when the wallet declines a split’s second request, the first stays sent 
   page,
 }) => {
   await onSnapshot(async () => {
-    await investPool();
+    await poolWithSaverHoldingMoreThanItsCash();
     await openConnected(page, vaultPath, whitelistedHolder);
     const typed = parseUnits('800', 18);
     const withdrawal = page.getByTestId('usd-prime-withdrawal');
@@ -1993,6 +2195,7 @@ test('when the wallet declines a split’s second request, the first stays sent 
     await expect(split).toBeEnabled();
     // A listed wallet needs no approval, so the first request is the first transaction and the second is declined.
     await failTransactionAfter(page, 1, 'decline');
+    const sendUnlocks = await watchSendUnlocks(page, 'usd-prime-withdrawal');
     await split.click();
     await expect(withdrawal.getByTestId('usd-prime-withdrawal-split-outcome')).toHaveText(
       'The first request was sent. The second was not, so its shares are back in the field.',
@@ -2010,6 +2213,11 @@ test('when the wallet declines a split’s second request, the first stays sent 
 
     // The field holds the second part to the last unit, not only the two decimals it shows.
     await expect(withdrawal.getByTestId('usd-prime-withdrawal-expected-fee')).not.toHaveText('-');
+    await expect(withdrawal.getByTestId('usd-prime-withdrawal-submit')).toBeEnabled();
+    // From the press on, a send button became pressable only once the field held the second part, never the whole.
+    const unlockedWith = await sendUnlocks();
+    expect(unlockedWith.length).toBeGreaterThan(0);
+    expect(new Set(unlockedWith)).toEqual(new Set([fieldShares(second)]));
     await withdrawal.getByTestId('usd-prime-withdrawal-submit').click();
     await expect(withdrawal.getByTestId('usd-prime-withdrawal-amount')).toHaveValue('', {
       timeout: 60_000,
@@ -2025,7 +2233,7 @@ test('when the wallet’s answer to a split’s second request is lost, the form
   page,
 }) => {
   await onSnapshot(async () => {
-    await investPool();
+    await poolWithSaverHoldingMoreThanItsCash();
     await openConnected(page, vaultPath, whitelistedHolder);
     const typed = parseUnits('800', 18);
     const withdrawal = page.getByTestId('usd-prime-withdrawal');
@@ -2034,6 +2242,7 @@ test('when the wallet’s answer to a split’s second request is lost, the form
     const split = withdrawal.getByTestId('usd-prime-withdrawal-split');
     await expect(split).toBeEnabled();
     await failTransactionAfter(page, 1, 'lose-answer');
+    const sendUnlocks = await watchSendUnlocks(page, 'usd-prime-withdrawal');
     await split.click();
     await expect(withdrawal.getByTestId('usd-prime-withdrawal-split-outcome')).toHaveText(
       'The first request was sent. Check your requests before you send the rest.',
@@ -2045,6 +2254,8 @@ test('when the wallet’s answer to a split’s second request is lost, the form
     await expect(amount).toHaveValue('');
     await expect(withdrawal.getByTestId('usd-prime-withdrawal-submit')).toBeDisabled();
     await expect(split).toHaveCount(0);
+    // Not even for one render was a send button pressable with the amount that may have been sent.
+    expect(await sendUnlocks()).toEqual([]);
     // The wallet did send it: both requests wait in the vault's queue, the typed shares between them.
     const ids = await vaultRedeemRequests(whitelistedHolder);
     expect(ids).toHaveLength(2);
@@ -2069,6 +2280,7 @@ test('when the wallet’s answer to a whole request is lost, the form says it ma
     await amount.fill('200');
     await expect(withdrawal.getByTestId('usd-prime-withdrawal-expected-fee')).not.toHaveText('-');
     await failTransactionAfter(page, 0, 'lose-answer');
+    const sendUnlocks = await watchSendUnlocks(page, 'usd-prime-withdrawal');
     await withdrawal.getByTestId('usd-prime-withdrawal-submit').click();
     await expect(withdrawal.getByTestId('usd-prime-withdrawal-failure')).toHaveText(
       'Your withdrawal request may have been sent, so check your wallet before you try again.',
@@ -2076,6 +2288,7 @@ test('when the wallet’s answer to a whole request is lost, the form says it ma
     );
     await expect(amount).toHaveValue('');
     await expect(withdrawal.getByTestId('usd-prime-withdrawal-submit')).toBeDisabled();
+    expect(await sendUnlocks()).toEqual([]);
     const ids = await vaultRedeemRequests(whitelistedHolder);
     expect(ids).toHaveLength(1);
     expect((await redeemRecord(ids[0])).amount).toBe(parseUnits('200', 18));
@@ -2098,6 +2311,7 @@ test('when the wallet’s answer to a split’s first request is lost, the form 
     await expect(split).toBeEnabled();
     // A listed wallet needs no approval, so the first transaction is the first request.
     await failTransactionAfter(page, 0, 'lose-answer');
+    const sendUnlocks = await watchSendUnlocks(page, 'usd-prime-withdrawal');
     await split.click();
     await expect(withdrawal.getByTestId('usd-prime-withdrawal-split-outcome')).toHaveText(
       'The second request was not sent.',
@@ -2109,6 +2323,7 @@ test('when the wallet’s answer to a split’s first request is lost, the form 
     await expect(amount).toHaveValue('');
     await expect(withdrawal.getByTestId('usd-prime-withdrawal-submit')).toBeDisabled();
     await expect(split).toHaveCount(0);
+    expect(await sendUnlocks()).toEqual([]);
     // The wallet did send the first, and only the first.
     const ids = await vaultRedeemRequests(whitelistedHolder);
     expect(ids).toHaveLength(1);
@@ -2215,18 +2430,44 @@ test('when the split’s margin takes all that is available now, no split is off
 }) => {
   await onSnapshot(async () => {
     await investPool();
+    // A pool large enough that its 0.5% margin is far more than the vault's minimum and fees: what the queue ahead leaves
+    // is under the margin, yet would make a split's first part on its own.
+    await sendAs(otherSaver, {
+      address: USD_PRIME.usdc,
+      abi: mintableAbi,
+      functionName: 'mint',
+      args: [otherSaver, usdc('300000')],
+    });
+    await giveShares(otherSaver, '300000');
     const cash = await cashNow();
     // A queue ahead that leaves a quarter of a percent of today's cash, under the 0.5% margin.
     const queuedAhead = await sharesWorth(cash - cash / 400n);
-    await queueWithdrawalAtVault(whitelistedHolder, queuedAhead);
-    await openConnected(page, vaultPath, whitelistedHolder);
-    const withdrawal = page.getByTestId('usd-prime-withdrawal');
-    const available = withdrawal.getByTestId('usd-prime-withdrawal-available');
+    await queueWithdrawalAtVault(otherSaver, queuedAhead);
     const left = (await cashNow()) - (await valueOfShares(queuedAhead));
     expect(left).toBeGreaterThan(0n);
     expect(left).toBeLessThan(cash / 200n);
+    // Without the margin, a split would be offered: the shares what is left buys make a first part, and the rest a
+    // second, each at least the vault's minimum and worth more than the vault's fee on it.
+    const typed = parseUnits('900', 18);
+    const firstWithoutMargin = await sharesWorth(left);
+    const minimum = await vaultMinimumShares();
+    expect(firstWithoutMargin).toBeGreaterThanOrEqual(minimum);
+    expect(typed - firstWithoutMargin).toBeGreaterThanOrEqual(minimum);
+    for (const part of [firstWithoutMargin, typed - firstWithoutMargin]) {
+      const fee = await publicClient.readContract({
+        address: vault,
+        abi: usdPrimeVaultAbi,
+        functionName: 'quoteRedeemFee',
+        args: [part],
+      });
+      expect(fee).toBeLessThan(await valueOfShares(part));
+    }
+
+    await openConnected(page, vaultPath, whitelistedHolder);
+    const withdrawal = page.getByTestId('usd-prime-withdrawal');
+    const available = withdrawal.getByTestId('usd-prime-withdrawal-available');
     await expect(available).toHaveText(inUsdc(left));
-    await withdrawal.getByTestId('usd-prime-withdrawal-amount').fill('300');
+    await withdrawal.getByTestId('usd-prime-withdrawal-amount').fill('900');
     await expect(available).toHaveAttribute('data-over', 'true');
     await expect(withdrawal.getByTestId('usd-prime-withdrawal-over-available')).toHaveText(
       'More than is available now. Whole, it waits until the vault has the cash.'

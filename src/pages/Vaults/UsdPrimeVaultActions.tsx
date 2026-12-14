@@ -303,33 +303,28 @@ function UsdPrimeRequestForm({
   const sendingSplit = busy ? flow.inputs?.split : undefined;
   const splitFailure = splitFailureOf(flow.inputs, flow.failure, flow.failedStep);
   // A form mounted while its send runs, or after it failed, shows what the send was for; after a failure the field
-  // holds only what can still be sent without sending anything twice (`fieldAfter`).
-  const flowInputs = flow.inputs;
-  const flowFailure = flow.failure;
-  const flowFailedStep = flow.failedStep?.index;
-  const flowStepCount = flow.failedStep?.of;
-  useEffect(() => {
-    if (flowInputs == null) return;
-    const failedStep =
-      flowFailedStep == null || flowStepCount == null
-        ? undefined
-        : { index: flowFailedStep, of: flowStepCount };
-    const field = fieldAfter(flowInputs, flowFailure, failedStep);
-    if (field == null) {
-      clear();
-      return;
+  // holds only what can still be sent without sending anything twice (`fieldAfter`). Taken in while rendering, not in
+  // an effect, so the render that first sees a send end already holds its outcome: one that still held the amount
+  // just sent would offer it again, its buttons unlocked.
+  const [fieldFlow, setFieldFlow] = useState<{ inputs?: RequestFlowInputs; failure?: unknown }>({});
+  if (flow.inputs !== fieldFlow.inputs || flow.failure !== fieldFlow.failure) {
+    setFieldFlow({ inputs: flow.inputs, failure: flow.failure });
+    const field =
+      flow.inputs == null ? undefined : fieldAfter(flow.inputs, flow.failure, flow.failedStep);
+    if (flow.inputs != null && field == null) clear();
+    if (field != null) {
+      setExactUnits(field.exactUnits);
+      setAmount(
+        field.exactUnits == null
+          ? field.amount
+          : formatHeldAmount(field.exactUnits, tokenDecimals).replace(/,/g, '')
+      );
+      if (field.editedMaxFee != null) {
+        setMaxFeeEdited(true);
+        setMaxFeeText(field.editedMaxFee);
+      }
     }
-    setExactUnits(field.exactUnits);
-    setAmount(
-      field.exactUnits == null
-        ? field.amount
-        : formatHeldAmount(field.exactUnits, tokenDecimals).replace(/,/g, '')
-    );
-    if (field.editedMaxFee != null) {
-      setMaxFeeEdited(true);
-      setMaxFeeText(field.editedMaxFee);
-    }
-  }, [flowInputs, flowFailure, flowFailedStep, flowStepCount, clear, tokenDecimals]);
+  }
 
   const shownBalance = balance == null ? '-' : formatHeldAmount(balance, tokenDecimals);
   const fixedRefusal = requestRefusal(state, direction);
@@ -938,17 +933,17 @@ const elapsed = (seconds: bigint) => {
 const showsCancel = (request: UsdPrimeRequest, walletFrozen: boolean) =>
   request.canCancel && !walletFrozen;
 
-/** The flow key of a request row's one-press action: one per request, by where it waits and its id there. */
+/** A request's identity on the page: where it waits, which way it goes and its id there. The vault numbers deposit and
+ *  withdrawal requests apart, so an id alone can name two of a wallet's requests. */
+const requestKey = (request: UsdPrimeRequest) =>
+  `${request.place}-${request.direction}-${request.id.toString()}`;
+
+/** The flow key of a request row's one-press action: one per request (`requestKey`). */
 const requestFlowKey = (
   context: VaultStepContext,
   action: 'cancel' | 'requeue',
   request: UsdPrimeRequest
-) =>
-  vaultFlowKey(
-    context.vault,
-    `usd-prime-${action}:${request.place}:${request.id}`,
-    context.account
-  );
+) => vaultFlowKey(context.vault, `usd-prime-${action}:${requestKey(request)}`, context.account);
 
 /**
  * What an open request waits for, or null for one that waits on nothing DiversiFi does: settled, handed back, or held
@@ -1010,16 +1005,13 @@ function RequestRow({
   const amount = inRequestToken(screening?.requested ?? request.amount);
   const inAsset = (value: bigint) =>
     formatUnitsWithSymbol(value, vault.assetDecimals, vault.assetSymbol);
-  const placeName =
-    request.place === 'vault' ? 'vault' : isDeposit ? 'deposit-screener' : 'withdrawal-screener';
-  const key = `${placeName}-${request.direction}-${request.id.toString()}`;
   const walletFrozen = state.wallet?.isFrozen ?? false;
   const waitsFor = whatItWaitsFor(request, state, inAsset);
   return (
     <li
       className={s.request}
       data-testid="usd-prime-request"
-      data-request-key={key}
+      data-request-key={requestKey(request)}
       data-status={request.status}
     >
       <div className={s.requestHead}>
@@ -1462,7 +1454,7 @@ export default function UsdPrimeVaultActions({
             <ul className={s.requests} data-testid="usd-prime-requests">
               {wallet.requests.map((request) => (
                 <RequestRow
-                  key={`${request.place}-${request.direction}-${request.id.toString()}`}
+                  key={requestKey(request)}
                   request={request}
                   vault={vault}
                   state={state}
