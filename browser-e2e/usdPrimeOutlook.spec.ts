@@ -21,7 +21,11 @@ import {
   lendToSecondBorrower,
   onContractRead,
   passTime,
+  repay,
   scheduleAdminChange,
+  setFees,
+  settleDeposits,
+  setWhitelisted,
   usdc,
   VENUE_THAT_REVERTS,
   worthOf,
@@ -66,12 +70,25 @@ const dayOf = async (seconds: bigint) => {
 };
 /** USDC units cut to four decimals, as the page shows one share's value in a sentence. */
 const fourDecimals = (units: bigint) => (Math.floor(Number(units) / 100) / 1e4).toFixed(4);
-const wholeUsdc = (units: bigint) => Math.round(Number(units) / 1e6).toLocaleString('en');
+/** A rough amount as the page gives one: whole USDC from a hundred up, cents below. */
+const roughUsdc = (units: bigint) =>
+  units < usdc('100')
+    ? (Number(units) / 1e6).toFixed(2)
+    : Math.round(Number(units) / 1e6).toLocaleString('en');
 
 const vaultCall = (functionName: 'writeDown' | 'forgive', amount: bigint) =>
   encodeFunctionData({ abi: usdPrimeVaultAbi, functionName, args: [borrower, amount] });
 const writeDownBy = async (whole: string) =>
   vaultCall('writeDown', (await borrowerPositionOf(borrower)).counted - usdc(whole));
+
+/**
+ * The invested pool a day on. Until interest has lifted the share value off 1.0000 USDC, the few seconds between the
+ * block the page reads and the one a test reads can turn its last shown digit over.
+ */
+const investPoolYesterday = async () => {
+  await investPool();
+  await passTime(DAY);
+};
 
 /**
  * The warning's second line for a loss, from the vault's own figures: what one share and `shares` are worth now, and
@@ -85,15 +102,17 @@ const foretold = async (shares: bigint, bookLoss: () => Promise<unknown>) => {
     after.push(await worthOf(ONE_SHARE), await worthOf(shares));
   });
   const shareValue = `${fourDecimals(before[0])} to about ${fourDecimals(after[0])} USDC.`;
-  return { shareValue, forYou: ` For you: about ${wholeUsdc(before[1] - after[1])} USDC less.` };
+  return { shareValue, forYou: ` For you: about ${roughUsdc(before[1] - after[1])} USDC less.` };
 };
-const bookLossOf = (whole: string) => async () =>
+const writeDownTo = (borrowerId: bigint, counted: bigint) =>
   asTimelock({
     address: vault,
     abi: usdPrimeVaultAbi,
     functionName: 'writeDown',
-    args: [borrower, (await borrowerPositionOf(borrower)).counted - usdc(whole)],
+    args: [borrowerId, counted],
   });
+const bookLossOf = (whole: string) => async () =>
+  writeDownTo(borrower, (await borrowerPositionOf(borrower)).counted - usdc(whole));
 
 /** Asks the devnet's borrower for 400 of its 500 USDC, due in its 7 days' notice, and gives back the deadline. */
 const call400 = async () => {
@@ -112,21 +131,6 @@ const call400 = async () => {
   return call.deadline;
 };
 
-const repay = async (payer: Address, borrowerId: bigint, assets: bigint) => {
-  await sendAs(payer, {
-    address: USD_PRIME.usdc,
-    abi: erc20Abi,
-    functionName: 'approve',
-    args: [vault, assets],
-  });
-  await sendAs(payer, {
-    address: vault,
-    abi: usdPrimeVaultAbi,
-    functionName: 'repay',
-    args: [borrowerId, assets],
-  });
-};
-
 /** Schedules a change that moves no money, whose line on the page shows that the timelock has been read. */
 const scheduleHarmlessChange = () =>
   scheduleAdminChange(
@@ -143,7 +147,7 @@ test('a scheduled loss is warned of with its date, the share value before and af
   page,
 }) => {
   await onSnapshot(async () => {
-    await investPool();
+    await investPoolYesterday();
     await asOperator({
       address: vault,
       abi: usdPrimeVaultAbi,
@@ -156,7 +160,9 @@ test('a scheduled loss is warned of with its date, the share value before and af
     await openConnected(page, vaultPath, saver);
     // 120 of about 1,000 USDC.
     await expect(title(page)).toHaveText(`A loss of about 12% lands ${await dayOf(loss.readyAt)}`);
-    await expect(detail(page)).toHaveText(`Share value ${shareValue}${forYou}`);
+    await expect(detail(page)).toHaveText(
+      `If no more is repaid: share value ${shareValue}${forYou}`
+    );
     await expect(page.getByTestId('usd-prime-deposits-closed')).toHaveText(
       'Deposits are off until then'
     );
@@ -198,15 +204,15 @@ test('a scheduled loss is warned of with its date, the share value before and af
     );
     expect(Number(toldJustBefore[1])).toBeCloseTo(Number(landed) / 1e6, 3);
     const lost = heldBefore - (await worthOf(await balanceOf(vault, saver)));
-    expect(toldJustBefore[2]).toBe(wholeUsdc(lost));
+    expect(toldJustBefore[2]).toBe(roughUsdc(lost));
   });
 });
 
-test('several scheduled losses are added up, and a cancelled one is taken back off', async ({
+test('several scheduled losses are added up, a cancelled one is taken back off, and money repaid first makes the rest smaller', async ({
   page,
 }) => {
   await onSnapshot(async () => {
-    await investPool();
+    await investPoolYesterday();
     const { counted } = await borrowerPositionOf(borrower);
     const writeDown = await scheduleAdminChange(vault, await writeDownBy('120'), 3 * DAY);
     const close = await scheduleAdminChange(
@@ -232,14 +238,22 @@ test('several scheduled losses are added up, and a cancelled one is taken back o
     await expect(title(page)).toHaveText(
       `Losses of about 50% land from ${await dayOf(writeDown.readyAt)}`
     );
-    await expect(detail(page)).toHaveText(`Share value ${shareValue}`);
+    await expect(detail(page)).toHaveText(`If no more is repaid: share value ${shareValue}`);
 
     await writeDown.cancel();
     await expect(title(page)).toHaveText(`A loss of about 50% lands ${await dayOf(close.readyAt)}`);
     const tip = page.getByTestId('usd-prime-warning-title-info-text');
     await page.getByTestId('usd-prime-warning-title-info').focus();
     await expect(tip).toContainText('the loan to DEVNET-BORROWER to be closed');
+    await expect(tip).toContainText('Anything repaid first makes the loss smaller.');
     expect(counted).toBeGreaterThan(usdc('499'));
+
+    await repay(saver, borrower, usdc('200'));
+    const afterRepayment = await foretold(ONE_SHARE, closeLoan);
+    await expect(title(page)).toHaveText(`A loss of about 30% lands ${await dayOf(close.readyAt)}`);
+    await expect(detail(page)).toHaveText(
+      `If no more is repaid: share value ${afterRepayment.shareValue}`
+    );
 
     await close.cancel();
     await expect(warning(page)).toHaveCount(0);
@@ -307,11 +321,44 @@ test('after a write-down, a borrower still late is warned of with only what the 
   });
 });
 
-test('the saver’s own amount counts shares waiting in a withdrawal request, and says at least when older requests are not read', async ({
+test('a late payment puts no more at risk than it is, whatever late fee the borrower has agreed to since', async ({
   page,
 }) => {
   await onSnapshot(async () => {
     await investPool();
+    const deadline = await call400();
+    await passTime(Number(deadline - (await now())) + DAY + 3600);
+    await bookLossOf('1')();
+    const terms = await publicClient.readContract({
+      address: vault,
+      abi: usdPrimeVaultAbi,
+      functionName: 'borrowerTerms',
+      args: [borrower],
+    });
+    const newTerms = { ...terms, lateFee: terms.lateFee + usdc('150') };
+    await asTimelock({
+      address: vault,
+      abi: usdPrimeVaultAbi,
+      functionName: 'proposeBorrowerTerms',
+      args: [borrower, newTerms],
+    });
+    await sendAs(USD_PRIME.borrowerDrawer, {
+      address: vault,
+      abi: usdPrimeVaultAbi,
+      functionName: 'acceptBorrowerTerms',
+      args: [borrower, newTerms],
+    });
+    // The 400 USDC that is late bounds it, where the new fee taken as the one charged would give about 549.
+    await openConnected(page, vaultPath, saver);
+    await expect(detail(page)).toHaveText(/For you: about (399|400) USDC less\.$/);
+  });
+});
+
+test('the saver’s own amount counts shares waiting in a withdrawal request, and is a floor when older requests are not read', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await investPoolYesterday();
     const held = await balanceOf(vault, saver);
     const requestRedeem = (shares: bigint) =>
       sendAs(saver, {
@@ -326,16 +373,127 @@ test('the saver’s own amount counts shares waiting in a withdrawal request, an
       functionName: 'setRequestMinimums',
       args: [usdc('1'), ONE_SHARE],
     });
-    await requestRedeem(held - parseUnits('300', 18));
+    // They lose about 37.487 of the 120 USDC the 1,000 shares do, which the nearest cent would overstate.
+    const countedShares = parseUnits('312.43', 18);
+    await requestRedeem(held - countedShares);
     await scheduleAdminChange(vault, await writeDownBy('120'), 5 * DAY);
     const { shareValue, forYou } = await foretold(held, bookLossOf('120'));
 
     await openConnected(page, vaultPath, saver);
-    await expect(detail(page)).toHaveText(`Share value ${shareValue}${forYou}`);
+    await expect(detail(page)).toHaveText(
+      `If no more is repaid: share value ${shareValue}${forYou}`
+    );
 
-    // The page reads a wallet's newest 25 withdrawal requests, so the first one is past them.
+    // The page reads a wallet's newest 25 withdrawal requests, so the first one is past them and left out.
     for (let request = 0; request < 25; request += 1) await requestRedeem(parseUnits('2', 18));
-    await expect(detail(page)).toContainText('For you: at least ');
+    const floor = /For you: at least (\d\d\.\d\d) USDC less\.$/;
+    await expect(detail(page)).toHaveText(floor);
+    const told = Number(floor.exec(await detail(page).innerText())![1]);
+    const worth = [await worthOf(countedShares)];
+    await onSnapshot(async () => {
+      await bookLossOf('120')();
+      worth.push(await worthOf(countedShares));
+    });
+    const lost = Number(worth[0] - worth[1]) / 1e6;
+    expect(told).toBeLessThanOrEqual(lost);
+    expect(told).toBeGreaterThan(lost - 0.01);
+  });
+});
+
+test('the saver’s own amount counts the shares of a settled deposit not collected yet, and is said to be unknown while the vault will not show them', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await investPoolYesterday();
+    const depositor = ACCOUNTS.screenedDepositor;
+    await setWhitelisted(depositor, true);
+    await sendAs(depositor, {
+      address: USD_PRIME.usdc,
+      abi: erc20Abi,
+      functionName: 'approve',
+      args: [vault, usdc('500')],
+    });
+    await sendAs(depositor, {
+      address: vault,
+      abi: usdPrimeVaultAbi,
+      functionName: 'requestDeposit',
+      args: [usdc('500'), depositor, depositor, usdc('10')],
+    });
+    await settleDeposits();
+    const uncollected = await publicClient.readContract({
+      address: vault,
+      abi: usdPrimeVaultAbi,
+      functionName: 'maxMint',
+      args: [depositor],
+    });
+    expect(await balanceOf(vault, depositor)).toBe(0n);
+    expect(uncollected).toBeGreaterThan(parseUnits('490', 18));
+    await scheduleAdminChange(vault, await writeDownBy('120'), 5 * DAY);
+    const { shareValue, forYou } = await foretold(uncollected, bookLossOf('120'));
+
+    await openConnected(page, vaultPath, depositor);
+    await expect(detail(page)).toHaveText(
+      `If no more is repaid: share value ${shareValue}${forYou}`
+    );
+
+    // A frozen wallet's settled deposit reads as no shares, and here it is all the wallet has.
+    await asOperator({
+      address: vault,
+      abi: usdPrimeVaultAbi,
+      functionName: 'setFrozen',
+      args: [depositor, true],
+    });
+    await expect(detail(page)).toHaveText(
+      `If no more is repaid: share value ${shareValue} Your own amount can’t be worked out: not all of your requests could be read.`
+    );
+  });
+});
+
+test('while a newer block is read, the warning stays as that of the block before, tagged, and is never made of two blocks', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await investPool();
+    await scheduleAdminChange(vault, await writeDownBy('120'), 5 * DAY);
+    const isHeld = { now: false };
+    const held: (() => void)[] = [];
+    // getMinDelay(), the first read of what waits in the timelock
+    await onContractRead(page, USD_PRIME.timelock, '0xf27a0c92', async (route) => {
+      if (isHeld.now) await new Promise<void>((release) => held.push(release));
+      await route.fallback();
+    });
+    const updating = page.getByTestId('usd-prime-warning-updating');
+    const pageUpdating = page.getByTestId('vault-outlook-updating');
+
+    isHeld.now = true;
+    await openConnected(page, vaultPath, saver);
+    await expect(page.getByTestId('vault-page-share-price')).toContainText('USDC');
+    // Nothing has been found out yet, which must not read as nothing to warn of.
+    await expect(pageUpdating).toBeVisible();
+    await expect(warning(page)).toHaveCount(0);
+    const letThrough = () => {
+      isHeld.now = false;
+      held.splice(0).forEach((release) => release());
+    };
+    letThrough();
+    const about120 = /For you: about (119|120) USDC less\.$/;
+    await expect(detail(page)).toHaveText(about120);
+    await expect(updating).toHaveCount(0);
+    await expect(pageUpdating).toHaveCount(0);
+
+    isHeld.now = true;
+    await sendAs(saver, {
+      address: vault,
+      abi: erc20Abi,
+      functionName: 'transfer',
+      args: [ACCOUNTS.operator, (await balanceOf(vault, saver)) / 2n],
+    });
+    await expect(page.getByTestId('vault-page-position')).toContainText(/^(499|500)\./);
+    await expect(updating).toBeVisible();
+    await expect(detail(page)).toHaveText(about120);
+    letThrough();
+    await expect(detail(page)).toHaveText(/For you: about (59|60)\.\d\d USDC less\.$/);
+    await expect(updating).toHaveCount(0);
   });
 });
 
@@ -347,6 +505,11 @@ test('other scheduled admin changes are counted in one line, and each is said in
 }) => {
   await onSnapshot(async () => {
     await investPool();
+    // Both fees read 0.51% to two decimals, as the figures under Expand details give them.
+    await setFees({
+      depositFeeWad: parseUnits('0.00501', 18),
+      performanceFeeWad: parseUnits('0.1', 18),
+    });
     const { lateFee, penaltyRateWad, ...terms } = await publicClient.readContract({
       address: vault,
       abi: usdPrimeVaultAbi,
@@ -364,8 +527,8 @@ test('other scheduled admin changes are counted in one line, and each is said in
     const changes: [Address, Hex, string][] = [
       [
         vault,
-        onVault('setFees', [{ ...fees, depositFeeWad: parseUnits('0.01', 18) }]),
-        'Deposit fee from 0.00% to 1.00%.',
+        onVault('setFees', [{ ...fees, depositFeeWad: parseUnits('0.00509', 18) }]),
+        'Deposit fee from 0.501% to 0.509%.',
       ],
       [
         vault,
@@ -403,9 +566,9 @@ test('other scheduled admin changes are counted in one line, and each is said in
               outputs: [],
             },
           ],
-          args: [usdc('7')],
+          args: [usdc('5.004')],
         }),
-        'The fee for checking a deposit goes from 5.00 USDC to 7.00 USDC.',
+        'The fee for checking a deposit goes from 5.00 USDC to 5.004 USDC.',
       ],
       // updateDelay(uint256)
       [
@@ -477,12 +640,18 @@ test('other scheduled admin changes are counted in one line, and each is said in
 });
 
 // A read that fails must not look like a page with nothing to warn of.
-test('when the late loans or the timelock cannot be read, the page says it could not check', async ({
+test('when the late loans or the timelock cannot be read, the page says it could not check, and a scheduled loss it knows of keeps its date', async ({
   page,
 }) => {
   await onSnapshot(async () => {
     await investPool();
-    await scheduleAdminChange(vault, await writeDownBy('120'), 5 * DAY);
+    await asOperator({
+      address: vault,
+      abi: usdPrimeVaultAbi,
+      functionName: 'setDepositsOpen',
+      args: [false],
+    });
+    const loss = await scheduleAdminChange(vault, await writeDownBy('120'), 5 * DAY);
     const unreadable = new Set<'timelock' | 'loans'>(['timelock']);
     const refuse =
       (what: 'timelock' | 'loans') =>
@@ -502,8 +671,14 @@ test('when the late loans or the timelock cannot be read, the page says it could
     unreadable.add('loans');
     unreadable.delete('timelock');
     await expect(unchecked).toHaveText('Could not check for late loans. Trying again.');
-    // What the write-down takes cannot be worked out without the loan, so it is listed with the other changes.
-    await expect(changesLine(page)).toContainText('1 admin change is scheduled');
+    await expect(title(page)).toHaveText(`A loss lands ${await dayOf(loss.readyAt)}`);
+    await expect(detail(page)).toHaveText(
+      'The loans could not be read, so what it takes can’t be worked out right now.'
+    );
+    await expect(page.getByTestId('usd-prime-deposits-closed')).toHaveText(
+      'Deposits are off until then'
+    );
+    await expect(changesLine(page)).toHaveCount(0);
 
     unreadable.clear();
     await expect(title(page)).toContainText('A loss of about 12% lands');
@@ -524,7 +699,7 @@ test('while Aave cannot be read, a scheduled loss is given in USDC and no share 
       `A loss of 120.00 USDC lands ${await dayOf(loss.readyAt)}`
     );
     await expect(detail(page)).toHaveText(
-      'What that does to the share value can’t be worked out while Aave can’t be read.'
+      'If no more is repaid, the vault has 120.00 USDC less. What that does to the share value can’t be worked out while Aave can’t be read.'
     );
   });
 });
@@ -538,7 +713,8 @@ test('what moved the share value is listed with its date and its step, and late 
     await page.getByTestId('vault-info-details').getByText('Expand details').click();
     await expect(page.getByTestId('share-value-moves-none')).toHaveText('No loss so far.');
 
-    // The second borrower pays late and in full, with its late fee: earnings on a loan never written down.
+    // The second borrower pays late and in full, with its late fee: earnings on a loan that never lost anything, though
+    // it was written down to just what it was counted at.
     const second = await lendToSecondBorrower('50');
     await asOperator({
       address: vault,
@@ -547,6 +723,7 @@ test('what moved the share value is listed with its date and its step, and late 
       args: [second, usdc('50')],
     });
     await passTime(20 * DAY);
+    await writeDownTo(second, (await borrowerPositionOf(second)).counted);
     await repay(saver, second, usdc('160'));
     const { counted: countedOfSecond, owed: owedOfSecond } = await borrowerPositionOf(second);
     expect([countedOfSecond, owedOfSecond]).toEqual([0n, 0n]);
@@ -583,6 +760,19 @@ test('what moved the share value is listed with its date and its step, and late 
       new Date(Number(lossBlock.timestamp) * 1000).toLocaleDateString('en', { dateStyle: 'medium' })
     );
     await expect(rows.nth(2)).toContainText(/-\d\d\.\d\d%/);
+
+    // A loan closed after a write-down loses what was still counted of it. The rest of what is owed is not let go.
+    const third = await lendToSecondBorrower('50');
+    await writeDownTo(third, usdc('30'));
+    await asTimelock({
+      address: vault,
+      abi: usdPrimeVaultAbi,
+      functionName: 'closeBorrower',
+      args: [third],
+    });
+    await expect(rows).toHaveCount(5);
+    await expect(whats.nth(0)).toHaveText('Loss: 30.00 USDC');
+    await expect(whats.nth(1)).toHaveText('Loss: 20.00 USDC');
   });
 });
 
@@ -624,6 +814,41 @@ test('a loss in the last 30 days is given as a plain change, never as a yearly r
   });
 });
 
+test('money paid back after a loss from before the window is given as a plain change too, over the days it was measured', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await investPool();
+    await bookLossOf('120')();
+    await passTime(5 * DAY);
+    const windowStart = await publicClient.getBlock();
+    // No block near 30 days back, so the window runs from the one 36 days back.
+    await passTime(35 * DAY);
+    await repay(saver, borrower, (await borrowerPositionOf(borrower)).counted + usdc('70'));
+    await passTime(DAY);
+    const change =
+      Number(await worthOf(ONE_SHARE)) / Number(await worthOf(ONE_SHARE, windowStart.number)) - 1;
+    expect(change).toBeGreaterThan(0.05);
+
+    await page.goto(vaultPath);
+    await page.getByTestId('vault-info-details').getByText('Expand details').click();
+    await expect(page.getByTestId('usd-prime-past-rate')).toHaveText(
+      `+${(change * 100).toFixed(2)}%`
+    );
+    const investments = page.getByTestId('usd-prime-investments');
+    await expect(investments).toContainText(
+      'Over the last 36 days. Not a yearly rate, because it includes money paid back after a loss.'
+    );
+    await expect(investments.getByRole('term').filter({ hasText: '-day' })).toContainText(
+      '36-day change'
+    );
+    await page.getByTestId('usd-prime-past-rate-info').focus();
+    await expect(page.getByTestId('usd-prime-past-rate-info-text')).toContainText(
+      'changed over the last 36 days.'
+    );
+  });
+});
+
 test('when the vault’s events cannot be read, no yearly rate is given and the list says it may be short', async ({
   page,
 }) => {
@@ -636,7 +861,7 @@ test('when the vault’s events cannot be read, no yearly rate is given and the 
     const pastRate = page.getByTestId('usd-prime-past-rate');
     await expect(pastRate).toHaveText(/^\+\d\.\d\d%\s*$/);
     await expect(page.getByTestId('usd-prime-investments')).toContainText(
-      'Not a yearly rate, because the page could not check for a one-time loss.'
+      'Not a yearly rate, because it has not been checked for a one-time loss.'
     );
     await expect(page.getByTestId('share-value-moves-unchecked')).toBeVisible();
     await expect(page.getByTestId('usd-prime-outlook-unchecked')).toHaveText(

@@ -155,7 +155,7 @@ function IndexedPastRate({ vault, partialTag }: { vault: VaultSnapshot; partialT
 
 /** The same, measured from the chain, in a build with no indexer. */
 function MeasuredPastRate({ vault, partialTag }: { vault: VaultSnapshot; partialTag: ReactNode }) {
-  const rate = useMeasuredRate(vault.entry, vault.shareDecimals);
+  const rate = useMeasuredRate(vault.entry, vault);
   const history = useShareValueHistory(vault);
   return (
     <PastRate
@@ -169,31 +169,33 @@ function MeasuredPastRate({ vault, partialTag }: { vault: VaultSnapshot; partial
 function PastRate({
   value,
   detail,
+  days,
   isChange = false,
   partialTag,
   isStale = false,
 }: {
   value: string;
   detail?: string;
+  /** How long the figure was measured over, once it is. */
+  days?: number;
   /** The figure is a plain change, because a one-time loss or the like is in it. */
   isChange?: boolean;
   partialTag: ReactNode;
   /** The figure is the last one read, and reading it again is failing. */
   isStale?: boolean;
 }) {
+  const name = `${days ?? 30}-day ${isChange ? 'change' : 'rate'}`;
+  const period = `the last ${days ?? 30} days${days == null ? ', or since launch if that is shorter' : ''}`;
   return (
     <Figure
       label={
         <span className={s.labelWithTip}>
-          {isChange ? '30-day change' : '30-day rate'}
-          <InfoTip
-            label={`About the 30-day ${isChange ? 'change' : 'rate'}`}
-            testId="usd-prime-past-rate-info"
-          >
+          {name}
+          <InfoTip label={`About the ${name}`} testId="usd-prime-past-rate-info">
             <span>
               {isChange
-                ? 'How much one share’s value changed over the last 30 days, or since launch if that is shorter. Something that happened once would count many times over in a yearly rate.'
-                : 'How much one share grew over the last 30 days, or since launch if that is shorter, as a yearly rate. Past growth, not a promise.'}
+                ? `How much one share’s value changed over ${period}. Something that happened once would count many times over in a yearly rate.`
+                : `How much one share grew over ${period}, as a yearly rate. Past growth, not a promise.`}
             </span>
           </InfoTip>
         </span>

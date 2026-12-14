@@ -301,6 +301,22 @@ export const borrowerPositionOf = (borrowerId: bigint) =>
     args: [borrowerId],
   });
 
+/** Pays the vault for a loan, from any wallet. */
+export const repay = async (payer: Address, borrowerId: bigint, assets: bigint) => {
+  await sendAs(payer, {
+    address: USD_PRIME.usdc,
+    abi: erc20Abi,
+    functionName: 'approve',
+    args: [vault, assets],
+  });
+  await sendAs(payer, {
+    address: vault,
+    abi: usdPrimeVaultAbi,
+    functionName: 'repay',
+    args: [borrowerId, assets],
+  });
+};
+
 const AAVE_GAIN = usdc('10');
 
 /**

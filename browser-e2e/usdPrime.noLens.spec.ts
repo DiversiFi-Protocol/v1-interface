@@ -136,7 +136,8 @@ test('with no lens listed, a scheduled loss is still warned of, and a loss in th
     await investPool();
     await passTime(40 * DAY_SECONDS);
     const windowStart = await publicClient.getBlock();
-    await passTime(30 * DAY_SECONDS);
+    // No block near 30 days back, so the window runs from the one 33 days back.
+    await passTime(33 * DAY_SECONDS);
     const { counted } = await borrowerPositionOf(USD_PRIME.borrowerId);
     const writeDown = [USD_PRIME.borrowerId, counted - usdc('120')] as const;
     await scheduleAdminChange(
@@ -162,6 +163,6 @@ test('with no lens listed, a scheduled loss is still warned of, and a loss in th
     const change =
       Number(await worthOf(ONE_SHARE)) / Number(await worthOf(ONE_SHARE, windowStart.number)) - 1;
     await expect(rate).toHaveText(`${(change * 100).toFixed(2)}%`);
-    await expect(page.getByTestId('vault-info').getByRole('term')).toContainText(['30-day change']);
+    await expect(page.getByTestId('vault-info').getByRole('term')).toContainText(['33-day change']);
   });
 });

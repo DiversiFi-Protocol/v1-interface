@@ -1,4 +1,4 @@
-import type { VaultSnapshot } from '@/hooks/Vaults/useVaults';
+import type { UsdPrimeOutlookRead } from '@/hooks/Vaults/useUsdPrimeOutlook';
 
 import {
   formatChainDay,
@@ -9,7 +9,6 @@ import {
   formatUnitsWithSymbol,
   USD_PRIME_SHARE_PRICE_DECIMALS,
 } from '@/lib/vaults/amounts';
-import type { UsdPrimeState } from '@/lib/vaults/usdPrime';
 import type {
   ScheduledLoss,
   UsdPrimeBorrower,
@@ -19,8 +18,9 @@ import { assetsOfShares, type UsdPrimePool } from '@/lib/vaults/usdPrimePricing'
 
 /**
  * The words of the box that warns USD Prime's savers before a loss: when it lands, what one share is worth before and
- * after, what it takes from this wallet, and who is late. A booked loss that is still ahead leads; with none, a late
- * borrower does, with what it would cost if the late money never came.
+ * after, what it takes from this wallet, and who is late. A booked loss that is still ahead leads, with its date even
+ * when its size cannot be worked out; with none, a late borrower does, with what it would cost if the late money never
+ * came.
  */
 export type LossWarning = {
   title: string;
@@ -53,8 +53,7 @@ const describeDaysLate = (borrowers: readonly LateBorrower[], chainTime: bigint)
  * while Aave cannot be read: every share price is then far too low already.
  */
 const describeEffect = (
-  vault: VaultSnapshot,
-  state: UsdPrimeState,
+  { vault, state }: UsdPrimeOutlookRead,
   pool: UsdPrimePool,
   assets: bigint
 ) => {
@@ -80,13 +79,21 @@ const describeEffect = (
   const mayLeaveSomeOut =
     requests != null &&
     (!requests.complete || (requests.isFrozen && requests.claimableDepositAssets > 0n));
+  const roughLoss = (rounding: 'nearest' | 'down') =>
+    formatRoughAmount(walletLoss, pool.assetDecimals, vault.assetSymbol, { rounding });
+  const aCent = 10n ** BigInt(Math.max(pool.assetDecimals - 2, 0));
+  const forWallet = !mayLeaveSomeOut
+    ? walletLoss === 0n
+      ? ''
+      : ` For you: about ${roughLoss('nearest')} less.`
+    : // What is left out may then be all the wallet has.
+      walletLoss < aCent
+      ? ' Your own amount can’t be worked out: not all of your requests could be read.'
+      : ` For you: at least ${roughLoss('down')} less.`;
   return {
     percent: formatLossPercent(before, after),
     shareValue: `${shareValue(before, fractionDigits)} to about ${shareValue(after, fractionDigits)} ${vault.assetSymbol}`,
-    forWallet:
-      walletLoss === 0n
-        ? ''
-        : ` For you: ${mayLeaveSomeOut ? 'at least' : 'about'} ${formatRoughAmount(walletLoss, pool.assetDecimals, vault.assetSymbol)} less.`,
+    forWallet,
   };
 };
 
@@ -95,21 +102,15 @@ const WHO_BEARS_IT =
 const CANNOT_WORK_OUT =
   'What that does to the share value can’t be worked out while Aave can’t be read.';
 
-export const describeLossWarning = (
-  vault: VaultSnapshot,
-  state: UsdPrimeState,
-  outlook: UsdPrimeOutlook
-): LossWarning | undefined => {
-  if (outlook.loans == null) return undefined;
-  const { pool, borrowers } = outlook.loans;
-  const { chainTime, schedule } = outlook;
+export const describeLossWarning = (read: UsdPrimeOutlookRead): LossWarning | undefined => {
+  const { vault, outlook } = read;
+  const { chainTime, loans, schedule } = outlook;
   const inAsset = (units: bigint) =>
     formatUnitsWithSymbol(units, vault.assetDecimals, vault.assetSymbol);
   const losses = (schedule?.calls ?? []).flatMap(({ loss }) => loss ?? []);
-  const lateBorrowers = borrowers.filter(
+  const lateBorrowers = (loans?.borrowers ?? []).filter(
     (borrower): borrower is LateBorrower => borrower.late != null
   );
-  if (losses.length === 0 && lateBorrowers.length === 0) return undefined;
 
   const aboutLateLoans = lateBorrowers.map(
     ({ name, late }) =>
@@ -117,40 +118,51 @@ export const describeLossWarning = (
   );
 
   if (losses.length > 0) {
-    const assets = total(losses, (loss) => loss.assets);
-    const effect = describeEffect(vault, state, pool, assets);
+    const assets = total(losses, (loss) => loss.assets ?? 0n);
+    const effect = loans == null ? null : describeEffect(read, loans.pool, assets);
     const readyAt = earliest(losses.map((loss) => loss.readyAt));
     const canLandNow = readyAt <= chainTime;
-    const size = effect == null ? inAsset(assets) : `about ${effect.percent}`;
+    const size =
+      loans == null ? '' : ` of ${effect == null ? inAsset(assets) : `about ${effect.percent}`}`;
     const when = canLandNow ? 'any time now' : formatChainDay(readyAt, chainTime);
     const describeLoss = (loss: ScheduledLoss) =>
       `DiversiFi has scheduled ${
         loss.closesLoan
-          ? `the loan to ${loss.borrowerName} to be closed, which writes off the ${inAsset(loss.assets)} still counted of it`
-          : `a write-down of ${inAsset(loss.assets)} on the loan to ${loss.borrowerName}`
+          ? `the loan to ${loss.borrowerName} to be closed, which writes off ${loss.assets == null ? 'what is' : `the ${inAsset(loss.assets)}`} still counted of it`
+          : `a write-down${loss.assets == null ? '' : ` of ${inAsset(loss.assets)}`} on the loan to ${loss.borrowerName}`
       }. It can run ${loss.readyAt <= chainTime ? 'now' : `from ${formatChainMoment(loss.readyAt)}`}, and can still be cancelled until it does.`;
     return {
       title:
         losses.length === 1
-          ? `A loss of ${size} ${canLandNow ? 'can land' : 'lands'} ${when}`
-          : `Losses of ${size} ${canLandNow ? 'can land' : 'land from'} ${when}`,
+          ? `A loss${size} ${canLandNow ? 'can land' : 'lands'} ${when}`
+          : `Losses${size} ${canLandNow ? 'can land' : 'land from'} ${when}`,
       detail: [
-        effect == null ? CANNOT_WORK_OUT : `Share value ${effect.shareValue}.${effect.forWallet}`,
+        loans == null
+          ? 'The loans could not be read, so what it takes can’t be worked out right now.'
+          : effect == null
+            ? `If no more is repaid, the vault has ${inAsset(assets)} less. ${CANNOT_WORK_OUT}`
+            : `If no more is repaid: share value ${effect.shareValue}.${effect.forWallet}`,
         lateBorrowers.length > 0 && `${describeDaysLate(lateBorrowers, chainTime)}.`,
       ]
         .filter((part) => part !== false)
         .join(' '),
       explanation: [
         ...losses.map(describeLoss),
-        `${WHO_BEARS_IT} The figures are worked out from today’s amounts, so they can move a little before then.`,
+        WHO_BEARS_IT,
+        ...(loans == null
+          ? []
+          : [
+              'The figures are worked out from today’s amounts, so they can move a little before then. Anything repaid first makes the loss smaller.',
+            ]),
         ...aboutLateLoans,
       ],
       scheduled: { readyAt, canLandNow },
     };
   }
 
+  if (loans == null || lateBorrowers.length === 0) return undefined;
   const atRisk = total(lateBorrowers, ({ late }) => late.atRisk);
-  const effect = describeEffect(vault, state, pool, atRisk);
+  const effect = describeEffect(read, loans.pool, atRisk);
   const firstMissed = formatChainDay(
     earliest(lateBorrowers.map(({ late }) => late.since)),
     chainTime

@@ -57,18 +57,19 @@ const WHY_NOT_YEARLY: Record<NotYearly, string> = {
   loss: 'it includes a one-time loss',
   repayment: 'it includes money paid back after a loss',
   fell: 'the share value fell',
-  unchecked: 'the page could not check for a one-time loss',
+  unchecked: 'it has not been checked for a one-time loss',
 };
 
 /**
- * A measured rate as the card says it, with the window it was measured over. With `notYearly`, the same growth as a
- * plain change over that window (`isChange`): a year of it would repeat what happened once.
+ * A measured rate as the card says it, with the window it was measured over (`days`), which is longer than 30 days on a
+ * chain with no block near the window's start. With `notYearly`, the same growth as a plain change over that window
+ * (`isChange`): a year of it would repeat what happened once.
  */
 export const describeRate = (
   rate: MeasuredRate | undefined,
   isError: boolean,
   notYearly?: NotYearly
-): { value: string; detail?: string; isChange?: boolean } => {
+): { value: string; detail?: string; days?: number; isChange?: boolean } => {
   if (rate == null) {
     return isError
       ? {
@@ -91,12 +92,14 @@ export const describeRate = (
     return {
       value: formatChangePercent(rate.growth),
       detail: `Over the last ${days} days. Not a yearly rate, because ${WHY_NOT_YEARLY[notYearly]}.`,
+      days,
       isChange: true,
     };
   }
   return {
     value: formatYearlyGrowth(rate.yearlyRate),
     detail: `One share’s growth over the last ${days} days, as a yearly rate.`,
+    days,
   };
 };
 

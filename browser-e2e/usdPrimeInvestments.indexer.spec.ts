@@ -1,9 +1,9 @@
 import type { Page } from '@playwright/test';
-import { erc20Abi, formatUnits, parseUnits } from 'viem';
+import { formatUnits, numberToHex, parseUnits } from 'viem';
 
 import { usdPrimeVaultAbi } from '../src/abi/usdPrimeVault';
 import { formatUnitsWithSymbol } from '../src/lib/vaults/amounts';
-import { onSnapshot, publicClient, sendAs, USD_PRIME } from './chain';
+import { ACCOUNTS, onSnapshot, publicClient, RPC_URL, sendAs, USD_PRIME } from './chain';
 import { startIndexer } from './indexer';
 import { expect, test } from './test';
 import {
@@ -12,6 +12,7 @@ import {
   investPool,
   mineMonthWithPricesAroundItsStart,
   passTime,
+  repay,
   usdc,
   worthOf,
 } from './usdPrimeChain';
@@ -67,18 +68,7 @@ test('the 30-day rate and a borrower’s lifetime figures are the indexer’s re
     await investPool();
     // The borrower pays 120 of the 500 back, and 50 more of what it owes is written off. That loss is before the 30
     // days, so it leaves their yearly rate standing.
-    await sendAs(USD_PRIME.borrowerReceiver, {
-      address: USD_PRIME.usdc,
-      abi: erc20Abi,
-      functionName: 'approve',
-      args: [vault, usdc('120')],
-    });
-    await sendAs(USD_PRIME.borrowerReceiver, {
-      address: vault,
-      abi: usdPrimeVaultAbi,
-      functionName: 'repay',
-      args: [USD_PRIME.borrowerId, usdc('120')],
-    });
+    await repay(USD_PRIME.borrowerReceiver, USD_PRIME.borrowerId, usdc('120'));
     await sendAs(USD_PRIME.timelock, {
       address: vault,
       abi: usdPrimeVaultAbi,
@@ -164,7 +154,8 @@ test('a loss in the indexer’s last 30 days is given as a plain change, never a
     // Each of these blocks is the first of its hour, which is the one the indexer samples.
     await passTime(40 * DAY_SECONDS);
     const start = await publicClient.getBlock();
-    await passTime(20 * DAY_SECONDS);
+    // No block near 30 days back, so the window runs from the one 33 days back.
+    await passTime(23 * DAY_SECONDS);
     await asTimelock({
       address: vault,
       abi: usdPrimeVaultAbi,
@@ -185,8 +176,70 @@ test('a loss in the indexer’s last 30 days is given as a plain change, never a
       await expect(page.getByTestId('usd-prime-past-rate')).toHaveText(
         `${(change * 100).toFixed(2)}%`
       );
+      const investments = page.getByTestId('usd-prime-investments');
+      await expect(investments).toContainText(
+        'Over the last 33 days. Not a yearly rate, because it includes a one-time loss.'
+      );
+      await expect(investments.getByRole('term').filter({ hasText: '-day' })).toContainText(
+        '33-day change'
+      );
+    } finally {
+      stopIndexer();
+    }
+  });
+});
+
+/** Makes the page's node answer as one that has seen no block after `head`, as a node behind the indexer's does. */
+const holdNodeAt = (page: Page, head: bigint) =>
+  page.route(
+    (url) => url.origin === new URL(RPC_URL).origin,
+    (route) => {
+      const message = route.request().postDataJSON() as { method: string; params: unknown[] };
+      return message.method === 'eth_getBlockByNumber' && message.params[0] === 'latest'
+        ? route.fallback({
+            postData: JSON.stringify({ ...message, params: [numberToHex(head), false] }),
+          })
+        : route.fallback();
+    }
+  );
+
+// The same decision record: a yearly rate is given only for a window the page has checked to its end.
+test('a price newer than the events the page has read is given as a plain change, not as a yearly rate', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  await onSnapshot(async () => {
+    const ONE_SHARE = parseUnits('1', 18);
+    const borrower = USD_PRIME.borrowerId;
+    const countedNow = async () => (await borrowerPositionOf(borrower)).counted;
+    await investPool();
+    await asTimelock({
+      address: vault,
+      abi: usdPrimeVaultAbi,
+      functionName: 'writeDown',
+      args: [borrower, (await countedNow()) - usdc('120')],
+    });
+    await passTime(5 * DAY_SECONDS);
+    const start = await publicClient.getBlock();
+    await passTime(33 * DAY_SECONDS);
+    const seenByPage = await publicClient.getBlockNumber();
+    // Money back after the loss, which only the indexer has seen.
+    await repay(ACCOUNTS.whitelistedDepositor, borrower, (await countedNow()) + usdc('70'));
+    await passTime(3_600);
+    const change =
+      Number(await worthOf(ONE_SHARE)) / Number(await worthOf(ONE_SHARE, start.number)) - 1;
+    expect(change).toBeGreaterThan(0.05);
+
+    const stopIndexer = await startIndexer();
+    try {
+      await holdNodeAt(page, seenByPage);
+      await page.goto(vaultPath);
+      await page.getByTestId('vault-info-details').getByText('Expand details').click();
+      await expect(page.getByTestId('usd-prime-past-rate')).toHaveText(
+        `+${(change * 100).toFixed(2)}%`
+      );
       await expect(page.getByTestId('usd-prime-investments')).toContainText(
-        'Not a yearly rate, because it includes a one-time loss.'
+        'Not a yearly rate, because it has not been checked for a one-time loss.'
       );
     } finally {
       stopIndexer();

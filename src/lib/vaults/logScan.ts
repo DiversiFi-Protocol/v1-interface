@@ -65,6 +65,8 @@ export type LogScanResult = {
   logs: StoredLog[];
   /** False when part of the range did not read; `logs` then covers only what did. */
   complete: boolean;
+  /** The last block `logs` is known to cover, from the deployment block on; undefined when no block is. */
+  readThrough: bigint | undefined;
 };
 
 /** Inclusive ranges covering `[fromBlock, toBlock]`, each at most `chunkBlocks` long. */
@@ -264,7 +266,7 @@ export async function scanLogs({
   /** Stops the scan, as a failed chunk would, when the read it serves is cancelled. */
   signal?: AbortSignal;
 }): Promise<LogScanResult> {
-  if (head.number < deploymentBlock) return { logs: [], complete: true };
+  if (head.number < deploymentBlock) return { logs: [], complete: true, readThrough: head.number };
 
   const hashAt = (blockNumber: bigint) =>
     blockNumber === head.number ? Promise.resolve(head.hash) : blockHashAt(blockNumber);
@@ -278,7 +280,9 @@ export async function scanLogs({
     const anchorHashNow =
       through > head.number || anchor < deploymentBlock ? null : await hashAt(anchor);
     // The check itself did not get an answer: keep what was kept, and say the scan is short.
-    if (anchorHashNow === undefined) return { logs: remembered.logs, complete: false };
+    if (anchorHashNow === undefined) {
+      return { logs: remembered.logs, complete: false, readThrough: undefined };
+    }
     if (anchorHashNow === remembered.anchorHash) {
       trusted = { through, throughHash: remembered.scannedThroughHash, logs: remembered.logs };
     } else {
@@ -288,7 +292,7 @@ export async function scanLogs({
 
   // Nothing new since the last scan, and the block it ran through is still the head.
   if (trusted != null && trusted.through === head.number && trusted.throughHash === head.hash) {
-    return { logs: trusted.logs, complete: true };
+    return { logs: trusted.logs, complete: true, readThrough: head.number };
   }
 
   const fromBlock =
@@ -312,7 +316,9 @@ export async function scanLogs({
   }
 
   // Nothing new read: what was kept still stands, as far as it went.
-  if (readThrough == null) return { logs: trusted?.logs ?? [], complete: false };
+  if (readThrough == null) {
+    return { logs: trusted?.logs ?? [], complete: false, readThrough: trusted?.through };
+  }
 
   const logs = [
     ...(trusted?.logs ?? []).filter((log) => BigInt(log.blockNumber) < fromBlock),
@@ -330,7 +336,7 @@ export async function scanLogs({
       logs,
     });
   }
-  return { logs, complete: !failed };
+  return { logs, complete: !failed, readThrough };
 }
 
 /** Kept logs back in the shape viem decodes. Only the fields decoding reads are present. */

@@ -6,7 +6,7 @@ import { useAccount } from 'wagmi';
 import { chain } from '@/constants/chain';
 import { LISTED_VAULTS } from '@/constants/vaults';
 
-import { useShareValueHistory } from '@/hooks/Vaults/useUsdPrimeOutlook';
+import { useShareValueHistory, useUsdPrimeOutlook } from '@/hooks/Vaults/useUsdPrimeOutlook';
 import {
   findListedVault,
   useMeasuredRate,
@@ -29,6 +29,7 @@ import QueuedWithdrawalActions from './QueuedWithdrawalActions';
 import RequestVaultActions from './RequestVaultActions';
 import UsdPrimeVaultActions, { UsdPrimeVaultInfo } from './UsdPrimeVaultActions';
 import UsdPrimeWarning from './UsdPrimeWarning';
+import { describeLossWarning } from './usdPrimeWarningWords';
 import {
   describeProjectedRate,
   describeRate,
@@ -53,7 +54,7 @@ export default function VaultPage() {
   const vault = snapshot.data;
   const { address: account } = useAccount();
   // A vault with a lens shows its projected rate here instead of a measured one.
-  const rate = useMeasuredRate(entry?.lens == null ? entry : undefined, vault?.shareDecimals);
+  const rate = useMeasuredRate(entry?.lens == null ? entry : undefined, vault);
   const shareValueHistory = useShareValueHistory(vault, entry?.lens == null);
   const { rate: projectedRate, isUpdating } = useProjectedRate(entry, vault?.blockNumber);
   const isDollar = isDollarAsset(vault?.asset);
@@ -61,6 +62,10 @@ export default function VaultPage() {
   const queueTiming = useQueueTiming(entry).data;
   const usdPrimeState = vault?.requests?.kind === 'usd-prime' ? vault.requests.usdPrime : undefined;
   const usdPrimeDeposits = vault == null ? undefined : describeUsdPrimeDeposits(vault);
+  const outlook = useUsdPrimeOutlook(vault);
+  const lossWarning = outlook == null ? undefined : describeLossWarning(outlook);
+  // Until this block's answer lands, a page with no warning on it has not said that there is none.
+  const isOutlookUpdating = outlook === undefined || outlook?.isUpdating === true;
 
   // On public networks USD Prime's page keeps the reviewed text on how the vault can lose money.
   const isDescriptionHidden = entry?.kind === 'usd-prime' && chain.id === hardhat.id;
@@ -157,11 +162,24 @@ export default function VaultPage() {
           <div className={s.panel} data-testid="vault-info">
             <div className="rail">
               <span>VAULT INFO</span>
-              <span data-testid="vault-snapshot-block">
-                BLOCK {vault.blockNumber.toLocaleString('en')}
+              <span>
+                {usdPrimeState != null && isOutlookUpdating && (
+                  <span className={s.updatingTag} data-testid="vault-outlook-updating">
+                    updating
+                  </span>
+                )}{' '}
+                <span data-testid="vault-snapshot-block">
+                  BLOCK {vault.blockNumber.toLocaleString('en')}
+                </span>
               </span>
             </div>
-            {usdPrimeState != null && <UsdPrimeWarning vault={vault} state={usdPrimeState} />}
+            {outlook !== undefined && (
+              <UsdPrimeWarning
+                warning={lossWarning}
+                outlook={outlook?.outlook ?? null}
+                isUpdating={isOutlookUpdating}
+              />
+            )}
             <dl className={`${s.figures} ${s.infoFigures}`}>
               <Figure
                 label="Asset"
@@ -201,7 +219,7 @@ export default function VaultPage() {
               />
               {projected == null ? (
                 <Figure
-                  label={rateText.isChange ? '30-day change' : 'Rate'}
+                  label={rateText.isChange ? `${rateText.days}-day change` : 'Rate'}
                   value={rateText.value}
                   detail={rateText.detail}
                   testId="vault-page-rate"
@@ -268,7 +286,13 @@ export default function VaultPage() {
               />
             </dl>
             {usdPrimeState != null && (
-              <UsdPrimeVaultInfo entry={entry} vault={vault} state={usdPrimeState} />
+              <UsdPrimeVaultInfo
+                entry={entry}
+                vault={vault}
+                state={usdPrimeState}
+                outlook={outlook}
+                warning={lossWarning}
+              />
             )}
           </div>
 

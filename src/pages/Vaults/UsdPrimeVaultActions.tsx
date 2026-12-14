@@ -8,7 +8,7 @@ import { chain } from '@/constants/chain';
 import type { VaultEntry } from '@/constants/vaults';
 
 import { type UsdPrimeFeeQuote, useUsdPrimeFeeQuote } from '@/hooks/Vaults/useUsdPrimeFeeQuote';
-import { useUsdPrimeOutlook } from '@/hooks/Vaults/useUsdPrimeOutlook';
+import type { UsdPrimeOutlookRead } from '@/hooks/Vaults/useUsdPrimeOutlook';
 import { useVaultFlow } from '@/hooks/Vaults/useVaultFlow';
 import type { VaultSnapshot } from '@/hooks/Vaults/useVaults';
 import { useWalletNetwork } from '@/hooks/Vaults/useWalletNetwork';
@@ -60,7 +60,7 @@ import TokenName from './TokenName';
 import UsdPrimeInvestments from './UsdPrimeInvestments';
 import WithdrawalSteps from './WithdrawalSteps';
 import { describeScheduledChanges } from './usdPrimeChangeWords';
-import { describeLossWarning } from './usdPrimeWarningWords';
+import type { LossWarning } from './usdPrimeWarningWords';
 import s from './vaults.module.css';
 
 /*
@@ -1293,19 +1293,22 @@ export function UsdPrimeVaultInfo({
   entry,
   vault,
   state,
+  outlook,
+  warning,
 }: {
   entry: VaultEntry;
   vault: VaultSnapshot;
   state: UsdPrimeState;
+  /** With the figures of the block it was read at, which may be older than `vault` and `state`. */
+  outlook: UsdPrimeOutlookRead | null | undefined;
+  warning: LossWarning | undefined;
 }) {
   const wallet = state.wallet;
   const inAsset = (value: bigint) =>
     formatUnitsWithSymbol(value, vault.assetDecimals, vault.assetSymbol);
   const [detailsOpen, setDetailsOpen] = useState(false);
-  const outlook = useUsdPrimeOutlook(vault);
-  const changes = outlook == null ? undefined : describeScheduledChanges(vault, state, outlook);
-  const scheduledLoss =
-    outlook == null ? undefined : describeLossWarning(vault, state, outlook)?.scheduled;
+  const changes = outlook == null ? undefined : describeScheduledChanges(outlook);
+  const scheduledLoss = outlook?.state.depositsOpen === false ? warning?.scheduled : undefined;
   return (
     <>
       <details

@@ -7,7 +7,8 @@ import { chain } from '@/constants/chain';
 
 import { readShareValueMoves } from '@/lib/vaults/shareValueMoves';
 import { VAULT_QUERY_SCOPE } from '@/lib/vaults/steps';
-import { readUsdPrimeOutlook } from '@/lib/vaults/usdPrimeOutlook';
+import type { UsdPrimeState } from '@/lib/vaults/usdPrime';
+import { readUsdPrimeOutlook, type UsdPrimeOutlook } from '@/lib/vaults/usdPrimeOutlook';
 
 import { creationBlockQueryOptions, VAULT_POLL_MS, type VaultSnapshot } from './useVaults';
 
@@ -17,41 +18,65 @@ import { creationBlockQueryOptions, VAULT_POLL_MS, type VaultSnapshot } from './
  * answer stands in while the next is read, and a read that came back short is tried again at the vault's pace.
  */
 
-export function useUsdPrimeOutlook(vault: VaultSnapshot) {
+/**
+ * An outlook with the page's own figures and the wallet's of the same block: what a loss does to a saver is worked out
+ * from all three, and figures of two blocks would give an amount that was never true.
+ */
+export type UsdPrimeOutlookRead = {
+  vault: VaultSnapshot;
+  state: UsdPrimeState;
+  outlook: UsdPrimeOutlook;
+};
+
+/** Null when the outlook could not be read; undefined before the first answer. `isUpdating` while it is an older block's. */
+export function useUsdPrimeOutlook(
+  vault: VaultSnapshot | undefined
+): (UsdPrimeOutlookRead & { isUpdating: boolean }) | null | undefined {
   const client = usePublicClient({ chainId: chain.id });
   const queryClient = useQueryClient();
-  const outlook = useQuery({
+  const state = vault?.requests?.kind === 'usd-prime' ? vault.requests.usdPrime : undefined;
+  const account = state?.wallet?.account;
+  const read = useQuery({
     queryKey: [
       VAULT_QUERY_SCOPE,
       'usdPrimeOutlook',
       chain.id,
-      vault.entry.address,
-      vault.blockNumber.toString(),
+      vault?.entry.address,
+      vault?.blockNumber.toString(),
+      account,
     ],
-    queryFn: ({ signal }) => {
-      if (client == null) throw new Error('No chain to read.');
-      return readUsdPrimeOutlook({
+    queryFn: async ({ signal }): Promise<UsdPrimeOutlookRead> => {
+      if (client == null || vault == null || state == null) throw new Error('No vault to read.');
+      const outlook = await readUsdPrimeOutlook({
         client,
         vault: vault.entry.address,
         shareToken: vault.shareToken,
-        shareDecimals: vault.shareDecimals,
-        assetDecimals: vault.assetDecimals,
+        pricing: {
+          totalAssets: vault.totalAssets,
+          performanceFeeWad: state.fees.performanceFeeWad,
+          shareDecimals: vault.shareDecimals,
+          assetDecimals: vault.assetDecimals,
+        },
         blockNumber: vault.blockNumber,
         creationBlockOf: async (contract) =>
           (await queryClient.fetchQuery(creationBlockQueryOptions(client, contract))).block,
         signal,
       });
+      return { vault, state, outlook };
     },
-    enabled: client != null,
-    placeholderData: keepPreviousData,
+    enabled: client != null && state != null,
+    // Another wallet's amounts never stand in for this one's.
+    placeholderData: (previous) =>
+      previous?.state.wallet?.account === account ? previous : undefined,
     staleTime: Infinity,
     refetchInterval: ({ state: { data, status } }) =>
       status === 'error' ||
-      (data != null && (data.loans == null || data.schedule?.complete !== true))
+      (data != null && (data.outlook.loans == null || data.outlook.schedule?.complete !== true))
         ? VAULT_POLL_MS
         : false,
   });
-  return outlook.isError ? null : outlook.data;
+  if (read.isError) return null;
+  return read.data == null ? undefined : { ...read.data, isUpdating: read.isPlaceholderData };
 }
 
 /** Null when the vault's history could not be read; undefined before the first answer, or while not `enabled`. */

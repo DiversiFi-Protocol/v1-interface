@@ -38,11 +38,15 @@ export type UsdPrimeBorrower = {
   };
 };
 
-/** A loss waiting in the timelock: a write-down below what the vault counts now, or a loan closed with some counted. */
+/**
+ * A loss waiting in the timelock: a write-down below what the vault counts now, or a loan closed with some counted.
+ * While the loans do not read, every waiting write-down and closing is one, with `assets` null.
+ */
 export type ScheduledLoss = {
   borrowerId: bigint;
   borrowerName: string;
-  assets: bigint;
+  /** What it would take today. A repayment before it runs, or earlier in the same operation, makes it less. */
+  assets: bigint | null;
   readyAt: bigint;
   /** The loan is closed, and what the vault still counted of it goes with it. */
   closesLoan: boolean;
@@ -63,20 +67,21 @@ export type UsdPrimeOutlook = {
 const bigintMin = (a: bigint, b: bigint) => (a < b ? a : b);
 const bigintMax = (a: bigint, b: bigint) => (a > b ? a : b);
 
+/** What the page has already read of the pool at the block the outlook is read at. */
+type KnownPricing = Omit<UsdPrimePool, 'totalSupply' | 'highWaterMark'>;
+
 async function readLoans({
   client,
   vault,
   shareToken,
-  shareDecimals,
-  assetDecimals,
+  pricing,
   blockNumber,
   chainTime,
 }: {
   client: PublicClient;
   vault: Address;
   shareToken: Address;
-  shareDecimals: number;
-  assetDecimals: number;
+  pricing: KnownPricing;
   blockNumber: bigint;
   chainTime: bigint;
 }) {
@@ -97,45 +102,33 @@ async function readLoans({
     const lateCalls = calls.filter(({ deadline }) => deadline <= chainTime);
     const missed = lateCalls.reduce((sum, { amount, paid }) => sum + (amount - paid), 0n);
     // A write-down took its loss off the whole loan, so what is left at risk is what the share value still counts beyond
-    // the part that is not late. The vault adds late fees to that part, and the share value never counts them.
+    // the part that is not late. The vault adds late fees to that part, and the share value never counts them. A call is
+    // charged the fee in force when it went late, which newer terms may since have changed, so the unpaid payments still
+    // bound the answer.
     const notLate = owed - lateOwed - BigInt(lateCalls.length) * terms.lateFee;
+    const stillAtRisk = writtenDown ? bigintMax(counted - bigintMax(notLate, 0n), 0n) : counted;
     return {
       ...borrower,
       late: {
         since: lateCalls.map(({ deadline }) => deadline).reduce(bigintMin, chainTime),
         missed,
-        atRisk: writtenDown
-          ? bigintMax(counted - bigintMax(notLate, 0n), 0n)
-          : bigintMin(missed, counted),
+        atRisk: bigintMin(missed, stillAtRisk),
       },
     };
   };
-  const [totalAssets, totalSupply, highWaterMark, { performanceFeeWad }, borrowers] =
-    await Promise.all([
-      client.readContract({ ...core, functionName: 'totalAssets' }),
-      client.readContract({
-        address: shareToken,
-        abi: erc20Abi,
-        functionName: 'totalSupply',
-        blockNumber,
-      }),
-      client.readContract({ ...core, functionName: 'highWaterMark' }),
-      client.readContract({ ...core, functionName: 'feeConfig' }),
-      client
-        .readContract({ ...core, functionName: 'borrowerIds' })
-        .then((borrowerIds) => Promise.all(borrowerIds.map(readBorrower))),
-    ]);
-  return {
-    pool: {
-      totalAssets,
-      totalSupply,
-      highWaterMark,
-      performanceFeeWad,
-      shareDecimals,
-      assetDecimals,
-    },
-    borrowers,
-  };
+  const [totalSupply, highWaterMark, borrowers] = await Promise.all([
+    client.readContract({
+      address: shareToken,
+      abi: erc20Abi,
+      functionName: 'totalSupply',
+      blockNumber,
+    }),
+    client.readContract({ ...core, functionName: 'highWaterMark' }),
+    client
+      .readContract({ ...core, functionName: 'borrowerIds' })
+      .then((borrowerIds) => Promise.all(borrowerIds.map(readBorrower))),
+  ]);
+  return { pool: { ...pricing, totalSupply, highWaterMark }, borrowers };
 }
 
 /** What a waiting call would leave counted on which loan, or undefined when it leaves every loan as it is. */
@@ -158,26 +151,24 @@ const countedAfterCall = (data: Hex) => {
 const withLosses = (
   calls: readonly WaitingCall[],
   vault: Address,
-  borrowers: readonly UsdPrimeBorrower[]
-) => {
-  const counted = new Map(borrowers.map((borrower) => [borrower.borrowerId, borrower.counted]));
+  borrowers: readonly UsdPrimeBorrower[] | null
+): { call: WaitingCall; loss: ScheduledLoss | null }[] => {
+  const counted = new Map(borrowers?.map((borrower) => [borrower.borrowerId, borrower.counted]));
   return calls.map((call) => {
     const change = isAddressEqual(call.target, vault) ? countedAfterCall(call.data) : undefined;
-    const before = change == null ? undefined : counted.get(change.borrowerId);
-    // The vault refuses a write-down that raises what it counts, so that one books nothing.
-    if (change == null || before == null || change.counted >= before) return { call, loss: null };
-    counted.set(change.borrowerId, change.counted);
-    const { borrowerId } = change;
-    return {
+    if (change == null) return { call, loss: null };
+    const { borrowerId, closesLoan } = change;
+    const lossOf = (borrowerName: string, assets: bigint | null) => ({
       call,
-      loss: {
-        borrowerId,
-        borrowerName: borrowers.find((borrower) => borrower.borrowerId === borrowerId)!.name,
-        assets: before - change.counted,
-        readyAt: call.readyAt,
-        closesLoan: change.closesLoan,
-      },
-    };
+      loss: { borrowerId, borrowerName, assets, readyAt: call.readyAt, closesLoan },
+    });
+    if (borrowers == null) return lossOf(`borrower ${borrowerId}`, null);
+    const before = counted.get(borrowerId);
+    // The vault refuses a write-down that raises what it counts, so that one books nothing.
+    if (before == null || change.counted >= before) return { call, loss: null };
+    counted.set(borrowerId, change.counted);
+    const { name } = borrowers.find((borrower) => borrower.borrowerId === borrowerId)!;
+    return lossOf(name, before - change.counted);
   });
 };
 
@@ -185,8 +176,7 @@ export async function readUsdPrimeOutlook({
   client,
   vault,
   shareToken,
-  shareDecimals,
-  assetDecimals,
+  pricing,
   blockNumber,
   creationBlockOf,
   signal,
@@ -194,8 +184,7 @@ export async function readUsdPrimeOutlook({
   client: PublicClient;
   vault: Address;
   shareToken: Address;
-  shareDecimals: number;
-  assetDecimals: number;
+  pricing: KnownPricing;
   blockNumber: bigint;
   /** The block a contract appeared in, or any block before it. */
   creationBlockOf: (contract: Address) => Promise<bigint>;
@@ -229,8 +218,7 @@ export async function readUsdPrimeOutlook({
       client,
       vault,
       shareToken,
-      shareDecimals,
-      assetDecimals,
+      pricing,
       blockNumber,
       chainTime: block.timestamp,
     }).catch(() => null),
@@ -243,6 +231,6 @@ export async function readUsdPrimeOutlook({
     schedule:
       schedule == null
         ? null
-        : { ...schedule, calls: withLosses(schedule.calls, vault, loans?.borrowers ?? []) },
+        : { ...schedule, calls: withLosses(schedule.calls, vault, loans?.borrowers ?? null) },
   };
 }

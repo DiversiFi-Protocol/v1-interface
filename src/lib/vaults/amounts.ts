@@ -139,6 +139,9 @@ export const formatSharePrice = (
 export const formatWadPercent = (wad: bigint) =>
   `${formatTokenAmount(new BigNumber(wad.toString()).shiftedBy(-16), SHOWN_DECIMALS, { rounding: 'up' })}%`;
 
+/** A rate given as a fraction scaled by 1e18 (`wad`), as a percent to its last digit and at least two decimals: "0.509%". */
+export const formatExactWadPercent = (wad: bigint) => `${formatExactTokenAmount(wad, 16)}%`;
+
 /** A dollar figure, "$1,234.56", for an amount of a dollar asset. */
 export const formatDollars = (units: bigint, decimals: number) =>
   `$${new BigNumber(units.toString()).shiftedBy(-decimals).toFormat(2, BigNumber.ROUND_DOWN, GROUPED_FORMAT)}`;
@@ -304,10 +307,15 @@ export const describeWait = (seconds: number): string => {
  * An estimate of an amount, as a warning says it: whole units from a hundred up, two decimals below that. "1,210 USDC",
  * "12.35 USDC", "under 0.01 USDC".
  */
-export const formatRoughAmount = (units: bigint, decimals: number, symbol: string) => {
+export const formatRoughAmount = (
+  units: bigint,
+  decimals: number,
+  symbol: string,
+  { rounding }: { rounding: AmountRounding } = { rounding: 'nearest' }
+) => {
   const value = new BigNumber(units.toString()).shiftedBy(-decimals);
   if (value.gt(0) && value.lt(0.01)) return `under 0.01 ${symbol}`;
-  return `${value.toFormat(value.lt(100) ? SHOWN_DECIMALS : 0, BigNumber.ROUND_HALF_UP, GROUPED_FORMAT)} ${symbol}`;
+  return `${value.toFormat(value.lt(100) ? SHOWN_DECIMALS : 0, BIG_NUMBER_ROUNDING[rounding], GROUPED_FORMAT)} ${symbol}`;
 };
 
 /** How much of `before` is gone at `after`, as a percent to two significant digits: "12%", "0.35%", "under 0.01%". */

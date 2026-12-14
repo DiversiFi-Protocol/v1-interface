@@ -28,4 +28,5 @@ Tier-1 anchor: `docs/app.md`.
 - A chart library for the investments ring: `docs/decisions/2026-12-10-usd-prime-investments-inside-expand-details.md`.
 - Taking the warning before a loss from the lens or an indexer, which leaves a build without them silent: `docs/decisions/2026-12-14-usd-prime-page-warns-savers-before-a-loss.md`.
 - A yearly rate with a note beside it when a one-time loss is in its window: `docs/decisions/2026-12-14-usd-prime-page-warns-savers-before-a-loss.md`.
+- A scheduled loss quoted with no condition, or worked out after the repayment a closing normally carries: `docs/decisions/2026-12-14-usd-prime-page-warns-savers-before-a-loss.md`.
 - A warning for a called loan still inside its notice period: `docs/decisions/2026-12-14-usd-prime-page-warns-savers-before-a-loss.md`.

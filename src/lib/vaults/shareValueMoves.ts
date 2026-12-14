@@ -25,7 +25,7 @@ export type ShareValueMoveKind = 'loss' | 'repayment' | 'forgiveness';
 export type ShareValueMove = {
   kind: ShareValueMoveKind;
   blockNumber: bigint;
-  /** The loss booked, the money that came back beyond what was still counted, or the debt let go. */
+  /** The loss booked, the part of one that came back, or the debt let go. */
   assets: bigint;
 };
 
@@ -34,6 +34,8 @@ export type ShareValueHistory = {
   moves: ShareValueMove[];
   /** False when part of the vault's history did not read, so a move may be missing. */
   complete: boolean;
+  /** The last block every move up to which is among `moves`; undefined when no block is. */
+  readThrough: bigint | undefined;
 };
 
 export async function readShareValueMoves({
@@ -76,43 +78,54 @@ export async function readShareValueMoves({
     if (inSameBlock != null) inSameBlock.assets += assets;
     else moves.push({ kind, blockNumber, assets });
   };
-  const writtenDown = new Set<bigint>();
-  // A repayment that clears what is owed ends the write-down in an event before its own `Repaid`.
-  const clearedIn = new Map<bigint, bigint>();
-  for (const log of parseEventLogs({ abi: usdPrimeVaultAbi, logs: asLogs(found.logs) })) {
+  // What write-downs took off each loan that has not come back.
+  const lostOn = new Map<bigint, bigint>();
+  const addRepayment = (borrowerId: bigint, blockNumber: bigint, gain: bigint) => {
+    // Money over what is counted undoes a loss only up to that loss; the rest is late interest and fees, which are earnings.
+    const lost = lostOn.get(borrowerId) ?? 0n;
+    const recovered = gain < lost ? gain : lost;
+    lostOn.set(borrowerId, lost - recovered);
+    add('repayment', blockNumber, recovered);
+  };
+  const logs = parseEventLogs({ abi: usdPrimeVaultAbi, logs: asLogs(found.logs) });
+  logs.forEach((log, index) => {
     const { blockNumber } = log;
     switch (log.eventName) {
-      case 'WrittenDown':
-        writtenDown.add(log.args.borrowerId);
-        add('loss', blockNumber, log.args.countedBefore - log.args.countedAfter);
+      case 'WrittenDown': {
+        const { borrowerId, countedBefore, countedAfter } = log.args;
+        const loss = countedBefore - countedAfter;
+        lostOn.set(borrowerId, (lostOn.get(borrowerId) ?? 0n) + loss);
+        add('loss', blockNumber, loss);
         break;
-      case 'WriteDownCleared':
-        writtenDown.delete(log.args.borrowerId);
-        clearedIn.set(log.args.borrowerId, blockNumber);
-        break;
-      case 'Repaid':
-        // On a loan never written down, money over what is counted is late interest and fees: earnings, not a loss undone.
+      }
+      case 'WriteDownCleared': {
+        const { borrowerId } = log.args;
+        // A repayment of everything owed emits this just before its own `Repaid`; a write-down or a forgiveness that
+        // leaves nothing owed emits it too, with no repayment to follow.
+        const next = logs[index + 1];
         if (
-          writtenDown.has(log.args.borrowerId) ||
-          clearedIn.get(log.args.borrowerId) === blockNumber
+          next?.eventName === 'Repaid' &&
+          next.transactionHash === log.transactionHash &&
+          next.args.borrowerId === borrowerId
         ) {
-          add('repayment', blockNumber, log.args.gain);
+          addRepayment(borrowerId, blockNumber, next.args.gain);
         }
+        lostOn.delete(borrowerId);
+        break;
+      }
+      case 'Repaid':
+        addRepayment(log.args.borrowerId, blockNumber, log.args.gain);
         break;
       case 'Forgiven':
         add('forgiveness', blockNumber, log.args.owedBefore - log.args.owedAfter);
         break;
-      case 'BorrowerClosed': {
-        const { countedDropped, owedDropped } = log.args;
-        add('loss', blockNumber, countedDropped);
-        if (owedDropped > countedDropped) {
-          add('forgiveness', blockNumber, owedDropped - countedDropped);
-        }
+      case 'BorrowerClosed':
+        // What was owed beyond this is not forgiven: the claim on the borrower goes on off the chain.
+        add('loss', blockNumber, log.args.countedDropped);
         break;
-      }
     }
-  }
-  return { moves, complete: found.complete };
+  });
+  return { moves, complete: found.complete, readThrough: found.readThrough };
 }
 
 /** Why a window's growth is not given as a yearly rate. */
@@ -121,7 +134,8 @@ export type NotYearly = 'loss' | 'repayment' | 'fell' | 'unchecked';
 /**
  * Why the share value's growth over a window cannot be read as a yearly rate, or undefined when it can: compounding a
  * loss, or money back after one, over a year would repeat it many times. Interest only raises the share value, so one
- * that fell is never made into a rate either, even when no event says why, and nor is one whose events did not read.
+ * that fell is never made into a rate either, even when no event says why, and nor is one whose events have not read up
+ * to the window's end: the price there can be newer than the block the events were read at.
  */
 export const whyNotYearly = (
   { fromBlock, toBlock, growth }: { fromBlock: bigint; toBlock: bigint; growth: number },
@@ -133,5 +147,5 @@ export const whyNotYearly = (
   if (inWindow.some(({ kind }) => kind === 'loss')) return 'loss';
   if (inWindow.some(({ kind }) => kind === 'repayment')) return 'repayment';
   if (growth < 1) return 'fell';
-  return history?.complete === true ? undefined : 'unchecked';
+  return history?.readThrough != null && history.readThrough >= toBlock ? undefined : 'unchecked';
 };

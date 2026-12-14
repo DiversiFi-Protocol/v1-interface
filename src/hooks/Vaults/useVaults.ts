@@ -281,9 +281,11 @@ export const creationBlockQueryOptions = (
 
 /**
  * A vault's yearly rate, measured from its share price, read again every few minutes. `entry` is undefined where no
- * measured rate is shown.
+ * measured rate is shown. It ends at the snapshot's block, not a newer one, so the events read for the page reach it
+ * (`whyNotYearly`).
  */
-export function useMeasuredRate(entry: VaultEntry | undefined, shareDecimals: number | undefined) {
+export function useMeasuredRate(entry: VaultEntry | undefined, vault: VaultSnapshot | undefined) {
+  const shareDecimals = vault?.shareDecimals;
   const client = usePublicClient({ chainId: chain.id });
   const creation = useVaultCreationBlock(entry?.address);
   const creationBlock = creation.data;
@@ -299,16 +301,15 @@ export function useMeasuredRate(entry: VaultEntry | undefined, shareDecimals: nu
       shareDecimals,
     ],
     queryFn: async () => {
-      if (client == null || entry == null || creationBlock == null || shareDecimals == null) {
+      if (client == null || entry == null || creationBlock == null || vault == null) {
         throw new Error('No vault to read.');
       }
-      const head = await client.getBlock();
-      if (head.number == null) throw new Error('The latest block came back without a number.');
+      const head = await client.getBlock({ blockNumber: vault.blockNumber });
       return measureYearlyRate({
         client,
         vault: entry.address,
         abi: VAULT_ADAPTERS[entry.kind].abi,
-        shareDecimals,
+        shareDecimals: vault.shareDecimals,
         creation: creationBlock,
         head: { number: head.number, timestamp: head.timestamp },
       });

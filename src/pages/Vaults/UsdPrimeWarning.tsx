@@ -1,31 +1,34 @@
-import { useUsdPrimeOutlook } from '@/hooks/Vaults/useUsdPrimeOutlook';
-import type { VaultSnapshot } from '@/hooks/Vaults/useVaults';
-
-import type { UsdPrimeState } from '@/lib/vaults/usdPrime';
+import type { UsdPrimeOutlook } from '@/lib/vaults/usdPrimeOutlook';
 
 import LineWithTip from './LineWithTip';
-import { describeLossWarning, describeUncheckedOutlook } from './usdPrimeWarningWords';
+import { describeUncheckedOutlook, type LossWarning } from './usdPrimeWarningWords';
 import s from './vaults.module.css';
 
 /**
  * The box above USD Prime's figures while a loss is scheduled or a borrower is late, and a line in its place when the
- * page could not look for either, so a failed read never passes for good news. The figures below it are today's.
+ * page could not look for either, so a failed read never passes for good news. The figures below it are today's. A
+ * warning of an older block stays, tagged, until the new block's answer lands.
  */
 export default function UsdPrimeWarning({
-  vault,
-  state,
+  warning,
+  outlook,
+  isUpdating,
 }: {
-  vault: VaultSnapshot;
-  state: UsdPrimeState;
+  warning: LossWarning | undefined;
+  /** Null when nothing of it could be read. */
+  outlook: UsdPrimeOutlook | null;
+  isUpdating: boolean;
 }) {
-  const outlook = useUsdPrimeOutlook(vault);
-  if (outlook === undefined) return null;
-  const warning = outlook == null ? undefined : describeLossWarning(vault, state, outlook);
   const unchecked = describeUncheckedOutlook(outlook);
   return (
     <>
       {warning != null && (
         <div className={s.warningBox} data-testid="usd-prime-warning">
+          {isUpdating && (
+            <span className={s.updatingTag} data-testid="usd-prime-warning-updating">
+              updating
+            </span>
+          )}
           <LineWithTip
             text={warning.title}
             tipLabel="About this warning"

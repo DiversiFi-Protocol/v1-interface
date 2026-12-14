@@ -16,19 +16,16 @@ import { usdPrimeDepositScreenerAbi } from '@/abi/usdPrimeDepositScreener';
 import { usdPrimeVaultAbi } from '@/abi/usdPrimeVault';
 import { usdPrimeWithdrawalScreenerAbi } from '@/abi/usdPrimeWithdrawalScreener';
 
-import type { VaultSnapshot } from '@/hooks/Vaults/useVaults';
+import type { UsdPrimeOutlookRead } from '@/hooks/Vaults/useUsdPrimeOutlook';
 
 import {
   formatChainDay,
   formatChainMoment,
-  formatUnitsWithSymbol,
-  formatWadPercent,
-  formatYearlyGrowth,
+  formatExactUnitsWithSymbol,
+  formatExactWadPercent,
 } from '@/lib/vaults/amounts';
 import type { WaitingCall } from '@/lib/vaults/timelockQueue';
-import type { UsdPrimeState } from '@/lib/vaults/usdPrime';
 import { borrowerName, describePeriod } from '@/lib/vaults/usdPrimeInvestments';
-import type { UsdPrimeOutlook } from '@/lib/vaults/usdPrimeOutlook';
 
 /** The rights a timelock gives out, as OpenZeppelin names them. */
 const TIMELOCK_RIGHTS: Record<Hex, string> = {
@@ -45,15 +42,15 @@ const vaultAdminAbi = [
 
 const WHAT_A_MOVE_CAN_LOSE = 'Anything Aave doesn’t pay back then is taken off the share value.';
 
-type Context = { vault: VaultSnapshot; state: UsdPrimeState; outlook: UsdPrimeOutlook };
+/** Amounts and rates are given to their last digit, so a small change never reads as none. */
+const changed = (name: string, before: bigint, after: bigint, format: (value: bigint) => string) =>
+  before === after ? [] : `${name} from ${format(before)} to ${format(after)}`;
 
-const changed = (name: string, before: string, after: string) =>
-  before === after ? [] : `${name} from ${before} to ${after}`;
-
-const describeVaultChange = (data: Hex, { vault, state, outlook }: Context) => {
+const describeVaultChange = (data: Hex, { vault, state, outlook }: UsdPrimeOutlookRead) => {
   const inAsset = (units: bigint) =>
-    formatUnitsWithSymbol(units, vault.assetDecimals, vault.assetSymbol);
-  const inShares = (units: bigint) => formatUnitsWithSymbol(units, vault.shareDecimals, 'shares');
+    formatExactUnitsWithSymbol(units, vault.assetDecimals, vault.assetSymbol);
+  const inShares = (units: bigint) =>
+    formatExactUnitsWithSymbol(units, vault.shareDecimals, 'shares');
   const nameOf = (borrowerId: bigint) =>
     outlook.loans?.borrowers.find((borrower) => borrower.borrowerId === borrowerId)?.name ??
     `borrower ${borrowerId}`;
@@ -62,30 +59,25 @@ const describeVaultChange = (data: Hex, { vault, state, outlook }: Context) => {
     case 'setFees': {
       const [fees] = args;
       const changes = [
-        changed(
-          'Deposit fee',
-          formatWadPercent(state.fees.depositFeeWad),
-          formatWadPercent(fees.depositFeeWad)
-        ),
-        changed(
-          'Flat deposit fee',
-          inAsset(state.fees.flatDepositFee),
-          inAsset(fees.flatDepositFee)
-        ),
+        changed('Deposit fee', state.fees.depositFeeWad, fees.depositFeeWad, formatExactWadPercent),
+        changed('Flat deposit fee', state.fees.flatDepositFee, fees.flatDepositFee, inAsset),
         changed(
           'Withdrawal fee',
-          formatWadPercent(state.fees.withdrawalFeeWad),
-          formatWadPercent(fees.withdrawalFeeWad)
+          state.fees.withdrawalFeeWad,
+          fees.withdrawalFeeWad,
+          formatExactWadPercent
         ),
         changed(
           'Flat withdrawal fee',
-          inAsset(state.fees.flatWithdrawalFee),
-          inAsset(fees.flatWithdrawalFee)
+          state.fees.flatWithdrawalFee,
+          fees.flatWithdrawalFee,
+          inAsset
         ),
         changed(
           'Performance fee',
-          formatWadPercent(state.fees.performanceFeeWad),
-          formatWadPercent(fees.performanceFeeWad)
+          state.fees.performanceFeeWad,
+          fees.performanceFeeWad,
+          formatExactWadPercent
         ),
         isAddressEqual(state.fees.feeRecipient, fees.feeRecipient)
           ? []
@@ -97,8 +89,8 @@ const describeVaultChange = (data: Hex, { vault, state, outlook }: Context) => {
     }
     case 'setRequestMinimums': {
       const changes = [
-        changed('Smallest deposit', inAsset(state.minimumDeposit), inAsset(args[0])),
-        changed('Smallest withdrawal', inShares(state.minimumRedeemShares), inShares(args[1])),
+        changed('Smallest deposit', state.minimumDeposit, args[0], inAsset),
+        changed('Smallest withdrawal', state.minimumRedeemShares, args[1], inShares),
       ].flat();
       return changes.length === 0
         ? 'The smallest deposit and withdrawal are set again to what they are now.'
@@ -107,26 +99,22 @@ const describeVaultChange = (data: Hex, { vault, state, outlook }: Context) => {
     case 'addBorrower': {
       const [{ label, drawLimit, rateWad }] = args;
       const name = borrowerName(0n, label);
-      return `A new borrower${label === zeroHash ? '' : `, ${name},`} can be lent up to ${inAsset(drawLimit)} at ${formatYearlyGrowth(Number(rateWad) / 1e18)}, once it accepts.`;
+      return `A new borrower${label === zeroHash ? '' : `, ${name},`} can be lent up to ${inAsset(drawLimit)} at ${formatExactWadPercent(rateWad)} a year, once it accepts.`;
     }
     case 'proposeBorrowerTerms': {
       const [borrowerId, { drawLimit, rateWad, noticePeriod }] = args;
-      return `New terms are offered to ${nameOf(borrowerId)}: up to ${inAsset(drawLimit)} at ${formatYearlyGrowth(Number(rateWad) / 1e18)}, with ${describePeriod(noticePeriod)} to repay when asked. They start once it accepts.`;
+      return `New terms are offered to ${nameOf(borrowerId)}: up to ${inAsset(drawLimit)} at ${formatExactWadPercent(rateWad)} a year, with ${describePeriod(noticePeriod)} to repay when asked. They start once it accepts.`;
     }
     case 'withdrawBorrowerTerms':
       return `The new terms offered to ${nameOf(args[0])} are taken back.`;
     case 'replaceDrawer':
       return `${nameOf(args[0])} borrows through another wallet, ${args[1]}.`;
     case 'writeDown':
-      return outlook.loans == null
-        ? `A write-down of the loan to ${nameOf(args[0])}, to ${inAsset(args[1])}.`
-        : `A write-down of the loan to ${nameOf(args[0])} that takes nothing off the share value.`;
+      return `A write-down of the loan to ${nameOf(args[0])} that takes nothing off the share value.`;
     case 'forgive':
       return `${inAsset(args[1])} that ${nameOf(args[0])} owes is forgiven. The share value does not change.`;
     case 'closeBorrower':
-      return outlook.loans == null
-        ? `The loan to ${nameOf(args[0])} is closed, and what is left of it is lost.`
-        : `The loan to ${nameOf(args[0])} is closed. The share value does not change.`;
+      return `The loan to ${nameOf(args[0])} is closed. The share value does not change.`;
     case 'resetHighWaterMark':
       return 'The performance fee is taken on gains above the share value of that moment, even if it has been higher before.';
     case 'setVenue':
@@ -148,11 +136,11 @@ const describeVaultChange = (data: Hex, { vault, state, outlook }: Context) => {
 
 const describeScreenerChange = (
   data: Hex,
-  { vault, state }: Context,
+  { vault, state }: UsdPrimeOutlookRead,
   side: 'deposit' | 'withdrawal'
 ) => {
   const inAsset = (units: bigint) =>
-    formatUnitsWithSymbol(units, vault.assetDecimals, vault.assetSymbol);
+    formatExactUnitsWithSymbol(units, vault.assetDecimals, vault.assetSymbol);
   const { functionName, args } = decodeFunctionData({
     abi: side === 'deposit' ? usdPrimeDepositScreenerAbi : usdPrimeWithdrawalScreenerAbi,
     data,
@@ -185,17 +173,17 @@ const describeTimelockChange = (data: Hex) => {
 };
 
 /** What one waiting call does, in a sentence for a saver. One this page cannot read is said to be just that. */
-const describeChange = ({ target, data }: WaitingCall, context: Context) => {
-  const { vault, state, outlook } = context;
+const describeChange = ({ target, data }: WaitingCall, read: UsdPrimeOutlookRead) => {
+  const { vault, state, outlook } = read;
   const isFor = (contract: Address | undefined) =>
     contract != null && isAddressEqual(target, contract);
   try {
     const words = isFor(vault.entry.address)
-      ? describeVaultChange(data, context)
+      ? describeVaultChange(data, read)
       : isFor(state.depositScreener)
-        ? describeScreenerChange(data, context, 'deposit')
+        ? describeScreenerChange(data, read, 'deposit')
         : isFor(state.withdrawalScreener)
-          ? describeScreenerChange(data, context, 'withdrawal')
+          ? describeScreenerChange(data, read, 'withdrawal')
           : isFor(outlook.schedule?.timelock)
             ? describeTimelockChange(data)
             : undefined;
@@ -215,10 +203,9 @@ export type ScheduledChanges = {
  * Every admin change waiting in the timelock but the losses, which the warning box says. Undefined when there is none.
  */
 export const describeScheduledChanges = (
-  vault: VaultSnapshot,
-  state: UsdPrimeState,
-  outlook: UsdPrimeOutlook
+  read: UsdPrimeOutlookRead
 ): ScheduledChanges | undefined => {
+  const { outlook } = read;
   const calls = outlook.schedule?.calls ?? [];
   const others = calls.filter(({ loss }) => loss == null).map(({ call }) => call);
   if (others.length === 0) return undefined;
@@ -234,7 +221,7 @@ export const describeScheduledChanges = (
     changes: others.map((call, index) => ({
       key: `${call.operationId}:${index}`,
       when: call.readyAt <= chainTime ? 'Any time now' : `From ${formatChainMoment(call.readyAt)}`,
-      words: describeChange(call, { vault, state, outlook }),
+      words: describeChange(call, read),
     })),
   };
 };

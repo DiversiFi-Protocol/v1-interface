@@ -143,23 +143,34 @@ What it does:
 
 Decided in: `docs/decisions/2026-12-14-usd-prime-page-warns-savers-before-a-loss.md`.
 
-- `useUsdPrimeOutlook` reads what could lower the share value next, at the snapshot's block and apart from the snapshot (`readUsdPrimeOutlook`, `src/lib/vaults/usdPrimeOutlook.ts`): every borrower's position and terms, the late ones' calls, the vault's totals and fee terms, and what waits in its `admin()`.
+- `useUsdPrimeOutlook` reads what could lower the share value next, at the snapshot's block and apart from the snapshot (`readUsdPrimeOutlook`, `src/lib/vaults/usdPrimeOutlook.ts`): every borrower's position and terms, the late ones' calls, the shares minted and the high-water mark, and what waits in its `admin()`.
   It needs no lens.
-  A read that came back short is tried again every 10 seconds, and the last block's answer stands in while the next is read.
+  It gives back the snapshot it was read beside (`UsdPrimeOutlookRead`), and everything said from it uses that snapshot's total, fees, wallet and deposit switch, so no figure mixes two blocks.
+  The page works the warning out once (`describeLossWarning`, in `VaultPage.tsx`) for the box and the deposits-off line alike.
+  While a newer block is read, the last block's answer for the same wallet stands in: the box carries an `updating` tag on its border (`usd-prime-warning-updating`), and the bar's heading one beside the block (`vault-outlook-updating`), also before the first answer, so a page that has found nothing yet does not read as one with nothing to warn of.
+  A read that came back short is tried again every 10 seconds.
 - What waits in a timelock is read by `readWaitingCalls` (`src/lib/vaults/timelockQueue.ts`), which the DFiUSD section's pending changes share: `CallScheduled` without a later `CallExecuted` or `Cancelled`, then `getTimestamp` of each operation still left, where 0 or 1 means it no longer waits.
   The scan runs from the timelock's creation block through `logScan.ts`, with its progress kept in the browser's local storage.
   `getMinDelay` is read first, so an admin that is no timelock reads as one the page could not check rather than as one with nothing waiting.
 - A loss is worked out in the order the waiting calls can run: `writeDown` below what is counted, or `closeBorrower` with something counted.
+  Its figures are given as what is lost if no more is repaid, since a repayment before it runs, or earlier in the same operation, makes the loss smaller.
+  While the loans cannot be read, a waiting `writeDown` or `closeBorrower` keeps its box and its date, and the box says that what it takes can't be worked out.
   The share value before and after comes from `assetsOfShares` (`src/lib/vaults/usdPrimePricing.ts`), the vault's own conversion, with the performance fee not yet taken counted as the vault counts it.
 - What a late payment puts at risk is the unpaid part of the calls past their deadline, up to what is counted.
-  On a loan already written down it is what is counted beyond the part that is not late (`owed - lateOwed`, less the flat late fee the vault adds to that part for each late call).
+  On a loan already written down it is what is counted beyond the part that is not late (`owed - lateOwed`, less the flat late fee the vault adds to that part for each late call), and still never more than is unpaid: the fee charged is the one in force when the call went late, and terms accepted since can have changed it.
+- The saver's own amount is "at least" a figure rounded down when some of the wallet's requests are not read, and is said to be unknown when what was read would lose less than a cent, since the rest may be all the wallet has.
 - The box is `UsdPrimeWarning.tsx` (`usd-prime-warning`, `-title`, `-detail`), with its words in `usdPrimeWarningWords.ts`; `usd-prime-outlook-unchecked` stands in its place when a read failed.
   Its info text opens under the whole box, as wide as the box, and stays open while the pointer crosses the box to it.
 - The line for the other changes (`usd-prime-scheduled-changes`) lists each behind its info icon (`usd-prime-scheduled-change`), with its words in `usdPrimeChangeWords.ts`: the vault's admin functions, an upgrade of its code (`upgradeToAndCall`, which the generated ABI does not have), the screeners' fee settings and the timelock's delay and roles.
+  Fees, minimums and rates are compared as the contracts hold them and given to their last digit, so a change the two decimals shown elsewhere would hide is still named.
 - What moved the share value (`ShareValueMoves.tsx`, `share-value-moves`) is read by `readShareValueMoves` from `WrittenDown`, `WriteDownCleared`, `Repaid`, `Forgiven` and `BorrowerClosed`, scanned from the vault's creation block, and shows the newest five blocks of them, each with the vault's conversion at the block before and at its own.
-  A `Repaid` counts only its `gain`, and only on a loan written down at the time.
+  A `Repaid` counts only the part of its `gain` that undoes a loss the loan's write-downs took and no repayment has brought back; the rest is late interest and fees.
+  A `WriteDownCleared` ends that count, after the `Repaid` next to it in the same transaction when a repayment is what cleared it.
+  A `BorrowerClosed` is a loss of what was still counted; what was owed beyond it is not listed as forgiven, since the claim on the borrower goes on off the chain.
   A node that no longer holds those blocks' state leaves their share values out.
 - `whyNotYearly` (`src/lib/vaults/shareValueMoves.ts`) decides whether a 30-day growth may be a yearly rate, for the indexer's rate, the rate measured from the chain and the no-lens page's Rate alike (`describeUsdPrimeRate`); until the events have read, the figure waits rather than showing a yearly rate first.
+  The events must reach the block of the window's last price (`readThrough`, how far `logScan.ts` got); a price newer than that gives a plain change.
+  The rate measured from the chain ends at the snapshot's block, so the events the page reads reach it.
 
 ## The investments pie
 
@@ -182,9 +193,10 @@ Decided in: `docs/decisions/2026-12-10-usd-prime-investments-inside-expand-detai
   The lens answers 0 for an unreadable figure and marks the slice impaired for either, so a figure it gives that is not 0 is shown as it is.
   A 0 beside that mark is checked by `readVenueReads` against the venue itself: it is shown only when the venue answers 0, and reads `Unknown` otherwise.
 - **30-day rate** (`usd-prime-past-rate`), beside the pie and never in the bar.
+  Its label and info text give the days it was measured over once it is measured: fewer than 30 for a young vault, more where no block or price sits near 30 days back.
   A build with `VITE_INDEXER_URL` reads the indexer's `/v1/share-price/{chainId}/{vault}` (`src/lib/indexer/indexer.ts`) and `pastRateOf` (`src/lib/indexer/growth.ts`) applies the window: 30 days once there are 30 days of prices, since the first price from 7, nothing under 7, on a 365-day year.
   A build without one measures it from the chain (`measureYearlyRate`).
-  With a one-time loss in the window it is the plain change instead, labelled 30-day change ("Warnings and past losses").
+  With a one-time loss in the window it is the plain change instead, labelled a change over the same days ("Warnings and past losses").
 - With an indexer, each borrower also lists Lent, Repaid, Written down and Net earned from `/v1/usd-prime-borrowers/{chainId}/{vault}` (`useBorrowerHistory`).
   Net earned is repaid plus what the vault counts on the borrower, less what it was lent, with the counted figure read from the lens at the block the totals run through.
   It is not the indexer's `gain`, which is only what was paid beyond the counted figure, and counted interest makes none.
@@ -227,8 +239,8 @@ Decided in: `docs/decisions/2026-12-09-vault-requests-read-from-the-contracts.md
   `browser-e2e/vaultsHidden.emptyList.spec.ts` covers the hidden section; the shell's own specs are listed in `shell.md`, "Browser end-to-end tests".
   `browser-e2e/usdPrime.devnetWallet.spec.ts` covers the devnet wallet over plain http (connect, a whitelisted deposit requested, settled and claimed, a change of account, a reload, the refusal when the RPC is not the devnet, and connecting again once an unreachable RPC answers), and `browser-e2e/devnetWallet.mainnetBuild.spec.ts` its absence from the mainnet build (`docs/reference/devnet.md`).
 - `browser-e2e/usdPrimeInvestments.spec.ts` covers the pie appearing only inside Expand details, its rows against the lens, choosing a slice by ring or row, the agreed and penalty rates as the terms state them with their info text opened under each value and kept open as the pointer crosses the value, a late borrower read as paused, every name and late tag on one line in 1280 and 1440 wide windows and names wrapped only between words at phone width, Aave's balance or rate unreadable, and the 30-day rate measured from the chain.
-  `browser-e2e/usdPrimeInvestments.indexer.spec.ts` covers the indexer's 30-day rate, with a loss just before the window and one inside it, and borrower totals, and both reading unavailable while it cannot be reached.
-- `browser-e2e/usdPrimeOutlook.spec.ts` covers the warning against the same loss booked on the chain: one scheduled loss until it lands, several and a cancelled one, a late borrower until it pays and after a write-down, the saver's own amount with shares in requests and with more requests than are read, the other scheduled changes in words, the checks that could not be made, Aave unreadable, what moved the share value, and the 30-day figure with a loss in its window or with the events unread.
+  `browser-e2e/usdPrimeInvestments.indexer.spec.ts` covers the indexer's 30-day rate, with a loss just before the window, one inside it and a price newer than the page's node has seen, and borrower totals, and both reading unavailable while it cannot be reached.
+- `browser-e2e/usdPrimeOutlook.spec.ts` covers the warning against the same loss booked on the chain: one scheduled loss until it lands, several, a cancelled one and one a repayment makes smaller, a late borrower until it pays, after a write-down and after it agrees to a higher late fee, the saver's own amount with shares in requests, with more requests than are read, with a settled deposit not collected and with a frozen one, the box while a newer block is read, the other scheduled changes in words, the checks that could not be made, Aave unreadable, what moved the share value, and the 30-day figure with a loss in its window, with only a repayment after one, or with the events unread.
   `browser-e2e/usdPrimeChain.ts` holds the chain steps the USD Prime specs share.
 - Accounts are dfi-vaults' devnet roles: anvil #1 the operator, #5 the whitelisted depositor and #7 the screened depositor.
 
