@@ -228,7 +228,8 @@ Decided in: `docs/decisions/2026-12-10-other-vault-kinds-ported-from-v2.md`.
 - Transactions run through a store outside the page (`transactionFlows.ts`, `useVaultFlow`), so leaving a page and returning keeps the form busy until the transaction ends, and after a success until the form has cleared what it sent; USD Prime's page uses the same store.
 - Approvals are for exactly the amount sent, and an amount that comes to no shares or no asset is refused before it is sent.
 - Waiting requests are found from the vault's event logs from its creation block (`requests.ts`, `logScan.ts`), with the scan's progress kept in the browser's local storage.
-  One kept of a block that may since have been replaced only has the vault asked about it: it is listed when the vault holds it for this wallet.
+  One kept of a block that may since have been replaced only has the vault asked about it: it is listed when the vault holds it for this wallet, with the vault's own amount.
+  When it was made, and so when a queued withdrawal is payable from, comes only from its event, so that date is said to be unread until the event reads again.
 
 ## Requests and their history
 

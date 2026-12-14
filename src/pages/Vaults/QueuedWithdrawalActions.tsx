@@ -96,7 +96,9 @@ function QueuedWithdrawalRow({
         Request #{withdrawal.requestId.toString()}:{' '}
         {withdrawal.isClaimable
           ? 'ready to claim'
-          : `in the queue, payable from ${formatChainMoment(withdrawal.earliestPayableAt)}`}
+          : withdrawal.earliestPayableAt == null
+            ? 'in the queue, payable date not read yet'
+            : `in the queue, payable from ${formatChainMoment(withdrawal.earliestPayableAt)}`}
       </span>
       {withdrawal.isClaimable && (
         <VaultClaimButton

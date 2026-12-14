@@ -172,27 +172,27 @@ export async function readAsyncVaultRequests(args: ScanArgs): Promise<AsyncVault
       parseEventLogs({ abi: erc7540VaultAbi, eventName, logs: asLogs(stored) }).filter(
         (log) => log.args.controller.toLowerCase() === account.toLowerCase()
       );
-    // Each request number with the latest block it was requested in, or none where that block may have been replaced: the
-    // vault is still asked about it, and may not know it.
-    const found = new Map<bigint, bigint | undefined>();
+    const found = new Map<bigint, FoundRequest>();
     for (const { args: request, blockNumber } of madeHere(logs)) {
-      const known = found.get(request.requestId);
-      if (known == null || blockNumber > known) found.set(request.requestId, blockNumber);
+      const known = found.get(request.requestId)?.latestBlock;
+      const latestBlock = known != null && known > blockNumber ? known : blockNumber;
+      found.set(request.requestId, { id: request.requestId, named: true, latestBlock });
     }
+    // The block of one of these may have been replaced: the vault is still asked about the request, which it may not know
+    // or may have been sent at another time.
     for (const { args: request } of madeHere(unverified)) {
-      if (!found.has(request.requestId)) found.set(request.requestId, undefined);
+      const named = found.get(request.requestId)?.named ?? false;
+      found.set(request.requestId, { id: request.requestId, named, latestBlock: undefined });
     }
-    const numbered = [...found.entries()]
-      .filter(([id]) => id !== AGGREGATE_REQUEST_ID)
-      .sort(([first], [second]) => (first < second ? -1 : 1));
-    if (numbered.length > 0) {
-      return numbered.map(([id, latestBlock]) => ({ id, named: latestBlock != null, latestBlock }));
-    }
+    const numbered = [...found.values()]
+      .filter(({ id }) => id !== AGGREGATE_REQUEST_ID)
+      .sort((first, second) => (first.id < second.id ? -1 : 1));
+    if (numbered.length > 0) return numbered;
     return [
-      {
+      found.get(AGGREGATE_REQUEST_ID) ?? {
         id: AGGREGATE_REQUEST_ID,
-        named: found.get(AGGREGATE_REQUEST_ID) != null,
-        latestBlock: found.get(AGGREGATE_REQUEST_ID),
+        named: false,
+        latestBlock: undefined,
       },
     ];
   };
@@ -327,14 +327,14 @@ export type QueuedWithdrawal = {
   requestId: bigint;
   /** The asset the request pays, fixed when it was made. */
   assets: bigint;
-  shares: bigint;
   /** The vault can pay it now: a claim would go through. */
   isClaimable: boolean;
   /**
    * The earliest moment it can become payable, in seconds since 1970: the start of the epoch after
-   * the one it was made in. Payable then only if the vault holds the asset by that time.
+   * the one it was made in. Payable then only if the vault holds the asset by that time. Undefined while the event that
+   * gives its epoch is of a block that did not read again, since the vault itself does not say the epoch.
    */
-  earliestPayableAt: bigint;
+  earliestPayableAt: bigint | undefined;
 };
 
 export type QueuedWithdrawals = {
@@ -366,16 +366,19 @@ export async function readQueuedWithdrawals(args: ScanArgs): Promise<QueuedWithd
   );
   args.signal?.throwIfAborted();
 
-  const requests = parseEventLogs({
-    abi: stakedRailAbi,
-    eventName: 'WithdrawalRequested',
-    logs: asLogs([...requested.logs, ...requested.unverified]),
-  }).filter(
-    ({ args: { receiver, requestId } }, index, all) =>
-      receiver.toLowerCase() === account.toLowerCase() &&
-      all.findIndex((log) => log.args.requestId === requestId) === index
-  );
-  if (requests.length === 0) return { open: [], complete: requested.complete };
+  const madeFor = (stored: LogScanResult['logs']) =>
+    parseEventLogs({
+      abi: stakedRailAbi,
+      eventName: 'WithdrawalRequested',
+      logs: asLogs(stored),
+    }).filter((log) => log.args.receiver.toLowerCase() === account.toLowerCase());
+  // Each request number with the epoch it was made in. One from a block that may have been replaced can have been given
+  // out again since, in another epoch.
+  const requestEpochs = new Map<bigint, bigint | undefined>([
+    ...madeFor(requested.unverified).map(({ args }) => [args.requestId, undefined] as const),
+    ...madeFor(requested.logs).map(({ args }) => [args.requestId, args.requestEpoch] as const),
+  ]);
+  if (requestEpochs.size === 0) return { open: [], complete: requested.complete };
 
   const atHead = { address: vault, abi: stakedRailAbi, blockNumber: head.number } as const;
   const [deployTime, snapshotInterval, epochLength] = await Promise.all([
@@ -386,34 +389,39 @@ export async function readQueuedWithdrawals(args: ScanArgs): Promise<QueuedWithd
   const epochSeconds = snapshotInterval * epochLength;
 
   const states = await Promise.all(
-    requests.map(async (log) => {
+    [...requestEpochs].map(async ([requestId, requestEpoch]) => {
       const [[receiver, claimed, assets], isClaimable] = await Promise.all([
         client.readContract({
           ...atHead,
           functionName: 'withdrawalRequest',
-          args: [log.args.requestId],
+          args: [requestId],
         }),
         client.readContract({
           ...atHead,
           functionName: 'isWithdrawalClaimable',
-          args: [log.args.requestId],
+          args: [requestId],
         }),
       ]);
-      // A number given out on a block since replaced can be nobody's now, or another request's.
-      const isSameRequest = isAddressEqual(receiver, account) && assets === log.args.assets;
-      return { log, isOpen: isSameRequest && !claimed, assets, isClaimable };
+      return {
+        requestId,
+        requestEpoch,
+        // A number given out on a block since replaced can be nobody's now, or another wallet's.
+        isOpen: isAddressEqual(receiver, account) && !claimed,
+        assets,
+        isClaimable,
+      };
     })
   );
 
   return {
     open: states
       .filter(({ isOpen }) => isOpen)
-      .map(({ log, assets, isClaimable }) => ({
-        requestId: log.args.requestId,
+      .map(({ requestId, requestEpoch, assets, isClaimable }) => ({
+        requestId,
         assets,
-        shares: log.args.shares,
         isClaimable,
-        earliestPayableAt: deployTime + (log.args.requestEpoch + 1n) * epochSeconds,
+        earliestPayableAt:
+          requestEpoch == null ? undefined : deployTime + (requestEpoch + 1n) * epochSeconds,
       }))
       .sort((first, second) => (first.requestId < second.requestId ? -1 : 1)),
     complete: requested.complete,

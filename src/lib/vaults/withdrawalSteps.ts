@@ -276,7 +276,7 @@ export const queuedVaultWithdrawal = ({
   shareSymbol: string;
   timing: QueueTiming | undefined;
   chainTime: bigint | undefined;
-  /** The holder's unclaimed requests, or undefined while they are not read or no wallet is on. */
+  /** The holder's unclaimed requests, oldest first, or undefined while they are not read or no wallet is on. */
   withdrawals: QueuedWithdrawal[] | undefined;
 }): WithdrawalPicture => {
   const waiting = (withdrawals ?? []).filter((withdrawal) => !withdrawal.isClaimable);
@@ -286,18 +286,14 @@ export const queuedVaultWithdrawal = ({
   if (ready.length > 0) here.push('claim');
 
   // The holder's own oldest waiting request decides the wait; without one, a request made now.
-  const payableFrom =
-    waiting.length > 0
-      ? waiting.reduce(
-          (earliest, withdrawal) =>
-            withdrawal.earliestPayableAt < earliest ? withdrawal.earliestPayableAt : earliest,
-          waiting[0].earliestPayableAt
-        )
-      : timing?.nextEpochStartsAt;
+  const payableFrom = waiting.length > 0 ? waiting[0].earliestPayableAt : timing?.nextEpochStartsAt;
+  const isOwnDateUnread = waiting.length > 0 && payableFrom == null;
   const whose = waiting.length > 0 ? 'Your request is' : 'A request made now is';
   const typicalWait =
     payableFrom == null || chainTime == null
-      ? 'The vault’s epoch dates could not be read right now. They are read again shortly.'
+      ? isOwnDateUnread
+        ? 'Your request’s payable date could not be read right now. It is read again shortly.'
+        : 'The vault’s epoch dates could not be read right now. They are read again shortly.'
       : payableFrom > chainTime
         ? `${capitalised(describeWait(Number(payableFrom - chainTime)))}. ${whose} payable from ${formatChainMoment(payableFrom)}, when ${waiting.length > 0 ? 'its' : 'the next'} epoch starts, if the vault’s free ${assetSymbol} covers it then.`
         : `${whose} past its epoch’s start, so payable once the vault holds the ${assetSymbol}.`;
@@ -326,7 +322,9 @@ export const queuedVaultWithdrawal = ({
         actor: `Anyone, if ${assetSymbol} must be unlocked`,
         timing:
           payableFrom == null
-            ? 'Until the next epoch'
+            ? isOwnDateUnread
+              ? 'Payable date not read yet'
+              : 'Until the next epoch'
             : chainTime != null && payableFrom <= chainTime
               ? `Until the vault holds the ${assetSymbol}`
               : `Until ${formatChainMoment(payableFrom)}`,
