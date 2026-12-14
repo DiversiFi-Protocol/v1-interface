@@ -150,26 +150,9 @@ const dropWaitingTransactions = async () => {
 };
 
 /**
- * Runs `body` with automatic mining off, so the test mines each block itself, and turns it back on afterwards.
- *
- * Whatever is still waiting by then, as when `body` failed before mining it, is dropped first. Mining it as automatic
- * mining resumes would race the revert that follows: anvil can then keep that one block on top of the reverted chain
- * with the blocks below it gone, and every later test in the run reads a chain that is not as it was found.
- */
-export const withMiningPaused = async <Result>(body: () => Promise<Result>) => {
-  await testClient.setAutomine(false);
-  try {
-    return await body();
-  } finally {
-    await dropWaitingTransactions();
-    await testClient.setAutomine(true);
-  }
-};
-
-/**
- * Reverts to `snapshotId` with mining off, and drops what is waiting before mining resumes. The page is still open
- * while `onSnapshot` reverts and can send a transaction then, which mined during the revert would break the chain as
- * `withMiningPaused` says.
+ * Reverts to `snapshotId` with mining off, drops what is still waiting, and only then turns automatic mining back on.
+ * A transaction mined while a revert runs, or just after it, stays on the reverted chain: anvil can keep that one block
+ * on top with the blocks below it gone, and every later test in the run reads a chain that is not as it was found.
  */
 const revertTo = async (snapshotId: Hex) => {
   await testClient.setAutomine(false);
@@ -183,21 +166,39 @@ const openSnapshots: Hex[] = [];
 
 /**
  * Runs `body` and then puts the chain back exactly as it was, so a test that changes it leaves nothing behind for the
- * next one. A test that times out never reaches the `finally`, so the snapshot is also recorded and the shared `test`
- * fixture (`./test.ts`) reverts whatever is still open.
+ * next one.
+ *
+ * When `body` fails or the test times out, the snapshot stays open: the page may still be sending, so the shared
+ * `test` fixture (`./test.ts`) reverts it once the page is closed and can send nothing more.
  */
 export const onSnapshot = async (body: () => Promise<void>) => {
   const snapshotId = await testClient.snapshot();
   openSnapshots.push(snapshotId);
-  try {
-    await body();
-  } finally {
-    const index = openSnapshots.indexOf(snapshotId);
-    if (index !== -1) {
-      openSnapshots.splice(index);
-      await revertTo(snapshotId);
-    }
+  await body();
+  const index = openSnapshots.indexOf(snapshotId);
+  if (index !== -1) {
+    openSnapshots.splice(index);
+    await revertTo(snapshotId);
   }
+};
+
+/**
+ * Runs `body` with automatic mining off, so the test mines each block itself, and turns it back on once `body` is done.
+ *
+ * When `body` fails, mining stays off: the page may still be sending, as a split's second request after its first is
+ * mined, and what it sends then waits unmined until the fixture's revert drops it. It runs inside `onSnapshot`, whose
+ * fixture revert is what turns mining back on after a failure.
+ */
+export const withMiningPaused = async <Result>(body: () => Promise<Result>) => {
+  if (openSnapshots.length === 0) {
+    throw new Error(
+      'withMiningPaused runs inside onSnapshot, whose revert resumes mining after a failure.'
+    );
+  }
+  await testClient.setAutomine(false);
+  const result = await body();
+  await testClient.setAutomine(true);
+  return result;
 };
 
 /** Puts the chain back to before the oldest snapshot `onSnapshot` left open. */

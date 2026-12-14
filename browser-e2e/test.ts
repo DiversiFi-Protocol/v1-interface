@@ -9,8 +9,9 @@ export { expect } from '@playwright/test';
  * Playwright's `test`, with two fixtures every browser spec gets.
  *
  * - `chainLeftAsFound`: after each test, whatever the outcome, it reverts any chain snapshot the test's `onSnapshot`
- *   left open (`./chain.ts`). It needs no other fixture, so it sets up first and tears down last, once the page is
- *   closed and the app can send nothing more.
+ *   left open (`./chain.ts`), drops what the page sent and was not mined, and turns automatic mining back on. It needs
+ *   no other fixture, so it sets up first and tears down last, once the page is closed and the app can send nothing
+ *   more.
  * - `onlyTheLocalChain`: the page's requests to outside services (hosted RPCs, wallet relays) are refused, so a test
  *   depends only on the private chain and the dev server, reached as 127.0.0.1, localhost or `PLAIN_HTTP_HOST`.
  *
