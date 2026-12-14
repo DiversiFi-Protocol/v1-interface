@@ -187,31 +187,35 @@ export const isWalletRejection = (error: unknown) => {
  * Plain-English sentences for the refusals the vaults' contracts raise, by custom error name: the USD Prime core vault
  * and its screening contracts, and the queued-withdrawal kind's contract (stRAIL). The standard kinds refuse with
  * whatever their own contract says.
+ *
+ * None may say that nothing was sent: a refusal can follow an approval the wallet already confirmed, or be read from
+ * the request's own transaction after it was mined and reverted.
  */
 export const VAULT_REFUSAL_SENTENCE: Record<string, string> = {
   NotWhitelisted:
-    'This wallet isn’t on the vault’s list of approved addresses, so nothing was sent.',
-  AddressFrozen: 'This wallet is frozen at this vault, so nothing was sent.',
-  DepositsClosed: 'Deposits are switched off at this vault right now, so nothing was sent.',
+    'This wallet isn’t on the vault’s list of approved addresses, so this didn’t go through.',
+  AddressFrozen: 'This wallet is frozen at this vault, so this didn’t go through.',
+  DepositsClosed: 'Deposits are switched off at this vault right now, so this didn’t go through.',
   ControllerNotOwner:
-    'Checked requests are paid to the wallet that makes them, so nothing was sent.',
+    'Checked requests are paid to the wallet that makes them, so this didn’t go through.',
   InvalidConfiguration:
-    'The vault can’t read the money it has lent out right now, so it isn’t pricing requests. Nothing was sent; try again later.',
+    'The vault can’t read the money it has lent out right now, so it isn’t pricing requests. This didn’t go through; try again later.',
   BelowMinimum:
-    'This request is below the vault’s minimum (after the screening fee, for a checked request), so nothing was sent.',
-  FeesExceedRequest: 'This request is worth no more than its fees, so nothing was sent.',
+    'This request is below the vault’s minimum (after the screening fee, for a checked request), so it didn’t go through.',
+  FeesExceedRequest: 'This request is worth no more than its fees, so it didn’t go through.',
   RequestNotQueued: 'This request has already moved on, so it can’t be cancelled any more.',
   NotHeadOfQueue: 'Requests are handled in order, and an earlier one comes first.',
   StillFrozen: 'This request’s wallet is still frozen, so it can’t go back in the queue yet.',
   RequestNotFrozen: 'This request isn’t held aside, so there is nothing to send back.',
-  UnknownRequest: 'The vault has no such request, so nothing was sent.',
-  InvalidAmount: 'This amount isn’t valid here, so nothing was sent.',
-  Unauthorized: 'This wallet isn’t allowed to do that here, so nothing was sent.',
-  InexactTransfer: 'The token did not move exactly the amount asked for, so nothing was sent.',
-  ZeroAmount: 'This amount is too small, so nothing was sent.',
-  FirstDepositTooSmall: 'The vault’s first deposit must be larger, so nothing was sent.',
-  WithdrawalNotFunded: 'This withdrawal isn’t payable yet, so nothing was sent.',
-  WithdrawalAlreadyClaimed: 'This withdrawal has already been claimed, so nothing was sent.',
+  UnknownRequest: 'The vault has no such request, so this didn’t go through.',
+  InvalidAmount: 'This amount isn’t valid here, so this didn’t go through.',
+  Unauthorized: 'This wallet isn’t allowed to do that here, so this didn’t go through.',
+  InexactTransfer:
+    'The token did not move exactly the amount asked for, so this didn’t go through.',
+  ZeroAmount: 'This amount is too small, so this didn’t go through.',
+  FirstDepositTooSmall: 'The vault’s first deposit must be larger, so this didn’t go through.',
+  WithdrawalNotFunded: 'This withdrawal isn’t payable yet, so this didn’t go through.',
+  WithdrawalAlreadyClaimed: 'This withdrawal has already been claimed, so this didn’t go through.',
 };
 
 /** A step whose wallet answered with an error other than a refusal: the transaction may have been sent all the same. */

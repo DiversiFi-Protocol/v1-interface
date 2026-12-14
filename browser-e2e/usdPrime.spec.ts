@@ -606,7 +606,7 @@ test('a screened deposit the operator rejects keeps only the screening fee', asy
 // The deposit screener refuses a deposit whose rest, after the screening fee, the vault's deposit fee would use up
 // (dfi-vaults' `docs/decisions/2026-12-13-usd-prime-screened-requests-must-outweigh-their-fees.md`). The form refuses one
 // itself at the fee it last read, so the contract's refusal reaches a saver when the fee rises after the press.
-test('a screened deposit the vault’s fee outgrows while it is being approved is refused in plain words, and takes nothing', async ({
+test('a screened deposit the vault’s fee outgrows while the wallet’s USDC approval confirms is refused in plain words, and takes no USDC', async ({
   page,
 }) => {
   await onSnapshot(async () => {
@@ -621,8 +621,8 @@ test('a screened deposit the vault’s fee outgrows while it is being approved i
     await withMiningPaused(async () => {
       await form.getByTestId('usd-prime-deposit-submit').click();
       await expect.poll(waitingTransactions).toBe(1);
-      // One block holds the approval and the fee rise, so the page checks the request only once the fee is 150 USDC, all
-      // that the screening fee leaves of the deposit.
+      // One block holds the USDC approval and the fee rise, so the page checks the request only once the fee is 150
+      // USDC, all that the screening fee leaves of the deposit.
       const feeRise = setFees({ flatDepositFee: usdc('150') });
       await expect.poll(waitingTransactions).toBe(2);
       await testClient.mine({ blocks: 1 });
@@ -630,7 +630,7 @@ test('a screened deposit the vault’s fee outgrows while it is being approved i
     });
 
     await expect(form.getByTestId('usd-prime-deposit-failure')).toHaveText(
-      'This request is worth no more than its fees, so nothing was sent.'
+      'This request is worth no more than its fees, so it didn’t go through.'
     );
     expect(await balanceOf(USD_PRIME.usdc, screenedHolder)).toBe(usdcBefore);
     const [, requestsMade] = await publicClient.readContract({
