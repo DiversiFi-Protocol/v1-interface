@@ -98,28 +98,31 @@ export const asTimelock = async (call: Parameters<typeof sendAs>[1]) => {
 const timelockAbi = parseAbi([
   'function schedule(address target, uint256 value, bytes data, bytes32 predecessor, bytes32 salt, uint256 delay)',
   'function execute(address target, uint256 value, bytes payload, bytes32 predecessor, bytes32 salt) payable',
+  'function scheduleBatch(address[] targets, uint256[] values, bytes[] payloads, bytes32 predecessor, bytes32 salt, uint256 delay)',
+  'function executeBatch(address[] targets, uint256[] values, bytes[] payloads, bytes32 predecessor, bytes32 salt) payable',
   'function cancel(bytes32 id)',
   'function hashOperation(address target, uint256 value, bytes data, bytes32 predecessor, bytes32 salt) view returns (bytes32)',
   'function getTimestamp(bytes32 id) view returns (uint256)',
 ]);
 
 let scheduledChanges = 0;
+/** A salt of its own for each change, so the same one can be scheduled twice. */
+const nextSalt = () => toHex((scheduledChanges += 1), { size: 32 });
+
+const asProposer = (functionName: string, args: readonly unknown[]) =>
+  sendAs(USD_PRIME.adminProposer, {
+    address: USD_PRIME.timelock,
+    abi: timelockAbi,
+    functionName,
+    args,
+  });
 
 /**
  * Schedules a call in the vault's timelock the way the admin does, ready `delaySeconds` from now, and gives back when
  * it is ready and how to run or cancel it.
  */
 export const scheduleAdminChange = async (target: Address, data: Hex, delaySeconds: number) => {
-  // A salt of its own, so the same change can be scheduled twice.
-  const salt = toHex((scheduledChanges += 1), { size: 32 });
-  const call = [target, 0n, data, zeroHash, salt] as const;
-  const asProposer = (functionName: string, args: readonly unknown[]) =>
-    sendAs(USD_PRIME.adminProposer, {
-      address: USD_PRIME.timelock,
-      abi: timelockAbi,
-      functionName,
-      args,
-    });
+  const call = [target, 0n, data, zeroHash, nextSalt()] as const;
   await asProposer('schedule', [...call, BigInt(delaySeconds)]);
   const operationId = await publicClient.readContract({
     address: USD_PRIME.timelock,
@@ -138,6 +141,21 @@ export const scheduleAdminChange = async (target: Address, data: Hex, delaySecon
     run: () => asProposer('execute', call),
     cancel: () => asProposer('cancel', [operationId]),
   };
+};
+
+/** Runs several calls as the vault's admin in one transaction, once the two days the timelock holds them are over. */
+export const runAdminBatch = async (calls: readonly { target: Address; data: Hex }[]) => {
+  const twoDays = 2 * 86_400;
+  const batch = [
+    calls.map(({ target }) => target),
+    calls.map(() => 0n),
+    calls.map(({ data }) => data),
+    zeroHash,
+    nextSalt(),
+  ] as const;
+  await asProposer('scheduleBatch', [...batch, BigInt(twoDays)]);
+  await passTime(twoDays);
+  await asProposer('executeBatch', batch);
 };
 
 /** Sets the vault's fees as its timelock, keeping the deploy's flat fees unless told otherwise. */

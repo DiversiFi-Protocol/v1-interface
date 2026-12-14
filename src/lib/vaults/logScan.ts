@@ -13,6 +13,9 @@ import { type Address, type Hex, isAddress, isHex, type Log } from 'viem';
  * so a reorganisation shorter than the overlap is replaced, and checks the anchor's hash first: a chain that was
  * reset, or reorganised deeper than the overlap, no longer has that block, and the scan starts over.
  *
+ * Scans of one key run one at a time, each from where the last one got to, so reads of two blocks never ask for the
+ * same history twice, and what is kept only ever reaches further.
+ *
  * Plain version: the first visit reads the vault's whole history in pieces. After that the browser remembers what it
  * found, and each refresh only reads the newest blocks again. If the chain changed underneath, it reads everything
  * again.
@@ -238,6 +241,20 @@ const readRange = async (
   }
 };
 
+type LogScan = {
+  key: string;
+  deploymentBlock: bigint;
+  head: { number: bigint; hash: Hex };
+  query: (fromBlock: bigint, toBlock: bigint) => Promise<readonly RawLog[]>;
+  blockHashAt: (blockNumber: bigint) => Promise<Hex | undefined>;
+  cache: LogScanCache;
+  /** Stops the scan, as a failed chunk would, when the read it serves is cancelled. */
+  signal?: AbortSignal;
+};
+
+/** The newest scan of each key still under way, which the next one of that key waits for. */
+const lastScans = new Map<string, Promise<LogScanResult>>();
+
 /**
  * Every log `query` returns from `deploymentBlock` through `head`, reading only what `cache` does
  * not already hold for `key`.
@@ -248,10 +265,24 @@ const readRange = async (
  *
  * Chunks are read in order, a few at a time. If one fails, the scan keeps every block before it,
  * remembers that far, and reports itself incomplete, so the next refresh resumes from there.
- * An aborted `signal` is treated the same way: nothing more is asked of the node, and what was
- * read before it is kept.
+ * An aborted `signal` is treated the same way: nothing more is asked of the node or waited for, and
+ * what was read before it is kept.
  */
-export async function scanLogs({
+export async function scanLogs(scan: LogScan): Promise<LogScanResult> {
+  const { key } = scan;
+  const result = (lastScans.get(key) ?? Promise.resolve()).then(
+    () => scanFromKept(scan),
+    () => scanFromKept(scan)
+  );
+  lastScans.set(key, result);
+  try {
+    return await result;
+  } finally {
+    if (lastScans.get(key) === result) lastScans.delete(key);
+  }
+}
+
+async function scanFromKept({
   key,
   deploymentBlock,
   head,
@@ -259,17 +290,12 @@ export async function scanLogs({
   blockHashAt,
   cache,
   signal,
-}: {
-  key: string;
-  deploymentBlock: bigint;
-  head: { number: bigint; hash: Hex };
-  query: (fromBlock: bigint, toBlock: bigint) => Promise<readonly RawLog[]>;
-  blockHashAt: (blockNumber: bigint) => Promise<Hex | undefined>;
-  cache: LogScanCache;
-  /** Stops the scan, as a failed chunk would, when the read it serves is cancelled. */
-  signal?: AbortSignal;
-}): Promise<LogScanResult> {
+}: LogScan): Promise<LogScanResult> {
   if (head.number < deploymentBlock) return { logs: [], complete: true, readThrough: head.number };
+  if (signal?.aborted) return { logs: [], complete: false, readThrough: undefined };
+  const aborted = new Promise<undefined>((resolve) => {
+    signal?.addEventListener('abort', () => resolve(undefined), { once: true });
+  });
 
   const hashAt = (blockNumber: bigint) =>
     blockNumber === head.number ? Promise.resolve(head.hash) : blockHashAt(blockNumber);
@@ -279,9 +305,12 @@ export async function scanLogs({
   if (remembered != null) {
     const through = BigInt(remembered.scannedThroughBlock);
     const anchor = BigInt(remembered.anchorBlock);
-    // A head behind the last scan means the chain was reset: nothing kept can be trusted.
+    // A head behind the anchor means the chain was reset: nothing kept can be trusted. One only behind the last scan is
+    // an older block read late, or a node a little behind, and the anchor still says whether it is the same chain.
     const anchorHashNow =
-      through > head.number || anchor < deploymentBlock ? null : await hashAt(anchor);
+      anchor > head.number || anchor < deploymentBlock
+        ? null
+        : await Promise.race([hashAt(anchor), aborted]);
     // The check itself did not get an answer: keep what was kept, and say the scan is short.
     if (anchorHashNow === undefined) {
       return { logs: remembered.logs, complete: false, readThrough: undefined };
@@ -304,7 +333,12 @@ export async function scanLogs({
   }
 
   const fromBlock =
-    trusted == null ? deploymentBlock : overlapStart(trusted.through + 1n, deploymentBlock);
+    trusted == null
+      ? deploymentBlock
+      : overlapStart(
+          (trusted.through < head.number ? trusted.through : head.number) + 1n,
+          deploymentBlock
+        );
   const chunks = blockChunks(fromBlock, head.number);
 
   const found: StoredLog[] = [];
@@ -312,7 +346,15 @@ export async function scanLogs({
   let failed = false;
   for (let start = 0; start < chunks.length && !failed; start += LOG_SCAN_CHUNKS_AT_ONCE) {
     const batch = chunks.slice(start, start + LOG_SCAN_CHUNKS_AT_ONCE);
-    const reads = await Promise.all(batch.map(([from, to]) => readRange(query, from, to, signal)));
+    // A request still unanswered when the scan is stopped is left behind, for the next scan is waiting.
+    const reads = await Promise.race([
+      Promise.all(batch.map(([from, to]) => readRange(query, from, to, signal))),
+      aborted,
+    ]);
+    if (reads == null) {
+      failed = true;
+      break;
+    }
     for (const read of reads) {
       found.push(...read.logs);
       if (read.readThrough != null) readThrough = read.readThrough;
@@ -332,6 +374,11 @@ export async function scanLogs({
     ...(trusted?.logs ?? []).filter((log) => BigInt(log.blockNumber) < fromBlock),
     ...found,
   ].sort(byPosition);
+
+  // What is kept already reaches further, and its overlap is read again next time.
+  if (trusted != null && readThrough < trusted.through) {
+    return { logs, complete: !failed, readThrough };
+  }
 
   const anchorBlock = overlapStart(readThrough, deploymentBlock);
   const [throughHash, anchorHash] = await Promise.all([hashAt(readThrough), hashAt(anchorBlock)]);

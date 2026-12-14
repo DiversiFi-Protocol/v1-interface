@@ -60,6 +60,8 @@ const parseMoves = (logs: Log[]) => parseEventLogs({ abi: usdPrimeVaultAbi, logs
 /**
  * The ledger the vault writes straight after the forgiveness at `index`, for what that left counted. It throws where an
  * answer lacks it: the answer is short, and any amount put in its place would say how much of a loss can still come back.
+ * The next ledger in the answer can be a later change's, of the same loan in the same transaction, so its place on the
+ * chain is what says it is this one.
  */
 const ledgerOfForgiveness = (logs: ReturnType<typeof parseMoves>, index: number) => {
   const forgiven = logs[index];
@@ -67,8 +69,8 @@ const ledgerOfForgiveness = (logs: ReturnType<typeof parseMoves>, index: number)
   if (
     forgiven.eventName !== 'Forgiven' ||
     ledger?.eventName !== 'BorrowerLedger' ||
-    ledger.transactionHash !== forgiven.transactionHash ||
-    ledger.args.borrowerId !== forgiven.args.borrowerId
+    ledger.blockNumber !== forgiven.blockNumber ||
+    ledger.logIndex !== forgiven.logIndex + 1
   ) {
     throw new Error('A forgiveness came back without its ledger.');
   }

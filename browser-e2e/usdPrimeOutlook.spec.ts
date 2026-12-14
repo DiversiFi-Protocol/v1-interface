@@ -30,6 +30,7 @@ import {
   onContractRead,
   passTime,
   repay,
+  runAdminBatch,
   scheduleAdminChange,
   setFees,
   settleDeposits,
@@ -139,13 +140,16 @@ const callIn = async (whole: string) => {
   return call.deadline;
 };
 
+/** One of the page's event scans: the contract asked, in lower case, and the blocks. */
+type EventRead = { contract: string; from: number; to: number };
+
 /**
- * Hands each of the page's event scans to `handle`, with the contract asked, until the function it gives back is
- * called. The page's other reads go through.
+ * Hands each of the page's event scans to `handle` until the function it gives back is called. The page's other reads
+ * go through.
  */
 const onEventReads = async (
   page: Page,
-  handle: (route: Route, contract: string) => Promise<void>
+  handle: (route: Route, read: EventRead) => Promise<void>
 ) => {
   let isOn = true;
   await page.route(
@@ -153,11 +157,15 @@ const onEventReads = async (
     (route) => {
       const { method, params } = route.request().postDataJSON() as {
         method: string;
-        params: { address: string }[];
+        params: { address: string; fromBlock: Hex; toBlock: Hex }[];
       };
-      return isOn && method === 'eth_getLogs'
-        ? handle(route, params[0].address.toLowerCase())
-        : route.fallback();
+      if (!isOn || method !== 'eth_getLogs') return route.fallback();
+      const { address, fromBlock, toBlock } = params[0];
+      return handle(route, {
+        contract: address.toLowerCase(),
+        from: Number(fromBlock),
+        to: Number(toBlock),
+      });
     }
   );
   return () => {
@@ -169,7 +177,7 @@ const refuseEventReads = (page: Page) => onEventReads(page, (route) => route.abo
 /** Holds the page's scans of the vault's own events, and nothing else, until `letThrough` is called. */
 const holdVaultEventReads = async (page: Page) => {
   const held: (() => void)[] = [];
-  const stopHolding = await onEventReads(page, async (route, contract) => {
+  const stopHolding = await onEventReads(page, async (route, { contract }) => {
     if (contract === vault.toLowerCase()) {
       await new Promise<void>((release) => held.push(release));
     }
@@ -184,7 +192,26 @@ const holdVaultEventReads = async (page: Page) => {
   };
 };
 
+/** Holds the page's reading of what waits in the timelock, and so of a newer block's warning, while `isHeld.now`. */
+const holdTimelockReads = async (page: Page) => {
+  const isHeld = { now: false };
+  const held: (() => void)[] = [];
+  // getMinDelay(), the first read of what waits in the timelock
+  await onContractRead(page, USD_PRIME.timelock, '0xf27a0c92', async (route) => {
+    if (isHeld.now) await new Promise<void>((release) => held.push(release));
+    await route.fallback();
+  });
+  return {
+    isHeld,
+    letThrough: () => {
+      isHeld.now = false;
+      held.splice(0).forEach((release) => release());
+    },
+  };
+};
+
 const [LEDGER_EVENT] = encodeEventTopics({ abi: usdPrimeVaultAbi, eventName: 'BorrowerLedger' });
+const [FORGIVEN_EVENT] = encodeEventTopics({ abi: usdPrimeVaultAbi, eventName: 'Forgiven' });
 
 /** Schedules a change that moves no money, whose line on the page shows that the timelock has been read. */
 const scheduleHarmlessChange = () =>
@@ -543,13 +570,7 @@ test('while a newer block is read, the warning stays as that of the block before
   await onSnapshot(async () => {
     await investPool();
     await scheduleAdminChange(vault, await writeDownBy('120'), 5 * DAY);
-    const isHeld = { now: false };
-    const held: (() => void)[] = [];
-    // getMinDelay(), the first read of what waits in the timelock
-    await onContractRead(page, USD_PRIME.timelock, '0xf27a0c92', async (route) => {
-      if (isHeld.now) await new Promise<void>((release) => held.push(release));
-      await route.fallback();
-    });
+    const { isHeld, letThrough } = await holdTimelockReads(page);
     const updating = page.getByTestId('usd-prime-warning-updating');
     const pageUpdating = page.getByTestId('vault-outlook-updating');
 
@@ -559,10 +580,6 @@ test('while a newer block is read, the warning stays as that of the block before
     // Nothing has been found out yet, which must not read as nothing to warn of.
     await expect(pageUpdating).toBeVisible();
     await expect(warning(page)).toHaveCount(0);
-    const letThrough = () => {
-      isHeld.now = false;
-      held.splice(0).forEach((release) => release());
-    };
     letThrough();
     const about120 = /For you: about (119|120) USDC less\.$/;
     await expect(detail(page)).toHaveText(about120);
@@ -954,12 +971,32 @@ test('a forgiveness whose second event is missing, from the node or from an earl
   await onSnapshot(async () => {
     await investPool();
     await bookLossOf('120')();
-    await asTimelock({
-      address: vault,
-      abi: usdPrimeVaultAbi,
-      functionName: 'forgive',
-      args: [borrower, usdc('100')],
+    // A repayment in the same transaction has a second event of its own, which says what is counted after both.
+    await sendAs(saver, {
+      address: USD_PRIME.usdc,
+      abi: erc20Abi,
+      functionName: 'transfer',
+      args: [USD_PRIME.timelock, usdc('30')],
     });
+    await runAdminBatch([
+      {
+        target: USD_PRIME.usdc,
+        data: encodeFunctionData({
+          abi: erc20Abi,
+          functionName: 'approve',
+          args: [vault, usdc('30')],
+        }),
+      },
+      { target: vault, data: vaultCall('forgive', usdc('100')) },
+      {
+        target: vault,
+        data: encodeFunctionData({
+          abi: usdPrimeVaultAbi,
+          functionName: 'repay',
+          args: [borrower, usdc('30')],
+        }),
+      },
+    ]);
     const deadline = await callIn('350');
     await passTime(Number(deadline - (await now())) + DAY + 3600);
     // More blocks than a later visit reads again.
@@ -972,7 +1009,9 @@ test('a forgiveness whose second event is missing, from the node or from an earl
     const giveLedgersBack = await onEventReads(page, async (route) => {
       const response = await route.fetch();
       const answer = (await response.json()) as { result: { topics: Hex[] }[] };
-      const result = answer.result.filter(({ topics }) => topics[0] !== LEDGER_EVENT);
+      const result = answer.result.filter(
+        (_, index, all) => all[index - 1]?.topics[0] !== FORGIVEN_EVENT
+      );
       await route.fulfill({ response, json: { ...answer, result } });
     });
     await page.goto(vaultPath);
@@ -1001,6 +1040,84 @@ test('a forgiveness whose second event is missing, from the node or from an earl
     }, LEDGER_EVENT);
     await page.reload();
     await expect(detail(page)).toHaveText(ifNeverPaid(shareValue));
+  });
+});
+
+// The page reads the vault's history again at every block, and the first reading can last longer than a block.
+test('each reading of the vault’s history starts where the last one got to, whichever block it was for', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await investPool();
+    const deadline = await callIn('400');
+    await passTime(Number(deadline - (await now())) + DAY + 3600);
+    await bookLossOf('120')();
+    const head = async () => Number(await publicClient.getBlockNumber());
+    const mine = async (blocks: number) => {
+      await testClient.mine({ blocks });
+      return head();
+    };
+    /** Where the readings up to a block started, which is 63 blocks below the last block kept. */
+    const startsOf = (block: number) =>
+      new Set(asked.filter(({ to }) => to === block).map(({ from }) => from));
+    const startAfter = (block: number) => new Set([block - 63]);
+
+    const asked: EventRead[] = [];
+    const slow = new Set<number>();
+    const held: (() => void)[] = [];
+    await onEventReads(page, async (route, read) => {
+      if (read.contract === vault.toLowerCase()) {
+        asked.push(read);
+        if (slow.has(read.to)) await new Promise<void>((release) => held.push(release));
+      }
+      await route.fallback();
+    });
+    const answer = (block: number) => {
+      slow.delete(block);
+      held.splice(0).forEach((release) => release());
+    };
+    const { isHeld, letThrough } = await holdTimelockReads(page);
+    const updating = page.getByTestId('usd-prime-warning-updating');
+
+    // A newer block arrives while the history of the one shown is still being read.
+    const first = await head();
+    slow.add(first);
+    await page.goto(vaultPath);
+    await expect(detail(page)).toContainText('to no less than');
+    isHeld.now = true;
+    const second = await mine(100);
+    await expect(updating).toBeVisible();
+    answer(first);
+    await expect(detail(page)).toContainText('to about');
+    await expect.poll(() => startsOf(second)).toEqual(startAfter(first));
+    letThrough();
+    await expect(updating).toHaveCount(0);
+    await expect(detail(page)).toContainText('to about');
+
+    // A reading left behind for a newer block's is answered only after that one is done.
+    const third = second + 100;
+    slow.add(third);
+    await mine(100);
+    await expect(detail(page)).toContainText('to no less than');
+    await expect.poll(() => startsOf(third)).toEqual(startAfter(second));
+    const fourth = await mine(100);
+    await expect(detail(page)).toContainText('to about');
+    expect(startsOf(fourth)).toEqual(startAfter(second));
+    answer(third);
+    await onSnapshot(async () => {
+      const fifth = await mine(1);
+      await expect.poll(() => startsOf(fifth)).toEqual(startAfter(fourth));
+      await expect(detail(page)).toContainText('to about');
+      await page.goto('about:blank');
+    });
+
+    // The next visit's node is a block behind the last one's.
+    asked.length = 0;
+    await page.goto(vaultPath);
+    await expect(detail(page)).toContainText('to about');
+    expect(startsOf(fourth)).toEqual(startAfter(fourth));
+    const caughtUp = await mine(1);
+    await expect.poll(() => startsOf(caughtUp)).toEqual(startAfter(caughtUp));
   });
 });
 
