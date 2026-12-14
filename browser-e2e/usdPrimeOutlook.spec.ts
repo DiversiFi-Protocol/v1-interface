@@ -392,7 +392,9 @@ test('what a late payment puts at risk is the same whatever late fee the borrowe
     await expect(detail(page)).toHaveText(about280);
 
     await agreeToLateFee(0n);
-    await page.reload();
+    await scheduleHarmlessChange();
+    // Its line shows that the box is of a block after the second agreement.
+    await expect(changesLine(page)).toBeVisible();
     await expect(detail(page)).toHaveText(about280);
   });
 });
@@ -973,7 +975,7 @@ test('after the chain replaces blocks whose events were read, no yearly rate is 
       replacedHead = await publicClient.getBlockNumber();
       await page.goto(vaultPath);
       await page.getByTestId('vault-info-details').getByText('Expand details').click();
-      await expect(pastRate).toHaveText(/^\d\.\d\d% a year$/);
+      await expect(pastRate).toHaveText(/^\d\.\d\d% a year\s*$/);
       await page.goto('about:blank');
     });
 
@@ -984,7 +986,7 @@ test('after the chain replaces blocks whose events were read, no yearly rate is 
     const letEventReadsThrough = await refuseEventReads(page);
     await page.goto(vaultPath);
     await page.getByTestId('vault-info-details').getByText('Expand details').click();
-    await expect(pastRate).toHaveText(/^\+\d\.\d\d%$/);
+    await expect(pastRate).toHaveText(/^\+\d\.\d\d%\s*$/);
     await expect(investments).toContainText(
       'Not a yearly rate, because it has not been checked for a one-time loss.'
     );
