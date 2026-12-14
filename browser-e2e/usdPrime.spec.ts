@@ -2453,30 +2453,43 @@ test('when the split’s margin takes all that is available now, no split is off
     const minimum = await vaultMinimumShares();
     expect(firstWithoutMargin).toBeGreaterThanOrEqual(minimum);
     expect(typed - firstWithoutMargin).toBeGreaterThanOrEqual(minimum);
-    for (const part of [firstWithoutMargin, typed - firstWithoutMargin]) {
+    const partsWithoutMargin = [firstWithoutMargin, typed - firstWithoutMargin];
+    const receivedWithoutMargin: bigint[] = [];
+    for (const part of partsWithoutMargin) {
       const fee = await publicClient.readContract({
         address: vault,
         abi: usdPrimeVaultAbi,
         functionName: 'quoteRedeemFee',
         args: [part],
       });
-      expect(fee).toBeLessThan(await valueOfShares(part));
+      const value = await valueOfShares(part);
+      expect(fee).toBeLessThan(value);
+      receivedWithoutMargin.push(value - fee);
     }
 
     await openConnected(page, vaultPath, whitelistedHolder);
     const withdrawal = page.getByTestId('usd-prime-withdrawal');
     const available = withdrawal.getByTestId('usd-prime-withdrawal-available');
+    const amount = withdrawal.getByTestId('usd-prime-withdrawal-amount');
     await expect(available).toHaveText(inUsdc(left));
-    await withdrawal.getByTestId('usd-prime-withdrawal-amount').fill('900');
+    // The split button also waits for each part's own fee quote, so a split still being quoted looks like none. Each
+    // part the split would have without the margin is quoted through the form first: were the margin gone, typing 900
+    // would then offer the split in the same render that lets the whole request be sent.
+    for (const [index, part] of partsWithoutMargin.entries()) {
+      await amount.fill(formatUnits(part, 18));
+      await expect(withdrawal.getByTestId('usd-prime-withdrawal-expected-received')).toHaveText(
+        inUsdc(receivedWithoutMargin[index])
+      );
+    }
+    await amount.fill('900');
     await expect(available).toHaveAttribute('data-over', 'true');
     await expect(withdrawal.getByTestId('usd-prime-withdrawal-over-available')).toHaveText(
       'More than is available now. Whole, it waits until the vault has the cash.'
     );
-    await expect(withdrawal.getByTestId('usd-prime-withdrawal-expected-fee')).not.toHaveText('-');
-    await expect(withdrawal.getByTestId('usd-prime-withdrawal-split')).toHaveCount(0);
     const submit = withdrawal.getByTestId('usd-prime-withdrawal-submit');
-    await expect(submit).toHaveText('Request withdrawal');
     await expect(submit).toBeEnabled();
+    await expect(withdrawal.getByTestId('usd-prime-withdrawal-split')).toHaveCount(0);
+    await expect(submit).toHaveText('Request withdrawal');
   });
 });
 
