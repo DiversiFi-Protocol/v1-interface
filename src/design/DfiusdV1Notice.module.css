@@ -35,10 +35,11 @@
   color: var(--dim);
 }
 /* The info icon's explanation sits on the notice's border edges, its words in line with the notice's own (a 1px border
-   and 20px padding on both), instead of InfoTip's overhang past a form's edges. */
+   and 20px padding on both), instead of InfoTip's overhang past a form's edges. The -1px is the notice's border: an
+   absolutely placed box measures from the padding edge inside it. */
 .notice .tip {
-  left: 0;
-  right: 0;
+  left: -1px;
+  right: -1px;
   padding: 12px 20px;
 }
 .ways {
