@@ -76,7 +76,7 @@ Decided in: `docs/decisions/2026-12-18-dfiusd-page-says-v1-is-winding-down.md`.
 - It shows where `RESERVE_MANAGER_IS_V2` is false, so on Ethereum and Sepolia (the v1 BackingPool) and not on the devnet (the v2 reserve manager).
 - Its words: "DFiUSD v1 is winding down." and "subscribe for updates on the v2 release.", with an info icon (test id `dfiusd-v1-notice-info`) saying the subscribe button opens DiversiFi's Substack in a new tab with the email filled in.
 - The form is a GET to `${SUBSTACK}/subscribe` in a new tab, its field named `email`, which Substack's page reads into its own email field; the field is `type="email"` and required, so the browser holds back an empty or malformed address.
-  The person confirms on Substack; the app sends the address nowhere itself.
+  The address reaches Substack only in the URL of the page the person opens, and stays in the browser's history; nobody is subscribed until they press Subscribe there.
 - "follow on X" opens `X_PROFILE`, the address the footer's X link uses, in a new tab.
 - `X_PROFILE` and `SUBSTACK` live beside `SITE` in `src/design/coinData.ts`.
 - `browser-e2e/dfiusdWindDown.mainnetBuild.spec.ts` checks the words, the X address and the Substack address the subscribe button opens, on the Ethereum build; `browser-e2e/dfiusdWindDown.dfiusd.spec.ts` checks the devnet's v2 page has no notice.

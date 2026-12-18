@@ -23,7 +23,7 @@ The notice shows only where the page runs on the v1 BackingPool (Ethereum and Se
 ## Reasoning
 
 - The notice speaks of v1, so a page running on v2 would be saying something untrue; tied to the reserve the page runs on, it leaves each network as that network moves to v2, with no second change.
-- A form that hands the address to Substack's own page keeps the app's design and sends nothing on a person's behalf: Substack shows its own terms and confirms the subscription itself, and the app loads nothing from Substack until the person asks.
+- A form that hands the address to Substack's own page keeps the app's design and subscribes nobody on a person's behalf: the address reaches Substack only in the URL of the page the person opens, Substack shows its own terms, the person's own press there subscribes them, and the app loads nothing from Substack until the person asks.
 
 ## Alternatives considered
 

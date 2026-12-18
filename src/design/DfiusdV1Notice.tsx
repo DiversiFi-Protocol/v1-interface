@@ -9,7 +9,8 @@ import { SUBSTACK, X_PROFILE } from './coinData';
  * DiversiFi's Substack and its X account.
  *
  * The email form is a plain GET to Substack's own subscribe page in a new tab, which fills its email field from the
- * `email` query parameter; the person confirms there, so the app itself sends the address nowhere.
+ * `email` query parameter: the address reaches Substack in that page's URL, and nobody is subscribed until the person
+ * presses Subscribe there.
  */
 export default function DfiusdV1Notice() {
   const emailFieldId = useId();
