@@ -1,6 +1,6 @@
 # The devnet build
 
-> **This file owns:** the devnet wallet (`src/devnet/devnetWallet.ts`, `src/devnet/DevnetWalletPicker.tsx`, `DEVNET_WALLET_IN_BUILD`, `DEVNET_WALLET_LABELS`) and when it is offered, the settings and command for serving the app on a local devnet to other devices, running it over plain http, and the app screen on a network without a reserve manager (`RESERVE_MANAGER_AVAILABLE`, `PoolNotOnChain`).
+> **This file owns:** the devnet wallet (`src/devnet/devnetWallet.ts`, `src/devnet/DevnetWalletPicker.tsx`, `DEVNET_WALLET_IN_BUILD`, `DEVNET_WALLET_LABELS`) and when it is offered, the settings and command for serving the app on a local devnet to other devices and how such a page reaches the chain (`chainRpcForwarding`, `DEV_SERVER_CHAIN_RPC`), running it over plain http, and the app screen on a network without a reserve manager (`RESERVE_MANAGER_AVAILABLE`, `PoolNotOnChain`).
 >
 > **This file does NOT own:** the vault list and `VITE_LOCAL_VAULTS` (`vaults.md`, "The vault list"), the browser tests' own injected wallet and their chain (`vaults.md`, "Browser end-to-end tests"), or the reasoning, which the decision records hold.
 >
@@ -30,35 +30,44 @@ Decided in: `docs/decisions/2026-12-09-devnet-wallet-in-devnet-builds-only.md`.
 
 ## Serving a devnet to other devices
 
+Decided in: `docs/decisions/2026-12-18-devnet-chain-reached-through-the-site.md`.
+
 A devnet build needs, in the environment or an env file of the Vite mode it is served in:
 
-| Variable                        | Value                                                                                                                          |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `VITE_CHAIN_ID`                 | `31337`                                                                                                                        |
-| `VITE_LOCAL_RPC_URL`            | the devnet's RPC as the other device reaches it, e.g. `http://100.68.115.70:8555` (not `127.0.0.1`, which is the phone itself) |
-| `VITE_LOCAL_VAULTS`             | the vault list, `{"vaults":[...]}`, as dfi-vaults' `script/usd-prime-devnet.sh` writes it (`USD_PRIME_MISC_VAULTS_PATH`)       |
-| `VITE_DEVNET_WALLET`            | `true`                                                                                                                         |
-| `VITE_DEVNET_WALLET_LABELS`     | `5=Whitelisted depositor;7=Screened depositor;1=Operator`                                                                      |
-| `VITE_APP_ENV`                  | `development` (optional)                                                                                                       |
-| `VITE_WALLETCONNECT_PROJECT_ID` | optional; empty works for the devnet wallet                                                                                    |
+| Variable                        | Value                                                                                                                    |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `VITE_CHAIN_ID`                 | `31337`                                                                                                                  |
+| `VITE_LOCAL_RPC_URL`            | `/chain-rpc`: a path, which the page reads on the address it was opened at                                               |
+| `DEV_SERVER_CHAIN_RPC`          | the chain's RPC as this computer reaches it, e.g. `http://127.0.0.1:8555`, where the dev server forwards `/chain-rpc`    |
+| `VITE_LOCAL_VAULTS`             | the vault list, `{"vaults":[...]}`, as dfi-vaults' `script/usd-prime-devnet.sh` writes it (`USD_PRIME_MISC_VAULTS_PATH`) |
+| `VITE_DEVNET_WALLET`            | `true`                                                                                                                   |
+| `VITE_DEVNET_WALLET_LABELS`     | `5=Whitelisted depositor;7=Screened depositor;1=Operator`                                                                |
+| `VITE_APP_ENV`                  | `development` (optional)                                                                                                 |
+| `VITE_WALLETCONNECT_PROJECT_ID` | optional; empty works for the devnet wallet                                                                              |
 
 Serve it with the dev server bound to every address, in a mode other than `mainnet` or `testnet` (the default `development` mode reads `.env.development`, `.env.development.local` and `.env.local`, none of which are committed):
 
 ```bash
-VITE_CHAIN_ID=31337 VITE_LOCAL_RPC_URL=http://100.68.115.70:8555 VITE_LOCAL_VAULTS="$(jq -c . <vault list>)" \
+VITE_CHAIN_ID=31337 VITE_LOCAL_RPC_URL=/chain-rpc DEV_SERVER_CHAIN_RPC=http://127.0.0.1:8555 \
+  VITE_LOCAL_VAULTS="$(jq -c . <vault list>)" \
   VITE_DEVNET_WALLET=true VITE_DEVNET_WALLET_LABELS='5=Whitelisted depositor;7=Screened depositor;1=Operator' \
-  machine-resources run -m 2G -c 2 -d "v1-interface devnet app" -e 8h -- pnpm exec vite --host 0.0.0.0 --port 5180 --strictPort
+  machine-resources run -m 2G -c 2 -d "v1-interface devnet app" -- pnpm exec vite --host 0.0.0.0 --port 5181 --strictPort
 ```
 
-Then open `http://100.68.115.70:5180`.
-Vite answers any IP address as the host; a host name other than localhost needs `DEV_SERVER_ALLOWED_HOSTS` (`vite.config.ts`), which the browser tests use.
-The RPC must accept requests from the app's origin; anvil answers any origin.
+Then open `http://100.68.115.70:5181/vaults`, which opens the USD Prime vault's page (`vaults.md`, "Routes and navigation").
+Port 5181 sits above the ports the v2 devnet's `devnet.sh` serves on, 5176 to 5180.
+
+- The page reaches the chain only through the address it was opened at: `envVar.localRpcUrl` (`src/constants/environment.ts`) reads a path on the page's own origin, and the dev server forwards that path to `DEV_SERVER_CHAIN_RPC` (`chainRpcForwarding`, `vite.config.ts`).
+  So the chain can listen on 127.0.0.1 alone, as dfi-vaults' `script/usd-prime-devnet.sh` starts it, and the same server works from this computer, the Tailscale address or any other name of the machine.
+- A dev server whose `VITE_LOCAL_RPC_URL` is a path and that has no `DEV_SERVER_CHAIN_RPC` refuses to start; `vite preview` forwards the same way, and a production build has nothing to forward it.
+- An absolute `VITE_LOCAL_RPC_URL`, such as the browser tests' `http://127.0.0.1:8591`, is read as it is, and then has to be reachable from the device that opens the page.
+- Vite answers any IP address as the host; a host name other than localhost needs `DEV_SERVER_ALLOWED_HOSTS` (`vite.config.ts`), which the browser tests use.
 
 ## Plain http
 
 A page on a plain-http address other than localhost, such as the Tailscale address, is not a secure context, so `crypto.randomUUID` is undefined there.
 The vault page and the devnet wallet use none of the secure-context features; the mint, burn and swap toasts take their ids from a counter (`newTransactionToastId`, `src/lib/transactionToastId.ts`) instead of `crypto.randomUUID`, as in v2-interface.
-`browser-e2e/usdPrime.devnetWallet.spec.ts` runs on such a page (`PLAIN_HTTP_HOST`, `devnet.test` mapped to this computer) and checks `isSecureContext` is false and `crypto.randomUUID` is undefined before it connects, requests a whitelisted deposit and claims it.
+`browser-e2e/usdPrime.devnetWallet.spec.ts` runs on such a page (`PLAIN_HTTP_HOST`, `devnet.test` mapped to this computer), reaching the chain only through the site (`SITE_CHAIN_RPC_PATH`, with the chain's own port refused, as from a phone), and checks `isSecureContext` is false and `crypto.randomUUID` is undefined before it connects, requests a whitelisted deposit and claims it.
 
 ## A network without a reserve manager
 

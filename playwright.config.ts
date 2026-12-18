@@ -6,6 +6,7 @@ import {
   INDEXER_PORT,
   MAINNET_BUILD_DIR,
   PLAIN_HTTP_HOST,
+  SITE_CHAIN_RPC_PATH,
 } from './browser-e2e/servers';
 
 /**
@@ -17,8 +18,8 @@ import {
  * app given the chain's DiversiFi deployment records too, for the specs of the DFiUSD section (`*.dfiusd.spec.ts`);
  * the same
  * app built with an empty list, for the spec that checks the Vaults section is hidden then (`*.emptyList.spec.ts`);
- * the app with the devnet wallet, opened over plain http on a host that is not localhost, as a phone opens it on a
- * Tailscale address (`*.devnetWallet.spec.ts`); and a mainnet build, given the devnet wallet's settings, for the spec
+ * the app with the devnet wallet, opened over plain http on a host that is not localhost and reaching the chain through
+ * the site's own address, as a phone opens it on a Tailscale address (`*.devnetWallet.spec.ts`); and a mainnet build, given the devnet wallet's settings, for the spec
  * that checks the wallet is not in it (`*.mainnetBuild.spec.ts`). The sixth is the app with no lens named for USD
  * Prime, for the measured rate (`*.noLens.spec.ts`). The seventh is the app told where an indexer is, which its
  * specs start themselves (`*.indexer.spec.ts`, `./browser-e2e/indexer.ts`).
@@ -61,18 +62,6 @@ const vaultListWithoutLens = () => {
     : JSON.stringify(JSON.parse(list), (key, value) => (key === 'lens' ? undefined : value));
 };
 
-/**
- * The chain's RPC as the plain-http page reaches it: the wiring's address, under `PLAIN_HTTP_HOST`, as the devnet's
- * RPC is reached on the Tailscale address. Read here rather than from `browser-e2e/chain.ts`, so listing the tests
- * works before the chain is up.
- */
-const plainHttpRpcUrl = () => {
-  const wiredRpcUrl = wired('VITE_LOCAL_RPC_URL');
-  if (wiredRpcUrl === '') return '';
-  const rpcUrl = new URL(wiredRpcUrl);
-  rpcUrl.hostname = PLAIN_HTTP_HOST;
-  return rpcUrl.origin;
-};
 /** One Vite dependency cache per server, so two servers never overwrite each other's prepared files. */
 const viteCacheFor = (port: number) => `node_modules/.vite-e2e-${port}`;
 
@@ -196,7 +185,9 @@ export default defineConfig({
       env: {
         VITE_DEVNET_WALLET: 'true',
         VITE_DEVNET_WALLET_LABELS: DEVNET_WALLET_LABELS,
-        VITE_LOCAL_RPC_URL: plainHttpRpcUrl(),
+        // The page reaches the chain only through the site, as the hosted devnet serves it to a phone.
+        VITE_LOCAL_RPC_URL: SITE_CHAIN_RPC_PATH,
+        DEV_SERVER_CHAIN_RPC: wired('VITE_LOCAL_RPC_URL'),
         DEV_SERVER_ALLOWED_HOSTS: PLAIN_HTTP_HOST,
         DEV_SERVER_CACHE_DIR: viteCacheFor(devnetWalletAppPort),
       },

@@ -13,6 +13,13 @@
  */
 export const PLAIN_HTTP_HOST = 'devnet.test';
 
+/**
+ * The path on the site where the devnet-wallet project's dev server forwards the chain's RPC (`VITE_LOCAL_RPC_URL` as
+ * a path, `vite.config.ts`), so the page reaches the chain through the address it was opened at, as a phone reaches
+ * the hosted devnet's chain through its Tailscale address.
+ */
+export const SITE_CHAIN_RPC_PATH = '/chain-rpc';
+
 /** The devnet wallet's roles, the devnet's own (`./chain.ts`, `ACCOUNTS`), in `VITE_DEVNET_WALLET_LABELS` form. */
 export const DEVNET_WALLET_LABELS = '5=Whitelisted depositor;7=Screened depositor;1=Operator';
 

@@ -30,3 +30,5 @@ Tier-1 anchor: `docs/app.md`.
 - A yearly rate with a note beside it when a one-time loss is in its window: `docs/decisions/2026-12-14-usd-prime-page-warns-savers-before-a-loss.md`.
 - A scheduled loss quoted with no condition, or worked out after the repayment a closing normally carries: `docs/decisions/2026-12-14-usd-prime-page-warns-savers-before-a-loss.md`.
 - A warning for a called loan still inside its notice period: `docs/decisions/2026-12-14-usd-prime-page-warns-savers-before-a-loss.md`.
+- The devnet chain's Tailscale address in the app, with anvil listening on every address: `docs/decisions/2026-12-18-devnet-chain-reached-through-the-site.md`.
+- Keeping `/vaults` as the not-found page: `docs/decisions/2026-12-18-vaults-address-opens-the-menu-vault.md`.

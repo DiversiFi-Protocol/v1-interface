@@ -199,3 +199,9 @@ export const USD_PRIME_VAULT = LISTED_VAULTS.find((vault) => vault.kind === 'usd
 
 /** Whether the Vaults section exists at all on this network: its nav entries and its routes. */
 export const VAULTS_SECTION_SHOWN = LISTED_VAULTS.length > 0;
+
+/**
+ * The vault page the side menu's vaults entry and `/vaults` open: USD Prime's, or the first listed vault's where USD
+ * Prime is not listed; undefined only where the section is not shown.
+ */
+export const MENU_VAULT = USD_PRIME_VAULT ?? LISTED_VAULTS[0];

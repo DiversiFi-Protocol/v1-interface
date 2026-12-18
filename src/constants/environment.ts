@@ -32,9 +32,16 @@ class EnvVar {
     return this.APP_ENV;
   }
 
-  /** The local chain's (31337) RPC address; the hardhat default when unset. */
+  /**
+   * The local chain's (31337) RPC address; the hardhat default when unset. A path, such as `/chain-rpc`, is on the
+   * address the page was opened at, where the dev server forwards it to the chain (`vite.config.ts`), so the page
+   * reaches the chain from a phone or another computer as well as from this one.
+   */
   get localRpcUrl(): string {
-    return this.LOCAL_RPC_URL || 'http://127.0.0.1:8545/';
+    const configured = this.LOCAL_RPC_URL || 'http://127.0.0.1:8545/';
+    return configured.startsWith('/')
+      ? new URL(configured, window.location.origin).href
+      : configured;
   }
 
   /**

@@ -1,15 +1,17 @@
 import type { Page } from '@playwright/test';
 import { type Address, parseAbi, parseUnits } from 'viem';
 
-import { ACCOUNTS, balanceOf, onSnapshot, publicClient, sendAs, USD_PRIME } from './chain';
+import { ACCOUNTS, balanceOf, onSnapshot, publicClient, RPC_URL, sendAs, USD_PRIME } from './chain';
+import { SITE_CHAIN_RPC_PATH } from './servers';
 import { expect, test } from './test';
 
 /**
  * The devnet wallet, the way Stephen uses it from a phone or a laptop without a wallet extension: the app served with
  * `VITE_DEVNET_WALLET=true` and opened over plain http on a host that is not localhost (`PLAIN_HTTP_HOST`), as on the
- * Tailscale address, with the RPC on that host too. Nothing is injected into the page: the wallet is the app's own,
- * connected through "connect wallet", with its account chosen from the menu at the foot of the side menu, and anvil
- * signs.
+ * Tailscale address, reaching the chain only through the site's own address (`SITE_CHAIN_RPC_PATH`), since a phone
+ * cannot reach the chain's own address on this computer. Nothing is injected into the page: the wallet is the app's
+ * own, connected through "connect wallet", with its account chosen from the menu at the foot of the side menu, and
+ * anvil signs.
  *
  * Plain version: this opens the test site the way another device does, picks a test account from the side menu,
  * connects, asks to put money into USD Prime and collects the shares, all with the wallet built into the test site.
@@ -23,6 +25,18 @@ const coreAbi = parseAbi([
   'function maxMint(address controller) view returns (uint256)',
 ]);
 const usdc = (whole: string) => parseUnits(whole, 6);
+
+/** The page's requests to the site's chain path, which the dev server forwards to the chain. */
+const siteChainRpc = new RegExp(`${SITE_CHAIN_RPC_PATH}$`);
+
+// A phone opening the hosted devnet reaches only the site: the chain's own port is refused, as it is there.
+test.beforeEach(async ({ page }) => {
+  const chainPort = new URL(RPC_URL).port;
+  await page.route(
+    (url) => url.port === chainPort,
+    (route) => route.abort('connectionrefused')
+  );
+});
 
 const connectedAs = (page: Page, account: Address) =>
   page.getByRole('button', { name: `connected as ${account}. disconnect` });
@@ -114,7 +128,7 @@ test('over plain http, the devnet wallet connects, requests a whitelisted deposi
 
 test('the devnet wallet refuses to connect when its RPC is not the devnet', async ({ page }) => {
   // The RPC answers a chain id other than 31337, as a mainnet node would.
-  await page.route(/:\d+\/?$/, async (route) => {
+  await page.route(siteChainRpc, async (route) => {
     const request = route.request();
     const body = request.method() === 'POST' ? request.postDataJSON() : undefined;
     if (body?.method !== 'eth_chainId') return route.fallback();
@@ -137,7 +151,7 @@ test('the devnet wallet asks its RPC again after the RPC could not be reached', 
 }) => {
   // The RPC cannot be reached at first, as while anvil starts or the Tailscale link drops for a moment.
   let rpcReachable = false;
-  await page.route(/:\d+\/?$/, async (route) => {
+  await page.route(siteChainRpc, async (route) => {
     const request = route.request();
     const body = request.method() === 'POST' ? request.postDataJSON() : undefined;
     if (body?.method !== 'eth_chainId' || rpcReachable) return route.fallback();

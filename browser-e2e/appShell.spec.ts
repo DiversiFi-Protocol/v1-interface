@@ -22,8 +22,8 @@ const VIEWPORTS = {
 const SHELL_PAGES = [
   // `/` on a network without the DFiUSD pool is the notice that says so, outside every section.
   { path: '/', section: null, pageTestId: 'dfiusd-not-on-chain' },
-  // There is no page listing every vault: the side menu's USD Prime entry opens the vault's own page.
-  { path: '/vaults', section: null, pageTestId: 'not-found' },
+  // There is no page listing every vault: `/vaults` opens the USD Prime vault's page, as the side menu's entry does.
+  { path: '/vaults', section: 'vaults', pageTestId: 'vault-page' },
   { path: vaultPath, section: 'vaults', pageTestId: 'vault-page' },
   { path: '/account', section: 'account', pageTestId: 'account-page' },
   { path: '/no-such-page', section: null, pageTestId: 'not-found' },
@@ -94,6 +94,17 @@ for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
     }
   });
 }
+
+// A link to `/vaults`, such as the one given for the hosted devnet, loads the USD Prime Vault rather than a 404.
+test('/vaults opens the USD Prime vault page, and going back skips it', async ({ page }) => {
+  await page.goto('/account');
+  await page.goto('/vaults');
+  await expect(page).toHaveURL(new RegExp(`${vaultPath}$`));
+  await expect(page.getByTestId('vault-page-name')).toContainText('USD Prime Vault');
+
+  await page.goBack();
+  await expect(page).toHaveURL(/\/account$/);
+});
 
 test('on a phone the menu moves between sections and folds away after each choice', async ({
   page,

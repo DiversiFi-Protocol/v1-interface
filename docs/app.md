@@ -53,14 +53,14 @@ A section of vault products beside DFiUSD, each read from the chain and listed b
 It has four kinds: `usd-prime` (the USD Prime Vault from dfi-vaults), `erc4626` (deposit and withdraw at once), `erc7540` (request, then claim) and `queued-withdrawal` (deposit at once, withdraw through a queue, as stRAIL does).
 Each kind has one adapter, so a new kind is one more adapter, never code for one vault.
 The section exists only on a network whose list is not empty: with an empty list there is no entry in the side menu and no route, so the app never shows an empty Vaults page.
-There is no page listing every vault: the side menu's entry, USD Prime, opens the USD Prime vault's own page.
+There is no page listing every vault: the side menu's entry, USD Prime, opens the USD Prime vault's own page, and so does `/vaults`.
 Mainnet and Sepolia list nothing yet; the local chain reads its list from the build's environment.
 
 Plain version: pages for vaults you can put money in; the menu links straight to USD Prime.
 It only appears once at least one vault is listed for the network the app runs on.
 
 Detail: `docs/reference/vaults.md`, "The vault list", "Routes and navigation" and "The other vault kinds".
-Decided in: `docs/decisions/2026-12-10-other-vault-kinds-ported-from-v2.md`, `docs/decisions/2026-12-09-vaults-section-hidden-while-the-list-is-empty.md`, `docs/decisions/2026-12-09-local-vault-list-fixed-at-build.md`.
+Decided in: `docs/decisions/2026-12-10-other-vault-kinds-ported-from-v2.md`, `docs/decisions/2026-12-09-vaults-section-hidden-while-the-list-is-empty.md`, `docs/decisions/2026-12-09-local-vault-list-fixed-at-build.md`, `docs/decisions/2026-12-18-vaults-address-opens-the-menu-vault.md`.
 
 ## The USD Prime depositor page
 
@@ -90,6 +90,7 @@ Decided in: `docs/decisions/2026-12-09-usd-prime-depositor-page-ported-from-v2.m
 ## The devnet build
 
 A build for the local chain (31337) can be served to a phone or a laptop with no wallet extension, on any address that device reaches, such as the Tailscale address.
+Served that way, the page reaches the chain through the site's own address, where the dev server forwards it to the chain on this computer, so the device never needs to reach the chain itself.
 With `VITE_DEVNET_WALLET=true` it offers a devnet wallet, ported from v2-interface: it holds no key, forwards signing to anvil's unlocked default accounts, refuses everything unless the RPC answers chain 31337, and a menu at the foot of the side menu picks the account by its role.
 The gate is fixed when the app is built, so a mainnet or Sepolia build never offers it and its bundle holds none of its code.
 A local build given the devnet's deployment record shows the DFiUSD section like any network; one without the record has no reserve manager, so the start page says DFiUSD is not on this network and points to the vaults instead.
@@ -98,7 +99,7 @@ Plain version: on the test network, the app can offer a pretend wallet with test
 The real website is built without it.
 
 Detail: `docs/reference/devnet.md`, "The devnet wallet", "Serving a devnet to other devices", "Plain http" and "A network without a reserve manager".
-Decided in: `docs/decisions/2026-12-09-devnet-wallet-in-devnet-builds-only.md`, `docs/decisions/2026-12-09-app-screen-says-when-dfiusd-is-not-on-the-network.md`, `docs/decisions/2026-12-10-dfiusd-section-on-the-devnet-through-the-v2-reserve-manager.md`.
+Decided in: `docs/decisions/2026-12-09-devnet-wallet-in-devnet-builds-only.md`, `docs/decisions/2026-12-09-app-screen-says-when-dfiusd-is-not-on-the-network.md`, `docs/decisions/2026-12-10-dfiusd-section-on-the-devnet-through-the-v2-reserve-manager.md`, `docs/decisions/2026-12-18-devnet-chain-reached-through-the-site.md`.
 
 ## Testing
 

@@ -2,7 +2,7 @@ import { type ComponentType, type LazyExoticComponent, lazy } from 'react';
 
 import { RESERVE_MANAGER_AVAILABLE } from '@/constants/contracts';
 import { PageRoutes, vaultPagePath } from '@/constants/routes';
-import { LISTED_VAULTS, USD_PRIME_VAULT, VAULTS_SECTION_SHOWN } from '@/constants/vaults';
+import { MENU_VAULT, VAULTS_SECTION_SHOWN } from '@/constants/vaults';
 
 /**
  * The side menu's headings, in menu order. A section sits under one; a heading with no section on this network is
@@ -37,11 +37,9 @@ export type AppSection = {
   availableOnThisNetwork: boolean;
 };
 
-/** The vault page the menu's vaults entry opens: USD Prime's, or the first listed vault's where USD Prime is not listed. */
-const MENU_VAULT = USD_PRIME_VAULT ?? LISTED_VAULTS[0];
-
 const AppScreen = lazy(() => import('./AppScreen'));
 const VaultPage = lazy(() => import('@/pages/Vaults/VaultPage'));
+const OpenMenuVault = lazy(() => import('@/pages/Vaults/OpenMenuVault'));
 const Account = lazy(() => import('@/pages/Account/Account'));
 
 /**
@@ -69,8 +67,12 @@ export const APP_SECTIONS: AppSection[] = [
     caption: 'Real World Lending Vault',
     group: 'vaults',
     // There is no page listing every vault: the entry opens one vault's page, and each listed vault has its own.
+    // `/vaults` opens the same page as the entry, so a link to it still lands on a vault.
     path: MENU_VAULT ? vaultPagePath(MENU_VAULT.address) : PageRoutes.Vaults,
-    routes: [{ path: PageRoutes.VaultPage, page: VaultPage }],
+    routes: [
+      { path: PageRoutes.Vaults, page: OpenMenuVault },
+      { path: PageRoutes.VaultPage, page: VaultPage },
+    ],
     availableOnThisNetwork: VAULTS_SECTION_SHOWN,
   },
   {
