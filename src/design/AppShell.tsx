@@ -12,7 +12,7 @@ import { TermsRoutes } from '@/constants/routes';
 
 import s from './AppShell.module.css';
 import PageErrorBoundary from './PageErrorBoundary';
-import { FOOTNOTE, SITE } from './coinData';
+import { FOOTNOTE, SITE, X_PROFILE } from './coinData';
 import { Mark, Wordmark } from './coins';
 import './design.css';
 import { type AppSection, SHOWN_SECTION_GROUPS } from './sections';
@@ -33,7 +33,7 @@ const LEARN_LINKS = [
   { label: 'audit', href: '/docs/diversifi-audit.pdf' },
 ];
 const SOCIAL_LINKS = [
-  { label: 'X', href: 'https://x.com/0xDiversiFi' },
+  { label: 'X', href: X_PROFILE },
   { label: 'Discord', href: 'https://discord.gg/wcCvAmwpy5' },
 ];
 const TERMS_LINKS = [

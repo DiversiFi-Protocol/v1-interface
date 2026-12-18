@@ -22,7 +22,7 @@ src/
 │   └── Blocked.tsx      # Geo-compliance block
 ├── components/
 │   └── ui/              # Radix UI wrappers: Button, Tooltip, Popover, etc. (nothing imports them at present)
-├── design/              # The v1 design: AppScreen (swap/mint/redeem), reserves/ (reserve figures under it), AllocationRing + allocation.ts (the one investments pie)
+├── design/              # The v1 design: AppScreen (swap/mint/redeem), DfiusdV1Notice (v1 wind-down notice above it), reserves/ (reserve figures under it), AllocationRing + allocation.ts (the one investments pie)
 ├── layouts/             # SingleColumnLayout (nothing imports it at present)
 ├── hooks/
 │   ├── BackingPool/     # usePoolReserves, useAssets, mintHook, burnHook, swapHook (v1 BackingPool; reads and swaps serve both)

@@ -40,6 +40,7 @@ import { useDebounce } from '@/hooks/useDebounce';
 import { MustBigNumber } from '@/lib/numbers';
 import { objectFromEntries } from '@/lib/objectHelpers';
 
+import DfiusdV1Notice from './DfiusdV1Notice';
 import InfoTip from './InfoTip';
 import { ReserveBar } from './ReserveBar';
 import s from './app.module.css';
@@ -632,6 +633,8 @@ export default function AppScreen() {
     <>
       <main className={s.main}>
         <h1 className="sr-only">swap, mint and redeem DFiUSD</h1>
+        {/* The notice speaks of v1, so it shows only where this page runs on the v1 BackingPool. */}
+        {!RESERVE_MANAGER_IS_V2 && <DfiusdV1Notice />}
         <section aria-label="swap, mint and redeem" className={s.flow}>
           {view === 'connect' && (
             <div className={s.connect}>

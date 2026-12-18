@@ -1,6 +1,6 @@
 # The DFiUSD section
 
-> **This file owns:** the swap, mint and redeem screen's two reserve contracts and how a network picks one (`RESERVE_MANAGER_ADDRESS`, `RESERVE_MANAGER_AVAILABLE`, `RESERVE_MANAGER_IS_V2`), the local deployment record (`VITE_LOCAL_DEPLOYMENT`, `LOCAL_DEPLOYMENT`, `parseLocalDeployment`), the basket the screen shows (`useBasketCoins`, `useReserveAssets`, `liveBasketCoins`, `useReserveReading`), mint and redeem through the v2 router (`src/hooks/ReserveManager/`), swaps through recorded pools (`RECORDED_SWAP_POOLS`, `recordedSwapRoute`, `plannedSwapFee`), the screen's words per network, and the reserve figures under the screen (`src/design/reserves/`, `useReserveFigures`, `useDfiusdTrust`, `useProtocolActivity`, `src/hooks/Governance/`).
+> **This file owns:** the swap, mint and redeem screen's two reserve contracts and how a network picks one (`RESERVE_MANAGER_ADDRESS`, `RESERVE_MANAGER_AVAILABLE`, `RESERVE_MANAGER_IS_V2`), the local deployment record (`VITE_LOCAL_DEPLOYMENT`, `LOCAL_DEPLOYMENT`, `parseLocalDeployment`), the basket the screen shows (`useBasketCoins`, `useReserveAssets`, `liveBasketCoins`, `useReserveReading`), mint and redeem through the v2 router (`src/hooks/ReserveManager/`), swaps through recorded pools (`RECORDED_SWAP_POOLS`, `recordedSwapRoute`, `plannedSwapFee`), the screen's words per network, the v1 wind-down notice above the screen (`DfiusdV1Notice`, `X_PROFILE`, `SUBSTACK`), and the reserve figures under the screen (`src/design/reserves/`, `useReserveFigures`, `useDfiusdTrust`, `useProtocolActivity`, `src/hooks/Governance/`).
 >
 > **This file does NOT own:** the section's place in the menu and its routes (`shell.md`), the devnet wallet and the notice on a network without a reserve manager (`devnet.md`), or the reasoning, which the decision record holds.
 >
@@ -8,7 +8,7 @@
 
 Tier-1 anchor: `docs/app.md`, "The DFiUSD section".
 
-Decided in: `docs/decisions/2026-12-10-dfiusd-section-on-the-devnet-through-the-v2-reserve-manager.md`.
+Decided in: `docs/decisions/2026-12-10-dfiusd-section-on-the-devnet-through-the-v2-reserve-manager.md`, `docs/decisions/2026-12-18-dfiusd-page-says-v1-is-winding-down.md`.
 
 ## Which reserve a network has
 
@@ -67,6 +67,21 @@ Ported from v2-interface's `src/hooks/ReserveManager` (`origin/main`), into `src
 - The forms carry no explanatory sentences: what swap, mint and redeem do, how the review's amounts are worked out and how to switch networks sit behind the shared info icon (`shell.md`, "The shell") beside the tabs (test id `dfiusd-mode-info`), the review title (`dfiusd-review-info`) and the wrong-network title (`dfiusd-network-info`).
   The connect note stays in view, because it says no funds move.
 - Without an explorer the done screen leaves out the transactions link, and on the local chain the screen leaves out the "check the reserve" links, whose page reads Ethereum.
+
+## The v1 wind-down notice
+
+`DfiusdV1Notice` (`src/design/DfiusdV1Notice.tsx`) is the first thing on the page, above the screen and the backing panel, a row of its own in the warning colour.
+Decided in: `docs/decisions/2026-12-18-dfiusd-page-says-v1-is-winding-down.md`.
+
+- It shows where `RESERVE_MANAGER_IS_V2` is false, so on Ethereum and Sepolia (the v1 BackingPool) and not on the devnet (the v2 reserve manager).
+- Its words: "DFiUSD v1 is winding down." and "subscribe for updates on the v2 release.", with an info icon (test id `dfiusd-v1-notice-info`) saying the subscribe button opens DiversiFi's Substack in a new tab with the email filled in.
+- The form is a GET to `${SUBSTACK}/subscribe` in a new tab, its field named `email`, which Substack's page reads into its own email field; the field is `type="email"` and required, so the browser holds back an empty or malformed address.
+  The person confirms on Substack; the app sends the address nowhere itself.
+- "follow on X" opens `X_PROFILE`, the address the footer's X link uses, in a new tab.
+- `X_PROFILE` and `SUBSTACK` live beside `SITE` in `src/design/coinData.ts`.
+- `browser-e2e/dfiusdWindDown.mainnetBuild.spec.ts` checks the words, the X address and the Substack address the subscribe button opens, on the Ethereum build; `browser-e2e/dfiusdWindDown.dfiusd.spec.ts` checks the devnet's v2 page has no notice.
+
+Plain version: on the real website, the top of the DFiUSD page says the first version is winding down, and lets people sign up on Substack or follow on X to hear about the next one.
 
 ## The reserve figures
 

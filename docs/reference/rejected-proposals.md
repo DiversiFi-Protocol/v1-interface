@@ -34,3 +34,6 @@ Tier-1 anchor: `docs/app.md`.
 - Keeping `/vaults` as the not-found page: `docs/decisions/2026-12-18-vaults-address-opens-the-menu-vault.md`.
 - Forwarding the devnet chain to every peer that reaches the site: `docs/decisions/2026-12-18-devnet-chain-reached-through-the-site.md`.
 - Serving the devnet site on the Tailscale address alone: `docs/decisions/2026-12-18-devnet-chain-reached-through-the-site.md`.
+- Substack's embedded sign-up form on the DFiUSD page: `docs/decisions/2026-12-18-dfiusd-page-says-v1-is-winding-down.md`.
+- Posting the v1 notice's email straight to Substack's internal sign-up endpoint: `docs/decisions/2026-12-18-dfiusd-page-says-v1-is-winding-down.md`.
+- The DFiUSD v1 wind-down notice on a page that runs on the v2 reserve manager: `docs/decisions/2026-12-18-dfiusd-page-says-v1-is-winding-down.md`.
