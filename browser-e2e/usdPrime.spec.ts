@@ -210,10 +210,7 @@ test('the side menu’s USD Prime entry opens the USD Prime vault’s page', asy
   await expect(page.getByTestId('unknown-vault')).toContainText('not listed on this network');
 });
 
-// Intent: as DiversiFi asked on 2026-12-18 (docs/reference/vaults.md, "The USD Prime page"), the settlement time reads
-// one month, the settlement step says the operator settles the queue in the order requests joined as capital becomes
-// available, and the deposit and withdrawal forms are the same height with their text level, though the withdrawal
-// form has one more line.
+// Intent: docs/decisions/2026-12-18-usd-prime-settles-in-one-month-with-level-request-forms.md
 test('the withdrawal steps say settlement takes one month, and the two request forms stand at one height', async ({
   page,
 }) => {

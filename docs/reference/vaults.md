@@ -79,6 +79,7 @@ What it does:
   A whitelisted wallet gets no route text; the page's `usd-prime-actions` carries the route as `data-route` (`vault` or `screened`).
 - The deposit and withdrawal request forms sit first below the Vault info bar, above the claims and the wallet's requests.
   Side by side they stand at one height (`requestForms`), with each form's notes and buttons at its foot, so the withdrawal form's extra Available now line leaves both forms' buttons level; stacked at phone width, each keeps its own height.
+  Decided in: `docs/decisions/2026-12-18-usd-prime-settles-in-one-month-with-level-request-forms.md`.
 - Each request form shows its title, "Request deposit" or "Request withdrawal", with an info icon (`InfoTip`, test id `usd-prime-deposit-info`, or `-withdrawal-`) and the amount.
   The deposit form counts in the asset's symbol and the withdrawal form in "shares", and neither form names the share token's code.
   The amount's label, the held balance and the minimum show the token's logo before its name (`TokenName`): `public/currencies/usdc.png`, or `public/brand/usd-prime-share.svg`, the favicon's ring mark with a P in place of its dot.
@@ -133,7 +134,7 @@ What it does:
   Cancelling gives the route's rule only while every request follows that route and shows Cancel as the rule says; otherwise, as for a frozen wallet, a request held aside or a direct request beside a screened one, it says each request shows Cancel while it can still be cancelled.
   For a screened route the first step is "Request and check", where a withdrawal still at the screening contract is marked, so the settlement step's "Cannot be cancelled" marks only requests already checked; a withdrawal held aside while the wallet is frozen is marked at no step.
   The settlement step says the vault operator settles the queue in the order requests joined as capital becomes available, and gives "One month" as its time, with "One month after the request." as the typical wait, wherever the list sets no `estimatedReadySeconds`.
-  Decided in: `docs/decisions/2026-12-13-usd-prime-page-words-match-what-the-contracts-do.md`.
+  Decided in: `docs/decisions/2026-12-13-usd-prime-page-words-match-what-the-contracts-do.md`, `docs/decisions/2026-12-18-usd-prime-settles-in-one-month-with-level-request-forms.md`.
 - The deposits-off notice (`usd-prime-deposits-closed`) is one line, "Deposits are off", "Deposits are off until then" beneath a scheduled loss, or "Deposits are off until it lands" once that loss can run.
   Its info icon says DiversiFi keeps deposits off while it writes a loss into the share value and switches them on when it is ready to take money, and that withdrawal requests stay open; it does not mention launch.
   Decided in: `docs/decisions/2026-12-13-usd-prime-page-words-match-what-the-contracts-do.md`, `docs/decisions/2026-12-14-usd-prime-page-warns-savers-before-a-loss.md`.

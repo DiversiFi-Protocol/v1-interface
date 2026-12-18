@@ -87,7 +87,7 @@ Opening the details shows a chart of where the vault's money is and what each pa
 If a loss is coming or a borrower is late, the page says so at the top, with the date and what it would cost you.
 
 Detail: `docs/reference/vaults.md`, "The USD Prime page", "Warnings and past losses", "The investments pie" and "Requests and their history".
-Decided in: `docs/decisions/2026-12-09-usd-prime-depositor-page-ported-from-v2.md`, `docs/decisions/2026-12-09-vault-requests-read-from-the-contracts.md`, `docs/decisions/2026-12-10-usd-prime-investments-inside-expand-details.md`, `docs/decisions/2026-12-13-usd-prime-withdrawal-form-says-what-can-be-paid-today.md`, `docs/decisions/2026-12-14-usd-prime-page-warns-savers-before-a-loss.md`.
+Decided in: `docs/decisions/2026-12-09-usd-prime-depositor-page-ported-from-v2.md`, `docs/decisions/2026-12-09-vault-requests-read-from-the-contracts.md`, `docs/decisions/2026-12-10-usd-prime-investments-inside-expand-details.md`, `docs/decisions/2026-12-13-usd-prime-withdrawal-form-says-what-can-be-paid-today.md`, `docs/decisions/2026-12-14-usd-prime-page-warns-savers-before-a-loss.md`, `docs/decisions/2026-12-18-usd-prime-settles-in-one-month-with-level-request-forms.md`.
 
 ## The devnet build
 
