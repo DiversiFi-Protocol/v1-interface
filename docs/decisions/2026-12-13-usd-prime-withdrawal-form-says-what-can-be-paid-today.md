@@ -1,6 +1,6 @@
 # The USD Prime withdrawal form says what can be paid today
 
-Status: decided.
+Status: superseded in part by `2026-12-18-usd-prime-settles-in-one-month-with-level-request-forms.md`: the page now gives DiversiFi's one-month settlement time, so the usual wait is no longer left unshown.
 Decided by Stephen on 2026-12-13, approving a plan of interface changes drawn from a role-play of the vault's savers, borrowers, operator and admin.
 For savers taking money out, that plan asked for four things.
 The withdrawal form says what is available now, less what is already queued ahead, with an info icon saying it is today's figure and not a promise.
