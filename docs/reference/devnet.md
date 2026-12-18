@@ -1,6 +1,6 @@
 # The devnet build
 
-> **This file owns:** the devnet wallet (`src/devnet/devnetWallet.ts`, `src/devnet/DevnetWalletPicker.tsx`, `DEVNET_WALLET_IN_BUILD`, `DEVNET_WALLET_LABELS`) and when it is offered, the settings and command for serving the app on a local devnet to other devices and how such a page reaches the chain (`chainRpcForwarding`, `DEV_SERVER_CHAIN_RPC`), running it over plain http, and the app screen on a network without a reserve manager (`RESERVE_MANAGER_AVAILABLE`, `PoolNotOnChain`).
+> **This file owns:** the devnet wallet (`src/devnet/devnetWallet.ts`, `src/devnet/DevnetWalletPicker.tsx`, `DEVNET_WALLET_IN_BUILD`, `DEVNET_WALLET_LABELS`) and when it is offered, the settings and command for serving the app on a local devnet to other devices and how such a page reaches the chain (`chainRpcForwarding`, `CHAIN_RPC_PEERS`, `DEV_SERVER_CHAIN_RPC`), running it over plain http, and the app screen on a network without a reserve manager (`RESERVE_MANAGER_AVAILABLE`, `PoolNotOnChain`).
 >
 > **This file does NOT own:** the vault list and `VITE_LOCAL_VAULTS` (`vaults.md`, "The vault list"), the browser tests' own injected wallet and their chain (`vaults.md`, "Browser end-to-end tests"), or the reasoning, which the decision records hold.
 >
@@ -59,8 +59,9 @@ Port 5181 sits above the ports the v2 devnet's `devnet.sh` serves on, 5176 to 51
 On the laptop that hosts the USD Prime devnet this server already runs, as the systemd user service `v1-interface-devnet-site` on port 5181 from its own copy of the app (`systemctl --user cat v1-interface-devnet-site` shows where); restart that service rather than starting a second server, which `--strictPort` refuses.
 
 - The page reaches the chain only through the address it was opened at: `envVar.localRpcUrl` (`src/constants/environment.ts`) reads a path on the page's own origin, and the dev server forwards that path to `DEV_SERVER_CHAIN_RPC` (`chainRpcForwarding`, `vite.config.ts`).
-  So the chain can listen on 127.0.0.1 alone, as dfi-vaults' `script/usd-prime-devnet.sh` starts it, and the same server works from this computer and from any IP address of the machine, such as the Tailscale address.
-- Whatever reaches the site reaches every RPC method of the chain through the forwarded path, signing as anvil's unlocked accounts included, so a server on `--host 0.0.0.0` offers the chain on every network the computer is on.
+  So the chain can listen on 127.0.0.1 alone, as dfi-vaults' `script/usd-prime-devnet.sh` starts it, and the same server works from this computer (localhost) and from the Tailscale address.
+- The dev server forwards the path only for peers on this computer (127.0.0.0/8, ::1) or on Tailscale (100.64.0.0/10, fd7a:115c:a1e0::/48), `CHAIN_RPC_PEERS` in `vite.config.ts`; any other peer, such as a device on the same Wi-Fi without Tailscale or this computer opening its own Wi-Fi address, gets the page and a 404 from the path, so the vault page says the vault did not answer.
+  A peer it does answer reaches every RPC method of the chain, signing as anvil's unlocked accounts included.
 - A dev server whose `VITE_LOCAL_RPC_URL` is a path and that has no `DEV_SERVER_CHAIN_RPC` refuses to start; `vite preview` forwards the same way, and a production build has nothing to forward it.
 - An absolute `VITE_LOCAL_RPC_URL`, such as the browser tests' `http://127.0.0.1:8591`, is read as it is, and then has to be reachable from the device that opens the page.
 - Vite answers any IP address as the host; a host name other than localhost needs `DEV_SERVER_ALLOWED_HOSTS` (`vite.config.ts`), which the browser tests use.

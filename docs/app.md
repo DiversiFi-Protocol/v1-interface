@@ -90,7 +90,7 @@ Decided in: `docs/decisions/2026-12-09-usd-prime-depositor-page-ported-from-v2.m
 ## The devnet build
 
 A build for the local chain (31337) can be served to a phone or a laptop with no wallet extension, on any address that device reaches, such as the Tailscale address.
-Served that way, the page reaches the chain through the site's own address, where the dev server forwards it to the chain on this computer, so the device never needs to reach the chain itself.
+Served that way, the page reaches the chain through the site's own address, where the dev server forwards it to the chain on this computer, so the device never needs to reach the chain itself; it forwards only for this computer and Tailscale devices, since the chain signs as its test accounts for whoever asks.
 With `VITE_DEVNET_WALLET=true` it offers a devnet wallet, ported from v2-interface: it holds no key, forwards signing to anvil's unlocked default accounts, refuses everything unless the RPC answers chain 31337, and a menu at the foot of the side menu picks the account by its role.
 The gate is fixed when the app is built, so a mainnet or Sepolia build never offers it and its bundle holds none of its code.
 A local build given the devnet's deployment record shows the DFiUSD section like any network; one without the record has no reserve manager, so the start page says DFiUSD is not on this network and points to the vaults instead.

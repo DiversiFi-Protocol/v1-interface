@@ -32,3 +32,5 @@ Tier-1 anchor: `docs/app.md`.
 - A warning for a called loan still inside its notice period: `docs/decisions/2026-12-14-usd-prime-page-warns-savers-before-a-loss.md`.
 - The devnet chain's Tailscale address in the app, with anvil listening on every address: `docs/decisions/2026-12-18-devnet-chain-reached-through-the-site.md`.
 - Keeping `/vaults` as the not-found page: `docs/decisions/2026-12-18-vaults-address-opens-the-menu-vault.md`.
+- Forwarding the devnet chain to every peer that reaches the site: `docs/decisions/2026-12-18-devnet-chain-reached-through-the-site.md`.
+- Serving the devnet site on the Tailscale address alone: `docs/decisions/2026-12-18-devnet-chain-reached-through-the-site.md`.

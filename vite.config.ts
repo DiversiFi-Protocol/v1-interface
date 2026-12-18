@@ -1,4 +1,5 @@
 import react from '@vitejs/plugin-react';
+import { BlockList, isIPv4 } from 'node:net';
 import path from 'path';
 import { type Plugin, type ProxyOptions, defineConfig, loadEnv } from 'vite';
 import svgr from 'vite-plugin-svgr';
@@ -21,10 +22,22 @@ const devServerPageErrors = (): Plugin => ({
 });
 
 /**
+ * The peers the forwarded chain answers: this computer and Tailscale's addresses (100.64.0.0/10, fd7a:115c:a1e0::/48).
+ * The chain signs as anvil's unlocked accounts for whoever asks, so a device that reaches the site some other way, such
+ * as over the same Wi-Fi without Tailscale, gets the page but not the chain.
+ */
+const CHAIN_RPC_PEERS = new BlockList();
+CHAIN_RPC_PEERS.addSubnet('127.0.0.0', 8, 'ipv4');
+CHAIN_RPC_PEERS.addAddress('::1', 'ipv6');
+CHAIN_RPC_PEERS.addSubnet('100.64.0.0', 10, 'ipv4');
+CHAIN_RPC_PEERS.addSubnet('fd7a:115c:a1e0::', 48, 'ipv6');
+
+/**
  * Forwards the local chain's RPC under the site's own address when `VITE_LOCAL_RPC_URL` is a path, such as
  * `/chain-rpc`: the dev server passes that path to `DEV_SERVER_CHAIN_RPC`, the chain as this computer reaches it. A
  * page opened from a phone or another computer then reaches the chain through the address it opened the site at,
- * since its own 127.0.0.1 is not this computer, and the chain can keep listening on this computer alone.
+ * since its own 127.0.0.1 is not this computer, and the chain can keep listening on this computer alone. Only
+ * `CHAIN_RPC_PEERS` are forwarded.
  */
 const chainRpcForwarding = (mode: string): Record<string, ProxyOptions> | undefined => {
   // With no prefix, every variable of the mode's env files and the shell, the shell's winning, as for the app itself.
@@ -39,7 +52,18 @@ const chainRpcForwarding = (mode: string): Record<string, ProxyOptions> | undefi
     );
   }
   // http-proxy appends the request's path to the target's; ignorePath sends each request to the target exactly.
-  return { [appRpc]: { target: chainRpc, changeOrigin: true, ignorePath: true } };
+  return {
+    [appRpc]: {
+      target: chainRpc,
+      changeOrigin: true,
+      ignorePath: true,
+      // false answers 404 without forwarding. An IPv4-mapped IPv6 peer matches the IPv4 ranges.
+      bypass: ({ socket: { remoteAddress: peer } }) =>
+        peer !== undefined && CHAIN_RPC_PEERS.check(peer, isIPv4(peer) ? 'ipv4' : 'ipv6')
+          ? undefined
+          : false,
+    },
+  };
 };
 
 // https://vite.dev/config/
