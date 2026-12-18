@@ -21,7 +21,7 @@ export default function DfiusdV1Notice() {
         <p className={s.title}>DFiUSD v1 is winding down.</p>
         <p className={s.line}>
           subscribe for updates on the v2 release.
-          <InfoTip label="about subscribing" testId="dfiusd-v1-notice-info">
+          <InfoTip label="about subscribing" testId="dfiusd-v1-notice-info" textClassName={s.tip}>
             subscribe opens DiversiFi&apos;s Substack in a new tab with your email filled in.
           </InfoTip>
         </p>

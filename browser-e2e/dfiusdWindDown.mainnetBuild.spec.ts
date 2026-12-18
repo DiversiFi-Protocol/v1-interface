@@ -47,3 +47,19 @@ test('subscribe opens the Substack subscribe page in a new tab with the typed em
   expect(subscribeAddress.searchParams.get('email')).toBe('saver@example.com');
   await expect(page).toHaveURL(/\/dfiusd$/);
 });
+
+// Intent: the standing ruling that what sits on the page lines up; on a phone the notice keeps to the swap screen's
+// edges below it rather than reaching past the page's margin.
+test('on a phone the notice lines up with the swap screen below it', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/dfiusd');
+  const notice = page.getByRole('region', { name: 'DFiUSD v1 notice' });
+  const swapScreen = page.getByRole('region', { name: 'swap, mint and redeem' });
+  await expect(notice).toBeVisible();
+  await expect(swapScreen).toBeVisible();
+
+  const noticeBox = (await notice.boundingBox())!;
+  const swapScreenBox = (await swapScreen.boundingBox())!;
+  expect(noticeBox.x).toBe(swapScreenBox.x);
+  expect(noticeBox.x + noticeBox.width).toBe(swapScreenBox.x + swapScreenBox.width);
+});

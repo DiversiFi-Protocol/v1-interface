@@ -3,6 +3,8 @@
 .notice {
   position: relative;
   flex: 1 1 100%;
+  /* without it the email field's own width holds the notice wider than a phone's page */
+  min-width: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -31,6 +33,13 @@
   font-size: 15px;
   line-height: 1.45;
   color: var(--dim);
+}
+/* The info icon's explanation sits on the notice's border edges, its words in line with the notice's own (a 1px border
+   and 20px padding on both), instead of InfoTip's overhang past a form's edges. */
+.notice .tip {
+  left: 0;
+  right: 0;
+  padding: 12px 20px;
 }
 .ways {
   display: flex;

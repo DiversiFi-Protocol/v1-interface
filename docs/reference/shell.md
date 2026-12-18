@@ -50,6 +50,7 @@ Decided in: `docs/decisions/2026-12-09-one-app-shell-with-a-section-config.md`, 
 - **Info icon** (`src/design/InfoTip.tsx`, `InfoTip.module.css`): every form's explanations sit behind this small "i" instead of in sentences on the form.
   Its text shows on hover, on keyboard focus and on a tap (a tap focuses the button), and is the button's description, so a screen reader reads it with the button.
   The text is placed against the nearest positioned ancestor, so a form gives its title row `position: relative` and the text spans the form's width; each use names a test id, and the text carries it with `-text`.
+  Where that ancestor is a bordered box rather than a title row inside one, the caller moves the text onto the box's own edges with `textClassName`, as the DFiUSD v1 notice does.
   An `interactive` tip holds controls, such as the USD Prime max fee's Modify button and field: its text is a group named by the label instead of the button's description, and a press on the icon pins it open (`aria-expanded`) until a press outside it or Escape.
 - **Disconnect**: the wallet button tells the open page through `useOnWalletButtonDisconnect` (`src/design/walletButtonDisconnect.ts`); the swap screen uses it to start over, as it did with the old top nav's `onDisconnect`.
 

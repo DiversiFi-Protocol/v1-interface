@@ -9,7 +9,9 @@ import s from './InfoTip.module.css';
  * too. Forms keep their explanations here instead of in sentences on the form.
  *
  * The explanation is placed against the nearest positioned ancestor, so the caller gives the form's title row
- * `position: relative` and the explanation spans the form's width wherever the icon sits.
+ * `position: relative` and the explanation spans the form's width wherever the icon sits. Where that ancestor is a
+ * bordered box rather than a title row inside one, `textClassName` lets the caller move the explanation onto the box's
+ * own edges.
  *
  * An `interactive` tip holds controls (such as a Modify button and its field), so it is a group rather than a tooltip,
  * and a press on the icon also pins it open until a press outside it or Escape, so the pointer can leave it while the
@@ -19,11 +21,13 @@ export default function InfoTip({
   label,
   testId,
   interactive = false,
+  textClassName,
   children,
 }: {
   label: string;
   testId: string;
   interactive?: boolean;
+  textClassName?: string;
   children: ReactNode;
 }) {
   const tipId = useId();
@@ -67,7 +71,7 @@ export default function InfoTip({
         role={interactive ? 'group' : 'tooltip'}
         aria-label={interactive ? label : undefined}
         id={tipId}
-        className={s.infoText}
+        className={textClassName ? `${s.infoText} ${textClassName}` : s.infoText}
         data-testid={`${testId}-text`}
       >
         {children}
