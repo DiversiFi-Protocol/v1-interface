@@ -210,6 +210,40 @@ test('the side menu’s USD Prime entry opens the USD Prime vault’s page', asy
   await expect(page.getByTestId('unknown-vault')).toContainText('not listed on this network');
 });
 
+// Intent: as DiversiFi asked on 2026-12-18 (docs/reference/vaults.md, "The USD Prime page"), the settlement time reads
+// one month, the settlement step says the operator settles the queue in the order requests joined as capital becomes
+// available, and the deposit and withdrawal forms are the same height with their text level, though the withdrawal
+// form has one more line.
+test('the withdrawal steps say settlement takes one month, and the two request forms stand at one height', async ({
+  page,
+}) => {
+  await page.goto(vaultPath);
+  const settlementStep = page.getByTestId('withdrawal-steps').locator('[data-step="settlement"]');
+  await expect(settlementStep.getByTestId('withdrawal-step-timing')).toHaveText('One month');
+  await expect(settlementStep).toContainText(
+    'The vault operator settles the queue in the order requests joined as capital becomes available.'
+  );
+  await expect(page.getByTestId('withdrawal-wait-typical')).toHaveText(
+    'One month after the request.'
+  );
+
+  const deposit = page.getByTestId('usd-prime-deposit');
+  const withdrawal = page.getByTestId('usd-prime-withdrawal');
+  // The withdrawal form's one line more.
+  await expect(withdrawal.getByTestId('usd-prime-withdrawal-available')).toBeVisible();
+  const depositBox = (await deposit.boundingBox())!;
+  const withdrawalBox = (await withdrawal.boundingBox())!;
+  expect(depositBox.y).toBe(withdrawalBox.y);
+  expect(depositBox.height).toBe(withdrawalBox.height);
+  const topOf = async (line: Locator) => (await line.boundingBox())!.y;
+  // A wallet not yet connected sees each form's note above its button.
+  for (const part of ['blocker', 'submit']) {
+    expect(await topOf(deposit.getByTestId(`usd-prime-deposit-${part}`))).toBe(
+      await topOf(withdrawal.getByTestId(`usd-prime-withdrawal-${part}`))
+    );
+  }
+});
+
 /** A share amount as the page is to write it, two decimals rounded down, worked out apart from the page's formatter. */
 const shareFigure = (units: bigint) => {
   const hundredths = units / 10n ** 16n;

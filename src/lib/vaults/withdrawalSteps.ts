@@ -146,7 +146,8 @@ export type UsdPrimeWithdrawalRow = {
  * settled, but here DiversiFi's operator settles the queue, strictly in the order requests joined
  * it, and a wallet not on the approved list is checked first, at the withdrawal screening
  * contract. A request can be cancelled until it is settled (approved list) or until it is checked
- * (everyone else), by the same rule as deposits.
+ * (everyone else), by the same rule as deposits. DiversiFi gives one month as its settlement time,
+ * which the steps say wherever the vault list sets no estimate of its own.
  *
  * For a checked wallet the check belongs to the first step, the last one at which a request can be cancelled, so a
  * request still waiting at the screening contract is shown there and the settlement step's "cannot be cancelled" only
@@ -236,12 +237,14 @@ export const usdPrimeWithdrawal = ({
           ? {
               ...step,
               actor: 'DiversiFi',
+              ...(estimatedReadySeconds == null && { timing: 'One month' }),
               detail:
-                'DiversiFi settles the queue in the order requests joined it, everyone in one batch at the same share price. If the fees due then are above your maximum, the request is handed back whole.',
+                'The vault operator settles the queue in the order requests joined as capital becomes available.',
               cancellable: cancellableAt(cancelShownInVaultQueue, !screened),
             }
           : step
     ),
+    ...(estimatedReadySeconds == null && { typicalWait: 'One month after the request.' }),
     worstWait:
       'No limit on chain: DiversiFi decides when it settles, and nothing on chain makes it settle by any time.',
     cancelling: !routeRuleHolds

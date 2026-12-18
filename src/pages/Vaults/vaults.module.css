@@ -541,6 +541,15 @@
   width: 100%;
   height: 52px;
 }
+/* USD Prime's two request forms stand at one height side by side. What follows a form's figure lines, its notes and
+   buttons, sits at the form's foot, so the withdrawal form's extra Available now line leaves the deposit form's notes
+   and button level with its own. */
+.requestForms {
+  align-items: stretch;
+}
+.requestForms > .panel > .formLine + :not(.formLine) {
+  margin-top: auto;
+}
 .smallButton {
   height: 40px;
   padding: 0 16px;

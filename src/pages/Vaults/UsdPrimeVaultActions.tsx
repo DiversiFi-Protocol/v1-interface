@@ -1458,7 +1458,7 @@ export default function UsdPrimeVaultActions({
       data-route={wallet == null ? undefined : wallet.isWhitelisted ? 'vault' : 'screened'}
     >
       {/* The request forms come first, right below the vault info bar. */}
-      <div className={s.grid2}>
+      <div className={`${s.grid2} ${s.requestForms}`}>
         <UsdPrimeRequestForm
           entry={entry}
           vault={vault}
