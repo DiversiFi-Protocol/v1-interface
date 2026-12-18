@@ -25,13 +25,15 @@ An absolute `VITE_LOCAL_RPC_URL` works as before.
 
 ## Reasoning
 
-- The page only ever talks to the address it was opened at, so it works the same from this computer, from the Tailscale address, from the machine's Tailscale name or from its local network address, with nothing rebuilt.
-- The chain keeps listening on this computer alone, as dfi-vaults' script starts it, so no second port has to be reachable and the chain's unlocked accounts are not offered on the network.
+- The page only ever talks to the address it was opened at, so it works the same from this computer and from any IP address of the machine, such as the Tailscale address or its local network address, with nothing rebuilt.
+  A host name other than localhost, such as the machine's Tailscale name, also needs `DEV_SERVER_ALLOWED_HOSTS`, as every page of the site does.
+- The chain keeps listening on this computer alone, as dfi-vaults' script starts it, so no second port has to be reachable.
 - The requests are same-origin, so no cross-origin rules apply.
 
 ## Alternatives considered
 
-- The chain's Tailscale address in `VITE_LOCAL_RPC_URL`, with anvil started on every address: rejected, because it needs the chain started outside dfi-vaults' own script, exposes the chain on every network the computer is on, and breaks the page whenever it is opened by another name or the Tailscale link is down.
+- The chain's Tailscale address in `VITE_LOCAL_RPC_URL`, with anvil started on every address: rejected, because it needs the chain started outside dfi-vaults' own script and a second port reachable, and breaks the page whenever it is opened at another address or the Tailscale link is down.
+  It would offer the chain to the same devices the chosen way does, so the choice does not turn on exposure.
 - Always forwarding the chain through every dev server: rejected, because the browser tests read the chain's own address on purpose and the change would reach every way the app is served.
 
 ## Consequences
@@ -39,6 +41,8 @@ An absolute `VITE_LOCAL_RPC_URL` works as before.
 Serving a devnet to other devices takes two settings, `VITE_LOCAL_RPC_URL=/chain-rpc` and `DEV_SERVER_CHAIN_RPC`, written down in `docs/reference/devnet.md`, "Serving a devnet to other devices".
 The browser tests' devnet-wallet project serves its chain this way and refuses the chain's own port, as a phone would.
 A production build has no dev server, so a path there reaches nothing; only the dev server and `vite preview` forward it.
+The forwarding hides nothing: every device that reaches the site reaches every RPC method of the chain through it, signing as anvil's unlocked accounts included, so a site served on every address offers the chain on every network the computer is on.
+That is accepted for a test chain that holds no real money.
 
 Plain version: the phone asks the website for the blockchain's answers, and the website asks the blockchain on the phone's behalf.
 So the phone never needs to reach the blockchain itself, which it could not do before.

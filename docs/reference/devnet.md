@@ -56,9 +56,11 @@ VITE_CHAIN_ID=31337 VITE_LOCAL_RPC_URL=/chain-rpc DEV_SERVER_CHAIN_RPC=http://12
 
 Then open `http://100.68.115.70:5181/vaults`, which opens the USD Prime vault's page (`vaults.md`, "Routes and navigation").
 Port 5181 sits above the ports the v2 devnet's `devnet.sh` serves on, 5176 to 5180.
+On the laptop that hosts the USD Prime devnet this server already runs, as the systemd user service `v1-interface-devnet-site` on port 5181 from its own copy of the app (`systemctl --user cat v1-interface-devnet-site` shows where); restart that service rather than starting a second server, which `--strictPort` refuses.
 
 - The page reaches the chain only through the address it was opened at: `envVar.localRpcUrl` (`src/constants/environment.ts`) reads a path on the page's own origin, and the dev server forwards that path to `DEV_SERVER_CHAIN_RPC` (`chainRpcForwarding`, `vite.config.ts`).
-  So the chain can listen on 127.0.0.1 alone, as dfi-vaults' `script/usd-prime-devnet.sh` starts it, and the same server works from this computer, the Tailscale address or any other name of the machine.
+  So the chain can listen on 127.0.0.1 alone, as dfi-vaults' `script/usd-prime-devnet.sh` starts it, and the same server works from this computer and from any IP address of the machine, such as the Tailscale address.
+- Whatever reaches the site reaches every RPC method of the chain through the forwarded path, signing as anvil's unlocked accounts included, so a server on `--host 0.0.0.0` offers the chain on every network the computer is on.
 - A dev server whose `VITE_LOCAL_RPC_URL` is a path and that has no `DEV_SERVER_CHAIN_RPC` refuses to start; `vite preview` forwards the same way, and a production build has nothing to forward it.
 - An absolute `VITE_LOCAL_RPC_URL`, such as the browser tests' `http://127.0.0.1:8591`, is read as it is, and then has to be reachable from the device that opens the page.
 - Vite answers any IP address as the host; a host name other than localhost needs `DEV_SERVER_ALLOWED_HOSTS` (`vite.config.ts`), which the browser tests use.
