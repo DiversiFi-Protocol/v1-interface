@@ -38,8 +38,8 @@ const chainRpcForwarding = (mode: string): Record<string, ProxyOptions> | undefi
         'to forward it to, e.g. http://127.0.0.1:8555'
     );
   }
-  const chainRpcPath = new URL(chainRpc).pathname;
-  return { [appRpc]: { target: chainRpc, changeOrigin: true, rewrite: () => chainRpcPath } };
+  // http-proxy appends the request's path to the target's; ignorePath sends each request to the target exactly.
+  return { [appRpc]: { target: chainRpc, changeOrigin: true, ignorePath: true } };
 };
 
 // https://vite.dev/config/
