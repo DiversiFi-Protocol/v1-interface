@@ -27,10 +27,10 @@ test('subscribe opens the Substack subscribe page in a new tab with the typed em
   page,
   context,
 }) => {
-  // The test's own pages stay off the internet: the new tab's request is read here, then refused.
-  const substackRequest = new Promise<{ url: string; fromNewTab: boolean }>((resolve) =>
+  // The new tab stays off the internet too: its request to Substack is read here, then refused.
+  const substackRequestAddress = new Promise<string>((resolve) =>
     context.route(/^https:\/\/diversifi\.substack\.com\//, async (route) => {
-      resolve({ url: route.request().url(), fromNewTab: route.request().frame().page() !== page });
+      resolve(route.request().url());
       await route.abort();
     })
   );
@@ -38,12 +38,12 @@ test('subscribe opens the Substack subscribe page in a new tab with the typed em
   const notice = page.getByRole('region', { name: 'DFiUSD v1 notice' });
 
   await notice.getByRole('textbox', { name: 'your email' }).fill('saver@example.com');
+  const newTab = context.waitForEvent('page');
   await notice.getByRole('button', { name: 'subscribe' }).click();
 
-  const { url, fromNewTab } = await substackRequest;
-  const subscribeAddress = new URL(url);
+  await newTab;
+  const subscribeAddress = new URL(await substackRequestAddress);
   expect(subscribeAddress.origin + subscribeAddress.pathname).toBe(SUBSTACK_SUBSCRIBE_PAGE);
   expect(subscribeAddress.searchParams.get('email')).toBe('saver@example.com');
-  expect(fromNewTab).toBe(true);
   await expect(page).toHaveURL(/\/dfiusd$/);
 });
