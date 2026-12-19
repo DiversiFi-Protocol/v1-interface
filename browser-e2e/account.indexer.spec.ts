@@ -68,7 +68,7 @@ type PointsAnswer = { asOf: number | null; points: string; accounts: { points: s
 test('the points the indexer counts for a wallet show beside the account block and on the account page', async ({
   page,
 }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(300_000);
   await onSnapshot(async () => {
     const { swapVenue } = world();
     const earner = swapVenue.poolOperator;
@@ -129,6 +129,22 @@ test('the points the indexer counts for a wallet show beside the account block a
       await expect(row.getByRole('term')).toContainText(`pool ${shortAddress(poolId)}`);
       await expect(row.getByRole('definition')).toHaveText(pointsText);
       await expect(page.getByTestId('account-page')).not.toContainText('not served');
+
+      // Intent: the review of this change: a refresh that fails keeps the last points standing, without a note that
+      // they did not load beside them. Four failures are the read and its three retries, after which the query is
+      // in error; a fifth is the next refresh, 30 seconds on, by when the page has drawn that error.
+      let failedReads = 0;
+      await page.route(
+        (url) => url.port === String(INDEXER_PORT) && url.pathname.startsWith('/v1/points/'),
+        (route) => {
+          failedReads += 1;
+          return route.fulfill({ status: 503, json: { error: 'unavailable' } });
+        }
+      );
+      await expect.poll(() => failedReads, { timeout: 90_000 }).toBeGreaterThanOrEqual(5);
+      await expect(page.getByTestId('account-points')).toHaveText(pointsText);
+      await expect(block.getByTestId('account-block-points')).toHaveText(`${pointsText} points`);
+      await expect(page.getByTestId('account-page')).not.toContainText('did not load');
 
       // On a phone the drawer carries the same block, points included.
       await page.setViewportSize(PHONE);

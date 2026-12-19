@@ -91,35 +91,32 @@ const scansLogsForRequests = (entry: VaultEntry) =>
   entry.kind === 'erc7540' || entry.kind === 'queued-withdrawal';
 
 /**
- * `useVaultSnapshot` for every vault in `entries` at once, for a figure that sums them (the Account total). Each
- * vault's read is the same query its own page and card use, so a vault open elsewhere is read once.
+ * `useVaultSnapshot` for every vault in `entries` at once, for a figure that sums the connected wallet's positions
+ * (the Account total). Each vault's read is the same query its own page and card use, so a vault open elsewhere is
+ * read once. Without a wallet nothing is read and every vault is unread: the account block that sums them is on every
+ * page, and has no position to sum then.
  */
 export function useListedVaultSnapshots(entries: readonly VaultEntry[]) {
   const { address: account } = useAccount();
   const client = usePublicClient({ chainId: chain.id });
   const queryClient = useQueryClient();
+  const read = account == null ? [] : entries;
   const creations = useQueries({
-    queries: entries.map((entry) => ({
+    queries: read.map((entry) => ({
       ...creationBlockQueryOptions(client, scansLogsForRequests(entry) ? entry.address : undefined),
       enabled: client != null && scansLogsForRequests(entry),
       refetchInterval: creationBlockRefetchInterval,
     })),
   });
   const snapshots = useQueries({
-    queries: entries.map((entry, index) =>
+    queries: read.map((entry, index) =>
       vaultSnapshotQueryOptions(queryClient, client, entry, account, creations[index].data?.block)
     ),
   });
-  return entries.map((entry, index) => {
-    const snapshot = snapshots[index];
-    const creationFailed = account != null && creations[index].isError;
-    return {
-      entry,
-      vault: snapshot.data,
-      isError: snapshot.isError || creationFailed,
-      isLoading: snapshot.isLoading,
-    };
-  });
+  return entries.map((entry, index) => ({
+    entry,
+    vault: account == null ? undefined : snapshots[index].data,
+  }));
 }
 
 export function vaultSnapshotQueryOptions(

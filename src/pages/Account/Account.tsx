@@ -121,12 +121,12 @@ function Holdings() {
 function Points({ address }: { address: Address }) {
   const points = useWalletPoints(address);
   const answer = points.data;
-  const note = !HAS_INDEXER
-    ? 'Points are not served on this network yet.'
-    : points.isError
-      ? 'Your points did not load. They show when they do.'
-      : answer === null
-        ? 'Points are not served on this network yet.'
+  // A failed refresh keeps the last answer, which stands without the note.
+  const note =
+    !HAS_INDEXER || answer === null
+      ? 'Points are not served on this network yet.'
+      : points.isError && answer === undefined
+        ? 'Your points did not load. They show when they do.'
         : null;
   return (
     <section aria-labelledby="account-points" className={s.panel}>

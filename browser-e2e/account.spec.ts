@@ -2,7 +2,7 @@ import { erc20Abi } from 'viem';
 
 import { usdPrimeVaultAbi } from '../src/abi/usdPrimeVault';
 import { dollarsText, shortAddress, unitsText } from './accountFigures';
-import { ACCOUNTS, balanceOf, onSnapshot, publicClient, sendAs, USD_PRIME } from './chain';
+import { ACCOUNTS, balanceOf, onSnapshot, publicClient, RPC_URL, sendAs, USD_PRIME } from './chain';
 import { expect, test } from './test';
 import { giveShares, onContractRead, usdc, worthOf } from './usdPrimeChain';
 import { openConnected } from './wallet';
@@ -154,6 +154,27 @@ test('without a wallet the block opens the wallet list, and the account page ask
   );
   await expect(page.getByTestId('account-total')).toHaveCount(0);
   await expect(page.getByTestId('account-points')).toHaveCount(0);
+});
+
+// Intent: the review of this change: the block is on every page, and without a wallet it has no position to read, so
+// a page that shows no vault reads none.
+test('without a wallet, a page that shows no vault reads none for the account block', async ({
+  page,
+}) => {
+  const vault = USD_PRIME.vault.slice(2).toLowerCase();
+  const vaultReads: string[] = [];
+  page.on('request', (request) => {
+    const body = request.postData()?.toLowerCase() ?? '';
+    if (new URL(request.url()).origin === new URL(RPC_URL).origin && body.includes(vault)) {
+      vaultReads.push(body);
+    }
+  });
+  await page.goto('/account');
+  await expect(page.getByTestId('app-menu').getByTestId('account-block')).toContainText(
+    'connect wallet'
+  );
+  await page.waitForLoadState('networkidle');
+  expect(vaultReads).toEqual([]);
 });
 
 // Intent: the approved plan: "an unread part shows a dash, never a partial total presented as whole".

@@ -23,7 +23,6 @@ import { MustBigNumber } from '@/lib/numbers';
 export type AccountHolding = {
   id: string;
   name: string;
-  entry?: VaultEntry;
   vault?: VaultSnapshot;
   dollars: BigNumber | null | undefined;
   inAssets?: bigint;
@@ -81,7 +80,6 @@ export function useAccountHoldings() {
       const base = {
         id: entry.address.toLowerCase(),
         name: vault?.name ?? truncateAddress(entry.address),
-        entry,
         vault,
       };
       if (holding == null || vault == null)
