@@ -139,7 +139,7 @@ function Points({ address }: { address: Address }) {
           {answer.accounts.map((account) => (
             <div
               key={`${account.activity}:${account.pool}`}
-              className={s.balanceRow}
+              className={`${s.balanceRow} ${s.pointsRow}`}
               data-testid="account-points-row"
             >
               <dt className={s.pointsSource}>

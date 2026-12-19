@@ -57,7 +57,7 @@ export default function VaultPositionRow({ entry }: { entry: VaultEntry }) {
             : 'This vault did not answer. Its figures will show when it does.'}
         </p>
       )}
-      <dl className={s.figures}>
+      <dl className={`${s.figures} ${s.positionFigures}`}>
         <Figure
           label="Shares held"
           value={

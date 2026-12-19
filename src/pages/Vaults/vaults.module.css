@@ -710,6 +710,13 @@
   margin-left: auto;
   font-size: 15px;
 }
+/*
+ * The position figure ("999.00 DFiPRIMEUSD ≈ 999.00 USDC") is longer than the other two; tracks sized to their figures
+ * keep it on one line where the row has room, and still wrap to 180px columns where it does not.
+ */
+.positionFigures {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), auto));
+}
 
 /* what an instant withdrawal's amount is typed in */
 .modeSwitch {

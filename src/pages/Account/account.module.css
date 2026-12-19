@@ -148,6 +148,10 @@
   font-weight: 400;
   color: var(--dim);
 }
+/* A points row's figure sits on the line of its activity's name, not between that line and the pool's. */
+.pointsRow {
+  align-items: baseline;
+}
 .balanceRow .pointsSource {
   flex-direction: column;
   align-items: flex-start;
