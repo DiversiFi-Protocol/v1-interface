@@ -8,12 +8,7 @@ import { MENU_VAULT, VAULTS_SECTION_SHOWN } from '@/constants/vaults';
  * The side menu's headings, in menu order. A section sits under one; a heading with no section on this network is
  * not drawn.
  */
-export const SECTION_GROUPS = [
-  'diversified tokens',
-  'diversified savings',
-  'vaults',
-  'my portfolio overview',
-] as const;
+export const SECTION_GROUPS = ['diversified tokens', 'diversified savings', 'vaults'] as const;
 export type SectionGroup = (typeof SECTION_GROUPS)[number];
 
 /** One of the app's sections: an entry in the side menu and the routes it owns. */
@@ -40,7 +35,6 @@ export type AppSection = {
 const AppScreen = lazy(() => import('./AppScreen'));
 const VaultPage = lazy(() => import('@/pages/Vaults/VaultPage'));
 const OpenMenuVault = lazy(() => import('@/pages/Vaults/OpenMenuVault'));
-const Account = lazy(() => import('@/pages/Account/Account'));
 
 /**
  * Every section of the app, in menu order. A new section (v2-interface's Savings, Claims or portfolio) is one more
@@ -74,15 +68,6 @@ export const APP_SECTIONS: AppSection[] = [
       { path: PageRoutes.VaultPage, page: VaultPage },
     ],
     availableOnThisNetwork: VAULTS_SECTION_SHOWN,
-  },
-  {
-    id: 'account',
-    title: 'account',
-    caption: 'your wallet and settings',
-    group: 'my portfolio overview',
-    path: PageRoutes.Account,
-    routes: [{ path: PageRoutes.Account, page: Account }],
-    availableOnThisNetwork: true,
   },
 ];
 

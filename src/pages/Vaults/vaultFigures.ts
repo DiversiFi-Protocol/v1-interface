@@ -185,27 +185,74 @@ export const describeWalletPosition = (
 };
 
 /**
- * Your deposits on the USD Prime page: the shares the wallet holds and everything it has in requests
- * (`waitingPosition`), in USDC at today's price, so shares put in a withdrawal request still count instead of reading
- * 0.00. The detail says where it sits when any of it is in a request. "At least" when the wallet has more requests of
- * some kind than are read, or while it is frozen with settled requests to claim: the vault then reads what they pay
- * (`maxMint`, `maxWithdraw`) as nothing, so they are left out, and the detail says so. Undefined until the wallet and
- * its requests have read.
+ * Everything the wallet has at one vault in the vault's asset: the shares it holds at today's worth and everything in
+ * its requests (`waitingPosition`), since a request still belongs to the holder. The one rule both the USD Prime
+ * page's deposits figure and the Account total count with.
+ *
+ * - `leavesOut` says the figure is a lower bound: `requests-not-all-read` where USD Prime holds more requests of some
+ *   kind than are read, `frozen-claims` while a USD Prime wallet is frozen with settled requests to claim, when the
+ *   vault reads what they pay (`maxMint`, `maxWithdraw`) as nothing.
+ * - Undefined until the wallet and its requests have read, and at a vault whose requests are found in its logs when
+ *   they read only in part or a settled request cannot be claimed in full: no lower bound is known there, and the
+ *   vault card reads Unavailable.
+ *
+ * Plain version: how much you have at one vault, counting money waiting in a request, and whether some of it may be
+ * missing from the figure.
+ */
+export type VaultHolding = {
+  inAssets: bigint;
+  inRequests: bigint;
+  leavesOut: 'requests-not-all-read' | 'frozen-claims' | null;
+};
+
+export const vaultHoldingInAssets = (
+  kind: VaultKind,
+  vault: VaultSnapshot | undefined
+): VaultHolding | undefined => {
+  const wallet = vault?.wallet;
+  if (wallet == null) return undefined;
+  const { waiting, mayLeaveSomeOut } = waitingPosition(kind, vault?.requests);
+  if (kind === 'usd-prime') {
+    const requests =
+      vault?.requests?.kind === 'usd-prime' ? vault.requests.usdPrime.wallet : undefined;
+    if (requests == null) return undefined;
+    const inRequests = waiting?.inAssets ?? 0n;
+    const heldForClaim =
+      requests.isFrozen &&
+      (requests.claimableDepositAssets > 0n || requests.claimableRedeemShares > 0n);
+    return {
+      inAssets: wallet.sharesInAssets + inRequests,
+      inRequests,
+      leavesOut: heldForClaim
+        ? 'frozen-claims'
+        : requests.complete
+          ? null
+          : 'requests-not-all-read',
+    };
+  }
+  if (mayLeaveSomeOut || (waiting != null && waiting.inAssets == null)) return undefined;
+  const inRequests = waiting?.inAssets ?? 0n;
+  return { inAssets: wallet.sharesInAssets + inRequests, inRequests, leavesOut: null };
+};
+
+/**
+ * Your deposits on the USD Prime page: `vaultHoldingInAssets` in USDC, so shares put in a withdrawal request still
+ * count instead of reading 0.00. The detail says where it sits when any of it is in a request. "At least" when the
+ * holding leaves some out, and the detail says so while the wallet is frozen with settled requests to claim.
+ * Undefined until the wallet and its requests have read.
  */
 export const describeUsdPrimeDeposits = (vault: VaultSnapshot) => {
+  const holding = vaultHoldingInAssets('usd-prime', vault);
   const wallet = vault.wallet;
   const requests =
     vault.requests?.kind === 'usd-prime' ? vault.requests.usdPrime.wallet : undefined;
-  if (wallet == null || requests == null) return undefined;
+  if (holding == null || wallet == null || requests == null) return undefined;
   const { waiting } = waitingPosition('usd-prime', vault.requests);
   const inAsset = (units: bigint) =>
     formatUnitsWithSymbol(units, vault.assetDecimals, vault.assetSymbol);
-  const inRequests = waiting?.inAssets ?? 0n;
-  const heldForClaim =
-    requests.isFrozen &&
-    (requests.claimableDepositAssets > 0n || requests.claimableRedeemShares > 0n);
-  const value = `${requests.complete && !heldForClaim ? '' : 'At least '}${inAsset(wallet.sharesInAssets + inRequests)}`;
-  if (heldForClaim) {
+  const { inRequests } = holding;
+  const value = `${holding.leavesOut == null ? '' : 'At least '}${inAsset(holding.inAssets)}`;
+  if (holding.leavesOut === 'frozen-claims') {
     return { value, detail: 'Leaves out what is ready to claim while this wallet is frozen' };
   }
   if (waiting?.kind !== 'requests' || inRequests === 0n) return { value, detail: null };

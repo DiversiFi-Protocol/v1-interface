@@ -21,14 +21,11 @@
   background: var(--bg);
 }
 .menuHead {
-  min-height: 32px;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
 }
-.logo,
-.logo:hover,
 .topLogo,
 .topLogo:hover {
   color: var(--fg);
@@ -250,9 +247,6 @@
 .closeButton:hover {
   border-color: var(--strong);
 }
-.topLogo {
-  display: none;
-}
 .backdrop {
   display: none;
 }
@@ -292,8 +286,9 @@
   .closeButton {
     display: inline-flex;
   }
-  .topLogo {
-    display: block;
+  /* The drawer's frame keeps the mark alone, so the wallet button keeps its room. */
+  .topLogoName {
+    display: none;
   }
   .top {
     min-height: 64px;

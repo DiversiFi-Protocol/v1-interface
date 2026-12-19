@@ -2441,7 +2441,7 @@ test('leaving the page while a split is sent keeps it locked, and on return the 
     const split = withdrawal.getByTestId('usd-prime-withdrawal-split');
     const submit = withdrawal.getByTestId('usd-prime-withdrawal-submit');
     const toAccount = async () => {
-      await menu.getByRole('link', { name: 'account', exact: true }).click();
+      await page.getByTestId('account-block').click();
       await expect(page.getByTestId('account-page')).toBeVisible();
     };
     await amount.fill('800');

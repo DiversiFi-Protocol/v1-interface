@@ -6,8 +6,9 @@ import { openConnected } from './wallet';
 
 /**
  * The app shell (`src/design/AppShell.tsx`) on the e2e chain, a network that lists USD Prime and has no DFiUSD pool:
- * the side menu lists the sections this network has (`src/design/sections.ts`), every page opens inside the shell on
- * a wide screen and on a phone, where the menu is a drawer, and the wallet button is in reach on every page.
+ * the side menu lists the sections this network has (`src/design/sections.ts`) under the account block, every page
+ * opens inside the shell on a wide screen and on a phone, where the menu is a drawer, and the wallet button is in reach
+ * on every page.
  *
  * Plain version: this checks the menu shows the right parts of the app, that each part opens with the menu and the
  * wallet button around it, on a computer and on a phone, and that the wallet can be connected from every part.
@@ -25,7 +26,8 @@ const SHELL_PAGES = [
   // There is no page listing every vault: `/vaults` opens the USD Prime vault's page, as the side menu's entry does.
   { path: '/vaults', section: 'vaults', pageTestId: 'vault-page' },
   { path: vaultPath, section: 'vaults', pageTestId: 'vault-page' },
-  { path: '/account', section: 'account', pageTestId: 'account-page' },
+  // The Account page is no section: the account block above the sections opens it.
+  { path: '/account', section: null, pageTestId: 'account-page' },
   { path: '/no-such-page', section: null, pageTestId: 'not-found' },
 ] as const;
 
@@ -39,12 +41,21 @@ const listedSections = (page: Page) =>
       links.map((link) => link.getAttribute('data-testid')!.replace('section-link-', ''))
     );
 
-test('on a network with vaults and no DFiUSD pool, the side menu lists Vaults and Account', async ({
+// Intent: the captain asked to remove the "my portfolio overview" part of the menu and put the account at the top left
+// instead; the account block's own tests are in account.spec.ts.
+test('on a network with vaults and no DFiUSD pool, the side menu lists Vaults under the account block', async ({
   page,
 }) => {
   await page.goto('/');
   await expect(sectionsMenu(page)).toBeVisible();
-  expect(await listedSections(page)).toEqual(['vaults', 'account']);
+  expect(await listedSections(page)).toEqual(['vaults']);
+  await expect(page.getByTestId('app-menu').getByRole('heading')).toHaveText(['vaults']);
+  // The account block takes the top of the menu, where the logo was; the logo is in the top bar.
+  const menuTop = page.getByTestId('app-menu').locator(':scope > :first-child');
+  await expect(menuTop.getByTestId('account-block')).toBeVisible();
+  await expect(
+    page.getByRole('banner').getByRole('link', { name: 'DiversiFi home' })
+  ).toBeVisible();
   await expect(
     sectionsMenu(page).getByRole('link', { name: 'USD Prime', exact: true })
   ).toBeVisible();
@@ -72,7 +83,7 @@ for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
         await page.getByRole('button', { name: 'menu', exact: true }).click();
       }
       await expect(menu).toBeVisible();
-      expect(await listedSections(page)).toEqual(['vaults', 'account']);
+      expect(await listedSections(page)).toEqual(['vaults']);
       if (section == null) {
         await expect(menu.locator('[aria-current="page"]')).toHaveCount(0);
       } else {
@@ -125,12 +136,6 @@ test('on a phone the menu moves between sections and folds away after each choic
   await menuButton.click();
   await page.getByRole('button', { name: 'close menu' }).click();
   await expect(menu).toBeHidden();
-
-  await menuButton.click();
-  await menu.getByRole('link', { name: 'account', exact: true }).click();
-  await expect(page).toHaveURL(/\/account$/);
-  await expect(page.getByTestId('account-page')).toBeVisible();
-  await expect(menu).toBeHidden();
 });
 
 test('a connected wallet stays connected across every section, and Account reads its position', async ({
@@ -147,7 +152,7 @@ test('a connected wallet stays connected across every section, and Account reads
   await expect(page.getByTestId('vault-page')).toBeVisible();
   await expect(connected).toBeVisible();
 
-  await sectionsMenu(page).getByRole('link', { name: 'account', exact: true }).click();
+  await page.getByTestId('account-block').click();
   await expect(page.getByTestId('account-page')).toBeVisible();
   await expect(connected).toBeVisible();
   await expect(page.getByTestId('account-address')).toHaveText(holder);

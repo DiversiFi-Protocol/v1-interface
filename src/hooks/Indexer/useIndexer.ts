@@ -4,7 +4,12 @@ import { usePublicClient } from 'wagmi';
 
 import { chain } from '@/constants/chain';
 
-import { HAS_INDEXER, readBorrowerTotals, readSharePrice } from '@/lib/indexer/indexer';
+import {
+  HAS_INDEXER,
+  readBorrowerTotals,
+  readSharePrice,
+  readWalletPoints,
+} from '@/lib/indexer/indexer';
 import { type BorrowerHistory, readLensBorrowers } from '@/lib/vaults/usdPrimeInvestments';
 
 const INDEXER_QUERY_SCOPE = 'indexer';
@@ -54,3 +59,20 @@ export const useBorrowerHistory = (vault: Address, lens: Address) => {
     );
   });
 };
+
+/**
+ * The wallet's points from the indexer's points ledger, which moves once an hour. Null where the indexer does not serve
+ * this chain; not read without an indexer or a wallet.
+ */
+export const useWalletPoints = (wallet: Address | undefined) =>
+  useQuery({
+    queryKey: [INDEXER_QUERY_SCOPE, 'walletPoints', chain.id, wallet],
+    queryFn: ({ signal }) => {
+      if (wallet == null) throw new Error('No wallet to read points for.');
+      return readWalletPoints(wallet, signal);
+    },
+    enabled: HAS_INDEXER && wallet != null,
+    refetchInterval: INDEXER_REFRESH_MS,
+    staleTime: INDEXER_REFRESH_MS,
+    refetchIntervalInBackground: false,
+  });

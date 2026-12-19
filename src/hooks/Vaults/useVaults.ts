@@ -2,6 +2,7 @@ import {
   keepPreviousData,
   type QueryClient,
   queryOptions,
+  useQueries,
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
@@ -72,9 +73,8 @@ export function useVaultSnapshot(entry: VaultEntry | undefined) {
   const { address: account } = useAccount();
   const client = usePublicClient({ chainId: chain.id });
   const queryClient = useQueryClient();
-  // The kinds whose requests are found in the vault's logs, from the block it was created in.
   const creation = useVaultCreationBlock(
-    entry?.kind === 'erc7540' || entry?.kind === 'queued-withdrawal' ? entry.address : undefined
+    entry != null && scansLogsForRequests(entry) ? entry.address : undefined
   );
   const snapshot = useQuery(
     vaultSnapshotQueryOptions(queryClient, client, entry, account, creation.data?.block)
@@ -84,6 +84,42 @@ export function useVaultSnapshot(entry: VaultEntry | undefined) {
     isError: snapshot.isError || (account != null && creation.isError),
     error: snapshot.error ?? (account != null ? creation.error : null),
   };
+}
+
+/** The kinds whose requests are found in the vault's logs, from the block it was created in. */
+const scansLogsForRequests = (entry: VaultEntry) =>
+  entry.kind === 'erc7540' || entry.kind === 'queued-withdrawal';
+
+/**
+ * `useVaultSnapshot` for every vault in `entries` at once, for a figure that sums them (the Account total). Each
+ * vault's read is the same query its own page and card use, so a vault open elsewhere is read once.
+ */
+export function useListedVaultSnapshots(entries: readonly VaultEntry[]) {
+  const { address: account } = useAccount();
+  const client = usePublicClient({ chainId: chain.id });
+  const queryClient = useQueryClient();
+  const creations = useQueries({
+    queries: entries.map((entry) => ({
+      ...creationBlockQueryOptions(client, scansLogsForRequests(entry) ? entry.address : undefined),
+      enabled: client != null && scansLogsForRequests(entry),
+      refetchInterval: creationBlockRefetchInterval,
+    })),
+  });
+  const snapshots = useQueries({
+    queries: entries.map((entry, index) =>
+      vaultSnapshotQueryOptions(queryClient, client, entry, account, creations[index].data?.block)
+    ),
+  });
+  return entries.map((entry, index) => {
+    const snapshot = snapshots[index];
+    const creationFailed = account != null && creations[index].isError;
+    return {
+      entry,
+      vault: snapshot.data,
+      isError: snapshot.isError || creationFailed,
+      isLoading: snapshot.isLoading,
+    };
+  });
 }
 
 export function vaultSnapshotQueryOptions(
@@ -257,12 +293,17 @@ export function useVaultCreationBlock(vault: Address | undefined) {
   return useQuery({
     ...creationBlockQueryOptions(client, vault),
     enabled: client != null && vault != null,
-    refetchInterval: (query) => {
-      if (query.state.status === 'error') return VAULT_POLL_MS;
-      return query.state.data?.exact === false ? RATE_REFRESH_MS : false;
-    },
+    refetchInterval: creationBlockRefetchInterval,
   });
 }
+
+/** A failed lookup is tried again at the vault's pace, an inexact answer at the rate's, an exact one never. */
+const creationBlockRefetchInterval = (query: {
+  state: { status: string; data?: { exact: boolean } };
+}) => {
+  if (query.state.status === 'error') return VAULT_POLL_MS;
+  return query.state.data?.exact === false ? RATE_REFRESH_MS : false;
+};
 
 /** The creation block's read, for a hook that needs it inside a read of its own. Works for any contract. */
 export const creationBlockQueryOptions = (

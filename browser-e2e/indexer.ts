@@ -7,6 +7,7 @@ import {
   readFileSync,
   rmSync,
   symlinkSync,
+  writeFileSync,
 } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -29,6 +30,7 @@ const REPO_ROOT = fileURLToPath(new URL('..', import.meta.url));
 const STATE = path.join(REPO_ROOT, '.e2e');
 const COPY = path.join(STATE, 'indexer');
 const LOG = path.join(STATE, 'indexer.log');
+const POINTS_SCHEDULE = path.join(STATE, 'points-schedule.json');
 
 const checkout = (variable: string, sibling: string, proof: string) => {
   const directory = path.resolve(process.env[variable] ?? path.join(REPO_ROOT, '..', sibling));
@@ -41,8 +43,29 @@ const checkout = (variable: string, sibling: string, proof: string) => {
 /** The parts read of the indexer's `/v1/status`, which says which block its answers run through. */
 type IndexerStatus = { ready: boolean; indexedThrough: { blockNumber: number | string } | null };
 
-/** Starts the indexer from the vault's deploy block and returns once it has indexed the chain to its head. */
-export const startIndexer = async () => {
+/**
+ * A points schedule in the shape of dfi-indexer's `DFI_POINTS_SCHEDULE_FILE` (its `docs/reference/points.md`, "The
+ * schedule file"): which Uniswap v4 pools earn points, from which block the points sources read, and each pool's
+ * periods with their daily points.
+ */
+export type PointsSchedule = {
+  chainId: number;
+  startBlock: number;
+  activities: {
+    id: string;
+    kind: 'uniswap-v4-liquidity';
+    weights: { liquidity: number; token0: number; token1: number };
+    pools: { poolId: string; periods: { start: number; end: number; pointsPerDay: string }[] }[];
+  }[];
+};
+
+/**
+ * Starts the indexer from the vault's deploy block and returns once it has indexed the chain to its head. With
+ * `pointsSchedule` it also keeps the points ledger for that schedule; without one, nothing earns points.
+ */
+export const startIndexer = async ({
+  pointsSchedule,
+}: { pointsSchedule?: PointsSchedule } = {}) => {
   const indexer = checkout('DFI_INDEXER_DIR', 'dfi-indexer', 'node_modules/.bin/ponder');
   const botStatus = checkout('DFI_BOT_STATUS_DIR', 'dfi-bot-status', 'scripts/transactions-db.sh');
   const database = (command: string) =>
@@ -64,6 +87,7 @@ export const startIndexer = async () => {
   rmSync(path.join(COPY, 'node_modules'), { force: true });
   symlinkSync(path.join(indexer, 'node_modules'), path.join(COPY, 'node_modules'));
   rmSync(path.join(COPY, '.ponder'), { recursive: true, force: true });
+  if (pointsSchedule != null) writeFileSync(POINTS_SCHEDULE, JSON.stringify(pointsSchedule));
 
   let ponder: ChildProcess | undefined;
   const stop = () => {
@@ -111,6 +135,8 @@ export const startIndexer = async () => {
             DFI_START_BLOCK: wiring.E2E_USD_PRIME_START_BLOCK,
             DATABASE_URL: connection('dfi_indexer', 'dfi_indexer'),
             DATABASE_SCHEMA: 'e2e',
+            // An unset value is left out of the child's environment, so a schedule the shell names is not read.
+            DFI_POINTS_SCHEDULE_FILE: pointsSchedule == null ? undefined : POINTS_SCHEDULE,
           },
         }
       );

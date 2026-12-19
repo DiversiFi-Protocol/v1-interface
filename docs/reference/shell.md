@@ -1,6 +1,6 @@
 # The app shell and its sections
 
-> **This file owns:** the one frame every page renders in (`AppShell`), its side menu, drawer, top bar and footer, the section config (`APP_SECTIONS`) and which section each network shows, the routes the shell builds from it, the info icon every form shares (`InfoTip`), the Account section, and the shell's browser tests.
+> **This file owns:** the one frame every page renders in (`AppShell`), its side menu, drawer, top bar and footer, the section config (`APP_SECTIONS`) and which section each network shows, the routes the shell builds from it, the info icon every form shares (`InfoTip`), the account block, the wallet's DiversiFi total and the Account page (what they count, and the points they read from the indexer), and the shell's browser tests.
 >
 > **This file does NOT own:** what the Vaults pages show (`vaults.md`), the devnet wallet itself and the notice on a network without a reserve manager (`devnet.md`), the swap, mint and redeem screen's own behavior (`dfiusd.md`), or the reasoning, which the decision records hold.
 >
@@ -8,30 +8,30 @@
 
 Tier-1 anchor: `docs/app.md`, "The app shell and its sections".
 
-Decided in: `docs/decisions/2026-12-09-one-app-shell-with-a-section-config.md`, `docs/decisions/2026-12-10-dfiusd-section-on-the-devnet-through-the-v2-reserve-manager.md`.
+Decided in: `docs/decisions/2026-12-09-one-app-shell-with-a-section-config.md`, `docs/decisions/2026-12-10-dfiusd-section-on-the-devnet-through-the-v2-reserve-manager.md`, `docs/decisions/2026-12-19-account-block-at-the-top-of-the-menu.md`.
 
 ## The section config
 
 - `src/design/sections.ts` holds `APP_SECTIONS`, in menu order.
   Each `AppSection` has an `id` (also the menu entry's test id, `section-link-<id>`), a `title` (lowercase, except a token's or vault's own name such as DFiUSD or USD Prime), a one-line `caption`, the menu heading it sits under (`group`), the `path` the menu links to, the `routes` it owns, each with its lazily loaded page, and `availableOnThisNetwork`.
-- `SECTION_GROUPS` is the menu's headings, in order: diversified tokens, diversified savings, vaults, my portfolio overview.
+- `SECTION_GROUPS` is the menu's headings, in order: diversified tokens, diversified savings, vaults.
 - `SHOWN_SECTIONS` is the list with every section this network does not have left out; the menu and the routes are both built from it, so a hidden section has neither a menu entry nor a route.
 - `SHOWN_SECTION_GROUPS` is the menu as drawn: each heading with its shown sections, leaving out a heading with none.
 - `LANDING_IN_A_SECTION` says whether a shown section owns `/`; where none does, `/` is `PoolNotOnChain`.
 
-| Section   | Heading               | Menu path                  | Routes                       | Shown when                                                                    |
-| --------- | --------------------- | -------------------------- | ---------------------------- | ----------------------------------------------------------------------------- |
-| `dfiusd`  | diversified tokens    | `/dfiusd`                  | `/`, `/dfiusd` (`AppScreen`) | `RESERVE_MANAGER_AVAILABLE` (mainnet, Sepolia, the local chain with a record) |
-| `vaults`  | vaults                | the USD Prime vault's page | `/vaults/:vaultAddress`      | `VAULTS_SECTION_SHOWN` (the network's vault list is not empty)                |
-| `account` | my portfolio overview | `/account`                 | `/account`                   | always                                                                        |
+| Section  | Heading            | Menu path                  | Routes                       | Shown when                                                                    |
+| -------- | ------------------ | -------------------------- | ---------------------------- | ----------------------------------------------------------------------------- |
+| `dfiusd` | diversified tokens | `/dfiusd`                  | `/`, `/dfiusd` (`AppScreen`) | `RESERVE_MANAGER_AVAILABLE` (mainnet, Sepolia, the local chain with a record) |
+| `vaults` | vaults             | the USD Prime vault's page | `/vaults/:vaultAddress`      | `VAULTS_SECTION_SHOWN` (the network's vault list is not empty)                |
 
-- Shown today: mainnet and Sepolia, DFiUSD and Account; the devnet (the local chain with its deployment record and vault list), DFiUSD, USD Prime (the `vaults` section) and Account; the local chain without either, Account alone.
+- Shown today: mainnet and Sepolia, DFiUSD; the devnet (the local chain with its deployment record and vault list), DFiUSD and USD Prime (the `vaults` section); the local chain without either, no section, and the menu draws no sections nav.
+- The Account page is no section: the account block at the top of the menu opens it, on every network ("The account block and the Account page").
 - **Adding a section** (v2-interface's Savings at `/savings`, Claims at `/claims`, a portfolio): add its route to `PageRoutes` in `src/constants/routes.ts` and one entry to `APP_SECTIONS` with its page, its heading and its gate.
   Nothing else lists sections.
 
 ## Routes
 
-- `src/App.tsx` renders every route of `SHOWN_SECTIONS`, the `/` notice where `LANDING_IN_A_SECTION` is false, and the not-found page (`*`, `src/pages/NotFound.tsx`, test id `not-found`) as children of `AppShell`.
+- `src/App.tsx` renders every route of `SHOWN_SECTIONS`, `/account` (`PageRoutes.Account`, the Account page), the `/` notice where `LANDING_IN_A_SECTION` is false, and the not-found page (`*`, `src/pages/NotFound.tsx`, test id `not-found`) as children of `AppShell`.
 - `/blocked` and the terms pages (`TermsRoutes`) render on their own, outside the shell.
 - Every page in the shell draws only its own `<main>`; the shell loads it inside a `Suspense` that shows "loading" in the page area, so the menu and the top bar stay while a page loads.
 - Inside that, each page sits in an error boundary (`src/design/PageErrorBoundary.tsx`), keyed by address: a page that throws while it renders shows "This page hit an error" with the error's message and a reload link, and the menu and top bar stay, instead of React removing the whole app and leaving an empty dark screen.
@@ -41,8 +41,8 @@ Decided in: `docs/decisions/2026-12-09-one-app-shell-with-a-section-config.md`, 
 
 `src/design/AppShell.tsx` and `AppShell.module.css`, in the `src/design/design.css` tokens; its root carries `dfi-app`.
 
-- **Side menu** (`#app-menu`, test id `app-menu`): the wordmark, linking to diversifi.tech; the sections nav (`<nav aria-label="sections">`), each heading of `SHOWN_SECTION_GROUPS` in small capitals over its sections' list, each entry a title with its caption as the link's description, `aria-current="page"` on the section whose route is open; at the foot, the network (on a phone) and, in a devnet build, the devnet wallet's account menu (`DevnetWalletPicker`).
-- **Top bar** (`<header>`, the page's banner): on a narrow screen, the menu button (`aria-label="menu"`, `aria-expanded`, `aria-controls="app-menu"`) and the mark; always, the network pill (`DEVNET` on 31337, otherwise `ETHEREUM`, `WRONG NETWORK` in the warning colour when the wallet is on another chain) and the wallet button ("connect wallet", which opens ConnectKit, or the short address, labelled `connected as <address>. disconnect`, which disconnects).
+- **Side menu** (`#app-menu`, test id `app-menu`): at the top, the account block (`AccountBlock`, "The account block and the Account page") and, in the drawer, the close button; the sections nav (`<nav aria-label="sections">`), drawn only where a heading has a section, each heading of `SHOWN_SECTION_GROUPS` in small capitals over its sections' list, each entry a title with its caption as the link's description, `aria-current="page"` on the section whose route is open; at the foot, the network (on a phone) and, in a devnet build, the devnet wallet's account menu (`DevnetWalletPicker`).
+- **Top bar** (`<header>`, the page's banner): DiversiFi's logo, linking to diversifi.tech (`aria-label="DiversiFi home"`): the wordmark on a wide screen, the mark alone below 1024px (`Wordmark`'s `textClassName` hides the name); on a narrow screen, before it, the menu button (`aria-label="menu"`, `aria-expanded`, `aria-controls="app-menu"`); always, the network pill (`DEVNET` on 31337, otherwise `ETHEREUM`, `WRONG NETWORK` in the warning colour when the wallet is on another chain) and the wallet button ("connect wallet", which opens ConnectKit, or the short address, labelled `connected as <address>. disconnect`, which disconnects).
 - **Footer**: the risk note (`FOOTNOTE`), the terms links (General Terms, DFiUSD Terms, Mint User Agreement), the learn links (docs, whitepaper, audit), the social links (X, Discord), each opening in a new tab.
 - **Widths**: at 1024px and wider the menu is a sticky 256px column beside the page.
   Below 1024px (`NARROW_SCREEN_QUERY`) it is a drawer from the left, hidden and `inert` until the menu button opens it; it closes on a route change, on Escape (focus returns to the menu button), on the close button and on a tap on the backdrop, and locks the page's scroll while open.
@@ -54,19 +54,38 @@ Decided in: `docs/decisions/2026-12-09-one-app-shell-with-a-section-config.md`, 
   An `interactive` tip holds controls, such as the USD Prime max fee's Modify button and field: its text is a group named by the label instead of the button's description, and a press on the icon pins it open (`aria-expanded`) until a press outside it or Escape.
 - **Disconnect**: the wallet button tells the open page through `useOnWalletButtonDisconnect` (`src/design/walletButtonDisconnect.ts`); the swap screen uses it to start over, as it did with the old top nav's `onDisconnect`.
 
-## The Account section
+## The account block and the Account page
 
-`src/pages/Account/Account.tsx` (test id `account-page`), in `account.module.css`:
+Decided in: `docs/decisions/2026-12-19-account-block-at-the-top-of-the-menu.md`.
 
-- Wallet: the connected address (`account-address`) with a link to the network's block explorer where it has one, or "connect wallet".
-- DFiUSD and the reserve coins, where the network has a reserve manager and a wallet is connected: the wallet's DFiUSD and each basket coin (`useBasketCoins`: brand order on v1, the reserve manager's own order on v2), read by `useAssetBalances` and rounded down to the cent (`account-balances`).
-- Vaults, where the section is shown: one `VaultPositionRow` per listed vault (`account-vault`), with the same position figure and waiting lines as the vault card (`describeWalletPosition` in `src/pages/Vaults/vaultFigures.ts`) and a link to the vault's page.
-- Settings: the language, English, the only one.
+- **The total** (`useAccountHoldings`, `src/pages/Account/useAccountHoldings.ts`) is one list of `AccountHolding`s, the same for the block and the page: the wallet's DFiUSD (`useAssetBalances`) where `RESERVE_MANAGER_AVAILABLE`, then one per `LISTED_VAULTS` entry, read together by `useListedVaultSnapshots` (`src/hooks/Vaults/useVaults.ts`) with the same queries as the vault's own page, so a vault open elsewhere is read once.
+  A vault position is `vaultHoldingInAssets` (`src/pages/Vaults/vaultFigures.ts`): the shares in the wallet at today's worth plus what waits in its requests, the same figure as the USD Prime page's Your deposits.
+  It counts in dollars where the vault is `usd-prime` or its asset `isDollarAsset`; another vault shows in its own units and is left out of the dollars.
+  Reserve coins are not counted.
+- `AccountTotal` is unread (shown `-`) while no wallet is connected or any holding has not read; otherwise it is the sum in dollars, with "at least " before it (`formatAccountTotal`, `src/pages/Account/accountFigures.ts`) where a holding is a lower bound (`leavesOut`: requests not all read, or a frozen USD Prime wallet with settled requests to claim) or is a vault with no dollar price holding more than nothing.
+  Dollars are cut to the cent (`formatDollarsHeld`).
+- **Points** (`useWalletPoints`, `src/hooks/Indexer/useIndexer.ts`; `readWalletPoints`, `src/lib/indexer/indexer.ts`): the indexer's `GET /v1/points/{chainId}/{wallet}` with the wallet in lowercase, read every 30 seconds, only in a build with `VITE_INDEXER_URL`.
+  `WalletPoints` is the total, `asOf` (the hour boundary the ledger is exactly as of, null before it starts) and each activity and pool's points, all in `10^18` units to a point; an answer of another shape is an error, and `unknown_chain` reads as no points served (`null`).
+  `formatPoints` cuts to two decimals and groups ("7,199.99"), `formatPointsHour` writes `asOf` in the reader's time ("Dec 19, 9:00 PM").
+- **The account block** (`src/design/AccountBlock.tsx`, `AccountBlock.module.css`, test id `account-block`), at the top of the side menu on every page, its text in line with the section headings under it.
+  Connected, a link to `/account` (`aria-current="page"` there): "my account", the short address (`truncateAddress`, `account-block-address`), the total with "in DiversiFi" (`account-block-total`) and a points pill (`account-block-points`, "<points> points").
+  Without a wallet, a button that opens ConnectKit's wallet list, saying "connect wallet", with the points pill at `-`.
+  The points read `-` until they read, where the build names no indexer, and where the indexer serves none on this chain.
+- **The Account page** (`src/pages/Account/Account.tsx`, test id `account-page`, in `account.module.css`), titled "my account.":
+  - Wallet: the full address (`account-address`) with a link to the network's block explorer (`account-explorer-link`) where it has one; without a wallet, "Connect a wallet to see your account." and a "connect wallet" button, and none of the panels below but the settings.
+  - In DiversiFi: the total (`account-total`), a bar split by each holding's share, and each holding (`account-holding`, `data-holding` `dfiusd` or the vault's lowercase address) with its value (`account-holding-value`: dollars, or the vault's own units without a price, "at least" where it leaves some out, `-` unread) and its share of the total to a tenth of a percent (`account-holding-share`, `-` where the total is unread or zero or the holding has no dollar price).
+  - Points, beside it on a wide screen: the total (`account-points`), "as of <hour>" or "not counted yet" (`account-points-as-of`), and each activity and pool (`account-points-row`); "Points are not served on this network yet." without an indexer or on a chain it does not serve, "Your points did not load. They show when they do." when the read fails.
+  - Vaults, where the section is shown: one `VaultPositionRow` per listed vault (`account-vault`), with the shares held (`account-vault-shares`), one share's value (`account-vault-share-value`, to `USD_PRIME_SHARE_PRICE_DECIMALS` for USD Prime), the same position figure and waiting lines as the vault card (`account-vault-position`, `describeWalletPosition` in `src/pages/Vaults/vaultFigures.ts`) and a link to the vault's page.
+  - Reserve coins in this wallet, where the network has a reserve manager: each basket coin (`useBasketCoins`: brand order on v1, the reserve manager's own order on v2), read by `useAssetBalances` and rounded down to the cent (`account-balances`), with an info icon saying they are not part of the DiversiFi total.
+  - Settings: the language, English, the only one.
 
 ## Browser end-to-end tests
 
-- `browser-e2e/appShell.spec.ts` (the `app` project, the local chain with USD Prime listed): built without a deployment record, the menu lists USD Prime (opening the USD Prime vault's page) and Account and `/dfiusd` is not a page; every page (`/`, a vault's page, `/vaults`, which opens the USD Prime vault's page and leaves no history entry, `/account` and an unknown address, not found) opens in the shell on a desktop and on a phone viewport, with the right entry current, the drawer opening and closing with Escape on the phone, and the top bar's "connect wallet" in view and opening the wallet list; on a phone the menu moves between sections and folds away after each choice and on its close button; a connected wallet stays connected across sections, Account shows its address and its position in USD Prime, and the wallet button disconnects from a vault's page.
-- `browser-e2e/vaultsHidden.emptyList.spec.ts`: with an empty vault list the menu lists Account alone, on a desktop and in the phone's drawer.
-- `browser-e2e/appShell.mainnetBuild.spec.ts`: the mainnet production build lists DFiUSD and Account, opens on DFiUSD at `/` and at `/dfiusd`, and has no `/vaults`.
+- `browser-e2e/appShell.spec.ts` (the `app` project, the local chain with USD Prime listed): built without a deployment record, the menu lists USD Prime (opening the USD Prime vault's page) under vaults alone, below the account block, the top bar carries the logo and `/dfiusd` is not a page; every page (`/`, a vault's page, `/vaults`, which opens the USD Prime vault's page and leaves no history entry, `/account`, current in no section, and an unknown address, not found) opens in the shell on a desktop and on a phone viewport, with the right entry current, the drawer opening and closing with Escape on the phone, and the top bar's "connect wallet" in view and opening the wallet list; on a phone the menu moves between sections and folds away after each choice and on its close button; a connected wallet stays connected across sections, the account block opens the Account page with its address and its position in USD Prime, and the wallet button disconnects from a vault's page.
+- `browser-e2e/account.spec.ts` (the `app` project): the account block's short address and total, worked out from the vault's own answers, and the Account page it opens with the same total, USD Prime's 100.0% share, its shares, one share's value and its position; shares in a withdrawal request still counted, with the request listed; the block in the phone's drawer, folding away once it opens the page; without a wallet, the block opening the wallet list and the page asking for one; a vault refusing every read leaving the totals `-`; and the points `-` with no indexer.
+- `browser-e2e/account.dfiusd.spec.ts` (the `dfiusd` project): a wallet holding DFiUSD, USD Prime and the devnet's mock USDC is given the sum of the first two, each holding's value and share, and the reserve coins listed apart and left out.
+- `browser-e2e/account.indexer.spec.ts` (the `indexer` project): dfi-indexer run with a points schedule for the world's DFiUSD pool, one point a second for two hours; the pool's only liquidity provider sees the indexer's points beside the account block, on the Account page with the hour they are counted to and the pool's row, and in the phone's drawer.
+- `browser-e2e/vaultsHidden.emptyList.spec.ts`: with an empty vault list the menu has the account block and no sections nav, on a desktop and in the phone's drawer.
+- `browser-e2e/appShell.mainnetBuild.spec.ts`: the mainnet production build lists DFiUSD under the account block, opens on DFiUSD at `/` and at `/dfiusd`, and has no `/vaults`.
 - `browser-e2e/servedPages.mainnetBuild.spec.ts`: every page the mainnet production build serves (`/`, `/dfiusd`, `/account`, the three terms pages, `/blocked` and an unknown address) shows its heading and throws no uncaught error, and the linked tab icon has the colors of the header's ring mark.
 - How the tests are run: `vaults.md`, "Browser end-to-end tests".

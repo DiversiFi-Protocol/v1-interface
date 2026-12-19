@@ -10,13 +10,15 @@ import DFiUSDMintUserTermsPage from './pages/Terms/DFiUSDMintUserTermsPage';
 import DFIUSDTermsPage from './pages/Terms/DFiUSDTermsPage';
 import GeneralTermsPage from './pages/Terms/GeneralTermsPage';
 
+const Account = lazy(() => import('./pages/Account/Account'));
 const PoolNotOnChain = lazy(() => import('./design/PoolNotOnChain'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 
 /**
  * The routes. Every page of the app renders in the one app shell (`design/AppShell.tsx`), which lists the sections
- * this network has (`design/sections.ts`); a section the network does not have has no route. The terms and the
- * blocked page stand alone, outside the shell.
+ * this network has (`design/sections.ts`); a section the network does not have has no route. The Account page is no
+ * section: the account block at the top of the menu opens it, on every network. The terms and the blocked page stand
+ * alone, outside the shell.
  */
 function App() {
   return (
@@ -27,6 +29,7 @@ function App() {
             <Route key={path} path={path} element={<Page />} />
           ))
         )}
+        <Route path={PageRoutes.Account} element={<Account />} />
         {/* A network without a reserve manager opens on a notice that says so. */}
         {!LANDING_IN_A_SECTION && <Route path={PageRoutes.Home} element={<PoolNotOnChain />} />}
         <Route path={PageRoutes.NotFound} element={<NotFound />} />

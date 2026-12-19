@@ -1,0 +1,195 @@
+import { erc20Abi } from 'viem';
+
+import { usdPrimeVaultAbi } from '../src/abi/usdPrimeVault';
+import { dollarsText, shortAddress, unitsText } from './accountFigures';
+import { ACCOUNTS, balanceOf, onSnapshot, publicClient, sendAs, USD_PRIME } from './chain';
+import { expect, test } from './test';
+import { giveShares, onContractRead, usdc, worthOf } from './usdPrimeChain';
+import { openConnected } from './wallet';
+
+/**
+ * The account block at the top of the side menu and the Account page it opens (`src/design/AccountBlock.tsx`,
+ * `src/pages/Account/`), on the e2e chain, which lists USD Prime and has no DFiUSD pool and no indexer. Every
+ * expected figure is worked out here from the vault's own answers.
+ *
+ * Intent, in the captain's words: "I want the account details to be in the top left ... just remove that entire
+ * subsection and just replace it with my account and then it should show their address in small text and their total
+ * diversify portfolio value to value all their diversify holdings. And it should link them to a page that shows like a
+ * bunch of interesting stats about their account."
+ *
+ * Plain version: this checks the account box at the top of the menu shows your address and how much you have, and
+ * that pressing it opens a page with the details, on a computer and on a phone.
+ */
+const vaultPath = `/vaults/${USD_PRIME.vault}`;
+const holder = ACCOUNTS.whitelistedDepositor;
+const PHONE = { width: 390, height: 844 };
+
+const tokenSymbol = (token: `0x${string}`) =>
+  publicClient.readContract({ address: token, abi: erc20Abi, functionName: 'symbol' });
+
+test('the account block shows the address and the DiversiFi total, and opens the account page with its figures', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await giveShares(holder, '1000');
+    const shares = await balanceOf(USD_PRIME.vault, holder);
+    const worth = await worthOf(shares);
+    const oneShareWorth = await worthOf(10n ** 18n);
+    const [shareSymbol, assetSymbol] = await Promise.all([
+      tokenSymbol(USD_PRIME.vault),
+      tokenSymbol(USD_PRIME.usdc),
+    ]);
+    const total = dollarsText(worth, 6);
+
+    await openConnected(page, vaultPath, holder);
+    const block = page.getByTestId('app-menu').getByTestId('account-block');
+    await expect(block).toContainText('my account');
+    await expect(block.getByTestId('account-block-address')).toHaveText(shortAddress(holder));
+    await expect(block.getByTestId('account-block-total')).toHaveText(total);
+    await expect(block).not.toHaveAttribute('aria-current');
+
+    await block.click();
+    await expect(page).toHaveURL(/\/account$/);
+    await expect(page.getByTestId('account-page')).toBeVisible();
+    await expect(block).toHaveAttribute('aria-current', 'page');
+
+    await expect(page.getByTestId('account-address')).toHaveText(holder);
+    await expect(page.getByTestId('account-total')).toHaveText(total);
+    // USD Prime is the only DiversiFi holding on this network, so it is the whole total.
+    const holdings = page.getByTestId('account-holding');
+    await expect(holdings).toHaveCount(1);
+    await expect(holdings).toHaveAttribute('data-holding', USD_PRIME.vault.toLowerCase());
+    await expect(holdings.getByTestId('account-holding-value')).toHaveText(total);
+    await expect(holdings.getByTestId('account-holding-share')).toHaveText('100.0%');
+
+    const position = page.getByTestId('account-vault');
+    await expect(position.getByTestId('account-vault-shares')).toHaveText(
+      `${unitsText(shares, 18)} ${shareSymbol}`
+    );
+    await expect(position.getByTestId('account-vault-share-value')).toHaveText(
+      `${unitsText(oneShareWorth, 6, 6)} ${assetSymbol}`
+    );
+    await expect(position.getByTestId('account-vault-position')).toHaveText(
+      `${unitsText(shares, 18)} ${shareSymbol} ≈ ${unitsText(worth, 6)} ${assetSymbol}`
+    );
+  });
+});
+
+test('shares in a withdrawal request still count in the total, and the page lists the request', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await giveShares(holder, '1000');
+    const requested = 400n * 10n ** 18n;
+    await sendAs(holder, {
+      address: USD_PRIME.vault,
+      abi: usdPrimeVaultAbi,
+      functionName: 'requestRedeem',
+      args: [requested, holder, holder, usdc('10')],
+    });
+    const [held, shareSymbol, assetSymbol] = await Promise.all([
+      balanceOf(USD_PRIME.vault, holder),
+      tokenSymbol(USD_PRIME.vault),
+      tokenSymbol(USD_PRIME.usdc),
+    ]);
+    const [heldWorth, requestedWorth] = await Promise.all([worthOf(held), worthOf(requested)]);
+    const total = dollarsText(heldWorth + requestedWorth, 6);
+    // The request moved the shares out of the wallet; a total of the wallet alone would read less.
+    expect(dollarsText(heldWorth, 6)).not.toEqual(total);
+
+    await openConnected(page, vaultPath, holder);
+    const block = page.getByTestId('app-menu').getByTestId('account-block');
+    await expect(block.getByTestId('account-block-total')).toHaveText(total);
+    await block.click();
+    await expect(page.getByTestId('account-total')).toHaveText(total);
+    await expect(page.getByTestId('account-vault')).toContainText(
+      `Withdrawal waiting to settle: ${unitsText(requested, 18)} ${shareSymbol} ≈ ${unitsText(requestedWorth, 6)} ${assetSymbol}`
+    );
+  });
+});
+
+test('on a phone the drawer holds the account block, which opens the account page and folds away', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await giveShares(holder, '1000');
+    const total = dollarsText(await worthOf(await balanceOf(USD_PRIME.vault, holder)), 6);
+
+    await page.setViewportSize(PHONE);
+    await openConnected(page, vaultPath, holder);
+    const menu = page.getByTestId('app-menu');
+    const block = menu.getByTestId('account-block');
+    await expect(block).not.toBeInViewport();
+    await page.getByRole('button', { name: 'menu', exact: true }).click();
+    await expect(block).toBeInViewport();
+    await expect(block.getByTestId('account-block-address')).toHaveText(shortAddress(holder));
+    await expect(block.getByTestId('account-block-total')).toHaveText(total);
+
+    await block.click();
+    await expect(page).toHaveURL(/\/account$/);
+    await expect(page.getByTestId('account-total')).toHaveText(total);
+    await expect(block).not.toBeInViewport();
+    await expect(page.getByRole('button', { name: 'menu', exact: true })).toHaveAttribute(
+      'aria-expanded',
+      'false'
+    );
+  });
+});
+
+// Intent: the approved plan: without a wallet the block offers to connect one, and the page shows no figures.
+test('without a wallet the block opens the wallet list, and the account page asks for a wallet', async ({
+  page,
+}) => {
+  await page.goto(vaultPath);
+  const block = page.getByTestId('app-menu').getByTestId('account-block');
+  await expect(block).toContainText('my account');
+  await expect(block).toContainText('connect wallet');
+  await expect(block.getByTestId('account-block-total')).toHaveCount(0);
+  await block.click();
+  await expect(page.getByRole('button', { name: 'MetaMask' })).toBeVisible();
+
+  await page.goto('/account');
+  await expect(page.getByTestId('account-page')).toContainText(
+    'Connect a wallet to see your account.'
+  );
+  await expect(page.getByTestId('account-total')).toHaveCount(0);
+  await expect(page.getByTestId('account-points')).toHaveCount(0);
+});
+
+// Intent: the approved plan: "an unread part shows a dash, never a partial total presented as whole".
+test('a vault that does not answer leaves the total a dash, not a smaller figure', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await giveShares(holder, '1000');
+    // Every read of the vault is refused, so its position never reads.
+    await onContractRead(page, USD_PRIME.vault, '0x', (route, id) =>
+      route.fulfill({
+        json: { jsonrpc: '2.0', id, error: { code: -32000, message: 'refused by the test' } },
+      })
+    );
+    await openConnected(page, '/', holder);
+    const block = page.getByTestId('app-menu').getByTestId('account-block');
+    await block.click();
+    await expect(page.getByTestId('account-vault')).toContainText(
+      'This vault did not answer. Its figures will show when it does.'
+    );
+    await expect(page.getByTestId('account-total')).toHaveText('-');
+    await expect(block.getByTestId('account-block-total')).toHaveText('-');
+    await expect(
+      page.getByTestId('account-holding').getByTestId('account-holding-value')
+    ).toHaveText('-');
+  });
+});
+
+// Intent: the captain's points addition; a build that names no indexer has no points to show, so it shows a dash.
+test('without an indexer the points read as a dash, never as zero', async ({ page }) => {
+  await openConnected(page, vaultPath, holder);
+  const block = page.getByTestId('app-menu').getByTestId('account-block');
+  await expect(block.getByTestId('account-block-points')).toHaveText('- points');
+  await block.click();
+  await expect(page.getByTestId('account-points')).toHaveText('-');
+  await expect(page.getByTestId('account-page')).toContainText(
+    'Points are not served on this network yet.'
+  );
+});

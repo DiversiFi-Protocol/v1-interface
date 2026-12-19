@@ -1,13 +1,13 @@
-import { type Address, isAddress, isAddressEqual } from 'viem';
+import { type Address, type Hex, isAddress, isAddressEqual } from 'viem';
 
 import { chain } from '@/constants/chain';
 import { envVar } from '@/constants/environment';
 
 /**
  * The history indexer (`DiversiFi-Protocol/dfi-indexer`): an optional read-only API that has already read the chain's
- * history. The app reads two of its answers for the USD Prime page, the vault's share price series and each borrower's
- * lifetime totals; the indexer's `docs/reference/api.md` owns both routes. An answer that is not in that shape is
- * refused rather than half-shown.
+ * history. The app reads three of its answers: for the USD Prime page, the vault's share price series and each
+ * borrower's lifetime totals; for the account block and the Account page, the wallet's points. The indexer's
+ * `docs/reference/api.md` owns every route. An answer that is not in that shape is refused rather than half-shown.
  *
  * Plain version: a separate server that remembers the chain's past. Without its address the app works as before,
  * without the figures only the past can give.
@@ -41,7 +41,18 @@ export type BorrowerTotalsAnswer = {
   borrowers: BorrowerTotals[];
 };
 
-/** An answer, or null where the indexer does not know the vault: one listed after it started. */
+/**
+ * A wallet's points from the indexer's points ledger, in units of `10^18` to a point, exactly as of the ledger's newest
+ * hour boundary: its total and what it earned in each activity and pool.
+ */
+export type WalletPoints = {
+  /** Unix seconds of the hour boundary the points are as of; null before the ledger has started. */
+  asOf: number | null;
+  points: bigint;
+  accounts: { activity: string; pool: Hex; points: bigint }[];
+};
+
+/** An answer, or null where the indexer refuses with `unknownCode`: a vault listed after it started, another chain. */
 const fetchIndexer = async (path: string, unknownCode: string, signal?: AbortSignal) => {
   const response = await fetch(`${INDEXER_URL}${path}`, { signal });
   if (response.status === 404) {
@@ -80,8 +91,8 @@ const isStart = (start: unknown) =>
     isCount(start.timestamp) &&
     isAmount(start.price));
 
-const isSameVault = (value: unknown, vault: Address) =>
-  typeof value === 'string' && isAddress(value) && isAddressEqual(value, vault);
+const isSameAddress = (value: unknown, address: Address) =>
+  typeof value === 'string' && isAddress(value) && isAddressEqual(value, address);
 
 export const readSharePrice = async (
   vault: Address,
@@ -93,7 +104,7 @@ export const readSharePrice = async (
   if (answer === null) return null;
   const { assetDecimals, start, hourly, daily } = answer;
   if (
-    !isSameVault(answer.product, vault) ||
+    !isSameAddress(answer.product, vault) ||
     !(assetDecimals === null || isCount(assetDecimals)) ||
     !isStart(start) ||
     !(Array.isArray(hourly) && hourly.every(isPricePoint)) ||
@@ -113,7 +124,7 @@ export const readBorrowerTotals = async (
   if (answer === null) return null;
   const { indexedThrough, borrowers } = answer;
   if (
-    !isSameVault(answer.vault, vault) ||
+    !isSameAddress(answer.vault, vault) ||
     !(isRecord(indexedThrough) && isCount(indexedThrough.blockNumber)) ||
     !Array.isArray(borrowers)
   ) {
@@ -137,6 +148,47 @@ export const readBorrowerTotals = async (
         repaidAssets: BigInt(borrower.repaidAssets),
         writtenDownAssets: BigInt(borrower.writtenDownAssets),
       };
+    }),
+  };
+};
+
+/** An activity's id in the points schedule, as the indexer allows it. */
+const isActivityId = (value: unknown): value is string =>
+  typeof value === 'string' && /^[a-z0-9][a-z0-9-]{0,62}$/.test(value);
+
+const isPoolId = (value: unknown): value is Hex =>
+  typeof value === 'string' && /^0x[0-9a-fA-F]{64}$/.test(value);
+
+/** Null where the indexer does not serve this chain. */
+export const readWalletPoints = async (
+  wallet: Address,
+  signal?: AbortSignal
+): Promise<WalletPoints | null> => {
+  const path = `/v1/points/${chain.id}/${wallet.toLowerCase()}`;
+  const answer = await fetchIndexer(path, 'unknown_chain', signal);
+  if (answer === null) return null;
+  const { asOf, points, accounts } = answer;
+  if (
+    !isSameAddress(answer.wallet, wallet) ||
+    !(asOf === null || isCount(asOf)) ||
+    !isAmount(points) ||
+    !Array.isArray(accounts)
+  ) {
+    throw invalidAnswer(path);
+  }
+  return {
+    asOf,
+    points: BigInt(points),
+    accounts: accounts.map((account: unknown) => {
+      if (
+        !isRecord(account) ||
+        !isActivityId(account.activity) ||
+        !isPoolId(account.pool) ||
+        !isAmount(account.points)
+      ) {
+        throw invalidAnswer(path);
+      }
+      return { activity: account.activity, pool: account.pool, points: BigInt(account.points) };
     }),
   };
 };

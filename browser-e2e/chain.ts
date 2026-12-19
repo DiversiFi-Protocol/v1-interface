@@ -78,8 +78,25 @@ export const world = () => {
   const deployment = JSON.parse(wiring.E2E_DIVERSIFI_DEPLOYMENT) as {
     contracts: Record<string, string>;
     accounts: Record<string, string>;
+    tokens: Record<string, string>;
+    swapVenue: {
+      poolOperator: string;
+      pools: Record<
+        string,
+        { currency0: string; currency1: string; fee: number; tickSpacing: number; hooks: string }
+      >;
+    };
   };
   return {
+    /** The world's mock coins by symbol (mUSDC, mUSDT, mDAI, ...). */
+    tokens: Object.fromEntries(
+      Object.entries(deployment.tokens).map(([symbol, address]) => [symbol, getAddress(address)])
+    ),
+    /** The Uniswap v4 venue's pools by name, and the contract that put their liquidity in. */
+    swapVenue: {
+      poolOperator: getAddress(deployment.swapVenue.poolOperator),
+      pools: deployment.swapVenue.pools,
+    },
     reserveManager: getAddress(deployment.contracts.reserveManager),
     indexToken: getAddress(deployment.contracts.indexToken),
     timelock: getAddress(deployment.contracts.timelock),

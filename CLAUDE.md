@@ -16,7 +16,7 @@ src/
 ├── App.tsx              # Routes: every section's routes from design/sections.ts, inside the AppShell layout route
 ├── main.tsx             # Provider nesting order (see Providers below)
 ├── pages/
-│   ├── Account/         # Account section: the wallet, its balances and vault positions, settings (docs/reference/shell.md)
+│   ├── Account/         # Account page, opened from the menu's account block: DiversiFi total, points, vault positions, settings (docs/reference/shell.md)
 │   ├── Terms/           # Legal pages
 │   ├── Vaults/          # Vaults section: list, vault page, one actions component per vault kind (docs/reference/vaults.md)
 │   └── Blocked.tsx      # Geo-compliance block
@@ -27,7 +27,7 @@ src/
 ├── hooks/
 │   ├── BackingPool/     # usePoolReserves, useAssets, mintHook, burnHook, swapHook (v1 BackingPool; reads and swaps serve both)
 │   ├── ReserveManager/  # v2 reserve manager: useReserveAssets (live basket), mint and redeem through the router (routerHooks)
-│   ├── Indexer/         # useSharePrice, useBorrowerHistory: only where VITE_INDEXER_URL is set
+│   ├── Indexer/         # useSharePrice, useBorrowerHistory, useWalletPoints: only where VITE_INDEXER_URL is set
 │   └── Vaults/          # useVaultSnapshot, useProjectedRate and useLensInvestments (USD Prime's lens, VaultPage only), useVaultQuote, useVaultFlow, useUsdPrimeFeeQuote, useUsdPrimeOutlook (late loans, scheduled changes, past losses), useWalletNetwork
 ├── lib/
 │   ├── numbers.ts       # MustBigNumber(), BigNumber helpers
@@ -45,7 +45,7 @@ src/
 │   └── environment.ts   # EnvVar class — validates VITE_ env vars, exposes chainId
 ├── state/               # Redux: theme + formSettings slices, persisted to localStorage
 ├── providers/           # Context providers (see Providers below)
-├── design/              # DiversiFi app design: AppShell (the one frame: side menu, top bar, footer), sections.ts (the section config), AppScreen (swap/mint/redeem), PoolNotOnChain
+├── design/              # DiversiFi app design: AppShell (the one frame: side menu topped by AccountBlock, top bar, footer), sections.ts (the section config), AppScreen (swap/mint/redeem), PoolNotOnChain
 ├── devnet/              # Devnet wallet + account picker, devnet builds only (docs/reference/devnet.md)
 ├── abi/                 # Contract ABIs: IBackingPool, reserveManager, mintBurnRouter, indexToken, UniswapV4Router/Quoter, Permit2, usdPrime* (generated, the lens included)
 ├── icons/               # SVG icon components
@@ -72,8 +72,8 @@ All fetching is abstracted into hooks returning `{ data, isLoading, isError, isF
 - Each page renders inside `PageErrorBoundary` (keyed by address), so a page that throws shows its error in the shell rather than a black screen; on the dev server the error is also written to the server log as `[page error]` (docs/reference/shell.md)
 - Layout: one frame, `src/design/AppShell.tsx`: a side menu at 1024px and wider, a drawer behind a menu button below (docs/reference/shell.md)
 - Route enums in `src/constants/routes.ts`
-- Sections are one list, `APP_SECTIONS` in `src/design/sections.ts`: each names its menu heading (`SECTION_GROUPS`: diversified tokens, diversified savings, vaults, my portfolio overview), routes, pages and whether the network has it; a section the network does not have has no menu entry and no route. Add a section there and nowhere else.
-- Main routes: `/` and `/dfiusd` DFiUSD (where the network has a reserve manager, `RESERVE_MANAGER_AVAILABLE`: the v1 BackingPool on mainnet and Sepolia, the v2 reserve manager from `VITE_LOCAL_DEPLOYMENT` on the devnet; elsewhere `/` is a "not on this network" notice, docs/reference/dfiusd.md) · `/vaults/:vaultAddress` (only when the chain's vault list is not empty; no page lists every vault: the menu's USD Prime entry and `/vaults` open the USD Prime vault's page) · `/account` · `/blocked` and `/terms/*` (outside the shell)
+- Sections are one list, `APP_SECTIONS` in `src/design/sections.ts`: each names its menu heading (`SECTION_GROUPS`: diversified tokens, diversified savings, vaults), routes, pages and whether the network has it; a section the network does not have has no menu entry and no route. Add a section there and nowhere else.
+- Main routes: `/` and `/dfiusd` DFiUSD (where the network has a reserve manager, `RESERVE_MANAGER_AVAILABLE`: the v1 BackingPool on mainnet and Sepolia, the v2 reserve manager from `VITE_LOCAL_DEPLOYMENT` on the devnet; elsewhere `/` is a "not on this network" notice, docs/reference/dfiusd.md) · `/vaults/:vaultAddress` (only when the chain's vault list is not empty; no page lists every vault: the menu's USD Prime entry and `/vaults` open the USD Prime vault's page) · `/account` (no section: the account block at the top of the side menu opens it on every network) · `/blocked` and `/terms/*` (outside the shell)
 - A page in the shell draws only its own `<main>`, in the `src/design/design.css` tokens.
 
 ## Testing

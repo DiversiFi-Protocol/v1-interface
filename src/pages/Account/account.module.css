@@ -1,4 +1,4 @@
-/* The Account section in the DiversiFi app design (src/design/design.css tokens). */
+/* The Account page in the DiversiFi app design (src/design/design.css tokens). */
 .main {
   flex: 1;
   width: 100%;
@@ -93,4 +93,67 @@
 .rows {
   display: flex;
   flex-direction: column;
+}
+/* The total and the points side by side where there is room. */
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 24px;
+  align-items: start;
+}
+.panelHead {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.panelAside {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--dim);
+}
+.bigFigure {
+  margin: 0;
+  font-size: clamp(28px, 3vw, 36px);
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+.pointsFigure {
+  color: var(--signal);
+}
+/* How the total splits, one segment per holding in the list's colors. */
+.splitBar {
+  display: flex;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--line);
+}
+.splitBar > span {
+  display: block;
+  height: 100%;
+}
+.holdingFigures {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+}
+.holdingShare {
+  min-width: 4.5em;
+  text-align: right;
+  font-weight: 400;
+  color: var(--dim);
+}
+.balanceRow .pointsSource {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+.pointsPool {
+  font-size: 12px;
+  color: var(--dim);
 }

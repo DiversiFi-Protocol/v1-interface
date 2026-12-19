@@ -32,11 +32,21 @@ export function Mark({ size = 28 }: { size?: number }) {
   );
 }
 
-export function Wordmark({ size = 24, mark = 28 }: { size?: number; mark?: number }) {
+/** The mark and the name. `textClassName` styles the name alone, so a narrow frame can hide it and keep the mark. */
+export function Wordmark({
+  size = 24,
+  mark = 28,
+  textClassName,
+}: {
+  size?: number;
+  mark?: number;
+  textClassName?: string;
+}) {
   return (
     <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
       <Mark size={mark} />
       <span
+        className={textClassName}
         style={{
           fontFamily: 'var(--mono)',
           fontWeight: 500,

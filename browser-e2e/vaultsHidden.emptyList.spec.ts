@@ -7,8 +7,8 @@ import { expect, test } from './test';
  * The app built for a network whose vault list is empty, as mainnet's is until USD Prime launches there
  * (playwright.config.ts serves it with `VITE_LOCAL_VAULTS` empty), on the local chain, which has no DFiUSD pool either.
  * The Vaults section must not exist at all: no entry in the side menu, on a wide screen or a phone, and no route, so
- * merging the section can never show an empty page. Reserves has nothing to show here either, so Account is the only
- * section.
+ * merging the section can never show an empty page. DFiUSD has nothing to show here either, so the side menu holds the
+ * account block and no section at all.
  *
  * Plain version: when there are no vaults to show, the app has no Vaults link and no Vaults page.
  */
@@ -23,10 +23,12 @@ test('with an empty vault list there is no Vaults entry in the side menu and no 
   page,
 }) => {
   await page.goto('/');
-  const menu = page.getByRole('navigation', { name: 'sections' });
-  await expect(menu).toBeVisible();
-  expect(await listedSections(page)).toEqual(['account']);
-  await expect(menu.getByRole('link', { name: 'USD Prime' })).toHaveCount(0);
+  const sideMenu = page.getByTestId('app-menu');
+  await expect(sideMenu.getByTestId('account-block')).toBeVisible();
+  // With no section to list, the menu draws no empty sections list.
+  await expect(page.getByRole('navigation', { name: 'sections' })).toHaveCount(0);
+  expect(await listedSections(page)).toEqual([]);
+  await expect(sideMenu.getByRole('link', { name: 'USD Prime' })).toHaveCount(0);
   // The notice on `/` points nowhere, as there are no vaults to go to.
   await expect(page.getByTestId('dfiusd-not-on-chain')).toBeVisible();
   await expect(page.getByRole('link', { name: 'go to USD Prime →' })).toHaveCount(0);
@@ -41,7 +43,7 @@ test('with an empty vault list there is no Vaults entry in the side menu and no 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/account');
   await page.getByRole('button', { name: 'menu', exact: true }).click();
-  await expect(menu).toBeVisible();
-  expect(await listedSections(page)).toEqual(['account']);
-  await expect(menu.getByRole('link', { name: 'USD Prime' })).toHaveCount(0);
+  await expect(sideMenu.getByTestId('account-block')).toBeVisible();
+  expect(await listedSections(page)).toEqual([]);
+  await expect(sideMenu.getByRole('link', { name: 'USD Prime' })).toHaveCount(0);
 });

@@ -10,10 +10,11 @@ import { useAccount, useDisconnect } from 'wagmi';
 import { chainId as APP_CHAIN_ID } from '@/constants/chain';
 import { TermsRoutes } from '@/constants/routes';
 
+import AccountBlock from './AccountBlock';
 import s from './AppShell.module.css';
 import PageErrorBoundary from './PageErrorBoundary';
 import { FOOTNOTE, SITE, X_PROFILE } from './coinData';
-import { Mark, Wordmark } from './coins';
+import { Wordmark } from './coins';
 import './design.css';
 import { type AppSection, SHOWN_SECTION_GROUPS } from './sections';
 import {
@@ -90,14 +91,14 @@ function WalletControl({ listeners }: { listeners: WalletButtonDisconnectListene
 }
 
 /**
- * The one frame every page of the app renders in: a side menu with the sections this network has
- * (`SHOWN_SECTIONS`), a top bar with the network and the wallet button, and a footer with the terms and DiversiFi's
- * links. On a wide screen the menu stays beside the page; below 1024px it is a drawer the top bar's menu button
- * opens, and it closes on a choice, on Escape and on a tap outside it. The devnet wallet's account menu sits in the
- * side menu, in a devnet build only.
+ * The one frame every page of the app renders in: a side menu topped by the wallet's account block (`AccountBlock`)
+ * with the sections this network has (`SHOWN_SECTIONS`) under it, a top bar with DiversiFi's logo, the network and the
+ * wallet button, and a footer with the terms and DiversiFi's links. On a wide screen the menu stays beside the page;
+ * below 1024px it is a drawer the top bar's menu button opens, and it closes on a choice, on Escape and on a tap
+ * outside it. The devnet wallet's account menu sits in the side menu, in a devnet build only.
  *
- * Plain version: the same menu, wallet button and small print around every page. On a phone the menu folds away
- * behind a button.
+ * Plain version: the same menu, wallet button and small print around every page, with your account at the top of the
+ * menu. On a phone the menu folds away behind a button.
  */
 export default function AppShell() {
   const { pathname } = useLocation();
@@ -138,9 +139,7 @@ export default function AppShell() {
 
         <div id="app-menu" className={s.menu} inert={menuOutOfReach} data-testid="app-menu">
           <div className={s.menuHead}>
-            <a href={SITE} aria-label="DiversiFi home" className={s.logo}>
-              <Wordmark size={22} mark={26} />
-            </a>
+            <AccountBlock />
             <button
               ref={closeButton}
               type="button"
@@ -157,43 +156,45 @@ export default function AppShell() {
             </button>
           </div>
 
-          <nav aria-label="sections" className={s.sections}>
-            {SHOWN_SECTION_GROUPS.map(({ group, sections }) => (
-              <div key={group} className={s.group}>
-                <h2 className={s.groupHeading} id={`section-group-${group.replace(/ /g, '-')}`}>
-                  {group}
-                </h2>
-                <ul aria-labelledby={`section-group-${group.replace(/ /g, '-')}`}>
-                  {sections.map((section) => {
-                    const current = isCurrentSection(section, pathname);
-                    return (
-                      <li key={section.id}>
-                        <Link
-                          to={section.path}
-                          aria-current={current ? 'page' : undefined}
-                          aria-describedby={`section-caption-${section.id}`}
-                          className={current ? s.sectionCurrent : s.section}
-                          data-testid={`section-link-${section.id}`}
-                        >
-                          <span className={s.sectionText}>
-                            <span className={s.sectionTitle}>{section.title}</span>
-                            {/* The link's description, not part of its name. */}
-                            <span
-                              id={`section-caption-${section.id}`}
-                              className={s.sectionCaption}
-                              aria-hidden="true"
-                            >
-                              {section.caption}
+          {SHOWN_SECTION_GROUPS.length > 0 && (
+            <nav aria-label="sections" className={s.sections}>
+              {SHOWN_SECTION_GROUPS.map(({ group, sections }) => (
+                <div key={group} className={s.group}>
+                  <h2 className={s.groupHeading} id={`section-group-${group.replace(/ /g, '-')}`}>
+                    {group}
+                  </h2>
+                  <ul aria-labelledby={`section-group-${group.replace(/ /g, '-')}`}>
+                    {sections.map((section) => {
+                      const current = isCurrentSection(section, pathname);
+                      return (
+                        <li key={section.id}>
+                          <Link
+                            to={section.path}
+                            aria-current={current ? 'page' : undefined}
+                            aria-describedby={`section-caption-${section.id}`}
+                            className={current ? s.sectionCurrent : s.section}
+                            data-testid={`section-link-${section.id}`}
+                          >
+                            <span className={s.sectionText}>
+                              <span className={s.sectionTitle}>{section.title}</span>
+                              {/* The link's description, not part of its name. */}
+                              <span
+                                id={`section-caption-${section.id}`}
+                                className={s.sectionCaption}
+                                aria-hidden="true"
+                              >
+                                {section.caption}
+                              </span>
                             </span>
-                          </span>
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            ))}
-          </nav>
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              ))}
+            </nav>
+          )}
 
           <div className={s.menuFoot}>
             <span className={s.menuNetwork}>network · {NETWORK_NAME}</span>
@@ -219,7 +220,7 @@ export default function AppShell() {
                 </svg>
               </button>
               <a href={SITE} aria-label="DiversiFi home" className={s.topLogo}>
-                <Mark size={26} />
+                <Wordmark size={22} mark={26} textClassName={s.topLogoName} />
               </a>
             </div>
             <WalletControl listeners={disconnectListeners} />
