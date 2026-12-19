@@ -1,7 +1,7 @@
-import { erc20Abi } from 'viem';
+import { type Address, erc20Abi, parseAbi } from 'viem';
 
 import { dollarsText } from './accountFigures';
-import { ACCOUNTS, balanceOf, onSnapshot, sendAs, USD_PRIME, world } from './chain';
+import { ACCOUNTS, balanceOf, onSnapshot, publicClient, sendAs, USD_PRIME, world } from './chain';
 import { expect, test } from './test';
 import { giveShares, usdc, worthOf } from './usdPrimeChain';
 import { openConnected } from './wallet';
@@ -11,12 +11,44 @@ import { openConnected } from './wallet';
  * (playwright.config.ts), with USD Prime listed beside it.
  *
  * Intent, in the captain's words: the account block shows "their total diversify portfolio value to value all their
- * diversify holdings". DFiUSD and a USD Prime position are DiversiFi holdings; the reserve coins a wallet holds are
- * not, so they are listed apart and left out of the total.
+ * diversify holdings", and, on review, the total is "their total account value", starting with "only counting these
+ * things that we're tracking": DFiUSD, the savings positions, and (the captain's pick) the stablecoins of DFiUSD's
+ * basket in the wallet at a dollar each.
  *
- * Plain version: this checks the total adds up your DFiUSD and your USD Prime, and does not add the plain coins in
- * your wallet.
+ * Plain version: this checks the total adds up your DFiUSD, your USD Prime and the basket's stablecoins in your
+ * wallet, each counted as one dollar per coin.
  */
+
+const basketAbi = parseAbi([
+  'function getCurrentAssetParams() view returns ((address assetAddress, uint88 targetAllocationQ88, uint8 decimals)[])',
+]);
+
+/** Each coin in DFiUSD's basket now, as the reserve manager names it, with the holder's balance in 18 decimals. */
+const basketHeldBy = async (holder: Address) => {
+  const basket = await publicClient.readContract({
+    address: world().reserveManager,
+    abi: basketAbi,
+    functionName: 'getCurrentAssetParams',
+  });
+  return Promise.all(
+    basket.map(async ({ assetAddress }) => {
+      const [balance, decimals] = await Promise.all([
+        balanceOf(assetAddress, holder),
+        publicClient.readContract({
+          address: assetAddress,
+          abi: erc20Abi,
+          functionName: 'decimals',
+        }),
+      ]);
+      return {
+        address: assetAddress,
+        balance,
+        decimals,
+        in18: balance * 10n ** BigInt(18 - decimals),
+      };
+    })
+  );
+};
 
 /** `part` of `whole` as a percent to one decimal, rounded half up, as the page rounds it. */
 const percentText = (part: bigint, whole: bigint) => {
@@ -24,10 +56,10 @@ const percentText = (part: bigint, whole: bigint) => {
   return `${tenths / 10n}.${tenths % 10n}%`;
 };
 
-test('the total counts DFiUSD and USD Prime and leaves the reserve coins out', async ({ page }) => {
-  const { holder, indexToken, tokens } = world();
+test('the total counts DFiUSD, USD Prime and the basket coins in the wallet', async ({ page }) => {
+  const { holder, indexToken } = world();
   await onSnapshot(async () => {
-    // The world's holder has DFiUSD and reserve coins; it is given USD Prime's USDC to buy shares with.
+    // The world's holder has DFiUSD and basket coins; it is given USD Prime's USDC to buy shares with.
     await sendAs(ACCOUNTS.whitelistedDepositor, {
       address: USD_PRIME.usdc,
       abi: erc20Abi,
@@ -40,11 +72,13 @@ test('the total counts DFiUSD and USD Prime and leaves the reserve coins out', a
       balanceOf(USD_PRIME.vault, holder),
     ]);
     const usdPrimeWorth = await worthOf(shares);
+    const heldCoins = (await basketHeldBy(holder)).filter((coin) => coin.balance > 0n);
     expect(dfiUsd).toBeGreaterThan(0n);
     expect(usdPrimeWorth).toBeGreaterThan(0n);
-    // DFiUSD has 18 decimals and USDC 6: both in 18 decimals, summed exactly.
+    expect(heldCoins.length).toBeGreaterThan(0);
+    // DFiUSD has 18 decimals, USDC 6 and each coin its own: all in 18 decimals, summed exactly.
     const usdPrimeIn18 = usdPrimeWorth * 10n ** 12n;
-    const total18 = dfiUsd + usdPrimeIn18;
+    const total18 = heldCoins.reduce((sum, coin) => sum + coin.in18, dfiUsd + usdPrimeIn18);
     const total = dollarsText(total18, 18);
 
     await openConnected(page, '/', holder);
@@ -54,7 +88,7 @@ test('the total counts DFiUSD and USD Prime and leaves the reserve coins out', a
     await block.click();
     await expect(page.getByTestId('account-total')).toHaveText(total);
     const holdings = page.getByTestId('account-holding');
-    await expect(holdings).toHaveCount(2);
+    await expect(holdings).toHaveCount(2 + heldCoins.length);
     const dfiUsdRow = holdings.and(page.locator('[data-holding="dfiusd"]'));
     const usdPrimeRow = holdings.and(
       page.locator(`[data-holding="${USD_PRIME.vault.toLowerCase()}"]`)
@@ -71,10 +105,14 @@ test('the total counts DFiUSD and USD Prime and leaves the reserve coins out', a
     await expect(usdPrimeRow.getByTestId('account-holding-share')).toHaveText(
       percentText(usdPrimeIn18, total18)
     );
-
-    // The holder's reserve coins are listed, apart from the total.
-    expect(await balanceOf(tokens.mUSDC, holder)).toBeGreaterThan(0n);
-    await expect(page.getByTestId('account-balances')).toBeVisible();
-    await expect(page.getByTestId('account-balances')).not.toContainText('DFiUSD');
+    for (const coin of heldCoins) {
+      const coinRow = holdings.and(page.locator(`[data-holding="${coin.address.toLowerCase()}"]`));
+      await expect(coinRow.getByTestId('account-holding-value')).toHaveText(
+        dollarsText(coin.balance, coin.decimals)
+      );
+      await expect(coinRow.getByTestId('account-holding-share')).toHaveText(
+        percentText(coin.in18, total18)
+      );
+    }
   });
 });

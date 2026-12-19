@@ -159,8 +159,10 @@ test('a connected wallet stays connected across every section, and Account reads
   const position = page.getByTestId('account-vault');
   await expect(position).toHaveAttribute('data-vault', USD_PRIME.vault.toLowerCase());
   await expect(position.getByTestId('account-vault-position')).toHaveText('None');
-  // No DFiUSD on this network, so no DFiUSD balances either.
-  await expect(page.getByTestId('account-balances')).toHaveCount(0);
+  // No DFiUSD on this network, so no DFiUSD holding either.
+  await expect(page.locator('[data-testid="account-holding"][data-holding="dfiusd"]')).toHaveCount(
+    0
+  );
 
   await position.getByRole('link', { name: 'open →' }).click();
   await expect(page).toHaveURL(new RegExp(`${vaultPath}$`));

@@ -26,14 +26,14 @@ The menu groups them under headings, in order: diversified tokens, diversified s
 Today there are two: DFiUSD (swap, mint and redeem DFiUSD, also the start page) under diversified tokens, and USD Prime (the Vaults section) under vaults.
 The terms pages and the blocked page stand alone, outside the frame.
 
-The account block shows the connected wallet's short address, the value of everything it holds in DiversiFi in dollars and its points, and opens the Account page; without a wallet it offers to connect one.
-The total counts the wallet's DFiUSD and its position in each listed vault, shares waiting in a withdrawal request included, and leaves out the reserve coins in the wallet, which are not DiversiFi holdings.
+The account block shows the connected wallet's short address, the account's total value in dollars and its points, and opens the Account page; without a wallet it offers to connect one.
+The total counts what the app tracks: the wallet's DFiUSD, its position in each listed vault, shares waiting in a withdrawal request included, and the stablecoins of DFiUSD's basket in the wallet at a dollar each.
 Until every part has read it is a dash, so a partial sum is never shown as the whole.
-The Account page, at `/account` and no section, shows the wallet with a link to the block explorer, the total and how it splits, the points, each vault position with its shares and waiting requests, the reserve coins in the wallet, and the settings, all read live from the chain and the indexer.
+The Account page, at `/account` and no section, shows the wallet with a link to the block explorer, the total and how it splits, the points, each vault position with its shares and waiting requests, and the settings, all read live from the chain and the indexer.
 Points come from DiversiFi's indexer, which keeps the points ledger; a build without one shows a dash for them, never zero.
 
 Plain version: every page has the same menu down the side, the same wallet button at the top and the same small print at the bottom.
-At the top of the menu is your account, with how much you have in DiversiFi and your points; pressing it opens a page with more about your account.
+At the top of the menu is your account, with how much your holdings are worth and your points; pressing it opens a page with more about your account.
 The menu only lists the parts of the app that have something to show on this network, under a few headings.
 
 Detail: `docs/reference/shell.md`, "The section config", "Routes", "The shell" and "The account block and the Account page".

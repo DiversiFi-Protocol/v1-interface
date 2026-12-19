@@ -31,7 +31,7 @@ Tier-1 anchor: `docs/app.md`, "The Vaults section", "The USD Prime depositor pag
 - The route, and the section's entry in the side menu, exist only when `VAULTS_SECTION_SHOWN` is true: the `vaults` entry of `APP_SECTIONS` is gated on it (`shell.md`, "The section config").
   Decided in: `docs/decisions/2026-12-09-vaults-section-hidden-while-the-list-is-empty.md`.
 - The Vaults pages render in the app shell (`shell.md`, "The shell") and draw only their own `<main>`, in the DiversiFi app design (`src/design/design.css` tokens, `src/pages/Vaults/vaults.module.css`).
-- The Account page lists the wallet's position in each listed vault with `VaultPositionRow`, worded by `describeWalletPosition`, and counts it in the wallet's DiversiFi total through `vaultHoldingInAssets` (`shell.md`, "The account block and the Account page").
+- The Account page lists the wallet's position in each listed vault with `VaultPositionRow`, worded by `describeWalletPosition`, and counts it in the account total through `vaultHoldingInAssets` (`shell.md`, "The account block and the Account page").
 
 ## The USD Prime page
 

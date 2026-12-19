@@ -1,43 +1,35 @@
 import { useEffect, useState } from 'react';
 
-import InfoTip from '@/design/InfoTip';
-import { useBasketCoins } from '@/design/useBasketCoins';
-import BigNumber from 'bignumber.js';
 import { useModal } from 'connectkit';
 import { type Address } from 'viem';
 import { useAccount } from 'wagmi';
 
 import { chain } from '@/constants/chain';
-import { RESERVE_MANAGER_AVAILABLE } from '@/constants/contracts';
 import { LISTED_VAULTS, VAULTS_SECTION_SHOWN } from '@/constants/vaults';
 
 import { useWalletPoints } from '@/hooks/Indexer/useIndexer';
-import { useAssetBalances } from '@/hooks/useAssetBalances';
 
 import VaultPositionRow from '@/pages/Vaults/VaultPositionRow';
 
 import { HAS_INDEXER } from '@/lib/indexer/indexer';
-import { formatDollarsHeld, MustBigNumber } from '@/lib/numbers';
+import { formatDollarsHeld } from '@/lib/numbers';
 import { formatUnitsWithSymbol } from '@/lib/vaults/amounts';
 
 import s from './account.module.css';
 import { formatAccountTotal, formatPoints, formatPointsHour } from './accountFigures';
 import { type AccountHolding, type AccountTotal, useAccountHoldings } from './useAccountHoldings';
 
-/** The split bar's colors, in the order the holdings are listed. */
-const HOLDING_COLORS = [
-  'var(--signal)',
-  'var(--usdc)',
-  'var(--fdusd)',
-  'var(--usdt)',
-  'var(--dai)',
-];
+/**
+ * The split bar's colors for DFiUSD and the vault positions, in the order they are listed; a basket coin keeps its own
+ * color, and none of these is a coin's.
+ */
+const HOLDING_COLORS = ['var(--signal)', 'var(--fg)', 'var(--dim)'];
 
-/** A balance as the wallet holds it, rounded down to the cent; an unread balance is a dash. */
-const formatBalance = (balance: string | undefined) =>
-  balance == null || balance === ''
-    ? '-'
-    : MustBigNumber(balance).toFormat(2, BigNumber.ROUND_DOWN);
+/** Each holding's color: a basket coin's own, the others in turn from `HOLDING_COLORS`. */
+const holdingColors = (holdings: AccountHolding[]) => {
+  let next = 0;
+  return holdings.map((holding) => holding.color ?? HOLDING_COLORS[next++ % HOLDING_COLORS.length]);
+};
 
 /** A holding's worth: dollars where it has a price, its own units where not, a dash until it reads. */
 const formatHoldingValue = (holding: AccountHolding) => {
@@ -59,14 +51,15 @@ const shareOfTotal = (holding: AccountHolding, total: AccountTotal) =>
     ? undefined
     : holding.dollars.div(total.dollars).times(100);
 
-/** What the wallet holds in DiversiFi, in dollars, and how it splits between its holdings. */
+/** The account's total value in dollars, and how it splits between its holdings. */
 function Holdings() {
   const { holdings, total } = useAccountHoldings();
   const shares = holdings.map((holding) => shareOfTotal(holding, total));
+  const colors = holdingColors(holdings);
   return (
     <section aria-labelledby="account-holdings" className={s.panel}>
       <h2 id="account-holdings" className={s.panelTitle}>
-        in DiversiFi
+        total value
       </h2>
       <p className={`mono ${s.bigFigure}`} data-testid="account-total">
         {formatAccountTotal(total)}
@@ -80,7 +73,7 @@ function Holdings() {
                 key={holding.id}
                 style={{
                   width: `${share.toFixed(4)}%`,
-                  background: HOLDING_COLORS[index % HOLDING_COLORS.length],
+                  background: colors[index],
                 }}
               />
             );
@@ -96,10 +89,7 @@ function Holdings() {
             data-holding={holding.id}
           >
             <dt>
-              <i
-                className="sw"
-                style={{ background: HOLDING_COLORS[index % HOLDING_COLORS.length] }}
-              />
+              <i className="sw" style={{ background: colors[index] }} />
               {holding.name}
             </dt>
             <dd className={s.holdingFigures}>
@@ -167,46 +157,14 @@ function Points({ address }: { address: Address }) {
   );
 }
 
-/** Each reserve coin the connected wallet holds, read from the chain. They are not DiversiFi holdings. */
-function ReserveCoins() {
-  const { balances, isError } = useAssetBalances();
-  const coins = useBasketCoins() ?? [];
-  const balanceOf = (address: string) =>
-    balances?.find((asset) => asset.address.toLowerCase() === address.toLowerCase())?.balance;
-  return (
-    <section aria-labelledby="account-reserve-coins" className={s.panel}>
-      <div className={s.panelHead}>
-        <h2 id="account-reserve-coins" className={s.panelTitle}>
-          reserve coins in this wallet
-        </h2>
-        <InfoTip label="About reserve coins" testId="account-reserve-coins-info">
-          Coins DFiUSD is backed by. They are not part of your DiversiFi total.
-        </InfoTip>
-      </div>
-      <dl className={s.balances} data-testid="account-balances">
-        {coins.map((coin) => (
-          <div key={coin.asset.address} className={s.balanceRow}>
-            <dt>
-              <i className="sw" style={{ background: coin.color }} />
-              {coin.t}
-            </dt>
-            <dd className="mono">{formatBalance(balanceOf(coin.asset.address))}</dd>
-          </div>
-        ))}
-      </dl>
-      {isError && <p className={s.note}>Some balances did not answer. They show when they do.</p>}
-    </section>
-  );
-}
-
 /**
- * The Account page, opened from the account block at the top of the side menu: the connected wallet, everything it
- * holds in DiversiFi in dollars and how that splits (`useAccountHoldings`), its points from the indexer's points
- * ledger, its position in each listed vault with what waits in its requests, the reserve coins in the wallet (not
- * counted), and the app's settings. Every figure is read live; nothing is kept between visits.
+ * The Account page, opened from the account block at the top of the side menu: the connected wallet, its total value
+ * in dollars and how that splits between what the app tracks (`useAccountHoldings`), its points from the indexer's
+ * points ledger, its position in each listed vault with what waits in its requests, and the app's settings. Every
+ * figure is read live; nothing is kept between visits.
  *
- * Plain version: your account's page, with how much you have in DiversiFi, your points, your vault positions and the
- * app's settings.
+ * Plain version: your account's page, with how much your tracked holdings are worth, your points, your vault
+ * positions and the app's settings.
  */
 export default function Account() {
   const { address, isConnected } = useAccount();
@@ -269,8 +227,6 @@ export default function Account() {
               </div>
             </section>
           )}
-
-          {RESERVE_MANAGER_AVAILABLE && <ReserveCoins />}
         </>
       )}
 

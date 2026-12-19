@@ -16,7 +16,7 @@ src/
 ├── App.tsx              # Routes: every section's routes from design/sections.ts, inside the AppShell layout route
 ├── main.tsx             # Provider nesting order (see Providers below)
 ├── pages/
-│   ├── Account/         # Account page, opened from the menu's account block: DiversiFi total, points, vault positions, settings (docs/reference/shell.md)
+│   ├── Account/         # Account page, opened from the menu's account block: total value, points, vault positions, settings (docs/reference/shell.md)
 │   ├── Terms/           # Legal pages
 │   ├── Vaults/          # Vaults section: list, vault page, one actions component per vault kind (docs/reference/vaults.md)
 │   └── Blocked.tsx      # Geo-compliance block

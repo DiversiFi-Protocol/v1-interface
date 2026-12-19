@@ -27,7 +27,7 @@ const PHONE = { width: 390, height: 844 };
 const tokenSymbol = (token: `0x${string}`) =>
   publicClient.readContract({ address: token, abi: erc20Abi, functionName: 'symbol' });
 
-test('the account block shows the address and the DiversiFi total, and opens the account page with its figures', async ({
+test('the account block shows the address and the account total, and opens the account page with its figures', async ({
   page,
 }) => {
   await onSnapshot(async () => {

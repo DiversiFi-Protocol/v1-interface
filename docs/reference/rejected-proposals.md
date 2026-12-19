@@ -29,8 +29,7 @@ Tier-1 anchor: `docs/app.md`.
 - Taking the warning before a loss from the lens or an indexer, which leaves a build without them silent: `docs/decisions/2026-12-14-usd-prime-page-warns-savers-before-a-loss.md`.
 - A yearly rate with a note beside it when a one-time loss is in its window: `docs/decisions/2026-12-14-usd-prime-page-warns-savers-before-a-loss.md`.
 - The account block at the left of the top bar instead of the top of the side menu: `docs/decisions/2026-12-19-account-block-at-the-top-of-the-menu.md`.
-- Counting the reserve coins in the wallet in the DiversiFi total: `docs/decisions/2026-12-19-account-block-at-the-top-of-the-menu.md`.
-- A DiversiFi total that leaves out a holding that did not read: `docs/decisions/2026-12-19-account-block-at-the-top-of-the-menu.md`.
+- An account total that leaves out a holding that did not read: `docs/decisions/2026-12-19-account-block-at-the-top-of-the-menu.md`.
 - Points shown as 0 where no indexer serves them: `docs/decisions/2026-12-19-account-block-at-the-top-of-the-menu.md`.
 - A scheduled loss quoted with no condition, or worked out after the repayment a closing normally carries: `docs/decisions/2026-12-14-usd-prime-page-warns-savers-before-a-loss.md`.
 - A warning for a called loan still inside its notice period: `docs/decisions/2026-12-14-usd-prime-page-warns-savers-before-a-loss.md`.

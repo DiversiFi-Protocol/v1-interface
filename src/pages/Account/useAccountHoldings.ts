@@ -1,3 +1,4 @@
+import { useBasketCoins } from '@/design/useBasketCoins';
 import BigNumber from 'bignumber.js';
 import { useAccount } from 'wagmi';
 
@@ -14,15 +15,17 @@ import { truncateAddress } from '@/lib/addressUtils';
 import { MustBigNumber } from '@/lib/numbers';
 
 /**
- * One thing the wallet holds in DiversiFi: its DFiUSD, or its position in one listed vault.
+ * One thing the account's total counts: the wallet's DFiUSD, its position in one listed vault, or its balance of one
+ * of the stablecoins DFiUSD is backed by.
  *
  * `dollars` is the holding's worth in dollars, null where its asset has no dollar price here (it is then left out of
  * the total, which says "at least"), and undefined until it has read. `inAssets` is the vault position in the vault's
- * own asset, for a holding shown in its own units.
+ * own asset, for a holding shown in its own units. `color` is a basket coin's own.
  */
 export type AccountHolding = {
   id: string;
   name: string;
+  color?: string;
   vault?: VaultSnapshot;
   dollars: BigNumber | null | undefined;
   inAssets?: bigint;
@@ -44,33 +47,48 @@ export type AccountTotal = { read: false } | { read: true; dollars: BigNumber; a
 const countsInDollars = (entry: VaultEntry, vault: VaultSnapshot) =>
   entry.kind === 'usd-prime' || isDollarAsset(vault.asset);
 
+/** A balance as `useAssetBalances` gives it, in dollars at one to one; undefined until it reads, and where it failed. */
+const balanceInDollars = (balance: string | undefined) =>
+  balance == null || balance === '' ? undefined : MustBigNumber(balance);
+
 /**
- * Everything the connected wallet holds in DiversiFi, read live from the chain, and its total in dollars: DFiUSD where
- * the network has it, and the position in each listed vault, shares in requests included at today's worth
- * (`vaultHoldingInAssets`). Reserve coins in the wallet are not DiversiFi holdings and are not counted.
+ * What the connected wallet holds that the app tracks, read live from the chain, and its total in dollars: DFiUSD
+ * where the network has it, the position in each listed vault, shares in requests included at today's worth
+ * (`vaultHoldingInAssets`), and each stablecoin in DFiUSD's basket in the wallet, at a dollar each.
  *
- * Plain version: adds up what you have in DiversiFi. If any part has not loaded, the total waits instead of showing
- * a smaller number.
+ * Plain version: adds up what you have that the app knows about: DFiUSD, your savings positions and the stablecoins
+ * behind DFiUSD. If any part has not loaded, the total waits instead of showing a smaller number.
  */
 export function useAccountHoldings() {
   const { isConnected } = useAccount();
   const { balances } = useAssetBalances();
+  const coins = useBasketCoins();
   const vaults = useListedVaultSnapshots(LISTED_VAULTS);
 
-  const dfiUsdBalance = balances?.find(
-    (asset) => asset.address.toLowerCase() === BACKED_TOKEN.address.toLowerCase()
-  )?.balance;
-  const holdings: AccountHolding[] = [
+  const balanceOf = (address: string) =>
+    balances?.find((asset) => asset.address.toLowerCase() === address.toLowerCase())?.balance;
+  // On v2 the basket is read from the reserve manager; until it has read, its coins are not known.
+  const basketUnread = RESERVE_MANAGER_AVAILABLE && coins == null;
+  const coinHoldings = (RESERVE_MANAGER_AVAILABLE ? (coins ?? []) : []).map((coin) => {
+    const balance = balanceOf(coin.asset.address);
+    const holding: AccountHolding = {
+      id: coin.asset.address.toLowerCase(),
+      name: coin.t,
+      color: coin.color,
+      dollars: balanceInDollars(balance),
+      leavesOut: false,
+    };
+    // A coin the wallet does not hold is counted at zero but not listed; one whose read failed is listed as a dash.
+    const listed = balance === '' || (holding.dollars != null && holding.dollars.gt(0));
+    return { holding, listed };
+  });
+  const productHoldings: AccountHolding[] = [
     ...(RESERVE_MANAGER_AVAILABLE
       ? [
           {
             id: 'dfiusd',
             name: BACKED_TOKEN.symbol,
-            // An empty balance is a read that failed.
-            dollars:
-              dfiUsdBalance == null || dfiUsdBalance === ''
-                ? undefined
-                : MustBigNumber(dfiUsdBalance),
+            dollars: balanceInDollars(balanceOf(BACKED_TOKEN.address)),
             leavesOut: false,
           },
         ]
@@ -94,17 +112,23 @@ export function useAccountHoldings() {
       };
     }),
   ];
+  const counted = [...productHoldings, ...coinHoldings.map(({ holding }) => holding)];
+  const holdings = [
+    ...productHoldings,
+    ...coinHoldings.filter(({ listed }) => listed).map(({ holding }) => holding),
+  ];
 
-  const unread = !isConnected || holdings.some((holding) => holding.dollars === undefined);
+  const unread =
+    !isConnected || basketUnread || counted.some((holding) => holding.dollars === undefined);
   const total: AccountTotal = unread
     ? { read: false }
     : {
         read: true,
-        dollars: holdings.reduce(
+        dollars: counted.reduce(
           (sum, holding) => (holding.dollars == null ? sum : sum.plus(holding.dollars)),
           new BigNumber(0)
         ),
-        atLeast: holdings.some(
+        atLeast: counted.some(
           (holding) =>
             holding.leavesOut || (holding.dollars === null && (holding.inAssets ?? 0n) > 0n)
         ),

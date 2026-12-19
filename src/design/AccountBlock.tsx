@@ -26,10 +26,10 @@ function PointsBadge({ text }: { text: string }) {
 
 /**
  * The top of the side menu: the connected wallet's account, on every page. It shows the wallet's address in small
- * text, everything it holds in DiversiFi in dollars (`useAccountHoldings`) and its points from the indexer's points
- * ledger, and opens the Account page. Without a wallet it opens the wallet list instead.
+ * text, the account's total value in dollars (`useAccountHoldings`) and its points from the indexer's points ledger,
+ * and opens the Account page. Without a wallet it opens the wallet list instead.
  *
- * Plain version: your account at the top left of the menu, with how much you have in DiversiFi and your points.
+ * Plain version: your account at the top left of the menu, with how much your holdings are worth and your points.
  * Press it to see more about your account.
  */
 export default function AccountBlock() {
@@ -73,7 +73,7 @@ export default function AccountBlock() {
         <span className={`mono ${s.total}`} data-testid="account-block-total">
           {formatAccountTotal(total)}
         </span>
-        <span className={s.totalCaption}>in DiversiFi</span>
+        <span className={s.totalCaption}>total value</span>
       </span>
       <PointsBadge text={points == null ? '-' : formatPoints(points.points)} />
     </Link>
