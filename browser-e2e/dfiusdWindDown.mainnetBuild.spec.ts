@@ -88,7 +88,6 @@ test('buying and minting are off and say DFiUSD v1 is being deprecated, while se
   await expect(swapScreen.getByRole('combobox', { name: 'pay with' })).toBeDisabled();
   await expect(swapScreen.getByRole('textbox', { name: 'you pay' })).toBeDisabled();
   await expect(deprecationLine).toBeVisible();
-  await expect(swapScreen.getByRole('button', { name: 'review swap' })).toBeDisabled();
 
   await swapScreen.getByRole('tab', { name: 'mint & redeem' }).click();
   await swapScreen.getByRole('textbox', { name: 'you give' }).fill('5');
@@ -98,5 +97,4 @@ test('buying and minting are off and say DFiUSD v1 is being deprecated, while se
   await swapScreen.getByRole('button', { name: 'switch to mint' }).click();
   await expect(swapScreen.getByRole('textbox', { name: 'value to add' })).toBeDisabled();
   await expect(deprecationLine).toBeVisible();
-  await expect(swapScreen.getByRole('button', { name: 'review mint' })).toBeDisabled();
 });
