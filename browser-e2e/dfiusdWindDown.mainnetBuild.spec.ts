@@ -1,4 +1,6 @@
+import { ACCOUNTS } from './chain';
 import { expect, test } from './test';
+import { openConnected } from './wallet';
 
 /*
  * The DFiUSD page's notice that DFiUSD v1 is winding down, in the Ethereum build, where the page runs on the v1
@@ -62,4 +64,39 @@ test('on a phone the notice lines up with the swap screen below it', async ({ pa
   const swapScreenBox = (await swapScreen.boundingBox())!;
   expect(noticeBox.x).toBe(swapScreenBox.x);
   expect(noticeBox.x + noticeBox.width).toBe(swapScreenBox.x + swapScreenBox.width);
+});
+
+// Intent: the ask to turn off buying and minting DFiUSD v1, with a notice there that it is being deprecated. Selling and
+// redeeming stay on, so a holder can still leave.
+test('buying and minting are off and say DFiUSD v1 is being deprecated, while selling and redeeming stay on', async ({
+  page,
+}) => {
+  await openConnected(page, '/dfiusd', ACCOUNTS.screenedDepositor);
+  const swapScreen = page.getByRole('region', { name: 'swap, mint and redeem' });
+  const deprecationLine = swapScreen.getByText('DFiUSD v1 is being deprecated.');
+
+  // Selling: pay DFiUSD, receive a coin.
+  await expect(swapScreen.getByRole('combobox', { name: 'receive' })).toBeVisible();
+  await swapScreen.getByRole('textbox', { name: 'you pay' }).fill('5');
+  await expect(swapScreen.getByRole('textbox', { name: 'you pay' })).toHaveValue('5');
+  await expect(deprecationLine).toHaveCount(0);
+
+  // Buying: pay a coin, receive DFiUSD.
+  await swapScreen
+    .getByRole('button', { name: 'switch what you pay and what you receive' })
+    .click();
+  await expect(swapScreen.getByRole('combobox', { name: 'pay with' })).toBeDisabled();
+  await expect(swapScreen.getByRole('textbox', { name: 'you pay' })).toBeDisabled();
+  await expect(deprecationLine).toBeVisible();
+  await expect(swapScreen.getByRole('button', { name: 'review swap' })).toBeDisabled();
+
+  await swapScreen.getByRole('tab', { name: 'mint & redeem' }).click();
+  await swapScreen.getByRole('textbox', { name: 'you give' }).fill('5');
+  await expect(swapScreen.getByRole('textbox', { name: 'you give' })).toHaveValue('5');
+  await expect(deprecationLine).toHaveCount(0);
+
+  await swapScreen.getByRole('button', { name: 'switch to mint' }).click();
+  await expect(swapScreen.getByRole('textbox', { name: 'value to add' })).toBeDisabled();
+  await expect(deprecationLine).toBeVisible();
+  await expect(swapScreen.getByRole('button', { name: 'review mint' })).toBeDisabled();
 });

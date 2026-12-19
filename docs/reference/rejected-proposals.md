@@ -37,6 +37,8 @@ Tier-1 anchor: `docs/app.md`.
 - Substack's embedded sign-up form on the DFiUSD page: `docs/decisions/2026-12-18-dfiusd-page-says-v1-is-winding-down.md`.
 - Posting the v1 notice's email straight to Substack's internal sign-up endpoint: `docs/decisions/2026-12-18-dfiusd-page-says-v1-is-winding-down.md`.
 - The DFiUSD v1 wind-down notice on a page that runs on the v2 reserve manager: `docs/decisions/2026-12-18-dfiusd-page-says-v1-is-winding-down.md`.
+- Blacking out the DFiUSD swap screen's connect wallet button on v1: `docs/decisions/2026-12-18-dfiusd-page-says-v1-is-winding-down.md`.
+- Hiding buying and minting on v1 rather than turning them off with a line saying why: `docs/decisions/2026-12-18-dfiusd-page-says-v1-is-winding-down.md`.
 - USD Prime's one-month settlement time set as 30 days in the vault list rather than said by the page: `docs/decisions/2026-12-18-usd-prime-settles-in-one-month-with-level-request-forms.md`.
 - USD Prime's settlement time read from the vault's `TYPICAL_SETTLEMENT_SECONDS`: `docs/decisions/2026-12-18-usd-prime-settles-in-one-month-with-level-request-forms.md`.
 - USD Prime's one month shown even where the vault list sets its own estimate: `docs/decisions/2026-12-18-usd-prime-settles-in-one-month-with-level-request-forms.md`.

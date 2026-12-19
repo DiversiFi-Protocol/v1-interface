@@ -1,6 +1,6 @@
 # The DFiUSD section
 
-> **This file owns:** the swap, mint and redeem screen's two reserve contracts and how a network picks one (`RESERVE_MANAGER_ADDRESS`, `RESERVE_MANAGER_AVAILABLE`, `RESERVE_MANAGER_IS_V2`), the local deployment record (`VITE_LOCAL_DEPLOYMENT`, `LOCAL_DEPLOYMENT`, `parseLocalDeployment`), the basket the screen shows (`useBasketCoins`, `useReserveAssets`, `liveBasketCoins`, `useReserveReading`), mint and redeem through the v2 router (`src/hooks/ReserveManager/`), swaps through recorded pools (`RECORDED_SWAP_POOLS`, `recordedSwapRoute`, `plannedSwapFee`), the screen's words per network, the v1 wind-down notice above the screen (`DfiusdV1Notice`, `X_PROFILE`, `SUBSTACK`), and the reserve figures under the screen (`src/design/reserves/`, `useReserveFigures`, `useDfiusdTrust`, `useProtocolActivity`, `src/hooks/Governance/`).
+> **This file owns:** the swap, mint and redeem screen's two reserve contracts and how a network picks one (`RESERVE_MANAGER_ADDRESS`, `RESERVE_MANAGER_AVAILABLE`, `RESERVE_MANAGER_IS_V2`), the local deployment record (`VITE_LOCAL_DEPLOYMENT`, `LOCAL_DEPLOYMENT`, `parseLocalDeployment`), the basket the screen shows (`useBasketCoins`, `useReserveAssets`, `liveBasketCoins`, `useReserveReading`), mint and redeem through the v2 router (`src/hooks/ReserveManager/`), swaps through recorded pools (`RECORDED_SWAP_POOLS`, `recordedSwapRoute`, `plannedSwapFee`), the screen's words per network, the v1 wind-down notice above the screen (`DfiusdV1Notice`, `X_PROFILE`, `SUBSTACK`), buying and minting off on v1 (`V1_BUYING_AND_MINTING_OFF`), and the reserve figures under the screen (`src/design/reserves/`, `useReserveFigures`, `useDfiusdTrust`, `useProtocolActivity`, `src/hooks/Governance/`).
 >
 > **This file does NOT own:** the section's place in the menu and its routes (`shell.md`), the devnet wallet and the notice on a network without a reserve manager (`devnet.md`), or the reasoning, which the decision record holds.
 >
@@ -84,6 +84,19 @@ Decided in: `docs/decisions/2026-12-18-dfiusd-page-says-v1-is-winding-down.md`.
 - `browser-e2e/dfiusdWindDown.mainnetBuild.spec.ts` checks the words, the X address and the Substack address the subscribe button opens, on the Ethereum build; `browser-e2e/dfiusdWindDown.dfiusd.spec.ts` checks the devnet's v2 page has no notice.
 
 Plain version: on the real website, the top of the DFiUSD page says the first version is winding down, and lets people sign up on Substack or follow on X to hear about the next one.
+
+## Buying and minting off on v1
+
+`V1_BUYING_AND_MINTING_OFF` (`src/design/AppScreen.tsx`) is true where `RESERVE_MANAGER_IS_V2` is false, so on Ethereum and Sepolia and not on the devnet.
+Decided in: `docs/decisions/2026-12-18-dfiusd-page-says-v1-is-winding-down.md`.
+
+- Buying (a swap paying a coin for DFiUSD) and minting are off: the amount field, the balance and max buttons and the pay-with coin picker are disabled, the pay box is faded to half opacity (`.boxOff` in `src/design/app.module.css`), and the review button stays off.
+- Above that review button a line reads "DFiUSD v1 is being deprecated.", with a warning dot and an info icon (test id `dfiusd-v1-deprecated-info`) saying buying and minting are off and DFiUSD can still be sold or redeemed.
+- Selling and redeeming are unchanged, and the swap tab opens on selling and the mint and redeem tab on redeeming; the flip buttons still reach buying and minting, which show the line.
+- The swap screen's connect wallet is unchanged.
+- `browser-e2e/dfiusdWindDown.mainnetBuild.spec.ts` connects a test wallet on the Ethereum build and checks buying and minting are off with the line, and selling and redeeming take an amount without it; `browser-e2e/dfiusdWindDown.dfiusd.spec.ts` checks the devnet opens on buying and takes amounts for buying and minting, with no line.
+
+Plain version: on the real website people can no longer buy or mint DFiUSD; those two choices are greyed out with a line saying the first version is being retired, and selling or redeeming still works.
 
 ## The reserve figures
 

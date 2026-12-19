@@ -84,6 +84,12 @@ const useBurnWithdrawalAmountsHere = RESERVE_MANAGER_IS_V2
   : useBurnWithdrawalAmounts;
 const useSimulateBurnHere = RESERVE_MANAGER_IS_V2 ? useRouterSimulateBurn : useSimulateBurn;
 const useBurnStepsHere = RESERVE_MANAGER_IS_V2 ? useRouterBurnSteps : useBurnSteps;
+/**
+ * DFiUSD v1 is being deprecated, so where the page runs on the v1 BackingPool, buying DFiUSD in a swap and minting it
+ * are off and the screen opens on selling and redeeming, which stay open so holders can still leave. On v2 all four
+ * stay on.
+ */
+const V1_BUYING_AND_MINTING_OFF = !RESERVE_MANAGER_IS_V2;
 
 const ON_DEVNET = APP_CHAIN_ID === hardhat.id;
 const NETWORK_ONLY = `${NETWORK_SENTENCE_NAME[0].toUpperCase()}${NETWORK_SENTENCE_NAME.slice(1)} only.`;
@@ -221,12 +227,14 @@ function CoinPick({
   value,
   options,
   onChange,
+  disabled = false,
 }: {
   id: string;
   label: string;
   value: string;
   options: { value: string; label: string; color: string; note?: string; disabled?: boolean }[];
   onChange: (v: string) => void;
+  disabled?: boolean;
 }) {
   // The basket can still be loading, so there may be no options yet: the pill then shows the basket bar and "…".
   const cur = options.find((o) => o.value === value) ?? options.at(0);
@@ -252,7 +260,7 @@ function CoinPick({
         id={id}
         aria-label={label}
         value={value}
-        disabled={options.length === 0}
+        disabled={disabled || options.length === 0}
         onChange={(e) => onChange(e.target.value)}
       >
         {options.map((o) => (
@@ -316,9 +324,9 @@ export default function AppScreen() {
   const [step, setStep] = useState<View>('amount');
   const [tab, setTab] = useState<Tab>('swap');
   // swap: 'buy' pays a coin for DFiUSD, 'sell' pays DFiUSD for a coin.
-  const [side, setSide] = useState<'buy' | 'sell'>('buy');
+  const [side, setSide] = useState<'buy' | 'sell'>(V1_BUYING_AND_MINTING_OFF ? 'sell' : 'buy');
   const [swapIdx, setSwapIdx] = useState<number | null>(null);
-  const [dir, setDir] = useState<'mint' | 'redeem'>('mint');
+  const [dir, setDir] = useState<'mint' | 'redeem'>(V1_BUYING_AND_MINTING_OFF ? 'redeem' : 'mint');
   const [amount, setAmount] = useState('');
   const [focus, setFocus] = useState(false);
   const [toast_, setToast] = useState<Toast>(null);
@@ -355,6 +363,7 @@ export default function AppScreen() {
   const isSwap = tab === 'swap';
   const isMint = tab === 'contribute' && dir === 'mint';
   const isRedeem = tab === 'contribute' && dir === 'redeem';
+  const directionOff = V1_BUYING_AND_MINTING_OFF && ((isSwap && side === 'buy') || isMint);
 
   /* ---------- swap (client swapHook) ---------- */
   const richest = basketCoins.reduce(
@@ -392,7 +401,13 @@ export default function AppScreen() {
       : '—';
   const poolFee = poolFeeWords(swapQuote.data ?? plannedSwapFee(assetIn, assetOut));
   const swapValid =
-    isSwap && ready && amt > 0 && swapOut !== null && !swapErr && (swapSteps.data?.length ?? 0) > 0;
+    isSwap &&
+    !directionOff &&
+    ready &&
+    amt > 0 &&
+    swapOut !== null &&
+    !swapErr &&
+    (swapSteps.data?.length ?? 0) > 0;
 
   /* ---------- full-basket mint (client mintHook) ---------- */
   const mintAmount = isMint ? debounced : '';
@@ -451,6 +466,7 @@ export default function AppScreen() {
   const basketSteps = isMint ? mintSteps : burnSteps;
   const valid =
     basketActive &&
+    !directionOff &&
     ready &&
     amt > 0 &&
     settled &&
@@ -564,6 +580,7 @@ export default function AppScreen() {
       inputMode="decimal"
       autoComplete="off"
       placeholder="0.00"
+      disabled={directionOff}
       aria-invalid={bad}
       aria-describedby={bad ? 'amount-err' : undefined}
     />
@@ -572,7 +589,12 @@ export default function AppScreen() {
   const balLine = (text: string, n: number, err: string) => (
     <div className={s.balRow}>
       <span className={s.balLeft}>
-        <button type="button" className={s.balBtn} onClick={() => fill(n)} disabled={!ready}>
+        <button
+          type="button"
+          className={s.balBtn}
+          onClick={() => fill(n)}
+          disabled={!ready || directionOff}
+        >
           {text}
         </button>
         {err && (
@@ -581,9 +603,26 @@ export default function AppScreen() {
           </span>
         )}
       </span>
-      <button type="button" className={s.max} onClick={() => fill(n)} disabled={!ready}>
+      <button
+        type="button"
+        className={s.max}
+        onClick={() => fill(n)}
+        disabled={!ready || directionOff}
+      >
         max
       </button>
+    </div>
+  );
+  const deprecationLine = directionOff && (
+    <div className={s.titleRow}>
+      <p className={s.offLine}>
+        <i className="dot" style={{ background: 'var(--warn)' }} />
+        DFiUSD v1 is being deprecated.
+      </p>
+      <InfoTip label="about buying and minting" testId="dfiusd-v1-deprecated-info">
+        Buying and minting DFiUSD are off while v1 winds down. You can still sell DFiUSD or redeem
+        it for the basket coins.
+      </InfoTip>
     </div>
   );
   const MixList = () => (
@@ -743,7 +782,10 @@ export default function AppScreen() {
               {tab === 'swap' && (
                 <>
                   <div className={s.pair}>
-                    <div className={s.box} style={inputStyle(!!swapErr)}>
+                    <div
+                      className={`${s.box} ${directionOff ? s.boxOff : ''}`}
+                      style={inputStyle(!!swapErr)}
+                    >
                       <label htmlFor="amount" className={s.flabel}>
                         you pay
                       </label>
@@ -761,6 +803,7 @@ export default function AppScreen() {
                               color: c.color,
                               note: ready ? f2(down2(balOf(c.asset))) : '',
                             }))}
+                            disabled={directionOff}
                           />
                         ) : (
                           <DfiTag />
@@ -834,6 +877,7 @@ export default function AppScreen() {
                     </div>
                   </dl>
 
+                  {deprecationLine}
                   <button
                     type="button"
                     className={`btn btn-primary ${s.b52}`}
@@ -859,7 +903,10 @@ export default function AppScreen() {
               {tab === 'contribute' && (
                 <>
                   <div className={s.pair}>
-                    <div className={s.box} style={inputStyle(!!error)}>
+                    <div
+                      className={`${s.box} ${directionOff ? s.boxOff : ''}`}
+                      style={inputStyle(!!error)}
+                    >
                       <label htmlFor="amount" className={s.flabel}>
                         {isMint ? 'you add (value in DFiUSD)' : 'you give'}
                       </label>
@@ -919,6 +966,7 @@ export default function AppScreen() {
                       </div>
                     )}
                   </dl>
+                  {deprecationLine}
                   <button
                     type="button"
                     className={`btn btn-primary ${s.b52}`}

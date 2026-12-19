@@ -38,15 +38,16 @@ Swap one coin for DFiUSD or back through Uniswap, or mint and redeem DFiUSD agai
 Ethereum and Sepolia read the v1 BackingPool, with the basket fixed in the build.
 The local chain reads DiversiFi's v2 contracts from the devnet's deployment record, passed in when the app is built: the reserve manager, whose basket the app reads while it runs, the mint-burn router, through which mint and redeem go with a limit per coin and a deadline, and the recorded Uniswap v4 pools, through which swaps go directly or in two hops.
 Under the screen the section shows the reserve: totals, assets against their targets and composition on every network, and on the v2 reserve manager also what savings funds have drawn, surplus, a trust strip, scheduled governance changes, protocol activity and who runs DFiUSD.
-Where the page runs on the v1 BackingPool, a notice above the screen says DFiUSD v1 is winding down and offers updates on the v2 release, through a sign-up form for DiversiFi's Substack and a link to its X account; a page on the v2 reserve manager does not carry it.
+Where the page runs on the v1 BackingPool, a notice above the screen says DFiUSD v1 is winding down and offers updates on the v2 release, through a sign-up form for DiversiFi's Substack and a link to its X account, and buying and minting are off with a line saying DFiUSD v1 is being deprecated, while selling and redeeming stay open; a page on the v2 reserve manager has neither the notice nor the line, and buys and mints.
 A network with no reserve manager has no DFiUSD section.
 
 Plain version: this is the page for getting or giving back DFiUSD.
 On the test network the app learns the DFiUSD contracts from the file that recorded them and asks the contract which coins back DFiUSD.
 Below that it shows how much backs DFiUSD and who can change the rules.
 On the real website the top of the page says the first version of DFiUSD is winding down, and lets people sign up to hear about the next one.
+There, people can no longer buy or mint DFiUSD, and can still sell or redeem it.
 
-Detail: `docs/reference/dfiusd.md`, including "The v1 wind-down notice" and "The reserve figures".
+Detail: `docs/reference/dfiusd.md`, including "The v1 wind-down notice", "Buying and minting off on v1" and "The reserve figures".
 Decided in: `docs/decisions/2026-12-10-dfiusd-section-on-the-devnet-through-the-v2-reserve-manager.md`, `docs/decisions/2026-12-18-dfiusd-page-says-v1-is-winding-down.md`.
 
 ## The Vaults section

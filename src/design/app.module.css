@@ -450,6 +450,20 @@
   color: var(--strong);
   opacity: 1;
 }
+/* buying or minting on v1, which are off: the pay box fades as a disabled button does */
+.boxOff {
+  opacity: 0.5;
+}
+.boxOff input {
+  cursor: not-allowed;
+}
+/* the line above a review button that is off, saying why */
+.offLine {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+}
 .box .balRow {
   margin: 0 -2px;
 }
