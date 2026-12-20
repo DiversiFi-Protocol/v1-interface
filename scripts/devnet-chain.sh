@@ -69,10 +69,11 @@ need_devnet() {
 start_with_world() {
   local anvil_log="$CONTRACTS_DIR/deployments/anvil-$PORT.log"
   mkdir -p "$CONTRACTS_DIR/deployments"
-  # Detached, so the chain outlives this script; the reservation lasts as long as anvil runs.
+  # Detached, so the chain outlives this script; the reservation lasts as long as anvil runs. exec replaces the subshell,
+  # so nothing is left holding this script's output and a caller reading it through a pipe is not held open by the chain.
   (cd "$CONTRACTS_DIR" &&
-    nohup machine-resources run -m 1G -c 1 -d "devnet chain with the DiversiFi world (anvil :$PORT)" -- \
-      anvil --port "$PORT" --load-state "$WORLD_DIR/pristine-anvil-state.json" --silent >"$anvil_log" 2>&1 </dev/null &)
+    exec nohup machine-resources run -m 1G -c 1 -d "devnet chain with the DiversiFi world (anvil :$PORT)" -- \
+      anvil --port "$PORT" --load-state "$WORLD_DIR/pristine-anvil-state.json" --silent >"$anvil_log" 2>&1 </dev/null) &
   for _ in $(seq 1 100); do chain_answers && break; sleep 0.2; done
   chain_answers || die "anvil did not start on $RPC_URL (see $anvil_log)"
   log "started anvil on $RPC_URL with the DiversiFi world (log $anvil_log)"
