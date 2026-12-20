@@ -31,7 +31,8 @@ Decided in: `docs/decisions/2026-12-10-dfiusd-section-on-the-devnet-through-the-
 - `parseLocalDeployment` (`src/constants/localDeployment.ts`) takes `contracts.reserveManager`, `contracts.indexToken` (DFiUSD), `contracts.mintBurnRouter` and `swapVenue` (`quoter`, `universalRouter`, `permit2`, `pools`).
   It refuses a record for another chain id or without the reserve manager or DFiUSD; an incomplete swap venue becomes no venue, and a malformed pool is skipped.
 - A record that does not parse logs a warning and the build behaves as if it had none.
-- The devnet's start script (`.devnet/usd-prime/up.sh`, outside this repository) passes it to the v1 dev server on `:5188`.
+- A devnet served to other devices is given it with its other settings (`devnet.md`, "Serving a devnet to other devices"), on a chain holding the same world (`devnet.md`, "The devnet chain").
+  The full USD Prime devnet's start script (`.devnet/usd-prime/up.sh`, outside this repository) passes it to that devnet's v1 dev server on `:5188`.
 
 ## The basket
 

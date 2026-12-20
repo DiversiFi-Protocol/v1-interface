@@ -104,12 +104,14 @@ Served that way, the page reaches the chain through the site's own address, wher
 With `VITE_DEVNET_WALLET=true` it offers a devnet wallet, ported from v2-interface: it holds no key, forwards signing to anvil's unlocked default accounts, refuses everything unless the RPC answers chain 31337, and a menu at the foot of the side menu picks the account by its role.
 The gate is fixed when the app is built, so a mainnet or Sepolia build never offers it and its bundle holds none of its code.
 A local build given the devnet's deployment record shows the DFiUSD section like any network; one without the record has no reserve manager, so the start page says DFiUSD is not on this network and points to the vaults instead.
+The chain a devnet is served on holds a saved DiversiFi world, DFiUSD's contracts included, with the USD Prime Vault deployed on it, and the site is given the world's record, so the hosted devnet shows DFiUSD as the Ethereum site does.
 
 Plain version: on the test network, the app can offer a pretend wallet with test accounts that the test network signs for, so it can be used from a phone.
 The real website is built without it.
+The test network also holds a saved copy of DiversiFi's contracts, so the test website shows DFiUSD like the real one.
 
-Detail: `docs/reference/devnet.md`, "The devnet wallet", "Serving a devnet to other devices", "Plain http" and "A network without a reserve manager".
-Decided in: `docs/decisions/2026-12-09-devnet-wallet-in-devnet-builds-only.md`, `docs/decisions/2026-12-09-app-screen-says-when-dfiusd-is-not-on-the-network.md`, `docs/decisions/2026-12-10-dfiusd-section-on-the-devnet-through-the-v2-reserve-manager.md`, `docs/decisions/2026-12-18-devnet-chain-reached-through-the-site.md`.
+Detail: `docs/reference/devnet.md`, "The devnet wallet", "The devnet chain", "Serving a devnet to other devices", "Plain http" and "A network without a reserve manager".
+Decided in: `docs/decisions/2026-12-09-devnet-wallet-in-devnet-builds-only.md`, `docs/decisions/2026-12-09-app-screen-says-when-dfiusd-is-not-on-the-network.md`, `docs/decisions/2026-12-10-dfiusd-section-on-the-devnet-through-the-v2-reserve-manager.md`, `docs/decisions/2026-12-18-devnet-chain-reached-through-the-site.md`, `docs/decisions/2026-12-19-hosted-devnet-chain-holds-the-diversifi-world.md`.
 
 ## Testing
 

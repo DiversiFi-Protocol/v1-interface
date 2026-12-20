@@ -50,3 +50,7 @@ Tier-1 anchor: `docs/app.md`.
 - USD Prime's one month shown even where the vault list sets its own estimate: `docs/decisions/2026-12-18-usd-prime-settles-in-one-month-with-level-request-forms.md`.
 - A fixed height, or an empty row in the deposit form, to level USD Prime's two request forms: `docs/decisions/2026-12-18-usd-prime-settles-in-one-month-with-level-request-forms.md`.
 - Only the buttons, not the notes, at the foot of USD Prime's request forms: `docs/decisions/2026-12-18-usd-prime-settles-in-one-month-with-level-request-forms.md`.
+- Keeping the hosted devnet's chain with USD Prime alone, and the DFiUSD notice on its site: `docs/decisions/2026-12-19-hosted-devnet-chain-holds-the-diversifi-world.md`.
+- Deploying DiversiFi's v2 contracts fresh onto the hosted devnet's USD Prime chain: `docs/decisions/2026-12-19-hosted-devnet-chain-holds-the-diversifi-world.md`.
+- A second hosted devnet chain with the DiversiFi world on another port: `docs/decisions/2026-12-19-hosted-devnet-chain-holds-the-diversifi-world.md`.
+- Passing the DiversiFi world's records to the hosted site whether or not its chain holds the world: `docs/decisions/2026-12-19-hosted-devnet-chain-holds-the-diversifi-world.md`.

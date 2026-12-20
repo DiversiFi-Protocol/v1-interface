@@ -79,7 +79,7 @@ All fetching is abstracted into hooks returning `{ data, isLoading, isError, isF
 ## Testing
 
 - Browser end-to-end tests only, in `browser-e2e/`: `pnpm e2e:chain` (needs a dfi-vaults checkout, `USD_PRIME_CONTRACTS_DIR`), then `pnpm test:browser`. Install the browser once with `pnpm exec playwright install chromium`. Run `pnpm e2e:chain` first; its private anvil loads the saved DiversiFi world (`DIVERSIFI_WORLD_DIR`), which the `dfiusd` project's specs read. The `indexer` project's specs also need dfi-indexer and dfi-bot-status checkouts (`DFI_INDEXER_DIR`, `DFI_BOT_STATUS_DIR`). See `docs/reference/vaults.md`, "Browser end-to-end tests".
-- Serving a devnet build to a phone (devnet wallet, Tailscale address): `docs/reference/devnet.md`.
+- Serving a devnet build to a phone (its chain with DFiUSD and USD Prime, `scripts/devnet-chain.sh`; devnet wallet; Tailscale address): `docs/reference/devnet.md`.
 - `pnpm lint` and `pnpm exec tsc -b` must pass.
 
 ## Self-Improvement Rules
