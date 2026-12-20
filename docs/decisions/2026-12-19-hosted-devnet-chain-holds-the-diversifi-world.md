@@ -38,7 +38,8 @@ How should the hosted devnet show DFiUSD?
 
 ## Consequences
 
-- A rebuild throws away everything on the hosted chain, test deposits and requests included; the USD Prime Vault gets a new address and the indexer reads the chain again from block 0.
+- A rebuild throws away everything on the hosted chain, test deposits and requests included, and deploys a fresh, empty USD Prime Vault; the site restarts and the indexer reads the chain again from block 0.
+  The first rebuild moves USD Prime off the address the USD-Prime-only chain gave it; later rebuilds from the same saved world deploy it at the same address again.
 - Nothing keeps the hosted chain running across a reboot, as before; `rebuild-chain.sh` then starts one holding both DFiUSD and USD Prime, where dfi-vaults' script alone would bring back only USD Prime, and a site on such a chain shows the notice instead of broken DFiUSD screens.
 - The hosted devnet carries the world's accounts and balances: anvil's account #3 holds test coins and DFiUSD to swap, mint and redeem with, and USD Prime's roles (#1 operator, #5 whitelisted depositor, #7 screened depositor) are funded by the USD Prime deploy as before.
 

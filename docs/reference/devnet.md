@@ -36,12 +36,14 @@ Decided in: `docs/decisions/2026-12-19-hosted-devnet-chain-holds-the-diversifi-w
   Given the world's records the app shows the DFiUSD section (`dfiusd.md`), and given the vault list it shows USD Prime.
 - `scripts/devnet-chain.sh` builds it on `DEVNET_CHAIN_RPC` (default `http://127.0.0.1:8555`, the port dfi-vaults' script gives its devnet), from a dfi-vaults checkout (`USD_PRIME_CONTRACTS_DIR`) and the saved world (`DIVERSIFI_WORLD_DIR`), with the same defaults as `scripts/usd-prime-e2e-chain.sh`:
   - `up` starts anvil on 127.0.0.1 with the world loaded, in the background under a machine-resources reservation, and deploys USD Prime on it.
+    Like dfi-vaults' own launcher, anvil runs in the dfi-vaults checkout and logs to its `deployments/anvil-<port>.log`, so the chain holds nothing in the copy of this repository that started it.
     It does nothing on a chain that already holds the world and a listed USD Prime Vault, and refuses a chain that answers without them.
   - `reset` keeps the anvil that answers running, empties it (`anvil_reset`), loads the world into it (`anvil_loadState`, sent over a WebSocket because the world is larger than anvil takes in one HTTP request) and deploys USD Prime; everything on the chain before is gone.
   - `status` says whether the chain holds the world and the listed vault.
   - It refuses port 8546, the shared fuzz devnet, and `E2E_CHAIN_PORT` (default 8591), the browser tests' chain.
 - The deploy writes the vault list to `USD_PRIME_MISC_VAULTS_PATH` (default `deployments/misc-vaults.json` in the dfi-vaults checkout).
-  Every run gives USD Prime a new address, so the site and anything else that reads the chain from its start, such as an indexer, are restarted after it.
+  Every run deploys a fresh, empty USD Prime Vault and replaces the chain's history, so the site and anything else that reads the chain from its start, such as an indexer, are restarted after it.
+  On the same saved world the deploy lands at the same address each time.
 - dfi-vaults' script on its own, where no chain answers, starts an empty anvil and deploys only USD Prime; a site served on that chain shows the notice in "A network without a reserve manager".
 
 ## Serving a devnet to other devices

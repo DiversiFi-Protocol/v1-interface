@@ -9,11 +9,14 @@
 #
 # DEVNET_CHAIN_RPC is the chain (default http://127.0.0.1:8555, the port dfi-vaults' script/usd-prime-devnet.sh gives
 # its devnet). `up` starts anvil there in the background, under a machine-resources reservation, listening on
-# 127.0.0.1 alone; it lives until it is stopped. `up` refuses a chain that already answers without the world, since
+# 127.0.0.1 alone; it lives until it is stopped. Like dfi-vaults' own launcher, it runs in the dfi-vaults checkout and
+# logs to its deployments/anvil-<port>.log, so the chain holds nothing in the copy of this repository that started it,
+# which may be a worktree removed later. `up` refuses a chain that already answers without the world, since
 # only `reset` may throw away what such a chain holds. `reset` keeps the anvil that answers running, whoever started it:
 # anvil_reset empties it and anvil_loadState gives it the world, sent over a WebSocket because the world's state is
-# larger than anvil takes in one HTTP request. Either way the chain then holds exactly the world and a new USD Prime
-# Vault at a new address, and whatever read the chain from its start (the site, an indexer) needs a restart.
+# larger than anvil takes in one HTTP request. Either way the chain then holds exactly the world and a freshly deployed,
+# empty USD Prime Vault (at the same address on every build from the same world), and its earlier history is gone, so
+# whatever read the chain from its start (the site, an indexer) needs a restart.
 #
 # USD_PRIME_CONTRACTS_DIR is a dfi-vaults checkout (default ../dfi-vaults beside this repository) and DIVERSIFI_WORLD_DIR
 # the saved world (default ../.devnet/usd-prime/world beside this repository), as for scripts/usd-prime-e2e-chain.sh.
@@ -30,9 +33,8 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 RPC_URL="${DEVNET_CHAIN_RPC:-http://127.0.0.1:8555}"
 PORT="${RPC_URL##*:}"
 CONTRACTS_DIR="$(cd "${USD_PRIME_CONTRACTS_DIR:-$REPO_ROOT/../dfi-vaults}" 2>/dev/null && pwd || true)"
-WORLD_DIR="${DIVERSIFI_WORLD_DIR:-$REPO_ROOT/../.devnet/usd-prime/world}"
-VAULT_LIST="${USD_PRIME_MISC_VAULTS_PATH:-$CONTRACTS_DIR/deployments/misc-vaults.json}"
-LOG_DIR="$REPO_ROOT/.devnet-chain"
+WORLD_DIR="$(realpath -m "${DIVERSIFI_WORLD_DIR:-$REPO_ROOT/../.devnet/usd-prime/world}")"
+VAULT_LIST="$(realpath -m "${USD_PRIME_MISC_VAULTS_PATH:-$CONTRACTS_DIR/deployments/misc-vaults.json}")"
 
 log() { printf '\033[1;35m[devnet-chain]\033[0m %s\n' "$*"; }
 die() { printf '\033[1;31m[devnet-chain] error:\033[0m %s\n' "$*" >&2; exit 1; }
@@ -65,14 +67,15 @@ need_devnet() {
 }
 
 start_with_world() {
-  mkdir -p "$LOG_DIR"
+  local anvil_log="$CONTRACTS_DIR/deployments/anvil-$PORT.log"
+  mkdir -p "$CONTRACTS_DIR/deployments"
   # Detached, so the chain outlives this script; the reservation lasts as long as anvil runs.
-  nohup machine-resources run -m 1G -c 1 -d "devnet chain with the DiversiFi world (anvil :$PORT)" -- \
-    anvil --port "$PORT" --load-state "$WORLD_DIR/pristine-anvil-state.json" --silent >"$LOG_DIR/anvil-$PORT.log" 2>&1 </dev/null &
-  local launcher_pid=$!
+  (cd "$CONTRACTS_DIR" &&
+    nohup machine-resources run -m 1G -c 1 -d "devnet chain with the DiversiFi world (anvil :$PORT)" -- \
+      anvil --port "$PORT" --load-state "$WORLD_DIR/pristine-anvil-state.json" --silent >"$anvil_log" 2>&1 </dev/null &)
   for _ in $(seq 1 100); do chain_answers && break; sleep 0.2; done
-  chain_answers || die "anvil did not start on $RPC_URL (see $LOG_DIR/anvil-$PORT.log)"
-  log "started anvil on $RPC_URL with the DiversiFi world (machine-resources pid $launcher_pid)"
+  chain_answers || die "anvil did not start on $RPC_URL (see $anvil_log)"
+  log "started anvil on $RPC_URL with the DiversiFi world (log $anvil_log)"
 }
 
 load_world_in_place() {
