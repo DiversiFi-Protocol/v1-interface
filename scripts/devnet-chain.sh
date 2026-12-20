@@ -91,6 +91,9 @@ load_world_in_place() {
     printf '"]'
   } | cast rpc --rpc-url "${RPC_URL/#http/ws}" --raw anvil_loadState)"
   [ "$loaded" = "true" ] || die "anvil_loadState answered $loaded"
+  # anvil_reset takes the clock back to when this anvil started, so on a chain started a day before, every block from
+  # here on would carry a time a day old. A chain `up` starts with the world mines on the wall clock; so does this one.
+  cast rpc --rpc-url "$RPC_URL" anvil_setTime "$(date +%s)" >/dev/null
 }
 
 deploy_usd_prime() {

@@ -39,6 +39,7 @@ Decided in: `docs/decisions/2026-12-19-hosted-devnet-chain-holds-the-diversifi-w
     Like dfi-vaults' own launcher, anvil runs in the dfi-vaults checkout and logs to its `deployments/anvil-<port>.log`, so the chain holds nothing in the copy of this repository that started it.
     It does nothing on a chain that already holds the world and a listed USD Prime Vault, and refuses a chain that answers without them.
   - `reset` keeps the anvil that answers running, empties it (`anvil_reset`), loads the world into it (`anvil_loadState`, sent over a WebSocket because the world is larger than anvil takes in one HTTP request) and deploys USD Prime; everything on the chain before is gone.
+    It then sets the chain's clock to the wall clock (`anvil_setTime`), since `anvil_reset` takes it back to when that anvil started, which on a long-running chain would date every later block, deposit and points reading that far in the past.
   - `status` says whether the chain holds the world and the listed vault.
   - It refuses port 8546, the shared fuzz devnet, and `E2E_CHAIN_PORT` (default 8591), the browser tests' chain.
 - The deploy writes the vault list to `USD_PRIME_MISC_VAULTS_PATH` (default `deployments/misc-vaults.json` in the dfi-vaults checkout).
