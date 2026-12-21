@@ -3,6 +3,7 @@
 Status: superseded in part by `2026-12-10-dfiusd-section-on-the-devnet-through-the-v2-reserve-manager.md`: the Reserves section is now DFiUSD at `/dfiusd`, and the menu groups its sections under headings.
 Superseded in part also by `2026-12-19-account-block-at-the-top-of-the-menu.md`: Account is no longer a section; the account block at the top of the menu opens its page, and the logo moved to the top bar.
 Superseded in part also by `2026-12-20-footer-without-the-risk-note.md`: the footer no longer carries the risk note.
+Superseded in part also by `2026-12-20-logo-at-the-top-left-of-the-menu.md`: the logo is back at the top of the menu, above the account block, and no longer in the top bar on a wide screen.
 Decided by Stephen, 2026-12-09, in conversation, for the restyled app (PR #7's stack): "We're going to need to be able to have like a side menu. That displays different sections. So maybe use the v2 interface as a reference for like what needs to be organized. Don't like rearrange everything to be the same as the v2 interface, just in a different style, but we will need multiple sections."
 The details below (the section names, `/reserves`, what Account holds, the drawer below 1024px, Reserves hidden without the pool) were chosen by the agent that built it, within that brief, and are open to Stephen's review on the PR.
 

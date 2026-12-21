@@ -29,8 +29,8 @@ function PointsBadge({ text }: { text: string }) {
  * address in small text, the account's total value in dollars (`useAccountHoldings`) and its points from the indexer's
  * points ledger, and opens the Account page. Without a wallet it opens the wallet list instead.
  *
- * Plain version: your account at the top left of the menu, with how much your holdings are worth and your points.
- * Press it to see more about your account.
+ * Plain version: your account, under the logo at the top of the menu, with how much your holdings are worth and your
+ * points. Press it to see more about your account.
  */
 export default function AccountBlock() {
   const { address, isConnected } = useAccount();
