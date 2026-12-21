@@ -2,9 +2,8 @@
 // Everything that touches money is the client's own code: quotes, approvals and transactions come from
 // src/hooks/BackingPool (swapHook, mintHook, burnHook) where the reserve is the v1 BackingPool, and from
 // src/hooks/ReserveManager (routerHooks) where it is the v2 reserve manager; balances from useAssetBalances, reserve
-// figures from usePoolReserves/useAssets, and wallets from the existing Wagmi + ConnectKit setup. The step runner below repeats
-// the one in the client's SwapForm/MintForm/BurnForm. Screens for features the client app doesn't have (one-coin
-// rebalance, our own terms step, activity history, market price) are left out.
+// figures from usePoolReserves/useAssets, and wallets from the existing Wagmi + ConnectKit setup. Screens for features the
+// client app doesn't have (one-coin rebalance, our own terms step, activity history, market price) are left out.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useModal } from 'connectkit';
@@ -133,14 +132,13 @@ function isRejection(e: unknown) {
 }
 
 /**
- * Runs the client's approve/sign steps the way their SwapForm, MintForm and BurnForm do: a one-step job runs once
- * directly; a multi-step job is handed to the auto-runner, which runs each step after the previous one succeeds; an
- * error stops and offers a retry of the same step.
- * Two additions: a step can never start while another is still waiting for the wallet (no double requests), and a
- * retried final step also counts as done, so the confirmation screen shows.
+ * Runs a job's approve and sign steps: a one-step job runs once directly; a multi-step job is handed to the
+ * auto-runner, which runs each step after the previous one succeeds; an error stops and offers a retry of the same
+ * step. A step never starts while another still waits for the wallet, so the wallet is never asked twice, and a retried
+ * final step counts as done, so the confirmation screen shows.
  */
 function useStepRunner(signer: WalletClient | undefined, onComplete: () => void) {
-  const [steps, setSteps] = useState<Step[]>(); // multi-step jobs only, as in the client's forms
+  const [steps, setSteps] = useState<Step[]>(); // multi-step jobs only
   const [single, setSingle] = useState<Step[]>(); // a one-step job, kept for retry; never auto-run
   const [idx, setIdx] = useState(0);
   const [error, setError] = useState<unknown>();
@@ -385,7 +383,7 @@ export default function AppScreen() {
     assetIn,
     assetOut,
     amount: swapAmount,
-    minAmountOut: amountOutBigInt ?? (0n * 9995n) / 10000n, // unchanged from the client's SwapForm
+    minAmountOut: amountOutBigInt ?? (0n * 9995n) / 10000n,
   });
   const swapPayBal = balOf(assetIn);
   const swapOut = isSwap && settled && swapQuote.data && amt > 0 ? num(amountOut) : null;
@@ -417,7 +415,6 @@ export default function AppScreen() {
   const depositBy = new Map(
     (mintDeposits ?? []).map((d) => [d.address.toLowerCase(), num(d.depositAmount)])
   );
-  // Same rule as the client's MintForm: every deposit must be covered by the wallet balance.
   const hasTokensForMint = basketCoins.every(({ asset }) => {
     const d = mintDeposits?.find((a) => a.address.toLowerCase() === asset.address.toLowerCase());
     if (d == null) return true;
@@ -445,7 +442,6 @@ export default function AppScreen() {
   const withdrawBy = new Map(
     (withdrawals ?? []).map((w) => [w.address.toLowerCase(), num(w.withdrawalAmount)])
   );
-  // Same rule as the client's BurnForm.
   const hasTokensForBurn = MustBigNumber(balBy[BACKED_TOKEN.address.toLowerCase()]?.balance).gte(
     MustBigNumber(burnAmount)
   );

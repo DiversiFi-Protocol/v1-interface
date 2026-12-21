@@ -1,10 +1,10 @@
 /**
- * Uniswap v4-core's PoolManager, the one entry this app calls. Hand written: it is Uniswap's
- * contract, not one of the in-kind contracts `pnpm sync:abis` generates.
+ * Uniswap v4-core's PoolManager, the one entry this app calls, written by hand.
  *
  * The PoolManager has no getter for a pool's price or liquidity. `extsload` reads its storage
- * directly, which is how Uniswap's own `StateLibrary` reads them; `lib/sharePool.ts` says which
- * slots. Only the many-slot overload is listed, so the call is never ambiguous between the three.
+ * directly, which is how Uniswap's own `StateLibrary` reads them; `priceSlot` in
+ * `hooks/ReserveManager/useDfiusdTrust.ts` says which slot. Only the
+ * many-slot overload is listed, so the call is never ambiguous between the three.
  */
 export const uniswapV4PoolManagerAbi = [
   {

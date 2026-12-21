@@ -5,10 +5,8 @@ import { DECIMAL_SCALE } from '@/constants/tokens';
 /**
  * How far the reserve basket sits from its target allocation, asset by asset.
  *
- * The reserve manager has no "on target" flag any more. Contracts PR #79 removed the
- * equalizer and its bounty, and with them the lens's flag, so nothing on chain answers the
- * question the allocation-change banner asks. What it does answer is every input: each listed
- * asset's target weight (`getCurrentAssetParams`), what it holds of each
+ * No contract answers whether the basket is on target. They answer every input: each listed asset's
+ * target weight (`getCurrentAssetParams`), what the reserve manager holds of each
  * (`getSpecificReservesScaled`) and what it holds in total (`getAvailableReservesScaled`), and
  * this module derives the drift from those the same way the contracts size a target.
  *
@@ -17,8 +15,7 @@ import { DECIMAL_SCALE } from '@/constants/tokens';
  *
  * The basket counts as off target when the drifts' absolute values sum past a tolerance that is
  * the larger of two figures:
- *   - one billionth of the available reserves, which is the tolerance the removed on-chain flag
- *     applied to the same sum, so a basket the contracts used to call on target still reads so;
+ *   - one billionth of the available reserves, a gap too small to matter however large they are;
  *   - one raw unit of the coarsest listed asset for every listed asset, because a full pass of
  *     swaps brings each asset to its target only to within one raw unit of the coarsest listed
  *     asset (contracts PR #79), so a smaller tolerance would leave the banner up over a basket

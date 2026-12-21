@@ -178,12 +178,10 @@ function ActivityChart({
  * The time window and the chart picked, kept outside the panel so they survive it being mounted
  * again.
  *
- * The page lays itself out again whenever the window crosses the tablet breakpoint (a resize, a
- * phone turned, a full-page screenshot), and that mounts this panel afresh. Held in the panel, the
- * choice went back to 7d and Volume while someone was reading 24h fees. Kept here, it lasts for
- * the visit, and the panel in the info drawer shares it.
+ * Leaving the DFiUSD page and coming back mounts the panel afresh, and a choice held in the panel would go back to 7d
+ * and Volume. Kept here, it lasts for the visit.
  *
- * Plain version: the time range and chart you pick stay picked, even when the page rearranges.
+ * Plain version: the time range and chart you pick stay picked when you come back to the page.
  */
 const chartSelection = (() => {
   let current: { windowKey: ActivityWindowKey; view: ChartView } = {

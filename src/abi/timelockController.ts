@@ -7,9 +7,7 @@ import { parseAbi } from 'viem';
  * (`roleHolders.ts`); and the functions that change the timelock itself, which it runs on itself, for
  * saying what such a scheduled call does (`usdPrimeChangeWords.ts`).
  *
- * Not generated: the timelock is OpenZeppelin's own contract, deployed by the contracts' deploy
- * scripts but not built from the contracts repository's sources, so `scripts/sync-abis.mjs` has no
- * artifact of it to read. Every item here is part of OpenZeppelin's stable interface.
+ * Written by hand: the timelock is OpenZeppelin's own contract, and every item here is part of its stable interface.
  *
  * `getTimestamp(id)` answers 0 for an operation never scheduled or since cancelled, 1 for one
  * already executed, and otherwise the time from which it may be executed. `getMinDelay()` is the

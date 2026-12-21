@@ -5,10 +5,9 @@ import { LOCAL_SAVINGS_FUNDS, type LocalSavingsFund } from './localDeployment';
 /**
  * One savings fund: a savings vault (which is also its share token), the portfolio manager that
  * invests for it, the view lens that reads them and an optional underlying-share helper.
- * Several funds can share one reserve manager (`docs/reference/savings.md`).
+ * Several funds can share one reserve manager.
  *
- * A fund is identified by its savings vault address. That is what the app puts in the URL
- * (`?fund=0x...`) and in every cache key, so nothing read for one fund is ever shown under another.
+ * A fund is identified by its savings vault address, so nothing read for one fund is ever shown under another.
  *
  * Plain version: a fund is a vault plus the manager that invests its money. Several can share the
  * same reserve, and the vault's address is the fund's name everywhere in the app.
@@ -27,7 +26,7 @@ export const FUNDS: readonly Fund[] = LOCAL_SAVINGS_FUNDS.filter(
     ) === index
 );
 
-/** The fund a page shows when the URL names none: the first in the list. */
+/** The deployment record's own fund, whose first block is where the search for scheduled changes starts. */
 export const PRIMARY_FUND: Fund | null = FUNDS[0] ?? null;
 
 /** Whether this chain has more than one fund, which is when the app lets a saver choose. */

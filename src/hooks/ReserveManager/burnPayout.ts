@@ -65,9 +65,8 @@ const scaleDecimals = (value: bigint, currentScale: number, targetScale: number)
  * is where a six-decimal coin loses everything below 0.000001: a tiny burn's share of it is
  * floored to nothing and stays in the reserves, while an eighteen-decimal coin still pays out.
  *
- * This replaced a decimal product of the burn and each coin's share, which promised 0.00000019
- * mUSDC and 0.00000017 mUSDT for a burn of 0.0000005 DFiUSD on the devnet; the chain paid 0 of
- * each.
+ * A decimal product of the burn and each coin's share would promise 0.00000019 of a six-decimal
+ * coin that the chain pays nothing of.
  *
  * The v1 BackingPool divides by its total reserves (the figure passed here on v1) and scales the
  * burn up by a migration rate that is one outside a migration and only ever above one during it,

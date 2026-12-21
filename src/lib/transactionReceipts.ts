@@ -91,10 +91,6 @@ const pauseAfterFailures = (failuresInARow: number) =>
     RECEIPT_WAIT_RETRY_MAX_DELAY_MS
   );
 
-/**
- * A timer of this module's own rather than `lib/sleep`, which tests stub out to skip wallet delays;
- * a stubbed pause here would turn a pending transaction into a loop that never yields.
- */
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 type PollOutcome =

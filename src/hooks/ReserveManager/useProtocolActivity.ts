@@ -27,7 +27,7 @@ import {
 /**
  * Whether this chain has the contracts the panel reads: the in-kind reserve manager and at least one
  * savings vault, from the deployment artifact. The v1 pool on mainnet and Sepolia emits differently
- * shaped events, so there the panel says it has nothing to read.
+ * shaped events, so there the page leaves the panel out.
  */
 export const PROTOCOL_ACTIVITY_AVAILABLE = RESERVE_MANAGER_IS_V2 && FUNDS.length > 0;
 

@@ -77,9 +77,6 @@ export const scaleDecimalsUp = (value: bigint, currentScale: number, targetScale
  * floored target. An allowance sized any other way is a guess, and a guess that lands below
  * this by one unit reverts the whole mint with ERC20InsufficientAllowance.
  *
- * This replaced a float product rounded to four decimals, which is how a 199.97 DFiUSD mint on
- * the localnet approved 80,389,900 raw mUSDC for a transfer of 80,389,950.
- *
  * The v1 reserve manager rounds as `scaleDecimals(targetDepositScaled) + 1`. That is identical
  * for every asset with no more decimals than DECIMAL_SCALE, and at most one unit of the finer
  * scale larger for an asset with more - so for v1 this is never short, only an unnoticeable
@@ -122,8 +119,7 @@ export const mintRequirement = ({
    *   require(trueMintAmount >= minimumMintAmountScaled, MintTooSmall())
    *
    * Every deposit is rounded up to at least one unit of its asset, so a mint smaller than one unit
-   * of each would put more into the reserves than it mints. The form used to offer such a mint, and
-   * the reserve manager refused it every time.
+   * of each would put more into the reserves than it mints.
    */
   const minimumTrueMintAmount = targetAssetParams.reduce(
     (sum, { decimals }) =>

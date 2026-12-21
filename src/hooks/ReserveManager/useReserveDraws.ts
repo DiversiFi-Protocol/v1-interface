@@ -35,10 +35,8 @@ export type ReserveDrawer = {
  * (`getEverApprovedPortfolioManagers()`, contracts 30d8ae41): a manager joins on its first approval
  * and is never removed, so a revoked one that still owes a draw stays listed. Each drawer's own draw
  * is `drawnScaledOf(manager)`, so every dollar lent out is attributed to a named drawer: a savings
- * fund this app knows (`FUNDS`) or any other account, by its address. The hero once called the whole
- * sum the savings fund's draw, which overstated the fund's debt by 30 to 54 percent once a second
- * drawer borrowed (fuzz finding T1-01), and until the list existed it could only call what the known
- * funds did not account for "other approved borrowers".
+ * fund this app knows (`FUNDS`) or any other account, by its address. The sum is never one fund's draw: with a second
+ * drawer it would overstate that fund's debt.
  *
  * Two rounds: the list, then one multicall of the reserve-wide figures, the list's length and each
  * drawer's draw and approval, all from the same block, so they add up to the cent. The length is

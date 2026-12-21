@@ -1,88 +1,11 @@
 /**
- * DFISavingsVault surface.
+ * DFISavingsVault, a savings fund's vault, which is its share token too. Copied whole from v2-interface's
+ * `src/abi/savingsVault.ts`, which syncs it from the contracts; take a new copy from there rather than editing it here.
  *
- * Synced from v2-scripts cfe26bd (periphery e4d0266, core d816ce8) by scripts/sync-abis.mjs.
- *
- * The whole ABI, not a trimmed one. A hand-trimmed copy is how this app shipped a
- * PortfolioManager ABI that had drifted from its contract, and a read against a missing
- * entry returns empty rather than reverting, so the page reported every allocation
- * ceiling as unavailable and nothing failed. `pnpm sync:abis` rewrites the block below
- * from the forge artifact and `pnpm sync:abis --check` fails when it is stale.
- *
- * The vault IS the share token, sDFiUSD: an ERC-20 with permit and the freeze, on this one
- * address. Balances, allowances, `totalSupply` (the share supply; there is no separate
- * share count) and `isFrozen` are read here, and `share()` answers the vault's own address.
- * The freeze is not stored here since contracts e505572: the vault points at the same
- * `FreezeList` as DFiUSD (`freezeList()`), where a `FREEZER_ROLE` holder freezes an
- * account on both tokens at once and the never-freeze list lives. The portfolio manager's
- * `ADMIN_ROLE` can repoint the vault (`setFreezeList`) or give the freeze up for good
- * (`disableFreezing`). `isFrozen` here is the EFFECTIVE state the share's transfers and burns
- * read, the list's answer or false once the freeze is given up, so it stays the one read that
- * says whether a holder's shares can move, and so whether the exit's burn can run.
- *
- * What this vault is, and what it is not. There is exactly ONE exit,
- * `redeemInKind(shares, receiver, controller, requireFullDelivery)`, and it is the
- * ordinary way out rather than an emergency. `withdraw`, `redeem`, `previewWithdraw` and
- * `previewRedeem` all revert `WithdrawDisabled`, and `maxWithdraw` and `maxRedeem` return
- * zero, so nothing in this ABI is a cash lane however familiar its name looks. There is no
- * redemption queue, no epoch, no claim, no instant lane and no buffer target.
- *
- * Four things about the exit shape the calls around it:
- *   - the CALLER is the payer. Above leverage 1.0 the exit pulls the holder's fee-adjusted
- *     fraction of the draw beyond collateral, `ceil(applyFee(shares) * (drawn - collateral) /
- *     supply)`, in DFiUSD out of the caller's own wallet and burns it against the draw, so that
- *     much DFiUSD has to be held and approved to the PortfolioManager before this is sent, or it
- *     reverts with everything untouched (contracts 57d449a2).
- *   - `msg.sender` must be the controller, or hold the controller's ERC-20 allowance on
- *     THIS VAULT for at least `shares`, which the burn spends. There is no operator list
- *     any more; an unapproved caller gets the vault's `ERC20InsufficientAllowance`.
- *   - `requireFullDelivery` true means every slice or nothing: the exit reverts
- *     `SliceNotDelivered` unless every holding the fund has hands over its whole slice.
- *     False is the tolerant exit, where a holding that will not move stays with the
- *     remaining holders and the leaver goes without that piece.
- *   - it returns NOTHING and reads no price. The vault's `RedeemInKind` event carries
- *     every leg, and the physical slices are the tokens' own `Transfer` events. Just before
- *     it the vault emits ERC-4626's `Withdraw(sender, receiver, owner, assets, shares)`, whose
- *     `assets` is the DFiUSD that left the fund's ledgers (`indexDelivered + releaseOut +
- *     burnScaled`: the DFiUSD slice delivered, the collateral released and the collateral
- *     burned). That is a FLOW, never a price: `assets / shares` is not a share price and
- *     leaves out every other in-kind leg. This app decodes neither event's amounts.
- *
- * Issuance has two-argument ERC-4626 forms and slippage-bounded overloads,
- * `deposit(assets, receiver, minShares)` and `mint(shares, receiver, maxAssets)`. This app
- * sends the bounded `deposit(assets, receiver, minShares)` (`useDepositSteps`), with the quote
- * less the holder's price tolerance as `minShares`, and never `mint`, so `SharesBelowFloor` can
- * come from it and `AssetsAboveCap` cannot. The price is
- * `issuancePricePerShareQ96`, which is the larger of the book and the gross mark over the
- * post-accrual supply.
- *
- * The vault HOLDS NO DFiUSD since contracts d576b0db. A deposit is pulled straight from the
- * depositor to the portfolio manager (the depositor still approves THIS VAULT, which makes the
- * pull), and the vault-only `creditDeposit` then books it into the manager's DFiUSD at par.
- * DFiUSD is the manager's first registered underlying, so the exit slices it there like any
- * other holding: there is no cash leg, and `RedeemInKind`'s fourth field is `indexDelivered`
- * (it was `cashOut`, with the same topic). `idleAssets()` kept its selector and now answers
- * the MANAGER's DFiUSD balance, gifts included: it is a holding the manager's figures already
- * count, never a term to add to them. DFiUSD sent to the vault itself is counted nowhere
- * until the permissionless `forwardDonations()` moves it to the manager, unrecognized.
- *
- * `totalAssets` is the BOOK: the escrowed collateral plus the manager's recognized book, its
- * DFiUSD included, less the draw. The vault keeps `collateralAssets` and `managerBookAssets`
- * (net book equity, the allocation caps' denominator), but every DERIVED figure moved to the
- * periphery `DFIViewLens` (src/abi/viewLens.ts): `bookAssets`, `grossMarkAssets`, `isSolvent`,
- * `bookRateQ96` and `idleCollateralAssets` are read there now, under the same names.
- *
- * The fee is a time-based MANAGEMENT fee paid in shares (`managementFeeBps`,
- * `managementFeeRecipient`), which replaced the performance fee and its high-water mark.
- * `ManagementFeeAccrued(feeShares)` is emitted on every accrual, so at the top of every
- * deposit, mint and exit, with zero shares whenever nothing was minted.
- * `pendingManagementFeeShares()` answers exactly the shares that accrual would mint if it ran
- * now, so `totalSupply() + pendingManagementFeeShares()` is the supply the next exit divides by.
- *
- * Every public-variable getter here has an UNNAMED output, so a decoder must read results
- * by position, never by output name.
+ * The app reads a fund's name, symbol, decimals and fees with it, counts the vault's `RedeemInKind` and
+ * `ManagementFeeAccrued` events, and decodes the fee and freeze-list changes waiting in the timelock. The getters of the
+ * contract's public variables have unnamed outputs, so a result is read by position, never by name.
  */
-// ABI-SYNC:BEGIN - generated by scripts/sync-abis.mjs, do not edit by hand
 export const savingsVaultAbi = [
   {
     type: 'constructor',
@@ -1920,4 +1843,3 @@ export const savingsVaultAbi = [
     inputs: [],
   },
 ] as const;
-// ABI-SYNC:END
