@@ -1,0 +1,52 @@
+.infoTip {
+  display: inline-flex;
+}
+.infoButton {
+  display: inline-flex;
+  padding: 2px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--dim);
+  cursor: help;
+}
+.infoButton:hover,
+.infoButton:focus-visible {
+  color: var(--fg);
+}
+.infoText {
+  position: absolute;
+  top: calc(100% + 8px);
+  /* past the form's edges by an amount field's focus ring, so the ring never shows beside the open text */
+  left: -8px;
+  right: -8px;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  background: var(--bg);
+  border: 1px solid var(--strong);
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--dim);
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 120ms;
+}
+/* covers the gap between the icon and the open text, so the pointer can move onto the text without closing it */
+.infoText::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  height: 10px;
+}
+.infoTip:hover .infoText,
+.infoTip:focus-within .infoText,
+.infoTip[data-open='true'] .infoText {
+  visibility: visible;
+  opacity: 1;
+}

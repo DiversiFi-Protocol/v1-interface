@@ -1,7 +1,8 @@
-import { Address } from 'viem';
+import { Address, zeroAddress } from 'viem';
 import { hardhat, mainnet, sepolia } from 'viem/chains';
 
 import { chainId } from '@/constants/chain';
+import { LOCAL_DEPLOYMENT } from '@/constants/localDeployment';
 
 export type SupportedAsset = {
   address: Address;
@@ -43,7 +44,7 @@ const ALL_SUPPORTED_RESERVE_ASSETS: Record<number, SupportedAsset[]> = {
     },
     {
       address: '0xCAcd6fd266aF91b8AeD52aCCc382b4e165586E29',
-      symbol: 'FRXUSD',
+      symbol: 'frxUSD',
       decimals: 18,
     },
   ],
@@ -69,25 +70,12 @@ const ALL_SUPPORTED_RESERVE_ASSETS: Record<number, SupportedAsset[]> = {
     //   decimals: 18,
     // },
   ],
-  [hardhat.id]: [
-    {
-      address: '0x5FbDB2315678afecb367f032d93F642f64180aa3',
-      symbol: 'TEST',
-      decimals: 20,
-    },
-    {
-      address: '0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512',
-      symbol: 'TEST1',
-      decimals: 18,
-    },
-    {
-      address: '0x9fE46736679d2D9a65F0992F2272dE9f3c7fa6e0',
-      symbol: 'TEST2',
-      decimals: 6,
-    },
-  ],
+  // The local chain's basket is read from its reserve manager while the app runs (`useReserveAssets`), because it
+  // can change on chain after the app was built.
+  [hardhat.id]: [],
 };
 
+/** The basket fixed at build time, on Ethereum and Sepolia; empty on the local chain, whose basket is read live. */
 export const SUPPORTED_RESERVE_ASSETS = ALL_SUPPORTED_RESERVE_ASSETS[chainId];
 
 const BACKED_TOKENS: Record<number, SupportedAsset> = {
@@ -101,8 +89,9 @@ const BACKED_TOKENS: Record<number, SupportedAsset> = {
     decimals: 18,
     symbol: 'DFiUSD',
   },
+  // From the deployment record; the zero address on a local build without one, where nothing reads it.
   [hardhat.id]: {
-    address: '0xDc64a140Aa3E981100a9becA4E685f962f0cF6C9',
+    address: LOCAL_DEPLOYMENT?.indexToken ?? zeroAddress,
     decimals: 18,
     symbol: 'DFiUSD',
   },
@@ -112,3 +101,8 @@ export const BACKED_TOKEN = BACKED_TOKENS[chainId];
 
 export const ALL_SUPPORTED_TOKENS = [...SUPPORTED_RESERVE_ASSETS, BACKED_TOKEN];
 export const NORMALIZED_ASSET_DECIMALS = 18;
+
+/** DFiUSD under the name the code ported from v2-interface gives it. */
+export const INDEX_TOKEN = BACKED_TOKEN;
+/** The decimals every scaled reserve and vault figure is in, as v2-interface names it. */
+export const DECIMAL_SCALE = NORMALIZED_ASSET_DECIMALS;

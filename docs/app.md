@@ -1,0 +1,127 @@
+# The DiversiFi app (v1-interface)
+
+This is the global reference document: the summary tier, written to be read end to end.
+Each section ends with a "Detail:" line naming the file in `docs/reference/` that carries its exact rules, and a "Decided in:" line naming the records in `docs/decisions/` that hold the reasoning.
+Only the parts documented in this structure so far are covered here; `CLAUDE.md` describes the stack, the source tree and the conventions of the rest.
+
+Plain version: this is the main explanation of the app.
+Each part says which detail file to open next, and which file explains why it was built that way.
+
+## What the app is
+
+The app served at app.diversifi.tech: swap, mint and redeem DFiUSD against the reserve, and, on a network that lists any, the Vaults section.
+It is a React app on Vite, served by a Cloudflare Worker that adds a country check in front of the static files.
+Every push to `main` deploys production; every other branch gets a preview URL behind Cloudflare Access.
+
+Plain version: this is the website where people trade DFiUSD and, once vaults launch, put money into them.
+
+Detail: `docs/reference/vaults.md`, "Deploys and previews".
+
+## The app shell and its sections
+
+Every page renders in one frame in the diversifi.tech design: a side menu with DiversiFi's logo in the top left corner, the wallet's account block under it and then the app's sections, a top bar with the network and the wallet button, and a footer with the terms and DiversiFi's links.
+On a wide screen the menu sits beside the page; below 1024px it folds into a drawer behind a menu button.
+The sections are one list in one config; each entry says whether the network has anything for it, and a section without is neither in the menu nor routed, so the app never shows an empty section and a new section (v2's Savings, Claims or a portfolio) is one more entry.
+The menu groups them under headings, in order: diversified tokens, diversified savings and vaults; a heading with nothing on the network is not drawn.
+Today there are two: DFiUSD (swap, mint and redeem DFiUSD, also the start page) under diversified tokens, and USD Prime (the Vaults section) under vaults.
+The terms pages and the blocked page stand alone, outside the frame.
+
+The account block shows the connected wallet's short address, the account's total value in dollars and its points, and opens the Account page; without a wallet it offers to connect one.
+The total counts what the app tracks: the wallet's DFiUSD, its position in each listed vault, shares waiting in a withdrawal request included, and the stablecoins of DFiUSD's basket in the wallet at a dollar each.
+Until every part has read it is a dash, so a partial sum is never shown as the whole.
+The Account page, at `/account` and no section, shows the wallet with a link to the block explorer, the total and how it splits, from the greatest holding to the least and without what is worth nothing, the points, and each vault position with its shares and waiting requests, all read live from the chain and the indexer.
+Points come from DiversiFi's indexer, which keeps the points ledger; the mainnet build reads the live one, and a build without one shows a dash for them, never zero.
+
+Plain version: every page has the same menu down the side, the same wallet button at the top and the same small print at the bottom.
+In the top left corner is the DiversiFi logo, and under it is your account, with how much your holdings are worth and your points; pressing it opens a page with more about your account.
+The menu only lists the parts of the app that have something to show on this network, under a few headings.
+
+Detail: `docs/reference/shell.md`, "The section config", "Routes", "The shell" and "The account block and the Account page".
+Decided in: `docs/decisions/2026-12-09-one-app-shell-with-a-section-config.md`, `docs/decisions/2026-12-10-dfiusd-section-on-the-devnet-through-the-v2-reserve-manager.md`, `docs/decisions/2026-12-19-account-block-at-the-top-of-the-menu.md`, `docs/decisions/2026-12-20-footer-without-the-risk-note.md`, `docs/decisions/2026-12-20-account-holdings-greatest-first-without-zeros.md`, `docs/decisions/2026-12-20-logo-at-the-top-left-of-the-menu.md`, `docs/decisions/2026-12-20-my-account-capitalized-without-settings.md`.
+
+## The DFiUSD section
+
+Swap one coin for DFiUSD or back through Uniswap, or mint and redeem DFiUSD against the whole basket.
+Ethereum and Sepolia read the v1 BackingPool, with the basket fixed in the build.
+The local chain reads DiversiFi's v2 contracts from the devnet's deployment record, passed in when the app is built: the reserve manager, whose basket the app reads while it runs, the mint-burn router, through which mint and redeem go with a limit per coin and a deadline, and the recorded Uniswap v4 pools, through which swaps go directly or in two hops.
+Under the screen the section shows the reserve: totals, assets against their targets and composition on every network, and on the v2 reserve manager also what savings funds have drawn, surplus, a trust strip, scheduled governance changes, protocol activity and who runs DFiUSD.
+Where the page runs on the v1 BackingPool, a notice above the screen says DFiUSD v1 is winding down and offers updates on the v2 release, through a sign-up form for DiversiFi's Substack and a link to its X account, and buying and minting are off with a line saying DFiUSD v1 is being deprecated, while selling and redeeming stay open; a page on the v2 reserve manager has neither the notice nor the line, and buys and mints.
+A network with no reserve manager has no DFiUSD section.
+
+Plain version: this is the page for getting or giving back DFiUSD.
+On the test network the app learns the DFiUSD contracts from the file that recorded them and asks the contract which coins back DFiUSD.
+Below that it shows how much backs DFiUSD and who can change the rules.
+On the real website the top of the page says the first version of DFiUSD is winding down, and lets people sign up to hear about the next one.
+There, people can no longer buy or mint DFiUSD, and can still sell or redeem it.
+
+Detail: `docs/reference/dfiusd.md`, including "The v1 wind-down notice", "Buying and minting off on v1" and "The reserve figures".
+Decided in: `docs/decisions/2026-12-10-dfiusd-section-on-the-devnet-through-the-v2-reserve-manager.md`, `docs/decisions/2026-12-18-dfiusd-page-says-v1-is-winding-down.md`, `docs/decisions/2026-12-20-no-audits-tag-on-tokens-and-vaults.md`.
+
+## The Vaults section
+
+A section of vault products beside DFiUSD, each read from the chain and listed by a per-network config of reviewed entries.
+It has four kinds: `usd-prime` (the USD Prime Vault from dfi-vaults), `erc4626` (deposit and withdraw at once), `erc7540` (request, then claim) and `queued-withdrawal` (deposit at once, withdraw through a queue, as stRAIL does).
+Each kind has one adapter, so a new kind is one more adapter, never code for one vault.
+The section exists only on a network whose list is not empty: with an empty list there is no entry in the side menu and no route, so the app never shows an empty Vaults page.
+There is no page listing every vault: the side menu's entry, USD Prime, opens the USD Prime vault's own page, and so does `/vaults`.
+Mainnet and Sepolia list nothing yet; the local chain reads its list from the build's environment.
+
+Plain version: pages for vaults you can put money in; the menu links straight to USD Prime.
+It only appears once at least one vault is listed for the network the app runs on.
+
+Detail: `docs/reference/vaults.md`, "The vault list", "Routes and navigation" and "The other vault kinds".
+Decided in: `docs/decisions/2026-12-10-other-vault-kinds-ported-from-v2.md`, `docs/decisions/2026-12-09-vaults-section-hidden-while-the-list-is-empty.md`, `docs/decisions/2026-12-09-local-vault-list-fixed-at-build.md`, `docs/decisions/2026-12-18-vaults-address-opens-the-menu-vault.md`.
+
+## The USD Prime depositor page
+
+The vault's page carries the depositor side of the USD Prime Vault, ported from v2-interface's reviewed page with the same rules and checks: the position and vault figures read from the chain at one block, the vault and share token addresses beneath the title, one Vault info bar with the vault's figures, its fees behind an Expand details button, deposit and withdrawal requests right below that bar, each showing the minimum and the expected fee on one line and the expected amount received below it, with the fee's info pop-up holding the max fee (twice the expected fee) and a Modify button and the forms' other explanations behind an info icon beside each title, cancel where the contracts allow it, the waiting and frozen states, and the claims.
+A whitelisted wallet requests at the core vault; every other wallet goes through the deposit or withdrawal screening contract, and the page first checks on chain that each screener's `core()` is this vault and that the vault whitelists it.
+The wallet's requests are listed from the contracts' own per-wallet request lists, so the page needs no indexer; there is no vault-wide activity history.
+The vault's lens, a separate read-only contract, gives the share value, quotes a deposit's fee and says what is ahead of a request in the vault's queues.
+A list that names no lens of this vault gets a page that cannot send a deposit request, and takes the share value from the vault instead.
+The withdrawal form says what the vault could pay out today after every withdrawal already waiting, and offers to split a larger request into one sized to today's figure and one for the rest; each waiting request says what it is worth and what it waits for, with today's cash shortfall as an estimate, and Your deposits counts shares in requests.
+Where the vault list names the vault's lens, the bar's rate is the projected rate: what today's investments would earn over a year after the performance fee, with late borrowers at 0%, marked partial while Aave's balance or rate cannot be read.
+Behind Expand details sit the investments: one pie of the cash, Aave v3 and each borrower, with what each holds and earns and the figures behind the chosen slice, and what a share earned over the last 30 days.
+Where the build names DiversiFi's indexer, it serves that 30-day rate and what each borrower has been lent, has repaid, has had written down and has earned the vault; without one the rate is measured from the chain.
+The page warns a saver before a loss: while a write-down waits in the admin's timelock or a borrower's repayment is late, a box above the figures gives the date, and what the share value and the saver's own holding would lose if no more is repaid, read from the vault and the timelock without the lens.
+The other admin changes waiting there are listed behind one line, and Expand details lists what moved the share value before: losses, repayments after a loss, and forgiveness, which moves nothing.
+A window with a one-time loss in it is given as a plain change, never as a yearly rate, and a check that could not be made is said rather than left out.
+There are no operator, admin or borrower controls and no devnet tools beyond the devnet wallet below.
+
+Plain version: you ask to put money in or take it out, the page shows what it will cost and the most you agreed to pay, and you collect what you are owed once DiversiFi has processed the request.
+Where the list names the lens, the rate shown is an estimate from where the money is lent today; otherwise it is measured from what one share has already earned.
+The withdrawal form says how much could be paid out today, and money you asked to take out still shows as yours until it is paid.
+Opening the details shows a chart of where the vault's money is and what each part pays.
+If a loss is coming or a borrower is late, the page says so at the top, with the date and what it would cost you.
+
+Detail: `docs/reference/vaults.md`, "The USD Prime page", "Warnings and past losses", "The investments pie" and "Requests and their history".
+Decided in: `docs/decisions/2026-12-09-usd-prime-depositor-page-ported-from-v2.md`, `docs/decisions/2026-12-09-vault-requests-read-from-the-contracts.md`, `docs/decisions/2026-12-10-usd-prime-investments-inside-expand-details.md`, `docs/decisions/2026-12-13-usd-prime-withdrawal-form-says-what-can-be-paid-today.md`, `docs/decisions/2026-12-14-usd-prime-page-warns-savers-before-a-loss.md`, `docs/decisions/2026-12-18-usd-prime-settles-in-one-month-with-level-request-forms.md`.
+
+## The devnet build
+
+A build for the local chain (31337) can be served to a phone or a laptop with no wallet extension, on any address that device reaches, such as the Tailscale address.
+Served that way, the page reaches the chain through the site's own address, where the dev server forwards it to the chain on this computer, so the device never needs to reach the chain itself; it forwards only for this computer and Tailscale devices, since the chain signs as its test accounts for whoever asks.
+With `VITE_DEVNET_WALLET=true` it offers a devnet wallet, ported from v2-interface: it holds no key, forwards signing to anvil's unlocked default accounts, refuses everything unless the RPC answers chain 31337, and a menu at the foot of the side menu picks the account by its role.
+The gate is fixed when the app is built, so a mainnet or Sepolia build never offers it and its bundle holds none of its code.
+A local build given the devnet's deployment record shows the DFiUSD section like any network; one without the record has no reserve manager, so the start page says DFiUSD is not on this network and points to the vaults instead.
+The chain a devnet is served on holds a saved DiversiFi world, DFiUSD's contracts included, with the USD Prime Vault deployed on it, and the site is given the world's record, so the hosted devnet shows DFiUSD as the Ethereum site does.
+Every test account holds test coins there.
+The hosted devnet site shares the USD Prime devnet's chain, which is saved to disk and starts again after a restart, so test positions last and the borrower and operator pages show the same vault.
+
+Plain version: on the test network, the app can offer a pretend wallet with test accounts that the test network signs for, so it can be used from a phone.
+The real website is built without it.
+The test network also holds a saved copy of DiversiFi's contracts, so the test website shows DFiUSD like the real one.
+It is saved, so the test deposits made on it are still there after the computer restarts.
+
+Detail: `docs/reference/devnet.md`, "The devnet wallet", "The devnet chain", "Serving a devnet to other devices", "The hosted site", "Plain http" and "A network without a reserve manager".
+Decided in: `docs/decisions/2026-12-09-devnet-wallet-in-devnet-builds-only.md`, `docs/decisions/2026-12-09-app-screen-says-when-dfiusd-is-not-on-the-network.md`, `docs/decisions/2026-12-10-dfiusd-section-on-the-devnet-through-the-v2-reserve-manager.md`, `docs/decisions/2026-12-18-devnet-chain-reached-through-the-site.md`, `docs/decisions/2026-12-19-hosted-devnet-chain-holds-the-diversifi-world.md`, `docs/decisions/2026-12-20-hosted-devnet-site-reads-the-usd-prime-devnets-chain.md`.
+
+## Testing
+
+The app is tested end to end in a real browser against a private anvil chain on which dfi-vaults' own deploy and devnet scripts put the real USD Prime contracts, with the operator's side played from the test.
+The same chain starts from a saved DiversiFi world, which the tests of the DFiUSD section read.
+There are no unit or integration tests.
+
+Plain version: the tests open the app in a browser and use it like a person would, on a test blockchain of their own.
+
+Detail: `docs/reference/vaults.md`, "Browser end-to-end tests"; the shell's checks are in `docs/reference/shell.md`, "Browser end-to-end tests", and the devnet wallet's in `docs/reference/devnet.md`.

@@ -1,0 +1,133 @@
+# The DFiUSD section
+
+> **This file owns:** the swap, mint and redeem screen's two reserve contracts and how a network picks one (`RESERVE_MANAGER_ADDRESS`, `RESERVE_MANAGER_AVAILABLE`, `RESERVE_MANAGER_IS_V2`), the local deployment record (`VITE_LOCAL_DEPLOYMENT`, `LOCAL_DEPLOYMENT`, `parseLocalDeployment`), the basket the screen shows (`useBasketCoins`, `useReserveAssets`, `liveBasketCoins`, `useReserveReading`), mint and redeem through the v2 router (`src/hooks/ReserveManager/`), swaps through recorded pools (`RECORDED_SWAP_POOLS`, `recordedSwapRoute`, `plannedSwapFee`), the screen's words per network, the v1 wind-down notice above the screen (`DfiusdV1Notice`, `X_PROFILE`, `SUBSTACK`), buying and minting off on v1 (`V1_BUYING_AND_MINTING_OFF`), and the reserve figures under the screen (`src/design/reserves/`, `useReserveFigures`, `useDfiusdTrust`, `useProtocolActivity`, `src/hooks/Governance/`).
+>
+> **This file does NOT own:** the section's place in the menu and its routes (`shell.md`), the devnet wallet and the notice on a network without a reserve manager (`devnet.md`), or the reasoning, which the decision record holds.
+>
+> **If you find a claim in this file's scope stated somewhere else, the other copy is the one to change.**
+
+Tier-1 anchor: `docs/app.md`, "The DFiUSD section".
+
+Decided in: `docs/decisions/2026-12-10-dfiusd-section-on-the-devnet-through-the-v2-reserve-manager.md`, `docs/decisions/2026-12-18-dfiusd-page-says-v1-is-winding-down.md`, `docs/decisions/2026-12-20-no-audits-tag-on-tokens-and-vaults.md`.
+
+## Which reserve a network has
+
+| Network          | `RESERVE_MANAGER_ADDRESS`                     | Contract           | Basket                                |
+| ---------------- | --------------------------------------------- | ------------------ | ------------------------------------- |
+| Ethereum (1)     | `0x8978F3A0227453Dd0821bC8A85e4bEF96DAF8327`  | v1 BackingPool     | `SUPPORTED_RESERVE_ASSETS`, fixed     |
+| Sepolia          | the same address                              | v1 BackingPool     | `SUPPORTED_RESERVE_ASSETS`, fixed     |
+| Local chain      | `reserveManager` from `VITE_LOCAL_DEPLOYMENT` | v2 reserve manager | read live (`useReserveAssets`)        |
+| Local, no record | the zero address                              | none               | none; `/` is the notice (`devnet.md`) |
+
+- `RESERVE_MANAGER_AVAILABLE` is false only where the address is the zero address; it gates the section (`shell.md`) and Account's DFiUSD balances.
+- `RESERVE_MANAGER_IS_V2` is true only on the local chain with a record.
+  It is fixed when the app is built, so `AppScreen` picks each mint and redeem hook once at module level and the rules of hooks hold.
+- Reads both contracts answer the same way, and that both paths share: `getAssetParams`, `getSpecificReservesScaled`, `getTotalReservesScaled`.
+  `getAvailableReservesScaled` is read on v2 only, for the redeem payout.
+
+## The local deployment record
+
+- `VITE_LOCAL_DEPLOYMENT` is the world's `deployment.json`, passed whole as compact JSON (`jq -c .`) when the dev server starts, read only when `VITE_CHAIN_ID` is 31337.
+- `parseLocalDeployment` (`src/constants/localDeployment.ts`) takes `contracts.reserveManager`, `contracts.indexToken` (DFiUSD), `contracts.mintBurnRouter` and `swapVenue` (`quoter`, `universalRouter`, `permit2`, `pools`).
+  It refuses a record for another chain id or without the reserve manager or DFiUSD; an incomplete swap venue becomes no venue, and a malformed pool is skipped.
+- A record that does not parse logs a warning and the build behaves as if it had none.
+- A devnet served to other devices is given it with its other settings (`devnet.md`, "Serving a devnet to other devices"), on a chain holding the same world (`devnet.md`, "The devnet chain").
+  The full USD Prime devnet's start script (`.devnet/usd-prime/up.sh`, outside this repository) passes it to that devnet's v1 dev server on `:5188`.
+
+## The basket
+
+- `useBasketCoins` (`src/design/useBasketCoins.ts`) is the basket the screen, the reserve bar, the mini bar and Account show: `COINS` (brand order) on v1, and on v2 the reserve manager's `getCurrentAssetParams`, polled every 10 seconds, with each token's symbol read once and kept by address (`useReserveAssets`, ported from v2-interface).
+- `liveBasketCoins` gives a live coin the colour of the coin it stands in for (mUSDC is drawn as USDC, by its symbol without the leading `m`), else a fallback colour; each coin counts as its own issuer.
+- `useReserveReading` reads held amounts and targets for the coins `useBasketCoins` names; `useAssetBalances` reads the wallet's balance of DFiUSD and of the same coins.
+- On a network without an explorer (`EXPLORER_URL` null, the local chain) the reserve bar's coins link nowhere.
+
+## Mint and redeem on v2
+
+Ported from v2-interface's `src/hooks/ReserveManager` (`origin/main`), into `src/hooks/ReserveManager/`:
+
+- The quote is v2's exact integer arithmetic: `mintRequirement` (target params, the compounding mint fee, `DECIMAL_SCALE`) and `burnPayout` (the burn fee, available and specific reserves).
+- Mint: an approval to the router for each coin short of `mostToPay`, then `mint(amount, [], deadline)` as a dry run, then `mint(amount, mintMaxInputs, deadline)`.
+- Redeem: an approval of DFiUSD to the router if short, then `burn(amount, false, [], deadline)` as a dry run, then `burn(amount, false, burnMinOutputs, deadline)`.
+- Limits allow 1% (`LIMIT_TOLERANCE_PERCENT`) above the quote paid or below the quote received; the deadline is the chain's latest block time plus 1200 seconds (`deadlineFromChainTime`).
+- Each send simulates, estimates gas with 25% headroom, waits for the receipt and fails on a reverted status; errors decode with `routerCallAbi` (the router's, the reserve manager's and DFiUSD's errors).
+
+## Swaps
+
+- Ethereum: each coin trades in its own 0.01% pool against DFiUSD (`prepareSwapExactInputSingle`), unchanged.
+- The local chain: only the record's pools (`RECORDED_SWAP_POOLS`).
+  `recordedSwapRoute` takes the pair's own pool, else two pools through a coin both sides trade against (on the devnet, mUSDC), else no route.
+  One pool quotes with `quoteExactInputSingle` and swaps with `SWAP_EXACT_IN_SINGLE`; two quote with `quoteExactInput` and swap with `SWAP_EXACT_IN`.
+- The minimum output is the quote, on both.
+  The swap deadline and the Permit2 expiry use the chain's time on the local chain (whose clock can lag the wall clock), with a 30-day Permit2 approval; Ethereum keeps the browser's time and one year.
+- The fee line names the route's pools: "0.01% Uniswap pool fee" for one pool, "0.02% across 2 Uniswap pools" for two (`plannedSwapFee` before a quote).
+
+## Words per network
+
+- `NETWORK_SENTENCE_NAME` (`src/constants/chain.ts`): "Ethereum mainnet", or "the DiversiFi devnet" on the local chain; the connect note and the wrong-network text use it.
+- The wrong-network button says "switch to Ethereum", or "switch to the devnet".
+- The forms carry no explanatory sentences: what swap, mint and redeem do, how the review's amounts are worked out and how to switch networks sit behind the shared info icon (`shell.md`, "The shell") beside the tabs (test id `dfiusd-mode-info`), the review title (`dfiusd-review-info`) and the wrong-network title (`dfiusd-network-info`).
+  The connect note stays in view, because it says no funds move.
+- Without an explorer the done screen leaves out the transactions link, and on the local chain the screen leaves out the "check the reserve" links, whose page reads Ethereum.
+
+## The v1 wind-down notice
+
+`DfiusdV1Notice` (`src/design/DfiusdV1Notice.tsx`) is the first thing on the page, above the screen and the backing panel, a row of its own in the warning colour.
+Decided in: `docs/decisions/2026-12-18-dfiusd-page-says-v1-is-winding-down.md`.
+
+- It shows where `RESERVE_MANAGER_IS_V2` is false, so on Ethereum and Sepolia (the v1 BackingPool) and not on the devnet (the v2 reserve manager).
+- Its words: "DFiUSD v1 is winding down." and "subscribe for updates on the v2 release.", with an info icon (test id `dfiusd-v1-notice-info`) saying the subscribe button opens DiversiFi's Substack in a new tab with the email filled in.
+  The icon's text opens under the notice on the notice's own border edges, its words in line with the notice's.
+- On a phone the notice keeps to the page's width (`min-width: 0`), and the email field and subscribe button take the notice's width.
+- The form is a GET to `${SUBSTACK}/subscribe` in a new tab, its field named `email`, which Substack's page reads into its own email field; the field is `type="email"` and required, so the browser holds back an empty or malformed address.
+  The address reaches Substack only in the URL of the page the person opens, and stays in the browser's history; nobody is subscribed until they press Subscribe there.
+- "follow on X" opens `X_PROFILE`, the address the footer's X link uses, in a new tab.
+- `X_PROFILE` and `SUBSTACK` live beside `SITE` in `src/design/coinData.ts`.
+- `browser-e2e/dfiusdWindDown.mainnetBuild.spec.ts` checks the words, the X address and the Substack address the subscribe button opens, on the Ethereum build; `browser-e2e/dfiusdWindDown.dfiusd.spec.ts` checks the devnet's v2 page has no notice.
+
+Plain version: on the real website, the top of the DFiUSD page says the first version is winding down, and lets people sign up on Substack or follow on X to hear about the next one.
+
+## Buying and minting off on v1
+
+`V1_BUYING_AND_MINTING_OFF` (`src/design/AppScreen.tsx`) is true where `RESERVE_MANAGER_IS_V2` is false, so on Ethereum and Sepolia and not on the devnet.
+Decided in: `docs/decisions/2026-12-18-dfiusd-page-says-v1-is-winding-down.md`.
+
+- Buying (a swap paying a coin for DFiUSD) and minting are off: the amount field, the balance and max buttons and the pay-with coin picker are disabled, the pay box is faded to half opacity (`.boxOff` in `src/design/app.module.css`), and the review button stays off.
+- Above that review button a line reads "DFiUSD v1 is being deprecated.", with a warning dot and an info icon (test id `dfiusd-v1-deprecated-info`) saying buying and minting are off and DFiUSD can still be sold or redeemed.
+- Selling and redeeming are unchanged, and the swap tab opens on selling and the mint and redeem tab on redeeming; the flip buttons still reach buying and minting, which show the line.
+- The swap screen's connect wallet is unchanged.
+- `browser-e2e/dfiusdWindDown.mainnetBuild.spec.ts` connects a test wallet on the Ethereum build and checks buying and minting are off with the line, and selling and redeeming take an amount without it; `browser-e2e/dfiusdWindDown.dfiusd.spec.ts` checks the devnet opens on buying and takes amounts for buying and minting, with no line.
+
+Plain version: on the real website people can no longer buy or mint DFiUSD; those two choices are greyed out with a line saying the first version is being retired, and selling or redeeming still works.
+
+## The reserve figures
+
+`ReservePage` (`src/design/reserves/`) sits under the screen, ported from v2-interface's reserve page with the same rules and words, in v1's design.
+Plain version: below the buttons, the page shows what backs DFiUSD and who can change it.
+
+| Panel, in page order                                                    | v1 pool | v2 reserve manager |
+| ----------------------------------------------------------------------- | ------- | ------------------ |
+| Total reserves, collateralization, asset count, max drift               | yes     | yes                |
+| What each savings fund has drawn, and surplus                           | no      | yes                |
+| Trust strip: price now, mint open or paused, burn always open           | no      | yes                |
+| Allocation change under way (folded)                                    | yes     | yes                |
+| Scheduled governance changes (basket, fees, never-freeze)               | no      | yes                |
+| Reserve assets with target and drift, and composition                   | yes     | yes                |
+| Protocol activity: mints, burns, volume and fees over 24 hours or 7 days | no      | yes                |
+| Who runs DFiUSD (folded)                                                | no      | yes                |
+
+- The composition is drawn by `AllocationRing`, the ring every vault's investments use (`vaults.md`, "The investments pie").
+- `useReserveFigures` reads totals, supply, surplus and each asset's holding in one batch.
+  An asset's share is of the coins held (`getAvailableReservesScaled`) on v2, the same measure the reserve bar uses, and of the total on v1.
+  On v2 the total also counts what savings funds have drawn, and `useReserveDraws` splits that by fund.
+- Surplus is the reserve manager's `getSurplus` (total reserves less DFiUSD supply).
+- The trust strip names no audits; the footer links the published report (`shell.md`, "The shell").
+- `useDfiusdTrust` takes the price from the single recorded Uniswap pool holding DFiUSD (`DFIUSD_PRICE_POOL`); with none or several, no price is shown.
+- Protocol activity is read from the reserve manager's logs from the record's deploy block (`useProtocolActivity`).
+- Scheduled changes and roles come from the timelock named by the record (`TIMELOCK_ADDRESS`) and the contracts' role events (`src/hooks/Governance/`).
+- Savings funds are named from the deployment record and `VITE_LOCAL_EXTRA_FUND_RECORDS`, a JSON array of further records.
+
+## The reserve figures' tests
+
+`browser-e2e/dfiusdReserve.dfiusd.spec.ts` runs in the `dfiusd` Playwright project, whose server builds the app with the deployment records of the test chain.
+`scripts/usd-prime-e2e-chain.sh` loads the saved DiversiFi world (`DIVERSIFI_WORLD_DIR`) into its private anvil before deploying the USD Prime Vault on it.
+`browser-e2e/dfiusdReserve.mainnetBuild.spec.ts` checks which panels the Ethereum build has.

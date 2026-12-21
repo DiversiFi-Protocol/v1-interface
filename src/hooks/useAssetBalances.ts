@@ -3,17 +3,23 @@ import { useMemo } from 'react';
 import { Address, erc20Abi, formatUnits } from 'viem';
 import { useAccount, useReadContracts } from 'wagmi';
 
-import { ALL_SUPPORTED_TOKENS } from '@/constants/tokens';
+import { RESERVE_MANAGER_IS_V2 } from '@/constants/contracts';
+import { ALL_SUPPORTED_TOKENS, BACKED_TOKEN, type SupportedAsset } from '@/constants/tokens';
+
+import { useReserveAssets } from '@/hooks/ReserveManager/useReserveAssets';
 
 const QUERY_CONFIG = {
   refetchInterval: 10_000,
   staleTime: 10_000,
 };
 
-function getAssetBalanceContracts(walletAddress: Address | undefined) {
+function getAssetBalanceContracts(
+  walletAddress: Address | undefined,
+  tokens: readonly SupportedAsset[]
+) {
   if (!walletAddress) return [];
 
-  return ALL_SUPPORTED_TOKENS.map(
+  return tokens.map(
     (asset) =>
       ({
         address: asset.address,
@@ -24,11 +30,20 @@ function getAssetBalanceContracts(walletAddress: Address | undefined) {
   );
 }
 
+/**
+ * The connected wallet's balance of DFiUSD and of each basket coin: the fixed list on the v1 BackingPool, the basket
+ * the reserve manager names now on v2, so a coin added to the basket gets its balance read.
+ */
 export function useAssetBalances() {
   const { address } = useAccount();
+  const { reserveAssets } = useReserveAssets();
+  const tokens = useMemo(
+    () => (RESERVE_MANAGER_IS_V2 ? [...(reserveAssets ?? []), BACKED_TOKEN] : ALL_SUPPORTED_TOKENS),
+    [reserveAssets]
+  );
 
   const balanceQuery = useReadContracts({
-    contracts: getAssetBalanceContracts(address),
+    contracts: getAssetBalanceContracts(address, tokens),
     query: {
       enabled: !!address,
       ...QUERY_CONFIG,
@@ -37,7 +52,8 @@ export function useAssetBalances() {
 
   const balances = useMemo(() => {
     const assetBalances = balanceQuery.data?.map(({ result, status }, idx) => {
-      const asset = ALL_SUPPORTED_TOKENS[idx];
+      const { address, symbol, decimals } = tokens[idx];
+      const asset = { address, symbol, decimals };
 
       if (status === 'success') {
         return {
@@ -52,7 +68,7 @@ export function useAssetBalances() {
     });
 
     return assetBalances;
-  }, [balanceQuery.data]);
+  }, [balanceQuery.data, tokens]);
 
   return {
     balances,

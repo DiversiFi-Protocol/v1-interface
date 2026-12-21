@@ -1,0 +1,41 @@
+import { Address, isAddressEqual } from 'viem';
+
+import { LOCAL_SAVINGS_FUNDS, type LocalSavingsFund } from './localDeployment';
+
+/**
+ * One savings fund: a savings vault (which is also its share token), the portfolio manager that
+ * invests for it, the view lens that reads them and an optional underlying-share helper.
+ * Several funds can share one reserve manager.
+ *
+ * A fund is identified by its savings vault address, so nothing read for one fund is ever shown under another.
+ *
+ * Plain version: a fund is a vault plus the manager that invests its money. Several can share the
+ * same reserve, and the vault's address is the fund's name everywhere in the app.
+ */
+export type Fund = LocalSavingsFund;
+
+/**
+ * Every savings fund on this chain, the record's own first. Empty on Ethereum and Sepolia, where the in-kind
+ * system is not deployed, and on a local build whose deployment record names none. A fund that repeats another's
+ * vault is dropped: the vault is the fund's identity.
+ */
+export const FUNDS: readonly Fund[] = LOCAL_SAVINGS_FUNDS.filter(
+  (fund, index) =>
+    LOCAL_SAVINGS_FUNDS.findIndex((other) =>
+      isAddressEqual(other.savingsVault, fund.savingsVault)
+    ) === index
+);
+
+/** The deployment record's own fund, whose first block is where the search for scheduled changes starts. */
+export const PRIMARY_FUND: Fund | null = FUNDS[0] ?? null;
+
+/** Whether this chain has more than one fund, which is when each fund's figures have to say whose they are. */
+export const HAS_SEVERAL_FUNDS = FUNDS.length > 1;
+
+/** The fund whose savings vault is `vault`, or null when no fund here has it. */
+export const findFund = (vault: Address): Fund | null =>
+  FUNDS.find((fund) => isAddressEqual(fund.savingsVault, vault)) ?? null;
+
+/** The fund whose portfolio manager is `manager`, or null when no fund here has it. */
+export const findFundByManager = (manager: Address): Fund | null =>
+  FUNDS.find((fund) => isAddressEqual(fund.portfolioManager, manager)) ?? null;

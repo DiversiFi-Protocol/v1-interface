@@ -23,3 +23,8 @@ dist-ssr
 *.sln
 *.sw?
 .env
+
+# Browser end-to-end tests: the local chain state and Playwright output
+.e2e
+test-results
+playwright-report

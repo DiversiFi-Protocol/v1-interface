@@ -4,8 +4,12 @@ import { formatUnits } from 'viem';
 import { useReadContract, useReadContracts } from 'wagmi';
 
 import IBackingPool from '@/abi/IBackingPool';
-import { BACKING_POOL_ADDRESS } from '@/constants/contracts';
-import { NORMALIZED_ASSET_DECIMALS, SUPPORTED_RESERVE_ASSETS } from '@/constants/tokens';
+import { RESERVE_MANAGER_ADDRESS } from '@/constants/contracts';
+import {
+  NORMALIZED_ASSET_DECIMALS,
+  SUPPORTED_RESERVE_ASSETS,
+  type SupportedAsset,
+} from '@/constants/tokens';
 
 const QUERY_CONFIG = {
   refetchInterval: 10_000,
@@ -16,7 +20,7 @@ const QUERY_CONFIG = {
 
 export function useGetTotalScaledReserves() {
   const { data, isLoading, isError, isFetching } = useReadContract({
-    address: BACKING_POOL_ADDRESS,
+    address: RESERVE_MANAGER_ADDRESS,
     abi: IBackingPool,
     functionName: 'getTotalReservesScaled',
     query: QUERY_CONFIG,
@@ -30,11 +34,11 @@ export function useGetTotalScaledReserves() {
   };
 }
 
-function getSpecificScaledReservesContracts() {
-  return SUPPORTED_RESERVE_ASSETS.map(
+function getSpecificScaledReservesContracts(assets: readonly SupportedAsset[]) {
+  return assets.map(
     (a) =>
       ({
-        address: BACKING_POOL_ADDRESS,
+        address: RESERVE_MANAGER_ADDRESS,
         abi: IBackingPool,
         functionName: 'getSpecificReservesScaled',
         args: [a.address],
@@ -42,15 +46,21 @@ function getSpecificScaledReservesContracts() {
   );
 }
 
-export function useAllAssetScaledReserves() {
+/**
+ * What the reserve holds of each asset, at 18 decimals. Both the v1 BackingPool and the v2 reserve manager answer
+ * `getSpecificReservesScaled`; `assets` is the basket, the fixed list by default and the live list on v2.
+ */
+export function useAllAssetScaledReserves(
+  assets: readonly SupportedAsset[] = SUPPORTED_RESERVE_ASSETS
+) {
   const scaledReservesQuery = useReadContracts({
-    contracts: getSpecificScaledReservesContracts(),
+    contracts: getSpecificScaledReservesContracts(assets),
     query: QUERY_CONFIG,
   });
 
   const scaledReserves = useMemo(() => {
     return scaledReservesQuery.data?.map(({ result, status }, idx) => {
-      const asset = SUPPORTED_RESERVE_ASSETS[idx];
+      const asset = assets[idx];
 
       if (status === 'success') {
         return {
@@ -64,7 +74,7 @@ export function useAllAssetScaledReserves() {
         ...asset,
       };
     });
-  }, [scaledReservesQuery.data]);
+  }, [scaledReservesQuery.data, assets]);
 
   return {
     scaledReserves,

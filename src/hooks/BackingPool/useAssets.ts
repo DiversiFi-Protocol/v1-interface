@@ -1,27 +1,14 @@
-import { Address } from 'viem';
-import { useReadContract, useReadContracts } from 'wagmi';
+import { useReadContracts } from 'wagmi';
 
 import IBackingPool from '@/abi/IBackingPool';
-import { BACKING_POOL_ADDRESS } from '@/constants/contracts';
-import { SUPPORTED_RESERVE_ASSETS } from '@/constants/tokens';
+import { RESERVE_MANAGER_ADDRESS } from '@/constants/contracts';
+import { SUPPORTED_RESERVE_ASSETS, type SupportedAsset } from '@/constants/tokens';
 
-export function useGetAssetParams(assetAddress?: Address) {
-  return useReadContract({
-    address: BACKING_POOL_ADDRESS,
-    abi: IBackingPool,
-    functionName: 'getAssetParams',
-    args: [assetAddress!],
-    query: {
-      enabled: !!assetAddress,
-    },
-  });
-}
-
-function getAssetBalanceContracts() {
-  return SUPPORTED_RESERVE_ASSETS.map(
+function getAssetBalanceContracts(assets: readonly SupportedAsset[]) {
+  return assets.map(
     (asset) =>
       ({
-        address: BACKING_POOL_ADDRESS,
+        address: RESERVE_MANAGER_ADDRESS,
         abi: IBackingPool,
         functionName: 'getAssetParams',
         args: [asset.address],
@@ -29,9 +16,15 @@ function getAssetBalanceContracts() {
   );
 }
 
-export function useGetAssetParamsForAllAssets() {
+/**
+ * Each asset's target share of the basket. Both the v1 BackingPool and the v2 reserve manager answer
+ * `getAssetParams` with the same tuple; `assets` is the fixed basket by default and the live one on v2.
+ */
+export function useGetAssetParamsForAllAssets(
+  assets: readonly SupportedAsset[] = SUPPORTED_RESERVE_ASSETS
+) {
   return useReadContracts({
-    contracts: getAssetBalanceContracts(),
+    contracts: getAssetBalanceContracts(assets),
     query: {
       select: (data) => {
         return data.map(({ result, status }) => {

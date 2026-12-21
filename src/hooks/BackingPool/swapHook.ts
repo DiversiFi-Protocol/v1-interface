@@ -12,8 +12,12 @@ import {
 import { useAccount, useChainId, usePublicClient } from 'wagmi';
 
 import Permit2Abi from '@/abi/permit2';
-import { chain, chainId } from '@/constants/chain';
-import { PERMIT2_ADDRESS, UNISWAP_V4_ROUTER_ADDRESS } from '@/constants/contracts';
+import { EXPLORER_URL, chain, chainId } from '@/constants/chain';
+import {
+  PERMIT2_ADDRESS,
+  RECORDED_SWAP_POOLS,
+  UNISWAP_V4_ROUTER_ADDRESS,
+} from '@/constants/contracts';
 import { SupportedAsset } from '@/constants/tokens';
 
 import { useAppSelector } from '@/state/appTypes';
@@ -21,16 +25,39 @@ import { selectShouldAllowMaxApprovals } from '@/state/formSettingsSelector';
 
 import { MustBigNumber } from '@/lib/numbers';
 import { sleep } from '@/lib/sleep';
+import { newTransactionToastId } from '@/lib/transactionToastId';
 import {
+  PERMIT2_APPROVAL_LIFETIME_SECONDS,
+  chainTimeNow,
+  deadlineFromChainTime,
+  prepareQuoteAlongRoute,
   prepareQuoteExactInputSingle,
+  prepareSwapAlongRoute,
   prepareSwapExactInputSingle,
+  recordedSwapRoute,
+  routeFeePercent,
 } from '@/lib/uniswapUtils';
 
 import { useEthereumPrice } from '../useEthereumPrice';
 
-export type SwapStep = {
+/** A toast's link to the transaction on the explorer, or none on a network without one. */
+const viewTransaction = (txHash: string) =>
+  EXPLORER_URL == null
+    ? undefined
+    : {
+        label: 'View tx',
+        onClick: () => {
+          window.open(`${EXPLORER_URL}/tx/${txHash}`, '_blank');
+        },
+      };
+
+type SwapStep = {
   type: 'network' | 'approve' | 'approve-permit2' | 'swap';
   execute: (signer: WalletClient) => Promise<{ success: boolean; error?: unknown }>;
+};
+
+const noRecordedRoute = (): never => {
+  throw new Error('No recorded pool route joins these two coins.');
 };
 
 export function useSwapSteps({
@@ -55,7 +82,7 @@ export function useSwapSteps({
 
   async function getStepsForSwap() {
     const steps: SwapStep[] = [];
-    const notifId = crypto.randomUUID();
+    const notifId = newTransactionToastId('swap');
 
     if (!address) {
       throw new Error('swapHook: No account address found');
@@ -135,12 +162,7 @@ export function useSwapSteps({
 
             toast.success('Token approval has been submitted', {
               id: notifId,
-              action: {
-                label: 'View tx',
-                onClick: () => {
-                  window.open(`https://etherscan.io/tx/${txHash}`, '_blank');
-                },
-              },
+              action: viewTransaction(txHash),
             });
 
             return {
@@ -170,11 +192,17 @@ export function useSwapSteps({
       args: [address, assetInAddress, UNISWAP_V4_ROUTER_ADDRESS],
     });
 
-    const [permit2Amount, expiration ] = permit2Allowance;
+    const [permit2Amount, expiration] = permit2Allowance;
 
-    const nowSeconds = Date.now() / 1000;
+    // On a network with recorded pools (the local chain), times are counted on the chain's clock, which can run days
+    // away from the browser's, and an approval lasts 30 days, as in v2-interface. Ethereum keeps a year from now.
+    const nowSeconds =
+      RECORDED_SWAP_POOLS != null ? Number(await chainTimeNow(client!)) : Date.now() / 1000;
     const yearInSeconds = 365 * 24 * 60 * 60;
-    const expirationToSet = Math.floor(nowSeconds + yearInSeconds); // Set to 1 year from now
+    const expirationToSet =
+      RECORDED_SWAP_POOLS != null
+        ? Math.floor(nowSeconds + Number(PERMIT2_APPROVAL_LIFETIME_SECONDS))
+        : Math.floor(nowSeconds + yearInSeconds); // Set to 1 year from now
 
     // convert uint256 to uint160
     if (amountBigInt > maxUint160) {
@@ -187,10 +215,7 @@ export function useSwapSteps({
 
     const amountUint160 = BigInt.asUintN(160, amountBigInt);
 
-    if (
-      expiration < nowSeconds ||
-      permit2Amount < amountUint160
-    ) {
+    if (expiration < nowSeconds || permit2Amount < amountUint160) {
       steps.push({
         type: 'approve-permit2',
         execute: async (signer: WalletClient) => {
@@ -216,12 +241,7 @@ export function useSwapSteps({
 
             toast.success('Uniswap Permit2 approval has been submitted', {
               id: notifId,
-              action: {
-                label: 'View tx',
-                onClick: () => {
-                  window.open(`https://etherscan.io/tx/${txHash}`, '_blank');
-                },
-              },
+              action: viewTransaction(txHash),
             });
 
             return {
@@ -244,14 +264,29 @@ export function useSwapSteps({
     }
 
     // Step 4. Swap
-    const swapData = prepareSwapExactInputSingle({
-      caller: address,
-      chain,
-      inputToken: assetInAddress,
-      outputToken: assetOutAddress,
-      exactInput: amountBigInt,
-      minimumOutput: minAmountOut, // minAmountOut should never be undefined due to the query's enabled condition
-    });
+    const route =
+      RECORDED_SWAP_POOLS != null
+        ? recordedSwapRoute(assetInAddress, assetOutAddress, RECORDED_SWAP_POOLS)
+        : undefined;
+    const swapData =
+      RECORDED_SWAP_POOLS != null
+        ? prepareSwapAlongRoute({
+            caller: address,
+            chain,
+            inputToken: assetInAddress,
+            exactInput: amountBigInt,
+            minimumOutput: minAmountOut,
+            deadline: await deadlineFromChainTime(client!),
+            route: route ?? noRecordedRoute(),
+          })
+        : prepareSwapExactInputSingle({
+            caller: address,
+            chain,
+            inputToken: assetInAddress,
+            outputToken: assetOutAddress,
+            exactInput: amountBigInt,
+            minimumOutput: minAmountOut, // minAmountOut should never be undefined due to the query's enabled condition
+          });
 
     steps.push({
       type: 'swap',
@@ -267,12 +302,7 @@ export function useSwapSteps({
 
           toast.success('Swap has been submitted', {
             id: notifId,
-            action: {
-              label: 'View tx',
-              onClick: () => {
-                window.open(`https://etherscan.io/tx/${txHash}`, '_blank');
-              },
-            },
+            action: viewTransaction(txHash),
           });
 
           return {
@@ -304,6 +334,19 @@ export function useSwapSteps({
   });
 }
 
+/**
+ * The pool fee a swap of `assetIn` for `assetOut` pays, known before any quote: one 0.01% pool on Ethereum, the
+ * recorded route's pools on a network with recorded pools. Undefined when no recorded route joins the two.
+ */
+export function plannedSwapFee(
+  assetIn: SupportedAsset,
+  assetOut: SupportedAsset
+): { feePercent: number; poolCount: number } | undefined {
+  if (RECORDED_SWAP_POOLS == null) return { feePercent: 0.01, poolCount: 1 };
+  const route = recordedSwapRoute(assetIn.address, assetOut.address, RECORDED_SWAP_POOLS);
+  return route && { feePercent: routeFeePercent(route), poolCount: route.hops.length };
+}
+
 export function useGetSwapQuote({
   assetIn,
   assetOut,
@@ -323,17 +366,28 @@ export function useGetSwapQuote({
       throw new Error('simulateSwapGivenIn: Invalid input');
     }
 
-    const quoteReadParams = prepareQuoteExactInputSingle({
-      inputToken: assetIn.address,
-      outputToken: assetOut.address,
-      exactInput: parseUnits(amount, assetIn.decimals),
-    });
+    const exactInput = parseUnits(amount, assetIn.decimals);
+    // Ethereum swaps each coin in its own 0.01% pool against DFiUSD; a network with recorded pools routes through them.
+    const route =
+      RECORDED_SWAP_POOLS != null
+        ? (recordedSwapRoute(assetIn.address, assetOut.address, RECORDED_SWAP_POOLS) ??
+          noRecordedRoute())
+        : undefined;
+    const quoteReadParams =
+      route != null
+        ? prepareQuoteAlongRoute({ inputToken: assetIn.address, exactInput, route })
+        : prepareQuoteExactInputSingle({
+            inputToken: assetIn.address,
+            outputToken: assetOut.address,
+            exactInput,
+          });
+    const feePercent = route != null ? routeFeePercent(route) : 0.01;
 
     const quote = await client.readContract(quoteReadParams);
     const [amountOutBigInt, gasUsedBigInt] = quote as [bigint, bigint];
     const amountOut = formatUnits(amountOutBigInt, assetOut.decimals);
 
-    const networkCost = ethPrice.price
+    const networkCost = ethPrice?.price
       ? MustBigNumber(formatGwei(gasUsedBigInt)).times(ethPrice.price).toFixed(2)
       : undefined;
 
@@ -343,7 +397,13 @@ export function useGetSwapQuote({
       amountOut,
       assetOut,
       networkCost,
-      fee: MustBigNumber(amountOut).times(0.0001).toFixed(2),
+      fee: MustBigNumber(amountOut)
+        .times(feePercent / 100)
+        .toFixed(2),
+      /** The pools' fee in percent, summed over the route: 0.01 for one 0.01% pool. */
+      feePercent,
+      /** How many pools the swap passes through. */
+      poolCount: route?.hops.length ?? 1,
       amountOutBigInt,
     };
   }

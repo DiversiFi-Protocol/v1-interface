@@ -1,0 +1,81 @@
+/* A row of its own in the page's wrapping flex layout, above the swap screen and the backing panel. Positioned, so the
+   info icon's explanation opens under the notice at its full width. */
+.notice {
+  position: relative;
+  flex: 1 1 100%;
+  /* without it the email field's own width holds the notice wider than a phone's page */
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 32px;
+  padding: 16px 20px;
+  border: 1px solid color-mix(in srgb, var(--warn) 50%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--warn) 7%, transparent);
+}
+.words {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.title {
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+.line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--dim);
+}
+/* The info icon's explanation sits on the notice's border edges, its words in line with the notice's own (a 1px border
+   and 20px padding on both), instead of InfoTip's overhang past a form's edges. The -1px is the notice's border: an
+   absolutely placed box measures from the padding edge inside it. */
+.notice .tip {
+  left: -1px;
+  right: -1px;
+  padding: 12px 20px;
+}
+.ways {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+}
+.form {
+  display: flex;
+  gap: 8px;
+}
+.email {
+  width: 240px;
+  min-width: 0;
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--strong);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
+  font-size: 15px;
+}
+.x {
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+/* On a phone the form takes the notice's width, so the field stays wide enough to type in. */
+@media (max-width: 639.98px) {
+  .ways,
+  .form {
+    width: 100%;
+  }
+  .email {
+    flex: 1;
+    width: auto;
+  }
+}
