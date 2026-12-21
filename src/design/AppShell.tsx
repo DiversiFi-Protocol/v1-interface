@@ -13,7 +13,7 @@ import { TermsRoutes } from '@/constants/routes';
 import AccountBlock from './AccountBlock';
 import s from './AppShell.module.css';
 import PageErrorBoundary from './PageErrorBoundary';
-import { FOOTNOTE, SITE, X_PROFILE } from './coinData';
+import { SITE, X_PROFILE } from './coinData';
 import { Wordmark } from './coins';
 import './design.css';
 import { type AppSection, SHOWN_SECTION_GROUPS } from './sections';
@@ -239,7 +239,6 @@ export default function AppShell() {
           </Suspense>
 
           <footer className={s.footer}>
-            <p className={s.footnote}>{FOOTNOTE}</p>
             <div className={s.footLinks}>
               <nav aria-label="terms" className={s.linkGroup}>
                 {TERMS_LINKS.map((link) => (

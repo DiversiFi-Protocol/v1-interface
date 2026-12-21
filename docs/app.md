@@ -37,7 +37,7 @@ At the top of the menu is your account, with how much your holdings are worth an
 The menu only lists the parts of the app that have something to show on this network, under a few headings.
 
 Detail: `docs/reference/shell.md`, "The section config", "Routes", "The shell" and "The account block and the Account page".
-Decided in: `docs/decisions/2026-12-09-one-app-shell-with-a-section-config.md`, `docs/decisions/2026-12-10-dfiusd-section-on-the-devnet-through-the-v2-reserve-manager.md`, `docs/decisions/2026-12-19-account-block-at-the-top-of-the-menu.md`.
+Decided in: `docs/decisions/2026-12-09-one-app-shell-with-a-section-config.md`, `docs/decisions/2026-12-10-dfiusd-section-on-the-devnet-through-the-v2-reserve-manager.md`, `docs/decisions/2026-12-19-account-block-at-the-top-of-the-menu.md`, `docs/decisions/2026-12-20-footer-without-the-risk-note.md`.
 
 ## The DFiUSD section
 

@@ -8,7 +8,7 @@
 
 Tier-1 anchor: `docs/app.md`, "The app shell and its sections".
 
-Decided in: `docs/decisions/2026-12-09-one-app-shell-with-a-section-config.md`, `docs/decisions/2026-12-10-dfiusd-section-on-the-devnet-through-the-v2-reserve-manager.md`, `docs/decisions/2026-12-19-account-block-at-the-top-of-the-menu.md`.
+Decided in: `docs/decisions/2026-12-09-one-app-shell-with-a-section-config.md`, `docs/decisions/2026-12-10-dfiusd-section-on-the-devnet-through-the-v2-reserve-manager.md`, `docs/decisions/2026-12-19-account-block-at-the-top-of-the-menu.md`, `docs/decisions/2026-12-20-footer-without-the-risk-note.md`.
 
 ## The section config
 
@@ -43,7 +43,7 @@ Decided in: `docs/decisions/2026-12-09-one-app-shell-with-a-section-config.md`, 
 
 - **Side menu** (`#app-menu`, test id `app-menu`): at the top, the account block (`AccountBlock`, "The account block and the Account page") and, in the drawer, the close button; the sections nav (`<nav aria-label="sections">`), drawn only where a heading has a section, each heading of `SHOWN_SECTION_GROUPS` in small capitals over its sections' list, each entry a title with its caption as the link's description, `aria-current="page"` on the section whose route is open; at the foot, the network (on a phone) and, in a devnet build, the devnet wallet's account menu (`DevnetWalletPicker`).
 - **Top bar** (`<header>`, the page's banner): DiversiFi's logo, linking to diversifi.tech (`aria-label="DiversiFi home"`): the wordmark on a wide screen, the mark alone below 1024px (`Wordmark`'s `textClassName` hides the name); on a narrow screen, before it, the menu button (`aria-label="menu"`, `aria-expanded`, `aria-controls="app-menu"`); always, the network pill (`DEVNET` on 31337, otherwise `ETHEREUM`, `WRONG NETWORK` in the warning colour when the wallet is on another chain) and the wallet button ("connect wallet", which opens ConnectKit, or the short address, labelled `connected as <address>. disconnect`, which disconnects).
-- **Footer**: the risk note (`FOOTNOTE`), the terms links (General Terms, DFiUSD Terms, Mint User Agreement), the learn links (docs, whitepaper, audit), the social links (X, Discord), each opening in a new tab.
+- **Footer**: the terms links (General Terms, DFiUSD Terms, Mint User Agreement), the learn links (docs, whitepaper, audit), the social links (X, Discord), each opening in a new tab.
 - **Widths**: at 1024px and wider the menu is a sticky 256px column beside the page.
   Below 1024px (`NARROW_SCREEN_QUERY`) it is a drawer from the left, hidden and `inert` until the menu button opens it; it closes on a route change, on Escape (focus returns to the menu button), on the close button and on a tap on the backdrop, and locks the page's scroll while open.
   Below 480px the network pill leaves the top bar and the network shows in the menu instead.

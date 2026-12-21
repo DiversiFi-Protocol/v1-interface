@@ -102,9 +102,6 @@ export const coinUrl = (c: Coin) =>
   EXPLORER_URL == null
     ? undefined
     : `${EXPLORER_URL}/token/${c.asset.address}?a=${RESERVE_MANAGER_ADDRESS}`;
-// No allocation date: the split shown in the app is read live from the reserve contract.
-export const FOOTNOTE =
-  'Diversification reduces single-issuer exposure; it does not eliminate risk.';
 
 export const f2 = (n: number) =>
   n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
