@@ -44,7 +44,7 @@ const ALL_SUPPORTED_RESERVE_ASSETS: Record<number, SupportedAsset[]> = {
     },
     {
       address: '0xCAcd6fd266aF91b8AeD52aCCc382b4e165586E29',
-      symbol: 'FRXUSD',
+      symbol: 'frxUSD',
       decimals: 18,
     },
   ],
