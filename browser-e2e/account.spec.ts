@@ -147,7 +147,7 @@ test('on a phone the drawer holds the account block, which opens the account pag
   });
 });
 
-// Intent: the approved plan: without a wallet the block offers to connect one, and the page shows no figures.
+// Intent: without a wallet the block offers to connect one, and the page shows no figures.
 test('without a wallet the block opens the wallet list, and the account page asks for a wallet', async ({
   page,
 }) => {
@@ -168,8 +168,8 @@ test('without a wallet the block opens the wallet list, and the account page ask
   await expect(page.getByTestId('account-points')).toHaveCount(0);
 });
 
-// Intent: the review of this change: the block is on every page, and without a wallet it has no position to read, so
-// a page that shows no vault reads none.
+// Intent: the block is on every page, and without a wallet it has no position to read, so a page that shows no vault
+// reads none.
 test('without a wallet, a page that shows no vault reads none for the account block', async ({
   page,
 }) => {
@@ -189,7 +189,8 @@ test('without a wallet, a page that shows no vault reads none for the account bl
   expect(vaultReads).toEqual([]);
 });
 
-// Intent: the approved plan: "an unread part shows a dash, never a partial total presented as whole".
+// Intent: while a part has not read, the total is a dash, never a partial sum presented as the whole
+// (docs/decisions/2026-12-19-account-block-at-the-top-of-the-menu.md).
 test('a vault that does not answer leaves the total a dash, not a smaller figure', async ({
   page,
 }) => {

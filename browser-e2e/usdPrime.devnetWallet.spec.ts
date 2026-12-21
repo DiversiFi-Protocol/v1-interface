@@ -6,7 +6,7 @@ import { SITE_CHAIN_RPC_PATH } from './servers';
 import { expect, test } from './test';
 
 /**
- * The devnet wallet, the way Stephen uses it from a phone or a laptop without a wallet extension: the app served with
+ * The devnet wallet, as used from a phone or a laptop without a wallet extension: the app served with
  * `VITE_DEVNET_WALLET=true` and opened over plain http on a host that is not localhost (`PLAIN_HTTP_HOST`), as on the
  * Tailscale address, reaching the chain only through the site's own address (`SITE_CHAIN_RPC_PATH`), since a phone
  * cannot reach the chain's own address on this computer. Nothing is injected into the page: the wallet is the app's

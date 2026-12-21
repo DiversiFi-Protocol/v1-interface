@@ -5,8 +5,8 @@ import { openConnected } from './wallet';
  * The wallet's points in the production bundle, built in the mainnet mode as `pnpm build` builds it for
  * app.diversifi.tech (playwright.config.ts).
  *
- * Intent: the ask to recreate the Gnosis points campaigns on Ethereum mainnet, and the approved plan that the app's
- * mainnet build reads them from the live indexer at dfi-indexer.bravolabs.xyz.
+ * Intent: the app's mainnet build reads a wallet's points in the Ethereum mainnet campaigns from the live indexer at
+ * dfi-indexer.bravolabs.xyz.
  *
  * Every other outside request is refused (`./test`). The live indexer's answer is a recording: what it served for this
  * wallet on 2026-12-20, one of the three that earned points.

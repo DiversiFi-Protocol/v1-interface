@@ -205,7 +205,8 @@ test('the trust strip says when the maintainer pauses minting, and burning stays
   });
 });
 
-// Intent: Stephen's ask of 2026-12-20 to remove the audits tag from the descriptions of tokens and vaults.
+// Intent: the descriptions of tokens and vaults carry no audits tag
+// (docs/decisions/2026-12-20-no-audits-tag-on-tokens-and-vaults.md).
 test('the trust strip shows the price, minting and burning, and the page body names no audits', async ({
   page,
 }) => {

@@ -129,8 +129,8 @@ test('the points the indexer counts for a wallet show beside the account block a
       await expect(row.getByRole('definition')).toHaveText(pointsText);
       await expect(page.getByTestId('account-page')).not.toContainText('not served');
 
-      // Intent: the review of this change: a refresh that fails keeps the last points standing, without a note that
-      // they did not load beside them. Four failures are the read and its three retries, after which the query is
+      // Intent: a refresh that fails keeps the last points standing, without a note that they did not load beside
+      // them. Four failures are the read and its three retries, after which the query is
       // in error; a fifth is the next refresh, 30 seconds on, by when the page has drawn that error.
       let failedReads = 0;
       await page.route(

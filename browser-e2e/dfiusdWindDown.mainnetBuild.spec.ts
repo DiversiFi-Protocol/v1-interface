@@ -4,8 +4,9 @@ import { openConnected } from './wallet';
 
 /*
  * The DFiUSD page's notice that DFiUSD v1 is winding down, in the Ethereum build, where the page runs on the v1
- * BackingPool. Intent: the ask for a notice on the DFiUSD page saying v1 is winding down and that v2's release will be
- * announced, with a way to subscribe for updates: DiversiFi's X account, or a mail form that subscribes to its Substack.
+ * BackingPool. Intent: the DFiUSD page says v1 is winding down and that v2's release will be announced, with a way to
+ * subscribe for updates: DiversiFi's X account, or a mail form that subscribes to its Substack
+ * (docs/decisions/2026-12-18-dfiusd-page-says-v1-is-winding-down.md).
  */
 const X_PROFILE = 'https://x.com/0xDiversiFi';
 const SUBSTACK_SUBSCRIBE_PAGE = 'https://diversifi.substack.com/subscribe';
@@ -50,8 +51,8 @@ test('subscribe opens the Substack subscribe page in a new tab with the typed em
   await expect(page).toHaveURL(/\/dfiusd$/);
 });
 
-// Intent: the standing ruling that what sits on the page lines up; on a phone the notice keeps to the swap screen's
-// edges below it rather than reaching past the page's margin.
+// Intent: what sits on the page lines up, so on a phone the notice keeps to the swap screen's edges below it rather
+// than reaching past the page's margin.
 test('on a phone the notice lines up with the swap screen below it', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/dfiusd');
@@ -66,8 +67,8 @@ test('on a phone the notice lines up with the swap screen below it', async ({ pa
   expect(noticeBox.x + noticeBox.width).toBe(swapScreenBox.x + swapScreenBox.width);
 });
 
-// Intent: the ask to turn off buying and minting DFiUSD v1, with a notice there that it is being deprecated. Selling and
-// redeeming stay on, so a holder can still leave.
+// Intent: buying and minting DFiUSD v1 are off, with a notice there that it is being deprecated. Selling and redeeming
+// stay on, so a holder can still leave.
 test('buying and minting are off and say DFiUSD v1 is being deprecated, while selling and redeeming stay on', async ({
   page,
 }) => {

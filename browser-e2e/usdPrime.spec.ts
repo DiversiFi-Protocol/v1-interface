@@ -1094,8 +1094,8 @@ test('a whitelisted request can be cancelled until it is settled, and comes back
   });
 });
 
-// Intent: the review of the request rows: the vault numbers deposit and withdrawal requests apart, so a wallet's
-// deposit and withdrawal can share an id, and neither's Cancel may show the other's send as its own.
+// Intent: the vault numbers deposit and withdrawal requests apart, so a wallet's deposit and withdrawal can share an id,
+// and neither's Cancel may show the other's send as its own.
 test('a deposit and a withdrawal with the same id each keep their own Cancel', async ({ page }) => {
   await onSnapshot(async () => {
     await giveShares(whitelistedHolder, '600');
@@ -2320,8 +2320,8 @@ test('when the wallet declines a split’s second request, the first stays sent 
   });
 });
 
-// Intent: the review of the withdrawal form: a request whose wallet answer was lost may have been sent, so the form says
-// so and never offers it again as unsent (docs/reference/vaults.md, "may have been sent").
+// Intent: a split's request whose wallet answer was lost may have been sent, so the form says so and never offers it
+// again as unsent (docs/reference/vaults.md, "may have been sent").
 test('when the wallet’s answer to a split’s second request is lost, the form says it may have been sent and offers nothing to resend', async ({
   page,
 }) => {
@@ -2360,8 +2360,8 @@ test('when the wallet’s answer to a split’s second request is lost, the form
   });
 });
 
-// Intent: the review of the withdrawal form: the same holds for a request sent whole (docs/reference/vaults.md, "may
-// have been sent").
+// Intent: a request sent whole whose wallet answer was lost may have been sent too, so the form says so and empties the
+// field (docs/reference/vaults.md, "may have been sent").
 test('when the wallet’s answer to a whole request is lost, the form says it may have been sent and empties the field', async ({
   page,
 }) => {
@@ -2388,8 +2388,8 @@ test('when the wallet’s answer to a whole request is lost, the form says it ma
   });
 });
 
-// Intent: the review of the withdrawal form: a split whose first request may have been sent sends no second one, and
-// the form says so (docs/reference/vaults.md, "may have been sent").
+// Intent: a split whose first request may have been sent sends no second one, and the form says so
+// (docs/reference/vaults.md, "may have been sent").
 test('when the wallet’s answer to a split’s first request is lost, the form says it may have been sent and sends no second request', async ({
   page,
 }) => {
@@ -2424,9 +2424,9 @@ test('when the wallet’s answer to a split’s first request is lost, the form 
   });
 });
 
-// Intent: the review of the withdrawal form: a send's lock and outcome outlive the page that started it, as the other
-// vault pages' do (docs/reference/vaults.md, "transactionFlows.ts"), and a notice while the page is left says a request
-// that may have been sent was not confirmed rather than that it failed.
+// Intent: a send's lock and outcome outlive the page that started it, as the other vault pages' do
+// (docs/reference/vaults.md, "transactionFlows.ts"), and a notice while the page is left says a request that may have
+// been sent was not confirmed rather than that it failed.
 test('leaving the page while a split is sent keeps it locked, and on return the form says what became of it', async ({
   page,
 }) => {
@@ -2512,9 +2512,8 @@ test('leaving the page while a split is sent keeps it locked, and on return the 
   });
 });
 
-// Intent: the choice made on review, kept in the withdrawal-form decision record: the split's first part leaves 0.5%
-// of today's cash for the share price's growth even when that leaves no split to offer, and the request can still be
-// sent whole.
+// Intent: the withdrawal-form decision record: the split's first part leaves 0.5% of today's cash for the share price's
+// growth even when that leaves no split to offer, and the request can still be sent whole.
 test('when the split’s margin takes all that is available now, no split is offered and the request can still be sent whole', async ({
   page,
 }) => {
@@ -2578,9 +2577,9 @@ test('when the split’s margin takes all that is available now, no split is off
   });
 });
 
-// Intent: the review of the withdrawal form: a split's parts, like a whole request, are held to the withdrawal
-// screener's own fee rule, which weighs the vault's fee on all of a request's shares before the screening fee is taken
-// (dfi-vaults UsdPrimeWithdrawalScreener.requestRedeem), so the form never offers a request the screener refuses.
+// Intent: a split's parts, like a whole request, are held to the withdrawal screener's own fee rule, which weighs the
+// vault's fee on all of a request's shares before the screening fee is taken (dfi-vaults
+// UsdPrimeWithdrawalScreener.requestRedeem), so the form never offers a request the screener refuses.
 test('a screened request the screener would refuse for its fees is offered neither whole nor as a split’s part', async ({
   page,
 }) => {
@@ -2735,7 +2734,7 @@ test('a screened wallet’s requests wait to be checked, and its deposit for dep
   });
 });
 
-// Intent: the withdrawal-form decision record: Your deposits counts shares in a withdrawal request, which read 0.00 before.
+// Intent: the withdrawal-form decision record: Your deposits counts shares in a withdrawal request.
 test('Your deposits counts shares waiting in a withdrawal request instead of reading 0.00', async ({
   page,
 }) => {
@@ -2770,8 +2769,8 @@ test('Your deposits counts shares waiting in a withdrawal request instead of rea
   });
 });
 
-// Intent: the review of the withdrawal form: a waiting request's shortfall that counts withdrawals waiting to be checked
-// whole, their screening fees too, is said as an upper bound (docs/reference/vaults.md, "may need up to").
+// Intent: a waiting request's shortfall that counts withdrawals waiting to be checked whole, their screening fees too,
+// is said as an upper bound (docs/reference/vaults.md, "may need up to").
 test('a screened withdrawal behind another waiting to be checked says up to how much more cash it needs', async ({
   page,
 }) => {
@@ -2805,8 +2804,8 @@ test('a screened withdrawal behind another waiting to be checked says up to how 
   });
 });
 
-// Intent: the review of the withdrawal form: Your deposits never reads a frozen wallet's settled requests as nothing,
-// which the vault's claim reads do while it is frozen (docs/reference/vaults.md, "Your deposits").
+// Intent: Your deposits never reads a frozen wallet's settled requests as nothing, which the vault's claim reads do
+// while it is frozen (docs/reference/vaults.md, "Your deposits").
 test('while a wallet is frozen, Your deposits says it leaves out what is ready to claim', async ({
   page,
 }) => {

@@ -4,9 +4,8 @@ import { expect, test } from '@playwright/test';
  * Every page the app serves, as the mainnet production bundle serves it (playwright.config.ts), opened by its address in
  * a browser. Each one must show its own heading and must not throw an uncaught error while it loads.
  *
- * Intent: removing code nothing uses (the retired Pool swap, mint and redeem screens, and the modules only they
- * loaded) changes none of these pages. A deleted module that a served page still needs fails here as a blank page,
- * a missing heading or an uncaught error.
+ * Intent: every page the site serves opens whole. A module missing from the bundle that a served page needs fails here
+ * as a blank page, a missing heading or an uncaught error.
  *
  * Plain version: the test opens each page of the app and checks that it shows its title and does not crash.
  */

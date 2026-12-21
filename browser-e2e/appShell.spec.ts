@@ -63,7 +63,7 @@ test('on a network with vaults and no DFiUSD pool, the side menu lists Vaults un
   await expect(page.getByTestId('section-link-dfiusd')).toHaveCount(0);
 });
 
-// Intent: Stephen asked for the logo in the top left corner, as part of the side menu
+// Intent: the logo sits in the top left corner, as part of the side menu
 // (docs/decisions/2026-12-20-logo-at-the-top-left-of-the-menu.md).
 test('the logo is in the top left corner, at the head of the side menu, on a desktop and in the phone drawer', async ({
   page,
