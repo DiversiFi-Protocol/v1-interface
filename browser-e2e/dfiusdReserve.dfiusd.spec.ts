@@ -12,9 +12,8 @@ import { onSnapshot, publicClient, sendAs, testClient, world } from './chain';
 import { expect, test } from './test';
 
 /*
- * DFiUSD's reserve figures under the swap panel, on the chain holding the DiversiFi world. Intent: the captain's ask
- * that the new app include everything the main app shows for DFiUSD. Every expected figure is worked out here from the
- * chain's own contracts.
+ * DFiUSD's reserve figures under the swap panel, on the chain holding the DiversiFi world. Intent: this app shows
+ * everything the main app shows for DFiUSD. Every expected figure is worked out here from the chain's own contracts.
  */
 
 const reserveAbi = parseAbi([

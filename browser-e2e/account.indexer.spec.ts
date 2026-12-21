@@ -13,9 +13,8 @@ import { openConnected } from './wallet';
  * points ledger for the world's DFiUSD/mUSDC Uniswap v4 pool. The contract that put that pool's liquidity in is the
  * pool's only liquidity provider, so it is the wallet that earns, and the page is opened as that wallet.
  *
- * Intent, in the captain's words: "for the account page that's showing all the interesting stats and graphics about
- * the user's account, we're going to need that to also display their points. And we also want their points to display
- * somewhere permanently on the page ... right next to where their account link is in the top left corner".
+ * Intent: the Account page shows the wallet's points among its figures, and every page shows them in the top left
+ * corner, beside the link to the account.
  *
  * Plain version: this runs the real points service on the test chain and checks that the points it counts for a
  * wallet show next to the account box on every page and on the account page.

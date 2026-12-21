@@ -11,10 +11,8 @@ import { openConnected } from './wallet';
  * The account total where DFiUSD is on the network: the dev server given the chain's DiversiFi deployment record
  * (playwright.config.ts), with USD Prime listed beside it.
  *
- * Intent, in the captain's words: the account block shows "their total diversify portfolio value to value all their
- * diversify holdings", and, on review, the total is "their total account value", starting with "only counting these
- * things that we're tracking": DFiUSD, the savings positions, and (the captain's pick) the stablecoins of DFiUSD's
- * basket in the wallet at a dollar each.
+ * Intent: the account block shows the wallet's total account value, counting what the site tracks: DFiUSD, the savings
+ * positions, and the stablecoins of DFiUSD's basket in the wallet at a dollar each.
  *
  * Plain version: this checks the total adds up your DFiUSD, your USD Prime and the basket's stablecoins in your
  * wallet, each counted as one dollar per coin.
@@ -140,8 +138,8 @@ test('the total counts DFiUSD, USD Prime and the basket coins in the wallet', as
 });
 
 /*
- * Intent of the two tests below, in the captain's words: "sort the holdings from top to bottom in order of greatest to
- * least and don't display anything that has zero value".
+ * Intent of the two tests below: the holdings are listed from the greatest value to the least, and none worth nothing
+ * is listed.
  */
 test('the holdings run from the greatest value to the least, and one worth nothing has no row', async ({
   page,

@@ -1,9 +1,9 @@
 import { expect, test } from './test';
 
 /*
- * The reserve page on Ethereum, where the reserve is the v1 pool. Intent: the plan the captain approved, under which
- * panels the main app shows only for the v2 reserve manager stay off Ethereum. Requests to outside services are
- * refused here, so the page's frame is checked and no figure is.
+ * The reserve page on Ethereum, where the reserve is the v1 pool. Intent: panels the main app shows only for the v2
+ * reserve manager stay off Ethereum. Requests to outside services are refused here, so the page's frame is checked and
+ * no figure is.
  */
 test('on mainnet the reserve page keeps what the v1 pool answers and no v2 panel', async ({
   page,

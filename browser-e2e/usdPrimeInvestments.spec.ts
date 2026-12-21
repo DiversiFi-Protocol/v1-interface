@@ -27,8 +27,8 @@ import {
 /**
  * The investments pie on the USD Prime page and the 30-day rate beside it, in a build with no indexer.
  *
- * The intent is the captain's: "I want an investment pie chart and the aggregate interest rate across Aave and all
- * the borrowers ... let's put this whole pie chart in the expand details tab".
+ * Intent: Expand details holds a pie of the vault's investments and the interest rate across Aave and every borrower
+ * together.
  *
  * Plain version: this opens Expand details and checks the pie and its figures against the blockchain.
  */

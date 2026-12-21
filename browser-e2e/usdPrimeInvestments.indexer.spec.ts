@@ -21,7 +21,7 @@ import {
  * The USD Prime page's history figures in a build that has an indexer: the 30-day rate and what each borrower has
  * been lent, has repaid, has had written down and has earned the vault.
  *
- * The intent is the captain's: "we can use an indexer to determine like the 30 day rate".
+ * Intent: the 30-day rate and the borrowers' histories come from an indexer.
  *
  * Plain version: this runs the history service on the test chain and checks the page's history figures against the
  * blockchain.

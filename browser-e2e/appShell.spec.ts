@@ -41,8 +41,8 @@ const listedSections = (page: Page) =>
       links.map((link) => link.getAttribute('data-testid')!.replace('section-link-', ''))
     );
 
-// Intent: the captain asked to remove the "my portfolio overview" part of the menu and put the account at the top left
-// instead; the account block's own tests are in account.spec.ts.
+// Intent: the menu has no portfolio overview section, and the account sits at its top left instead; the account block's
+// own tests are in account.spec.ts.
 test('on a network with vaults and no DFiUSD pool, the side menu lists Vaults under the account block', async ({
   page,
 }) => {

@@ -19,11 +19,8 @@ import { openConnected } from './wallet';
  * `src/pages/Account/`), on the e2e chain, which lists USD Prime and has no DFiUSD pool and no indexer. Every
  * expected figure is worked out here from the vault's own answers.
  *
- * Intent, in the captain's words: "I want the account details to be in the top left ... just remove that entire
- * subsection and just replace it with my account and then it should show their address in small text and their total
- * diversify portfolio value to value all their diversify holdings. And it should link them to a page that shows like a
- * bunch of interesting stats about their account." And later: "Capitalize my account on the site And on the My Account
- * page, remove that settings panel."
+ * Intent: the top left of the menu holds "My Account", with the wallet's address in small text and the total value of
+ * its DiversiFi holdings, and links to a page of figures about the account. That page has no settings panel.
  *
  * Plain version: this checks the account box at the top of the menu shows your address and how much you have, and
  * that pressing it opens a page with the details, on a computer and on a phone.
@@ -218,7 +215,7 @@ test('a vault that does not answer leaves the total a dash, not a smaller figure
   });
 });
 
-// Intent, in the captain's words: "don't display anything that has zero value".
+// Intent: a holding worth nothing is not listed.
 test('a wallet with nothing in it reads a total of zero and lists no holding', async ({ page }) => {
   expect(await balanceOf(USD_PRIME.vault, holder)).toBe(0n);
   await openConnected(page, '/account', holder);
@@ -258,7 +255,7 @@ test('a position worth at least zero stays listed, since some of it is not count
   });
 });
 
-// Intent: the captain's points addition; a build that names no indexer has no points to show, so it shows a dash.
+// Intent: a build that names no indexer cannot know the wallet's points, so it shows a dash and claims no figure.
 test('without an indexer the points read as a dash, never as zero', async ({ page }) => {
   await openConnected(page, vaultPath, holder);
   const block = page.getByTestId('app-menu').getByTestId('account-block');

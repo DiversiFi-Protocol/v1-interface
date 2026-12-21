@@ -1391,9 +1391,7 @@ test('a request declined in the wallet is said in plain words, and nothing is se
   });
 });
 
-/** What the lens answers now. */
-// DIVE-66's approved plan, in the captain's words: "the rate should change to be the projected rate that we're
-// calculating based on our new view functions" and "Change it to just say projected rate".
+// Intent: the rate in the Vault info is the projected rate the lens calculates, and is called the projected rate.
 test('the Vault info rate is the lens’s projected rate, and drops when a borrower’s call goes late', async ({
   page,
 }) => {
