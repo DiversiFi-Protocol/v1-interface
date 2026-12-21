@@ -4,7 +4,14 @@ import { usdPrimeVaultAbi } from '../src/abi/usdPrimeVault';
 import { dollarsText, shortAddress, unitsText } from './accountFigures';
 import { ACCOUNTS, balanceOf, onSnapshot, publicClient, RPC_URL, sendAs, USD_PRIME } from './chain';
 import { expect, test } from './test';
-import { giveShares, onContractRead, usdc, worthOf } from './usdPrimeChain';
+import {
+  asOperator,
+  giveShares,
+  onContractRead,
+  settleDeposits,
+  usdc,
+  worthOf,
+} from './usdPrimeChain';
 import { openConnected } from './wallet';
 
 /**
@@ -200,6 +207,46 @@ test('a vault that does not answer leaves the total a dash, not a smaller figure
     await expect(
       page.getByTestId('account-holding').getByTestId('account-holding-value')
     ).toHaveText('-');
+  });
+});
+
+// Intent, in the captain's words: "don't display anything that has zero value".
+test('a wallet with nothing in it reads a total of zero and lists no holding', async ({ page }) => {
+  expect(await balanceOf(USD_PRIME.vault, holder)).toBe(0n);
+  await openConnected(page, '/account', holder);
+  await expect(page.getByTestId('account-total')).toHaveText('$0.00');
+  await expect(page.getByTestId('account-holding')).toHaveCount(0);
+});
+
+// Intent: the same words, which are about zero and not about money that is there but cannot be counted: a frozen
+// wallet's settled deposit reads as no shares until it is collected.
+test('a position worth at least zero stays listed, since some of it is not counted', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await sendAs(holder, {
+      address: USD_PRIME.usdc,
+      abi: erc20Abi,
+      functionName: 'approve',
+      args: [USD_PRIME.vault, usdc('500')],
+    });
+    await sendAs(holder, {
+      address: USD_PRIME.vault,
+      abi: usdPrimeVaultAbi,
+      functionName: 'requestDeposit',
+      args: [usdc('500'), holder, holder, usdc('10')],
+    });
+    await settleDeposits();
+    await asOperator({
+      address: USD_PRIME.vault,
+      abi: usdPrimeVaultAbi,
+      functionName: 'setFrozen',
+      args: [holder, true],
+    });
+
+    await openConnected(page, '/account', holder);
+    await expect(page.getByTestId('account-total')).toHaveText('at least $0.00');
+    await expect(page.getByTestId('account-holding-value')).toHaveText(['at least $0.00']);
   });
 });
 

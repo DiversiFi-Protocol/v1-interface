@@ -19,18 +19,6 @@ import s from './account.module.css';
 import { formatAccountTotal, formatPoints, formatPointsHour } from './accountFigures';
 import { type AccountHolding, type AccountTotal, useAccountHoldings } from './useAccountHoldings';
 
-/**
- * The split bar's colors for DFiUSD and the vault positions, in the order they are listed; a basket coin keeps its own
- * color, and none of these is a coin's.
- */
-const HOLDING_COLORS = ['var(--signal)', 'var(--fg)', 'var(--dim)'];
-
-/** Each holding's color: a basket coin's own, the others in turn from `HOLDING_COLORS`. */
-const holdingColors = (holdings: AccountHolding[]) => {
-  let next = 0;
-  return holdings.map((holding) => holding.color ?? HOLDING_COLORS[next++ % HOLDING_COLORS.length]);
-};
-
 /** A holding's worth: dollars where it has a price, its own units where not, a dash until it reads. */
 const formatHoldingValue = (holding: AccountHolding) => {
   if (holding.dollars === undefined) return '-';
@@ -55,7 +43,6 @@ const shareOfTotal = (holding: AccountHolding, total: AccountTotal) =>
 function Holdings() {
   const { holdings, total } = useAccountHoldings();
   const shares = holdings.map((holding) => shareOfTotal(holding, total));
-  const colors = holdingColors(holdings);
   return (
     <section aria-labelledby="account-holdings" className={s.panel}>
       <h2 id="account-holdings" className={s.panelTitle}>
@@ -73,36 +60,38 @@ function Holdings() {
                 key={holding.id}
                 style={{
                   width: `${share.toFixed(4)}%`,
-                  background: colors[index],
+                  background: holding.color,
                 }}
               />
             );
           })}
         </div>
       )}
-      <dl className={s.balances} data-testid="account-holdings">
-        {holdings.map((holding, index) => (
-          <div
-            key={holding.id}
-            className={s.balanceRow}
-            data-testid="account-holding"
-            data-holding={holding.id}
-          >
-            <dt>
-              <i className="sw" style={{ background: colors[index] }} />
-              {holding.name}
-            </dt>
-            <dd className={s.holdingFigures}>
-              <span className="mono" data-testid="account-holding-value">
-                {formatHoldingValue(holding)}
-              </span>
-              <span className={`mono ${s.holdingShare}`} data-testid="account-holding-share">
-                {shares[index] == null ? '-' : `${shares[index].toFixed(1)}%`}
-              </span>
-            </dd>
-          </div>
-        ))}
-      </dl>
+      {holdings.length > 0 && (
+        <dl className={s.balances} data-testid="account-holdings">
+          {holdings.map((holding, index) => (
+            <div
+              key={holding.id}
+              className={s.balanceRow}
+              data-testid="account-holding"
+              data-holding={holding.id}
+            >
+              <dt>
+                <i className="sw" style={{ background: holding.color }} />
+                {holding.name}
+              </dt>
+              <dd className={s.holdingFigures}>
+                <span className="mono" data-testid="account-holding-value">
+                  {formatHoldingValue(holding)}
+                </span>
+                <span className={`mono ${s.holdingShare}`} data-testid="account-holding-share">
+                  {shares[index] == null ? '-' : `${shares[index].toFixed(1)}%`}
+                </span>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
     </section>
   );
 }

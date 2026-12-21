@@ -1,6 +1,6 @@
 # The account sits at the top of the menu and opens a page of the wallet's figures
 
-Status: decided.
+Status: decided; superseded in part by `2026-12-20-account-holdings-greatest-first-without-zeros.md`: the page lists the holdings from the greatest value to the least and leaves out every holding worth nothing, not only a basket coin.
 Decided by Stephen on 2026-12-19, approving a plan for this interface: "I want the account details to be in the top left, and it should not be a part, a subsection of my portfolio over you. just remove that entire subsection and just replace it with my account and then it should show their address in small text and their total diversify portfolio value to value all their diversify holdings. And it should link them to a page that shows like a bunch of interesting stats about their account."
 On that plan he chose the top of the side menu, in place of the logo row, over the left of the top bar, and live chain figures only over adding lifetime deposited, withdrawn and earned.
 While it was built he added points: "for the account page that's showing all the interesting stats and graphics about the user's account, we're going to need that to also display their points. And we also want their points to display somewhere permanently on the page to draw attention to the fact that there's a point system. So like right next to where their account link is in the top left corner, let's put points somewhere on that always on account dashboard."

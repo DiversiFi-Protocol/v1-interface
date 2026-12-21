@@ -1,9 +1,10 @@
-import { type Address, erc20Abi, parseAbi } from 'viem';
+import type { Page } from '@playwright/test';
+import { type Address, erc20Abi, parseAbi, parseUnits } from 'viem';
 
 import { dollarsText } from './accountFigures';
 import { ACCOUNTS, balanceOf, onSnapshot, publicClient, sendAs, USD_PRIME, world } from './chain';
 import { expect, test } from './test';
-import { giveShares, usdc, worthOf } from './usdPrimeChain';
+import { giveShares, onContractRead, usdc, worthOf } from './usdPrimeChain';
 import { openConnected } from './wallet';
 
 /**
@@ -49,6 +50,27 @@ const basketHeldBy = async (holder: Address) => {
     })
   );
 };
+
+/** Sends `amount` of one of the world's coins, written in whole coins, from the world's holder to `receiver`. */
+const giveCoins = async (receiver: Address, coin: Address, amount: string) => {
+  const decimals = await publicClient.readContract({
+    address: coin,
+    abi: erc20Abi,
+    functionName: 'decimals',
+  });
+  await sendAs(world().holder, {
+    address: coin,
+    abi: erc20Abi,
+    functionName: 'transfer',
+    args: [receiver, parseUnits(amount, decimals)],
+  });
+};
+
+/** What the page lists, from the top down, each holding by its `data-holding`. */
+const listedHoldings = (page: Page) =>
+  page
+    .getByTestId('account-holding')
+    .evaluateAll((rows) => rows.map((row) => row.getAttribute('data-holding')));
 
 /** `part` of `whole` as a percent to one decimal, rounded half up, as the page rounds it. */
 const percentText = (part: bigint, whole: bigint) => {
@@ -114,5 +136,69 @@ test('the total counts DFiUSD, USD Prime and the basket coins in the wallet', as
         percentText(coin.in18, total18)
       );
     }
+  });
+});
+
+/*
+ * Intent of the two tests below, in the captain's words: "sort the holdings from top to bottom in order of greatest to
+ * least and don't display anything that has zero value".
+ */
+test('the holdings run from the greatest value to the least, and one worth nothing has no row', async ({
+  page,
+}) => {
+  const saver = ACCOUNTS.whitelistedDepositor;
+  const { indexToken, tokens } = world();
+  await onSnapshot(async () => {
+    await giveShares(saver, '1000');
+    // In the basket's own order these come mUSDC, mUSDT, mDAI, after the vault. The mUSDT would read "$0.00".
+    await giveCoins(saver, tokens.mUSDC, '400.25');
+    await giveCoins(saver, tokens.mUSDT, '0.009');
+    await giveCoins(saver, tokens.mDAI, '2500');
+    expect(await balanceOf(indexToken, saver)).toBe(0n);
+    const usdPrimeWorth = await worthOf(await balanceOf(USD_PRIME.vault, saver));
+    // The coins, 2900.259 dollars, in USD Prime's 6 decimals: what has no row still counts in the total.
+    const total = dollarsText(usdPrimeWorth + 2_900_259_000n, 6);
+
+    await openConnected(page, '/account', saver);
+    await expect(page.getByTestId('account-total')).toHaveText(total);
+    await expect(page.getByTestId('account-holding-value')).toHaveText([
+      '$2,500.00',
+      dollarsText(usdPrimeWorth, 6),
+      '$400.25',
+    ]);
+    expect(await listedHoldings(page)).toEqual([
+      tokens.mDAI.toLowerCase(),
+      USD_PRIME.vault.toLowerCase(),
+      tokens.mUSDC.toLowerCase(),
+    ]);
+  });
+});
+
+test('a holding that did not read is not taken for zero: it stays, below those with a value', async ({
+  page,
+}) => {
+  const saver = ACCOUNTS.whitelistedDepositor;
+  const { tokens } = world();
+  await onSnapshot(async () => {
+    await giveCoins(saver, tokens.mUSDC, '400.25');
+    await giveCoins(saver, tokens.mDAI, '2500');
+    await onContractRead(page, USD_PRIME.vault, '0x', (route, id) =>
+      route.fulfill({
+        json: { jsonrpc: '2.0', id, error: { code: -32000, message: 'refused by the test' } },
+      })
+    );
+
+    await openConnected(page, '/account', saver);
+    await expect(page.getByTestId('account-holding-value')).toHaveText([
+      '$2,500.00',
+      '$400.25',
+      '-',
+    ]);
+    expect(await listedHoldings(page)).toEqual([
+      tokens.mDAI.toLowerCase(),
+      tokens.mUSDC.toLowerCase(),
+      USD_PRIME.vault.toLowerCase(),
+    ]);
+    await expect(page.getByTestId('account-total')).toHaveText('-');
   });
 });

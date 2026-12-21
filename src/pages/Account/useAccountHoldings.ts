@@ -20,12 +20,12 @@ import { MustBigNumber } from '@/lib/numbers';
  *
  * `dollars` is the holding's worth in dollars, null where its asset has no dollar price here (it is then left out of
  * the total, which says "at least"), and undefined until it has read. `inAssets` is the vault position in the vault's
- * own asset, for a holding shown in its own units. `color` is a basket coin's own.
+ * own asset, for a holding shown in its own units. `color` is its color in the page's split bar.
  */
 export type AccountHolding = {
   id: string;
   name: string;
-  color?: string;
+  color: string;
   vault?: VaultSnapshot;
   dollars: BigNumber | null | undefined;
   inAssets?: bigint;
@@ -38,6 +38,32 @@ export type AccountHolding = {
  * never shown as the whole; `atLeast` when a holding is a lower bound or has no dollar price.
  */
 export type AccountTotal = { read: false } | { read: true; dollars: BigNumber; atLeast: boolean };
+
+/** The split bar's colors for DFiUSD and the vault positions; none of these is a basket coin's own. */
+const PRODUCT_COLORS = ['var(--signal)', 'var(--fg)', 'var(--dim)'];
+
+/** Dollars are cut to the cent where they show (`formatDollarsHeld`), so a holding worth less reads "$0.00". */
+const LEAST_DOLLARS_LISTED = 0.01;
+
+/**
+ * Whether a holding has a row on the page: not when it is worth nothing. One that has not read, or that is a lower
+ * bound, may be worth something, so it keeps its row at any figure.
+ */
+const isListed = (holding: AccountHolding) => {
+  if (holding.dollars === undefined || holding.leavesOut) return true;
+  return holding.dollars === null
+    ? (holding.inAssets ?? 0n) > 0n
+    : holding.dollars.gte(LEAST_DOLLARS_LISTED);
+};
+
+/** Below every holding with a dollar figure: first those with no dollar price, then those that have not read. */
+const placeWithoutDollars = (holding: AccountHolding) =>
+  holding.dollars === undefined ? 2 : holding.dollars === null ? 1 : 0;
+
+const byGreatestValue = (first: AccountHolding, second: AccountHolding) =>
+  first.dollars != null && second.dollars != null
+    ? second.dollars.minus(first.dollars).toNumber()
+    : placeWithoutDollars(first) - placeWithoutDollars(second);
 
 /**
  * Whether a vault's position counts in dollars: an asset the app prices at $1 (`isDollarAsset`), or USD Prime, which
@@ -54,7 +80,8 @@ const balanceInDollars = (balance: string | undefined) =>
 /**
  * What the connected wallet holds that the app tracks, read live from the chain, and its total in dollars: DFiUSD
  * where the network has it, the position in each listed vault, shares in requests included at today's worth
- * (`vaultHoldingInAssets`), and each stablecoin in DFiUSD's basket in the wallet, at a dollar each.
+ * (`vaultHoldingInAssets`), and each stablecoin in DFiUSD's basket in the wallet, at a dollar each. `holdings` is the
+ * page's list, from the greatest value to the least, without what is worth nothing; the total counts every part.
  *
  * Plain version: adds up what you have that the app knows about: DFiUSD, your savings positions and the stablecoins
  * behind DFiUSD. If any part has not loaded, the total waits instead of showing a smaller number.
@@ -78,9 +105,8 @@ export function useAccountHoldings() {
       dollars: balanceInDollars(balance),
       leavesOut: false,
     };
-    // A coin the wallet does not hold is counted at zero but not listed; one whose read failed is listed as a dash.
-    const listed = balance === '' || (holding.dollars != null && holding.dollars.gt(0));
-    return { holding, listed };
+    // Until the coins' balances answer they have no row, since most wallets hold only some of them; '' is a failed read.
+    return { holding, answered: balance != null };
   });
   const productHoldings: AccountHolding[] = [
     ...(RESERVE_MANAGER_AVAILABLE
@@ -93,7 +119,7 @@ export function useAccountHoldings() {
           },
         ]
       : []),
-    ...vaults.map(({ entry, vault }): AccountHolding => {
+    ...vaults.map(({ entry, vault }) => {
       const holding = vaultHoldingInAssets(entry.kind, vault);
       const base = {
         id: entry.address.toLowerCase(),
@@ -111,12 +137,14 @@ export function useAccountHoldings() {
         leavesOut: holding.leavesOut != null,
       };
     }),
-  ];
+  ].map((holding, index) => ({ ...holding, color: PRODUCT_COLORS[index % PRODUCT_COLORS.length] }));
   const counted = [...productHoldings, ...coinHoldings.map(({ holding }) => holding)];
   const holdings = [
     ...productHoldings,
-    ...coinHoldings.filter(({ listed }) => listed).map(({ holding }) => holding),
-  ];
+    ...coinHoldings.filter(({ answered }) => answered).map(({ holding }) => holding),
+  ]
+    .filter(isListed)
+    .sort(byGreatestValue);
 
   const unread =
     !isConnected || basketUnread || counted.some((holding) => holding.dollars === undefined);
