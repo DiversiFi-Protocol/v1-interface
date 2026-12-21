@@ -165,9 +165,6 @@ export function useRouterMintSteps({ amount }: { amount: string }) {
       assetAddress,
       amount: pulled,
     }));
-    // The most the mint may take of a coin, which its approval is sized to, so a mint the limits allow never fails
-    // on the approval. An allowance that did not read counts as not enough.
-    const mostTaken = (pulled: bigint) => mostToPay(pulled);
 
     const approve = async (signer: WalletClient, asset: Address, amountNeeded: bigint) => {
       await sendChecked({
@@ -186,17 +183,19 @@ export function useRouterMintSteps({ amount }: { amount: string }) {
       queryClient.invalidateQueries({ queryKey: allowances.queryKey });
     };
 
+    // Each approval is sized to the most the mint may take of a coin, so a mint the limits allow never fails on the
+    // approval. An allowance that did not read counts as not enough.
     const steps: RouterStep[] = requirement.deposits
       .filter(
         (deposit, index) =>
           standingAllowances?.[index] == null ||
-          standingAllowances[index]! < mostTaken(deposit.amount)
+          standingAllowances[index]! < mostToPay(deposit.amount)
       )
       .map((deposit) => ({
         type: 'approve' as const,
         execute: async (signer: WalletClient) => {
           try {
-            await approve(signer, deposit.assetAddress, mostTaken(deposit.amount));
+            await approve(signer, deposit.assetAddress, mostToPay(deposit.amount));
             return { success: true };
           } catch (error) {
             console.error(error);
@@ -218,8 +217,8 @@ export function useRouterMintSteps({ amount }: { amount: string }) {
               functionName: 'allowance',
               args: [address, router],
             });
-            if (standing < mostTaken(deposit.amount)) {
-              await approve(signer, deposit.assetAddress, mostTaken(deposit.amount));
+            if (standing < mostToPay(deposit.amount)) {
+              await approve(signer, deposit.assetAddress, mostToPay(deposit.amount));
             }
           }
           // A dry run with no limits says what the mint would pull now; the limits are set from it.
