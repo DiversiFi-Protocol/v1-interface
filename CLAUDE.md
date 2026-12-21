@@ -27,7 +27,7 @@ src/
 ├── hooks/
 │   ├── BackingPool/     # usePoolReserves, useAssets, mintHook, burnHook, swapHook (v1 BackingPool; reads and swaps serve both)
 │   ├── ReserveManager/  # v2 reserve manager: useReserveAssets (live basket), mint and redeem through the router (routerHooks)
-│   ├── Indexer/         # useSharePrice, useBorrowerHistory, useWalletPoints: only where VITE_INDEXER_URL is set
+│   ├── Indexer/         # useSharePrice, useBorrowerHistory, useWalletPoints: only where VITE_INDEXER_URL is set (.env.mainnet names the live indexer)
 │   └── Vaults/          # useVaultSnapshot, useProjectedRate and useLensInvestments (USD Prime's lens, VaultPage only), useVaultQuote, useVaultFlow, useUsdPrimeFeeQuote, useUsdPrimeOutlook (late loans, scheduled changes, past losses), useWalletNetwork
 ├── lib/
 │   ├── numbers.ts       # MustBigNumber(), BigNumber helpers
