@@ -68,9 +68,9 @@ const STANDARD_HAS_NO_CANCEL = 'Can’t be cancelled once sent.';
  * A withdrawal at a request-then-claim (ERC-7540) vault on the Vaults page.
  *
  * The standard publishes no settlement time and no settlement event, so the typical wait is our
- * hand-set estimate from the vault list where it sets one (Stephen's ruling on A2-4) and is said to
- * be unpublished where it does not. Nothing on chain bounds the worst case. The vault prices a
- * request when it settles it, which is what the adapter's own explanation says of this kind.
+ * hand-set estimate from the vault list where it sets one and is said to be unpublished where it
+ * does not. Nothing on chain bounds the worst case. The vault prices a request when it settles it,
+ * which is what the adapter's own explanation says of this kind.
  */
 export const requestVaultWithdrawal = ({
   assetSymbol,

@@ -111,9 +111,9 @@ const describeChange = (change: PendingChange, nameOf: NameOf): string => {
 
 /**
  * What a freeze-protection change would let happen once it runs, in plain words, or undefined for a
- * basket or fee change, whose sentence already says it. Since contracts 7ad1adb the never-freeze
- * list is all that stops a freezer freezing a protocol contract, and a frozen one cannot move or
- * burn the tokens every exit through it moves, so a delisting is said as what it opens.
+ * basket or fee change, whose sentence already says it. The never-freeze list is all that stops a
+ * freezer freezing a protocol contract, and a frozen one cannot move or burn the tokens every exit
+ * through it moves, so a delisting is said as what it opens.
  */
 const allowsText = (change: PendingChange, nameOf: NameOf): string | undefined => {
   switch (change.kind) {

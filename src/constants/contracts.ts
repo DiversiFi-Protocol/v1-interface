@@ -32,7 +32,7 @@ export const RESERVE_MANAGER_AVAILABLE = RESERVE_MANAGER_ADDRESS !== zeroAddress
  * Only v2 lets a portfolio manager draw reserves out to invest them, so only there does `getTotalReservesScaled()`
  * (held plus drawn) differ from `getAvailableReservesScaled()` (held). v1 has no such getter, and reading it there
  * reverts. On v2 the basket is read from the contract while the app runs, and every mint and redeem goes through
- * `MINT_BURN_ROUTER_ADDRESS`; on v1 the app keeps its fixed basket and calls the pool directly, as it always has.
+ * `MINT_BURN_ROUTER_ADDRESS`; on v1 the app keeps its fixed basket and calls the pool directly.
  */
 export const RESERVE_MANAGER_IS_V2 = envVar.chainId === hardhat.id && LOCAL_DEPLOYMENT != null;
 

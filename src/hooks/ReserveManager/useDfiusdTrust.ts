@@ -74,8 +74,7 @@ const priceSlot = (pool: PoolKey): Hex => {
 };
 
 /**
- * What the DFiUSD trust strip shows beside the collateralization (UX-14, Stephen's pick of
- * 2026-10-21), read now:
+ * What the DFiUSD trust strip shows beside the collateralization, read now:
  *
  * - whether minting is open: the maintainer's mint switch (`getIsMintEnabled`) and whether the
  *   reserves are at the ceiling (`getTotalReservesScaled` against `getMaxReserves`), each of which

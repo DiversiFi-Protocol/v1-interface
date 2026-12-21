@@ -18,8 +18,8 @@ import { DECIMAL_SCALE } from '@/constants/tokens';
  *   - one billionth of the available reserves, a gap too small to matter however large they are;
  *   - one raw unit of the coarsest listed asset for every listed asset, because a full pass of
  *     swaps brings each asset to its target only to within one raw unit of the coarsest listed
- *     asset (contracts PR #79), so a smaller tolerance would leave the banner up over a basket
- *     nobody can bring any closer.
+ *     asset, so a smaller tolerance would leave the banner up over a basket nobody can bring any
+ *     closer.
  *
  * Plain version: every coin behind DFiUSD has a target share of the pile. This works out how
  * far each coin's real share is from its target. If the total gap is bigger than a tiny
@@ -61,7 +61,7 @@ export type AllocationDrift = {
   offTarget: boolean;
 };
 
-/** The removed on-chain flag's tolerance: one billionth of the available reserves. */
+/** The tolerance's first figure: one billionth of the available reserves. */
 const RELATIVE_TOLERANCE_DIVISOR = 1_000_000_000n;
 
 const Q88_TO_Q96_SHIFT = 8n;

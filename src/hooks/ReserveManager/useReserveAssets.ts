@@ -24,9 +24,9 @@ export type ReserveAsset = SupportedAsset & {
  * v2-interface's `useReserveAssets`.
  *
  * `getCurrentAssetParams()` is every asset with a nonzero current or target allocation: the list `burn` pays out
- * across, and a superset of the target list `mint` pulls from. v2-interface once fixed this list at start-up, and
- * after the basket gained an asset the app kept the old list: the mint quote named the new coin by its address and
- * the mint stayed refused for a wallet holding plenty of it, because no balance of it was ever read.
+ * across, and a superset of the target list `mint` pulls from. It is read while the app runs because a list fixed at
+ * start-up would miss an asset the basket gains: the mint quote would name the new coin by its address, and the mint
+ * would be refused for a wallet holding plenty of it, because no balance of it would be read.
  *
  * Decimals come from the manager's own params, which it checks against the token when the asset is set. Symbols are
  * read from each token once and remembered by address, so a basket change keeps the names already read; a token

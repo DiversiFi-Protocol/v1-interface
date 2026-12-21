@@ -32,11 +32,11 @@ export type ReserveDrawer = {
  *
  * The reserve manager lends to every approved portfolio manager, and `portfolioDrawnScaled()` is the
  * sum over all of them. It lists every manager it has ever approved
- * (`getEverApprovedPortfolioManagers()`, contracts 30d8ae41): a manager joins on its first approval
- * and is never removed, so a revoked one that still owes a draw stays listed. Each drawer's own draw
- * is `drawnScaledOf(manager)`, so every dollar lent out is attributed to a named drawer: a savings
- * fund this app knows (`FUNDS`) or any other account, by its address. The sum is never one fund's draw: with a second
- * drawer it would overstate that fund's debt.
+ * (`getEverApprovedPortfolioManagers()`): a manager joins on its first approval and is never removed,
+ * so a revoked one that still owes a draw stays listed. Each drawer's own draw is
+ * `drawnScaledOf(manager)`, so every dollar lent out is attributed to a named drawer: a savings fund
+ * this app knows (`FUNDS`) or any other account, by its address. The sum is never one fund's draw:
+ * with a second drawer it would overstate that fund's debt.
  *
  * Two rounds: the list, then one multicall of the reserve-wide figures, the list's length and each
  * drawer's draw and approval, all from the same block, so they add up to the cent. The length is

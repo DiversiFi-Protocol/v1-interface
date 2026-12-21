@@ -216,8 +216,8 @@ export default function ProtocolActivity() {
 
   /*
    * Exits and the management fee are counted in shares, and each fund's share is its own token, so
-   * they get one tile per fund rather than a sum across funds. On a chain with one fund the tiles
-   * read exactly as they always did; with several, each names its fund by symbol and leverage.
+   * they get one tile per fund rather than a sum across funds. With several funds, each tile names
+   * its fund by symbol and leverage.
    */
   const fundTiles = funds.map(({ fund, shareDecimals, shareSymbol }) => {
     const vaultTotals = summary?.totals.byVault[fund.savingsVault.toLowerCase()];

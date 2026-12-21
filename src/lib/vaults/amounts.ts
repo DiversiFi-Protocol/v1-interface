@@ -2,7 +2,7 @@ import { BigNumber } from 'bignumber.js';
 
 /**
  * How the Vaults section prints and reads token amounts, ported from v2-interface (`lib/numbers.ts` and
- * `lib/amountInput.ts`) so the USD Prime forms behave exactly as reviewed there. Every amount is worked from the
+ * `lib/amountInput.ts`) so the USD Prime forms behave exactly as they do there. Every amount is worked from the
  * exact decimal string, never through a float.
  *
  * Plain version: amounts are shown with two decimals (one share's value with four, or six on USD Prime's page),

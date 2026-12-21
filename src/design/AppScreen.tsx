@@ -558,7 +558,7 @@ export default function AppScreen() {
     clear();
   };
 
-  /* ---------- connecting: the client's ConnectKit window lists every wallet, as in the old app ---------- */
+  /* ---------- connecting: the client's ConnectKit window lists every wallet ---------- */
   const openWalletList = () => openConnectKit(true);
 
   const inputStyle = (bad: boolean) => ({

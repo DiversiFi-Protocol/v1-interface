@@ -1,12 +1,12 @@
 import type { GovernanceHolder } from '@/hooks/Governance/roleHolders';
 
 /**
- * Who could let a protocol contract be frozen, as the "always open" exit and burn say it (fuzz
- * finding N3-31): the accounts that can take a contract off the never-freeze list or point a token
- * at another list, read from the chain. The clause says "timelocked" only when every one of them
- * is a timelock, and says the change can take effect at once when any of them is a plain account,
- * as "Who runs DFiUSD" and "Who runs this fund" say of that account. Undefined holders (not read
- * yet, or from a role history that did not wholly read) make no claim about a wait.
+ * Who could let a protocol contract be frozen, as the trust strip's "Always open" burn says it: the
+ * accounts that can take a contract off the never-freeze list or point a token at another list, read
+ * from the chain. The clause says "timelocked" only when every one of them is a timelock, and says
+ * the change can take effect at once when any of them is a plain account, as "Who runs DFiUSD" says
+ * of that account. Undefined holders (not read yet, or from a role history that did not wholly read)
+ * make no claim about a wait.
  *
  * Plain version: the page only promises a waiting period before a freeze when the chain shows
  * every key that could allow one has to wait.

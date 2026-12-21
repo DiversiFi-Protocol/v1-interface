@@ -12,11 +12,10 @@
  * writes it (`grantRole`), for the scheduled-changes notice (`usePendingChanges`), and reads the
  * list's `ADMIN_ROLE` and `FREEZER_ROLE` holders for who runs DFiUSD (`useDfiusdGovernance`).
  *
- * Since contracts 7ad1adb (PR #120) the never-freeze list is the only thing that keeps a
- * protocol contract (DFiUSD, the reserve manager, each fund's portfolio manager and savings vault)
- * from being frozen: `setFrozen` refuses the zero address and every listed account, and nothing
- * else. Taking a protocol contract off the list reopens the freeze on it, so a freezer could then
- * stop every exit that goes through it.
+ * The never-freeze list is the only thing that keeps a protocol contract (DFiUSD, the reserve
+ * manager, each fund's portfolio manager and savings vault) from being frozen: `setFrozen` refuses
+ * the zero address and every listed account, and nothing else. Taking a protocol contract off the
+ * list reopens the freeze on it, so a freezer could then stop every exit that goes through it.
  *
  * Plain english: this is the list of accounts nobody may freeze. The protocol's own contracts are
  * on it, and taking one off would let a freezer stop people leaving, so the app watches for a

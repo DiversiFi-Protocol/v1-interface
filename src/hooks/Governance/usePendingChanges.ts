@@ -48,8 +48,7 @@ export type TargetChange = {
 /**
  * A protocol contract the app knows: DFiUSD, the reserve manager, or a fund's portfolio manager or
  * savings vault (`fundVault` names the fund). These are what the deploy, and governance for a later
- * fund, put on the never-freeze list, which since contracts 7ad1adb is the only thing that stops a
- * freezer freezing them.
+ * fund, put on the never-freeze list, which is the only thing that stops a freezer freezing them.
  */
 export type ProtocolContract =
   | { role: 'index-token' | 'reserve-manager'; address: Address }
@@ -349,18 +348,18 @@ const decodeChange = async (
 };
 
 /**
- * The basket and fee changes waiting in the governance timelock (Stephen's decision F12,
- * 2026-10-16): every call scheduled on the timelock that changes the reserve basket's target
- * weights or eligible assets, the mint or burn fee, or a savings fund's deposit, exit or
- * management fee, and has been neither executed nor cancelled, each with the time from which it
- * can take effect.
+ * The basket and fee changes waiting in the governance timelock: every call scheduled on the
+ * timelock that changes the reserve basket's target weights or eligible assets, the mint or burn
+ * fee, or a savings fund's deposit, exit or management fee, and has been neither executed nor
+ * cancelled, each with the time from which it can take effect.
  *
  * Also every such call that changes what protects the protocol contracts from a freeze: a change
  * to the never-freeze list of a freeze list DFiUSD or a fund's vault reads, or will read once a
- * waiting repoint runs, a grant of that list's admin role (which writes the never-freeze list with no wait), or DFiUSD or a vault pointed at
- * another freeze list. Since contracts 7ad1adb the never-freeze list is the only thing that stops a
- * freezer freezing DFiUSD, the reserve manager or a fund's manager or vault, and a frozen one could
- * close the exit for every holder, so taking one off the list is shown before it can happen.
+ * waiting repoint runs, a grant of that list's admin role (which writes the never-freeze list with
+ * no wait), or DFiUSD or a vault pointed at another freeze list. The never-freeze list is the only
+ * thing that stops a freezer freezing DFiUSD, the reserve manager or a fund's manager or vault, and
+ * a frozen one could close the exit for every holder, so taking one off the list is shown before it
+ * can happen.
  *
  * The timelock keeps no list of its operations, so they are found in its `CallScheduled` logs
  * with the app's chunked, remembered scan, and each one's state is its `getTimestamp(id)`. The

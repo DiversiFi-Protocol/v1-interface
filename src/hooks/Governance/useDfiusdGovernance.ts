@@ -63,13 +63,12 @@ export type DfiusdGovernance = {
 const SCAN_START_BLOCK = DEPLOY_BLOCK;
 
 /**
- * Who runs DFiUSD, read from the chain (Stephen's ruling of 2026-10-21 on the fund-facts question
- * Q2, matching "Who runs this fund"): the accounts holding the reserve manager's `ADMIN_ROLE`,
+ * Who runs DFiUSD, read from the chain: the accounts holding the reserve manager's `ADMIN_ROLE`,
  * `ALLOCATOR_ROLE` and `MAINTAINER_ROLE` now, and the `ADMIN_ROLE` and `FREEZER_ROLE` holders of the
  * `FreezeList` DFiUSD points at now (`freezeList()`, read off the token the reserve manager names in
  * `getIndexToken()`), with how many savings funds' shares point at the same list. A governance holder
  * that answers `getMinDelay()` is read as a timelock, with its delay and the accounts that schedule
- * its changes, exactly as for a fund (`readGovernanceHolder`).
+ * its changes (`readGovernanceHolder`).
  *
  * Roles cannot be listed on the chain, so every account a role was ever granted to is found in that
  * contract's `RoleGranted` logs and kept only while `hasRole` still answers true at the latest block.

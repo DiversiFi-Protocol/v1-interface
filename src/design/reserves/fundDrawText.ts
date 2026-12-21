@@ -37,9 +37,8 @@ const fiat = (value: string) => formatNumber({ value, type: 'fiat' });
  * approved in), each with its draw as "$X drawn by <name>": every drawer still approved, a zero draw
  * included, and a revoked one only while it still owes. An approved fund that has paid its draw
  * back to nothing is still one of the funds that can borrow from this reserve, so it is listed at
- * $0.00 rather than left out (fuzz findings A1-16, A2-16, A4-12, L01-1, L02-4); a revoked drawer
- * that owes nothing can no longer draw and has nothing to say. `owing` is how many of them owe
- * something now.
+ * $0.00 rather than left out; a revoked drawer that owes nothing can no longer draw and has nothing
+ * to say. `owing` is how many of them owe something now.
  */
 export const drawerParts = ({
   drawers,

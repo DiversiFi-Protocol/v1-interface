@@ -17,9 +17,9 @@ import { formatNumber } from '@/lib/numbers';
  * How the app names one fund, read from the chain rather than from any deploy file: its share
  * token's name and symbol (the vault is its own share token), the leverage the reserve manager
  * approved it at (`leverageOfQ96(portfolioManager)`), its own draw limit there
- * (`drawLimitBpsOf(portfolioManager)`), and, since contracts 60665741, the fixed borrowing cap its
- * own manager keeps beside that limit (`drawCapScaled()`, which the curator sets and a sentinel may
- * only lower). Each figure is undefined while unread.
+ * (`drawLimitBpsOf(portfolioManager)`), and the fixed borrowing cap its own manager keeps beside that
+ * limit (`drawCapScaled()`, which the curator sets and a sentinel may only lower). Each figure is
+ * undefined while unread.
  *
  * Two funds may well share a symbol, and then the leverage is what tells them apart, so it is part
  * of every fund's short name.
@@ -136,13 +136,13 @@ export function useFundLabelsFromChain(): FundLabels {
 
 const NO_LABELS: FundLabels = { labels: [], labelOf: () => undefined };
 
-/** No labels to read: with one fund there is nothing to tell apart, and every surface says "the savings fund". */
+/** No labels to read: with one fund there is nothing to tell apart. */
 const useNoFundLabels = (): FundLabels => NO_LABELS;
 
 /**
  * Every fund's label where there are several funds, and nothing (no read at all) on a single-fund
- * chain, which names its one fund as it always did. Chosen once when the app loads: the fund list
- * is fixed for the app's lifetime, so every render calls the same hook.
+ * chain. Chosen once when the app loads: the fund list is fixed for the app's lifetime, so every
+ * render calls the same hook.
  */
 export const useFundLabels: () => FundLabels = HAS_SEVERAL_FUNDS
   ? useFundLabelsFromChain
