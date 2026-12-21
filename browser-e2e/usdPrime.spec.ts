@@ -25,7 +25,6 @@ import { usdPrimeLensAbi } from '../src/abi/usdPrimeLens';
 import { usdPrimeVaultAbi } from '../src/abi/usdPrimeVault';
 import { usdPrimeWithdrawalScreenerAbi } from '../src/abi/usdPrimeWithdrawalScreener';
 import {
-  formatChainMoment,
   formatHeldAmount,
   formatSharePrice,
   formatUnitsWithSymbol,
@@ -50,6 +49,7 @@ import {
   investPool,
   lendToSecondBorrower,
   lensInvestments,
+  momentText,
   onContractRead,
   setFees,
   setRequestMinimums,
@@ -568,7 +568,8 @@ test('a screened deposit shows its screening fee and maximum fee, and once appro
     // Not checked yet, so not called checked (`docs/decisions/2026-12-13-usd-prime-page-words-match-what-the-contracts-do.md`).
     await expect(row).toContainText('Deposit of 400.00 USDC');
     await expect(row).not.toContainText('400.00 USDC, checked');
-    const requestedAt = await row.getByTestId('usd-prime-request-time').textContent();
+    const requestedAt = (await publicClient.getBlock()).timestamp;
+    await expect(row.getByTestId('usd-prime-request-time')).toHaveText(momentText(requestedAt));
 
     // The check comes two hours later, so its time reads differently from the time the wallet asked.
     await testClient.increaseTime({ seconds: 2 * 3_600 });
@@ -579,13 +580,13 @@ test('a screened deposit shows its screening fee and maximum fee, and once appro
       args: [await newestScreenerRequest(USD_PRIME.depositScreener, screenedHolder)],
     });
     const approvedAt = (await publicClient.getBlock()).timestamp;
-    expect(formatChainMoment(approvedAt)).not.toBe(requestedAt);
+    expect(momentText(approvedAt)).not.toBe(momentText(requestedAt));
     // Approved, it waits in the vault's queue, can no longer be cancelled, and reads as the wallet made it: checked
     // now, and still requested when the wallet asked.
     await expect(row).toHaveAttribute('data-status', 'queued', { timeout: 45_000 });
     await expect(row.getByTestId('usd-prime-request-cancel')).toHaveCount(0);
     await expect(row).toContainText('Deposit of 400.00 USDC, checked');
-    await expect(row.getByTestId('usd-prime-request-time')).toHaveText(requestedAt!);
+    await expect(row.getByTestId('usd-prime-request-time')).toHaveText(momentText(requestedAt));
     await expect(row).toContainText('waiting 2 hours so far');
     await expect(row.getByTestId('usd-prime-request-screening')).toContainText(
       `a screening fee of ${inUsdc(screeningFee)} was kept, and ${inUsdc(usdc('400') - screeningFee)} entered the vault’s queue`
@@ -1019,8 +1020,8 @@ test('a screened request whose screener record is past the newest ones read says
     await openConnected(page, vaultPath, screenedHolder);
     const row = page.locator('[data-testid="usd-prime-request"][data-status="queued"]');
     await expect(row).toContainText('Deposit of');
-    await expect(row.getByTestId('usd-prime-request-time')).toHaveText(formatChainMoment(joinedAt));
-    await expect(row).toContainText(`Joined the vault’s queue ${formatChainMoment(joinedAt)}`);
+    await expect(row.getByTestId('usd-prime-request-time')).toHaveText(momentText(joinedAt));
+    await expect(row).toContainText(`Joined the vault’s queue ${momentText(joinedAt)}`);
     await expect(row).not.toContainText('Requested');
   });
 });
@@ -1074,7 +1075,7 @@ test('a screened request sent back to the queue after a freeze is not called che
       `[data-request-key="vault-deposit-${await newestVaultDepositRequest(screenedHolder)}"]`
     );
     await expect(newRow).toHaveAttribute('data-status', 'queued');
-    await expect(newRow).toContainText(`Joined the vault’s queue ${formatChainMoment(rejoinedAt)}`);
+    await expect(newRow).toContainText(`Joined the vault’s queue ${momentText(rejoinedAt)}`);
   });
 });
 

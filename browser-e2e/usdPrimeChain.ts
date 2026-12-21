@@ -306,6 +306,16 @@ export const passTime = async (seconds: number) => {
   await testClient.mine({ blocks: 1 });
 };
 
+const MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
+
+/** "Feb 10, 2026, 3:05 PM": a moment as the page is to write it, worked out apart from the page's own formatter. */
+export const momentText = (secondsSince1970: bigint) => {
+  const at = new Date(Number(secondsSince1970) * 1000);
+  const hour = at.getHours();
+  const clock = `${hour % 12 || 12}:${at.getMinutes().toString().padStart(2, '0')} ${hour < 12 ? 'AM' : 'PM'}`;
+  return `${MONTHS[at.getMonth()]} ${at.getDate()}, ${at.getFullYear()}, ${clock}`;
+};
+
 /** The vault's own answer for what `shares` are worth, now or at the end of a block. */
 export const worthOf = (shares: bigint, blockNumber?: bigint) =>
   publicClient.readContract({

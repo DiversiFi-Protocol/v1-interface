@@ -3,7 +3,7 @@ import { encodeFunctionData, encodeFunctionResult, parseAbi } from 'viem';
 
 import { usdPrimeLensAbi } from '../src/abi/usdPrimeLens';
 import { usdPrimeVaultAbi } from '../src/abi/usdPrimeVault';
-import { formatChainMoment, formatUnitsWithSymbol } from '../src/lib/vaults/amounts';
+import { formatUnitsWithSymbol } from '../src/lib/vaults/amounts';
 import { ACCOUNTS, onSnapshot, publicClient, sendAs, testClient, USD_PRIME } from './chain';
 import { expect, test } from './test';
 import {
@@ -15,6 +15,7 @@ import {
   lendToSecondBorrower,
   lensInvestments,
   mineMonthWithPricesAroundItsStart,
+  momentText,
   onContractRead,
   SECOND_BORROWER,
   SECOND_BORROWER_RATE_WAD,
@@ -322,7 +323,7 @@ test('a borrower with a call past its deadline reads late, earning nothing', asy
     await row(page, BORROWER).getByRole('button').click();
     await expect(row(page, BORROWER)).not.toContainText('late');
     await expect(detail(page, 'Open calls')).toHaveText('1, 100.00 USDC');
-    await expect(detail(page, 'Next deadline')).toHaveText(formatChainMoment(nextDeadline));
+    await expect(detail(page, 'Next deadline')).toHaveText(momentText(nextDeadline));
 
     await testClient.increaseTime({ seconds: Number(terms.noticePeriod) + 60 });
     await testClient.mine({ blocks: 1 });
@@ -346,9 +347,7 @@ test('a borrower with a call past its deadline reads late, earning nothing', asy
       'Owed on repayments not made by their deadline. While any is unpaid, the vault counts no interest on this loan, so the share price does not grow from it. The borrower still owes that interest.'
     );
     await expect(detail(page, 'Agreed rate')).toHaveText('10.00% a year');
-    await expect(detail(page, 'Next deadline')).toHaveText(
-      `${formatChainMoment(nextDeadline)}, passed`
-    );
+    await expect(detail(page, 'Next deadline')).toHaveText(`${momentText(nextDeadline)}, passed`);
   });
 });
 
