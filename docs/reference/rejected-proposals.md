@@ -54,3 +54,7 @@ Tier-1 anchor: `docs/app.md`.
 - Deploying DiversiFi's v2 contracts fresh onto the hosted devnet's USD Prime chain: `docs/decisions/2026-12-19-hosted-devnet-chain-holds-the-diversifi-world.md`.
 - A second hosted devnet chain with the DiversiFi world on another port: `docs/decisions/2026-12-19-hosted-devnet-chain-holds-the-diversifi-world.md`.
 - Passing the DiversiFi world's records to the hosted site whether or not its chain holds the world: `docs/decisions/2026-12-19-hosted-devnet-chain-holds-the-diversifi-world.md`.
+- A chain of the hosted devnet site's own beside the USD Prime devnet's: `docs/decisions/2026-12-20-hosted-devnet-site-reads-the-usd-prime-devnets-chain.md`.
+- Building the hosted devnet's chain again at each start instead of keeping a saved one: `docs/decisions/2026-12-20-hosted-devnet-site-reads-the-usd-prime-devnets-chain.md`.
+- Test coins for only the accounts the devnet wallet names: `docs/decisions/2026-12-20-hosted-devnet-site-reads-the-usd-prime-devnets-chain.md`.
+- Opening the devnet wallet on an account the saved world already funds: `docs/decisions/2026-12-20-hosted-devnet-site-reads-the-usd-prime-devnets-chain.md`.

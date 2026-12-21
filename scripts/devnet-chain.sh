@@ -5,6 +5,7 @@
 #
 #   ./scripts/devnet-chain.sh up       # start anvil with the world and deploy USD Prime; nothing to do if it is ready
 #   ./scripts/devnet-chain.sh reset    # empty the chain that answers and put the world and USD Prime on it in place
+#   ./scripts/devnet-chain.sh fund     # give every test account on the chain that answers its test coins
 #   ./scripts/devnet-chain.sh status
 #
 # DEVNET_CHAIN_RPC is the chain (default http://127.0.0.1:8555, the port dfi-vaults' script/usd-prime-devnet.sh gives
@@ -14,9 +15,12 @@
 # which may be a worktree removed later. `up` refuses a chain that already answers without the world, since
 # only `reset` may throw away what such a chain holds. `reset` keeps the anvil that answers running, whoever started it:
 # anvil_reset empties it and anvil_loadState gives it the world, sent over a WebSocket because the world's state is
-# larger than anvil takes in one HTTP request. Either way the chain then holds exactly the world and a freshly deployed,
-# empty USD Prime Vault (at the same address on every build from the same world), and its earlier history is gone, so
-# whatever read the chain from its start (the site, an indexer) needs a restart.
+# larger than anvil takes in one HTTP request. It refuses one chain, the running USD Prime devnet's, whose history is
+# kept. Either way the chain then holds the world, a freshly deployed, empty USD Prime Vault (at the same address on
+# every build from the same world) and test coins for each of anvil's accounts, and its earlier history is gone, so
+# whatever read the chain from its start (the site, an indexer) needs a restart. `fund` gives out those coins alone, on
+# any chain holding the world, such as the USD Prime devnet's: the basket's, and the listed USD Prime Vault's USDC. An
+# account that already holds a coin keeps what it has.
 #
 # USD_PRIME_CONTRACTS_DIR is a dfi-vaults checkout (default ../dfi-vaults beside this repository) and DIVERSIFI_WORLD_DIR
 # the saved world (default ../.devnet/usd-prime/world beside this repository), as for scripts/usd-prime-e2e-chain.sh.
@@ -26,7 +30,8 @@
 # VITE_LOCAL_EXTRA_FUND_RECORDS (docs/reference/devnet.md, "Serving a devnet to other devices").
 #
 # Plain version: this puts DFiUSD and the USD Prime Vault on the test blockchain that the shared test website reads, by
-# loading a saved copy of DiversiFi's contracts and then adding the vault. `reset` wipes that test blockchain first.
+# loading a saved copy of DiversiFi's contracts, adding the vault and giving every test account some test coins. `reset`
+# wipes that test blockchain first; `fund` only gives out the test coins.
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -118,6 +123,40 @@ deploy_usd_prime() {
   log "restart whatever serves or reads this chain from its start, such as the site and an indexer"
 }
 
+# The world gives the basket's coins to anvil's first accounts only, and the USD Prime deploy gives its own test USDC,
+# which the app's account total does not count, to its roles only. Without this the accounts the site's wallet names
+# first read $0.00, and any account that has deposited all its USDC has none left to try the vault with. mLGCY is the
+# world's retired coin, which the reserve no longer takes.
+fund_test_accounts() {
+  need_devnet
+  holds_world || die "the chain on $RPC_URL does not hold the DiversiFi world in $WORLD_DIR, whose coins this gives out"
+  local accounts account token decimals held tokens
+  accounts="$(cast rpc --rpc-url "$RPC_URL" eth_accounts | jq -r '.[]')"
+  tokens="$(jq -r '.tokens | del(.mLGCY)[]' "$WORLD_DIR/deployment.json")"
+  if holds_usd_prime; then
+    tokens="$tokens $(cast call --rpc-url "$RPC_URL" "$(listed_usd_prime)" 'asset()(address)')"
+  fi
+  for account in $accounts; do
+    for token in $tokens; do
+      held="$(cast call --rpc-url "$RPC_URL" "$token" 'balanceOf(address)(uint256)' "$account")"
+      [ "$held" = "0" ] || continue
+      decimals="$(cast call --rpc-url "$RPC_URL" "$token" 'decimals()(uint8)')"
+      cast send --rpc-url "$RPC_URL" --unlocked --from "$account" "$token" 'mint(address,uint256)' "$account" \
+        "$(cast parse-units 1000000 "$decimals")" >/dev/null
+    done
+  done
+  log "each of anvil's accounts holds the test coins (1,000,000 of each it had none of)"
+}
+
+# The USD Prime devnet (up.sh beside the saved world) runs its own chain on 8555 and saves it, test positions included,
+# where a reset would be saved over them.
+refuse_usd_prime_devnet() {
+  local anvil_group="$WORLD_DIR/../pids/anvil.pid"
+  if [ "$PORT" = 8555 ] && [ -f "$anvil_group" ] && kill -0 "$(cat "$anvil_group")" 2>/dev/null; then
+    die "the chain on $RPC_URL is the running USD Prime devnet's ($(realpath "$WORLD_DIR/..")), which keeps its history; set DEVNET_CHAIN_RPC to another chain"
+  fi
+}
+
 up() {
   need_inputs
   if chain_answers; then
@@ -130,13 +169,21 @@ up() {
   fi
   start_with_world
   deploy_usd_prime
+  fund_test_accounts
 }
 
 reset() {
   need_inputs
   chain_answers || die "no chain answers on $RPC_URL; './scripts/devnet-chain.sh up' starts one"
+  refuse_usd_prime_devnet
   load_world_in_place
   deploy_usd_prime
+  fund_test_accounts
+}
+
+fund() {
+  chain_answers || die "no chain answers on $RPC_URL; './scripts/devnet-chain.sh up' starts one"
+  fund_test_accounts
 }
 
 status() {
@@ -156,6 +203,7 @@ status() {
 case "${1:-}" in
   up) up ;;
   reset) reset ;;
+  fund) fund ;;
   status) status ;;
-  *) die "usage: $0 up|reset|status" ;;
+  *) die "usage: $0 up|reset|fund|status" ;;
 esac

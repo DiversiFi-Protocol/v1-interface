@@ -1,6 +1,6 @@
 # The hosted devnet's chain holds the saved DiversiFi world, so its site shows DFiUSD
 
-Status: decided.
+Status: superseded in part by `2026-12-20-hosted-devnet-site-reads-the-usd-prime-devnets-chain.md`: the hosted site now reads the USD Prime devnet's saved chain, which a service starts at login, rather than a chain of its own that `rebuild-chain.sh` builds.
 Decided by Stephen, 2026-12-19, reviewing the hosted devnet site: it must still show DFiUSD, since this devnet work is going to become the whole site.
 How it is done (the world loaded into the chain, the script that builds it, the check in the site's start script) was chosen by the agent that built it.
 It applies `2026-12-10-dfiusd-section-on-the-devnet-through-the-v2-reserve-manager.md`, which ruled that the devnet must show DFiUSD, to the hosted devnet; that decision itself stands.

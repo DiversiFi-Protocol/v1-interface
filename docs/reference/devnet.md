@@ -1,6 +1,6 @@
 # The devnet build
 
-> **This file owns:** the devnet wallet (`src/devnet/devnetWallet.ts`, `src/devnet/DevnetWalletPicker.tsx`, `DEVNET_WALLET_IN_BUILD`, `DEVNET_WALLET_LABELS`) and when it is offered, the chain a devnet served to other devices reads and how it is built (`scripts/devnet-chain.sh`), the settings and command for serving the app on a local devnet to other devices and how such a page reaches the chain (`chainRpcForwarding`, `CHAIN_RPC_PEERS`, `DEV_SERVER_CHAIN_RPC`), running it over plain http, and the app screen on a network without a reserve manager (`RESERVE_MANAGER_AVAILABLE`, `PoolNotOnChain`).
+> **This file owns:** the devnet wallet (`src/devnet/devnetWallet.ts`, `src/devnet/DevnetWalletPicker.tsx`, `DEVNET_WALLET_IN_BUILD`, `DEVNET_WALLET_LABELS`) and when it is offered, the chain a devnet served to other devices reads, how it is built and what its accounts hold (`scripts/devnet-chain.sh`), the hosted site on port 5181 and the services that keep it running, the settings and command for serving the app on a local devnet to other devices and how such a page reaches the chain (`chainRpcForwarding`, `CHAIN_RPC_PEERS`, `DEV_SERVER_CHAIN_RPC`), running it over plain http, and the app screen on a network without a reserve manager (`RESERVE_MANAGER_AVAILABLE`, `PoolNotOnChain`).
 >
 > **This file does NOT own:** the vault list and `VITE_LOCAL_VAULTS` (`vaults.md`, "The vault list"), the browser tests' own injected wallet and their chain (`vaults.md`, "Browser end-to-end tests"), or the reasoning, which the decision records hold.
 >
@@ -30,26 +30,30 @@ Decided in: `docs/decisions/2026-12-09-devnet-wallet-in-devnet-builds-only.md`.
 
 ## The devnet chain
 
-Decided in: `docs/decisions/2026-12-19-hosted-devnet-chain-holds-the-diversifi-world.md`.
+Decided in: `docs/decisions/2026-12-19-hosted-devnet-chain-holds-the-diversifi-world.md`, `docs/decisions/2026-12-20-hosted-devnet-site-reads-the-usd-prime-devnets-chain.md`.
 
 - A devnet served to other devices reads one anvil holding the saved DiversiFi world (DFiUSD, its v2 reserve manager, mint-burn router, Uniswap v4 pools and savings funds), with the USD Prime Vault deployed on it by dfi-vaults' `script/usd-prime-devnet.sh`: the same chain the browser tests build (`vaults.md`, "Browser end-to-end tests").
   Given the world's records the app shows the DFiUSD section (`dfiusd.md`), and given the vault list it shows USD Prime.
+  The hosted site reads the USD Prime devnet's chain, which is made the same way and kept on disk ("The hosted site").
 - `scripts/devnet-chain.sh` builds it on `DEVNET_CHAIN_RPC` (default `http://127.0.0.1:8555`, the port dfi-vaults' script gives its devnet), from a dfi-vaults checkout (`USD_PRIME_CONTRACTS_DIR`) and the saved world (`DIVERSIFI_WORLD_DIR`), with the same defaults as `scripts/usd-prime-e2e-chain.sh`:
-  - `up` starts anvil on 127.0.0.1 with the world loaded, in the background under a machine-resources reservation, and deploys USD Prime on it.
+  - `up` starts anvil on 127.0.0.1 with the world loaded, in the background under a machine-resources reservation, deploys USD Prime on it and gives out the test coins (`fund`).
     Like dfi-vaults' own launcher, anvil runs in the dfi-vaults checkout and logs to its `deployments/anvil-<port>.log`, so the chain holds nothing in the copy of this repository that started it.
     It does nothing on a chain that already holds the world and a listed USD Prime Vault, and refuses a chain that answers without them.
-  - `reset` keeps the anvil that answers running, empties it (`anvil_reset`), loads the world into it (`anvil_loadState`, sent over a WebSocket because the world is larger than anvil takes in one HTTP request) and deploys USD Prime; everything on the chain before is gone.
+  - `reset` keeps the anvil that answers running, empties it (`anvil_reset`), loads the world into it (`anvil_loadState`, sent over a WebSocket because the world is larger than anvil takes in one HTTP request), deploys USD Prime and gives out the test coins; everything on the chain before is gone.
     It then sets the chain's clock to the wall clock (`anvil_setTime`), since `anvil_reset` takes it back to when that anvil started, which on a long-running chain would date every later block, deposit and points reading that far in the past.
+    It refuses 8555 while the USD Prime devnet runs there (`pids/anvil.pid` beside the saved world names a live process), since that devnet keeps its chain's history.
+  - `fund` gives each of anvil's accounts 1,000,000 of every basket coin in the world's record, and of the listed USD Prime Vault's USDC, that it holds none of, and nothing else, so it can run on any chain holding the world and a second run sends nothing.
+    The world alone funds only accounts #0 to #4, and the USD Prime deploy its roles with a USDC of its own that the app's account total does not count, so without `fund` the devnet wallet's first account reads $0.00.
   - `status` says whether the chain holds the world and the listed vault.
   - It refuses port 8546, the shared fuzz devnet, and `E2E_CHAIN_PORT` (default 8591), the browser tests' chain.
 - The deploy writes the vault list to `USD_PRIME_MISC_VAULTS_PATH` (default `deployments/misc-vaults.json` in the dfi-vaults checkout).
-  Every run deploys a fresh, empty USD Prime Vault and replaces the chain's history, so the site and anything else that reads the chain from its start, such as an indexer, are restarted after it.
+  Every `up` on a new chain and every `reset` deploys a fresh, empty USD Prime Vault and replaces the chain's history, so the site and anything else that reads the chain from its start, such as an indexer, are restarted after it.
   On the same saved world the deploy lands at the same address each time.
 - dfi-vaults' script on its own, where no chain answers, starts an empty anvil and deploys only USD Prime; a site served on that chain shows the notice in "A network without a reserve manager".
 
 ## Serving a devnet to other devices
 
-Decided in: `docs/decisions/2026-12-18-devnet-chain-reached-through-the-site.md`, `docs/decisions/2026-12-19-hosted-devnet-chain-holds-the-diversifi-world.md`.
+Decided in: `docs/decisions/2026-12-18-devnet-chain-reached-through-the-site.md`.
 
 A devnet build needs, in the environment or an env file of the Vite mode it is served in:
 
@@ -79,9 +83,7 @@ VITE_CHAIN_ID=31337 VITE_LOCAL_RPC_URL=/chain-rpc DEV_SERVER_CHAIN_RPC=http://12
 
 Then open `http://100.68.115.70:5181/vaults`, which opens the USD Prime vault's page (`vaults.md`, "Routes and navigation").
 Port 5181 sits above the ports the v2 devnet's `devnet.sh` serves on, 5176 to 5180.
-On the laptop that hosts the USD Prime devnet this server already runs, as the systemd user service `v1-interface-devnet-site` on port 5181 from its own copy of the app (`systemctl --user cat v1-interface-devnet-site` shows where); restart that service rather than starting a second server, which `--strictPort` refuses.
-Its start script passes the world's records only when the chain holds the world's reserve manager at that start, so on a chain without the world the site opens on the notice rather than on a DFiUSD screen whose reads all fail.
-`rebuild-chain.sh` beside that start script runs this repository's `scripts/devnet-chain.sh` on the chain at 127.0.0.1:8555, `reset` when one answers and `up` when none does (nothing keeps that chain running across a reboot), then restarts the site and the USD Prime devnet indexer (`dfi-indexer-usd-prime-devnet`).
+On the laptop that hosts the USD Prime devnet this server already runs ("The hosted site"); restart its service rather than starting a second server, which `--strictPort` refuses.
 
 - The page reaches the chain only through the address it was opened at: `envVar.localRpcUrl` (`src/constants/environment.ts`) reads a path on the page's own origin, and the dev server forwards that path to `DEV_SERVER_CHAIN_RPC` (`chainRpcForwarding`, `vite.config.ts`).
   So the chain can listen on 127.0.0.1 alone, as `scripts/devnet-chain.sh` and dfi-vaults' `script/usd-prime-devnet.sh` start it, and the same server works from this computer (localhost) and from the Tailscale address.
@@ -90,6 +92,27 @@ Its start script passes the world's records only when the chain holds the world'
 - A dev server whose `VITE_LOCAL_RPC_URL` is a path and that has no `DEV_SERVER_CHAIN_RPC` refuses to start; `vite preview` forwards the same way, and a production build has nothing to forward it.
 - An absolute `VITE_LOCAL_RPC_URL`, such as the browser tests' `http://127.0.0.1:8591`, is read as it is, and then has to be reachable from the device that opens the page.
 - Vite answers any IP address as the host; a host name other than localhost needs `DEV_SERVER_ALLOWED_HOSTS` (`vite.config.ts`), which the browser tests use.
+
+## The hosted site
+
+Decided in: `docs/decisions/2026-12-19-hosted-devnet-chain-holds-the-diversifi-world.md`, `docs/decisions/2026-12-20-hosted-devnet-site-reads-the-usd-prime-devnets-chain.md`.
+
+Three systemd user services on the laptop that hosts the devnet keep the site on port 5181 and what it reads running; `systemctl --user cat <service>` shows where each one's files are.
+
+| Service                        | What it runs                                                                                                                                           |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `dfi-devnet-usd-prime`         | the USD Prime devnet's `up.sh` (beside the saved world): the chain on 8555, the borrower and operator app on 5187, two depositor apps on 5186 and 5188 |
+| `v1-interface-devnet-site`     | the site on 5181, from its own copy of the app                                                                                                         |
+| `dfi-indexer-usd-prime-devnet` | the site's indexer on 5182, for points and the vault's history                                                                                         |
+
+- `dfi-devnet-usd-prime` starts at login and starts again when its chain ends.
+  It resumes the saved chain, runs `scripts/devnet-chain.sh fund` from the site's copy of the app, and counts as started then, without waiting for its apps or their indexer.
+- The other two start after it and restart with it, since both read the chain from its start.
+- The site and its indexer read that devnet's vault list, `world/misc-vaults.json`; the site lists only its `usd-prime` entry.
+- The chain is anvil with `--state`: it is written to disk when it stops and every five minutes, so a restart keeps the test positions, and a crash loses at most five minutes.
+- Its clock is ahead of the wall clock when a test on it moved time forward; `up.sh` then sets the first block after the newest one, and the chain counts on from there.
+- The site's start script passes the world's records only when the chain holds the world's reserve manager at that start, so on a chain without the world the site opens on the notice rather than on a DFiUSD screen whose reads all fail.
+- `rebuild-chain.sh` beside that start script restarts `dfi-devnet-usd-prime` and wipes nothing; a new chain, with newly deployed contracts and no history, is the USD Prime devnet's own `up.sh --fresh`, with the service stopped.
 
 ## Plain http
 
