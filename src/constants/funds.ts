@@ -1,4 +1,4 @@
-import { Address, isAddress, isAddressEqual } from 'viem';
+import { Address, isAddressEqual } from 'viem';
 
 import { LOCAL_SAVINGS_FUNDS, type LocalSavingsFund } from './localDeployment';
 
@@ -29,20 +29,12 @@ export const FUNDS: readonly Fund[] = LOCAL_SAVINGS_FUNDS.filter(
 /** The deployment record's own fund, whose first block is where the search for scheduled changes starts. */
 export const PRIMARY_FUND: Fund | null = FUNDS[0] ?? null;
 
-/** Whether this chain has more than one fund, which is when the app lets a saver choose. */
+/** Whether this chain has more than one fund, which is when each fund's figures have to say whose they are. */
 export const HAS_SEVERAL_FUNDS = FUNDS.length > 1;
 
-/**
- * The fund whose savings vault is `vault`, or null when this chain has none at that address (or
- * `vault` is not an address at all). Compared case-insensitively, the `0x` prefix included, since a
- * pasted link may carry any casing (fuzz finding L05-1: `0X8a79...` was refused as unknown).
- */
-export const findFund = (vault: string | null | undefined): Fund | null => {
-  if (vault == null) return null;
-  const withLowercasePrefix = vault.replace(/^0X/, '0x');
-  if (!isAddress(withLowercasePrefix, { strict: false })) return null;
-  return FUNDS.find((fund) => isAddressEqual(fund.savingsVault, withLowercasePrefix)) ?? null;
-};
+/** The fund whose savings vault is `vault`, or null when no fund here has it. */
+export const findFund = (vault: Address): Fund | null =>
+  FUNDS.find((fund) => isAddressEqual(fund.savingsVault, vault)) ?? null;
 
 /** The fund whose portfolio manager is `manager`, or null when no fund here has it. */
 export const findFundByManager = (manager: Address): Fund | null =>
