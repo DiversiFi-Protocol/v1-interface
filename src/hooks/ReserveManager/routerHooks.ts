@@ -167,7 +167,7 @@ export function useRouterMintSteps({ amount }: { amount: string }) {
     }));
     // The most the mint may take of a coin, which its approval is sized to, so a mint the limits allow never fails
     // on the approval. An allowance that did not read counts as not enough.
-    const mostTaken = (pulled: bigint) => mostToPay(pulled, false);
+    const mostTaken = (pulled: bigint) => mostToPay(pulled);
 
     const approve = async (signer: WalletClient, asset: Address, amountNeeded: bigint) => {
       await sendChecked({
@@ -243,7 +243,7 @@ export function useRouterMintSteps({ amount }: { amount: string }) {
               functionName: 'mint',
               args: [
                 requirement.mintAmount,
-                mintMaxInputs({ simulated: pulledNow, reviewed: reviewedInputs, exactOnly: false }),
+                mintMaxInputs({ simulated: pulledNow, reviewed: reviewedInputs }),
                 deadline,
               ],
             },
@@ -377,7 +377,7 @@ export function useRouterBurnSteps({ amount }: { amount: string }) {
               args: [
                 burnAmount,
                 false,
-                burnMinOutputs({ simulated: paidNow, reviewed: reviewedOutputs, exactOnly: false }),
+                burnMinOutputs({ simulated: paidNow, reviewed: reviewedOutputs }),
                 deadline,
               ],
             },

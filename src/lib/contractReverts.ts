@@ -1,9 +1,4 @@
-import {
-  BaseError,
-  ContractFunctionRevertedError,
-  ContractFunctionZeroDataError,
-  ExecutionRevertedError,
-} from 'viem';
+import { BaseError, ContractFunctionRevertedError, ContractFunctionZeroDataError } from 'viem';
 
 /**
  * The revert a contract call ended in, when the contract itself raised it.
@@ -18,18 +13,6 @@ export const contractRevertOf = (error: unknown): ContractFunctionRevertedError 
   if (!(error instanceof BaseError)) return undefined;
   const revert = error.walk((inner) => inner instanceof ContractFunctionRevertedError);
   return revert instanceof ContractFunctionRevertedError ? revert : undefined;
-};
-
-/**
- * The node's word that a call reverted, when it gave no revert data for viem to decode: a
- * geth-style node answers a bare `require` with code -32000 and "execution reverted" alone.
- *
- * Plain version: the contract said no without saying why.
- */
-export const datalessRevertOf = (error: unknown): ExecutionRevertedError | undefined => {
-  if (!(error instanceof BaseError)) return undefined;
-  const revert = error.walk((inner) => inner instanceof ExecutionRevertedError);
-  return revert instanceof ExecutionRevertedError ? revert : undefined;
 };
 
 /**

@@ -93,7 +93,6 @@ export const liveBasketCoins = (
   }));
 };
 
-export const ETHERSCAN = 'https://etherscan.io';
 export const SITE = 'https://diversifi.tech';
 export const X_PROFILE = 'https://x.com/0xDiversiFi';
 export const SUBSTACK = 'https://diversifi.substack.com';

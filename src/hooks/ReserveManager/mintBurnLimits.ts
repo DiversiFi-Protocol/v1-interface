@@ -4,26 +4,24 @@ import type { Address } from 'viem';
 export type AssetAmount = { assetAddress: Address; amount: bigint };
 
 /**
- * How much worse than the dry run each coin of a mint or burn may come when "Exact only" is not
- * ticked: 1%. A mint may then take up to 1% more of each coin, and a burn pay up to 1% less of each.
+ * How much worse than the dry run each coin of a mint or burn may come: 1%. A mint may take up to 1%
+ * more of each coin, and a burn pay up to 1% less of each.
  */
 export const LIMIT_TOLERANCE_PERCENT = 1n;
 
 /**
- * The most a mint may take of a coin it is quoted to take `amount` of: exactly `amount` with
- * "Exact only" ticked, and otherwise `amount` plus 1%, rounded up, so the limit is never tighter
- * than the tolerance says.
+ * The most a mint may take of a coin it is quoted to take `amount` of: `amount` plus 1%, rounded up,
+ * so the limit is never tighter than the tolerance says.
  */
-export const mostToPay = (amount: bigint, exactOnly: boolean): bigint =>
-  exactOnly ? amount : (amount * (100n + LIMIT_TOLERANCE_PERCENT) + 99n) / 100n;
+export const mostToPay = (amount: bigint): bigint =>
+  (amount * (100n + LIMIT_TOLERANCE_PERCENT) + 99n) / 100n;
 
 /**
- * The least a burn must pay of a coin it is quoted to pay `amount` of: exactly `amount` with
- * "Exact only" ticked, and otherwise `amount` less 1%, rounded down, so the limit is never tighter
- * than the tolerance says.
+ * The least a burn must pay of a coin it is quoted to pay `amount` of: `amount` less 1%, rounded
+ * down, so the limit is never tighter than the tolerance says.
  */
-export const leastToReceive = (amount: bigint, exactOnly: boolean): bigint =>
-  exactOnly ? amount : (amount * (100n - LIMIT_TOLERANCE_PERCENT)) / 100n;
+export const leastToReceive = (amount: bigint): bigint =>
+  (amount * (100n - LIMIT_TOLERANCE_PERCENT)) / 100n;
 
 const keyOf = (address: Address) => address.toLowerCase();
 
@@ -58,20 +56,17 @@ const amountsByCoin = (amounts: readonly AssetAmount[]) =>
 export const mintMaxInputs = ({
   simulated,
   reviewed,
-  exactOnly,
 }: {
   simulated: readonly AssetAmount[];
   reviewed: readonly AssetAmount[];
-  exactOnly: boolean;
 }): AssetAmount[] => {
   const simulatedByCoin = amountsByCoin(simulated);
   const reviewedByCoin = amountsByCoin(reviewed);
   return coinsOf(simulated, reviewed).map((assetAddress) => {
     const reviewedAmount = reviewedByCoin.get(keyOf(assetAddress));
     const simulatedAmount = simulatedByCoin.get(keyOf(assetAddress));
-    const reviewedLimit = reviewedAmount == null ? 0n : mostToPay(reviewedAmount, exactOnly);
-    const simulatedLimit =
-      simulatedAmount == null ? reviewedLimit : mostToPay(simulatedAmount, exactOnly);
+    const reviewedLimit = reviewedAmount == null ? 0n : mostToPay(reviewedAmount);
+    const simulatedLimit = simulatedAmount == null ? reviewedLimit : mostToPay(simulatedAmount);
     return {
       assetAddress,
       amount: simulatedLimit < reviewedLimit ? simulatedLimit : reviewedLimit,
@@ -94,20 +89,17 @@ export const mintMaxInputs = ({
 export const burnMinOutputs = ({
   simulated,
   reviewed,
-  exactOnly,
 }: {
   simulated: readonly AssetAmount[];
   reviewed: readonly AssetAmount[];
-  exactOnly: boolean;
 }): AssetAmount[] => {
   const simulatedByCoin = amountsByCoin(simulated);
   const reviewedByCoin = amountsByCoin(reviewed);
   return coinsOf(simulated, reviewed).map((assetAddress) => {
     const reviewedAmount = reviewedByCoin.get(keyOf(assetAddress));
     const simulatedAmount = simulatedByCoin.get(keyOf(assetAddress));
-    const reviewedLimit = reviewedAmount == null ? 0n : leastToReceive(reviewedAmount, exactOnly);
-    const simulatedLimit =
-      simulatedAmount == null ? 0n : leastToReceive(simulatedAmount, exactOnly);
+    const reviewedLimit = reviewedAmount == null ? 0n : leastToReceive(reviewedAmount);
+    const simulatedLimit = simulatedAmount == null ? 0n : leastToReceive(simulatedAmount);
     return {
       assetAddress,
       amount: simulatedLimit > reviewedLimit ? simulatedLimit : reviewedLimit,

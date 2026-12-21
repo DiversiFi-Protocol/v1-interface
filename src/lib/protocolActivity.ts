@@ -75,12 +75,6 @@ export type DecodedActivityLog = {
 /** The reserve manager and every savings vault whose events are counted. */
 export type ActivityContracts = { reserveManager: Address; savingsVaults: readonly Address[] };
 
-/** The events read, and which contract each must come from to be counted. */
-export const ACTIVITY_EVENTS = {
-  reserveManager: ['Mint', 'Burn', 'Swap'],
-  savingsVault: ['RedeemInKind', 'ManagementFeeAccrued'],
-} as const;
-
 const asBigint = (value: unknown): bigint | null => (typeof value === 'bigint' ? value : null);
 
 /**

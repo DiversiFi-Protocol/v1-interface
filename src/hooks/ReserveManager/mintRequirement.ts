@@ -24,30 +24,11 @@ export type MintDeposit = {
   decimals: number;
   /** Exactly what `mint` transfers from the wallet, in the asset's own units. */
   amount: bigint;
-  /** What the reserve manager books for that transfer, at DECIMAL_SCALE. */
-  amountScaled: bigint;
 };
 
 export type MintRequirement = {
   mintAmount: bigint;
-  /** The reserve manager's DECIMAL_SCALE, which every `...Scaled` figure is denominated in. */
-  decimalScale: number;
-  /** The fee charged on top of the mint, in index tokens. */
-  fee: bigint;
-  /** The fee rate the fee was worked out at, in 96.96 fixed point. */
-  compoundingMintFeeQ96: bigint;
   deposits: MintDeposit[];
-  /** How much the mint grows total reserves by, which is what the reserve cap is checked on. */
-  totalReservesIncreaseScaled: bigint;
-  /**
-   * The smallest `mintAmount + fee` the reserve manager accepts: one unit of every target asset,
-   * at DECIMAL_SCALE. Below it, `mint` reverts MintTooSmall whatever the wallet holds.
-   */
-  minimumTrueMintAmount: bigint;
-  /** The smallest `mintAmount` that clears `minimumTrueMintAmount` once the fee is added. */
-  smallestMintAmount: bigint;
-  /** True when `mint` would revert MintTooSmall for this amount. */
-  isTooSmall: boolean;
 };
 
 const scaleDecimals = (value: bigint, currentScale: number, targetScale: number) => {
@@ -104,49 +85,10 @@ export const mintRequirement = ({
     const targetDepositScaled =
       ((targetAllocationQ88 << ALLOCATION_SHIFT) * trueMintAmount) >> FIXED_POINT_SHIFT;
     const amount = scaleDecimalsUp(targetDepositScaled + 1n, decimalScale, decimals);
-    return {
-      assetAddress,
-      decimals,
-      amount,
-      amountScaled: scaleDecimals(amount, decimals, decimalScale),
-    };
+    return { assetAddress, decimals, amount };
   });
 
-  /*
-   * The contract's MintTooSmall floor, line for line:
-   *
-   *   minimumMintAmountScaled += decimals < DECIMAL_SCALE ? scaleDecimals(1, decimals, DECIMAL_SCALE) : 1
-   *   require(trueMintAmount >= minimumMintAmountScaled, MintTooSmall())
-   *
-   * Every deposit is rounded up to at least one unit of its asset, so a mint smaller than one unit
-   * of each would put more into the reserves than it mints.
-   */
-  const minimumTrueMintAmount = targetAssetParams.reduce(
-    (sum, { decimals }) =>
-      sum + (decimals < decimalScale ? 10n ** BigInt(decimalScale - decimals) : 1n),
-    0n
-  );
-  const feeFor = (amount: bigint) => (amount * compoundingMintFeeQ96) >> FIXED_POINT_SHIFT;
-  // The fee only helps, so the floor less its fee is a lower bound; step up to the first that fits.
-  let smallestMintAmount =
-    (minimumTrueMintAmount << FIXED_POINT_SHIFT) /
-    ((1n << FIXED_POINT_SHIFT) + compoundingMintFeeQ96);
-  if (smallestMintAmount < 1n) smallestMintAmount = 1n;
-  while (smallestMintAmount + feeFor(smallestMintAmount) < minimumTrueMintAmount) {
-    smallestMintAmount += 1n;
-  }
-
-  return {
-    mintAmount,
-    decimalScale,
-    fee,
-    compoundingMintFeeQ96,
-    deposits,
-    totalReservesIncreaseScaled: deposits.reduce((sum, deposit) => sum + deposit.amountScaled, 0n),
-    minimumTrueMintAmount,
-    smallestMintAmount,
-    isTooSmall: trueMintAmount < minimumTrueMintAmount,
-  };
+  return { mintAmount, deposits };
 };
 
 /** A typed index-token amount as the integer `mint` is called with, or null if it is not one. */

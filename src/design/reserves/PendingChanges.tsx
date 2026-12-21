@@ -18,7 +18,7 @@ import { formatNumber } from '@/lib/numbers';
 import InfoTip from '../InfoTip';
 import { describeWait } from './formats';
 import { joinList } from './fundDrawText';
-import { belongsOn, opensAFreeze } from './pendingChangeScope';
+import { isReserveChange, opensAFreeze } from './pendingChangeScope';
 import s from './reserves.module.css';
 
 const Q96 = 2 ** 96;
@@ -184,7 +184,7 @@ export default function PendingChanges() {
     }
   };
 
-  const shown = (data?.changes ?? []).filter((change) => belongsOn(change, 'reserves'));
+  const shown = (data?.changes ?? []).filter(isReserveChange);
   if (shown.length === 0 && !mayBeMissing) return null;
 
   return (

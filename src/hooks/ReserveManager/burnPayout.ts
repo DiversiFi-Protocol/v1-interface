@@ -26,22 +26,11 @@ export type BurnPayoutLine = {
   decimals: number;
   /** Exactly what `burn` transfers to the wallet, in the asset's own units. */
   amount: bigint;
-  /**
-   * True when the holder's share of this asset is above zero but below one of its smallest units,
-   * so the payout floors to nothing and the share stays in the reserves.
-   */
-  isLostToRounding: boolean;
 };
 
 export type BurnPayout = {
   burnAmount: bigint;
-  /** The burn fee rate the payout was worked out at, in 96.96 fixed point. */
-  burnFeeQ96: bigint;
-  /** The fee kept from the payout, in index tokens. */
-  fee: bigint;
   payouts: BurnPayoutLine[];
-  /** True when not one asset pays out a single unit: the DFiUSD is burned for nothing. */
-  paysNothing: boolean;
 };
 
 const scaleDecimals = (value: bigint, currentScale: number, targetScale: number) => {
@@ -98,22 +87,10 @@ export const burnPayout = ({
       (specificReservesScaled << FIXED_POINT_SHIFT) / availableReservesScaled;
     const targetWithdrawalScaled = (currentAllocation * trueBurnAmount) >> FIXED_POINT_SHIFT;
     const amount = scaleDecimals(targetWithdrawalScaled, decimalScale, decimals);
-    return {
-      assetAddress,
-      symbol,
-      decimals,
-      amount,
-      isLostToRounding: amount === 0n && targetWithdrawalScaled > 0n,
-    };
+    return { assetAddress, symbol, decimals, amount };
   });
 
-  return {
-    burnAmount,
-    burnFeeQ96,
-    fee,
-    payouts,
-    paysNothing: burnAmount > 0n && payouts.every(({ amount }) => amount === 0n),
-  };
+  return { burnAmount, payouts };
 };
 
 /**

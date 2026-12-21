@@ -26,13 +26,6 @@ export type PathKey = {
   hookData: Hex;
 };
 
-export type PathQuoteCall = {
-  address: Address;
-  abi: Abi;
-  functionName: 'quoteExactInput';
-  args: { exactCurrency: Address; path: PathKey[]; exactAmount: bigint }[];
-};
-
 export type SingleQuoteCall = {
   address: Address;
   abi: Abi;
