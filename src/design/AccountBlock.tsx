@@ -50,7 +50,7 @@ export default function AccountBlock() {
         onClick={() => openConnectKit(true)}
         data-testid="account-block"
       >
-        <span className={s.title}>my account</span>
+        <span className={s.title}>My Account</span>
         <span className={s.connect}>connect wallet</span>
         <PointsBadge text="-" />
       </button>
@@ -65,7 +65,7 @@ export default function AccountBlock() {
       className={current ? s.blockCurrent : s.block}
       data-testid="account-block"
     >
-      <span className={s.title}>my account</span>
+      <span className={s.title}>My Account</span>
       <span className={`mono ${s.address}`} data-testid="account-block-address">
         {truncateAddress(address)}
       </span>

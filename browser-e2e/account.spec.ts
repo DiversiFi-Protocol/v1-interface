@@ -22,7 +22,8 @@ import { openConnected } from './wallet';
  * Intent, in the captain's words: "I want the account details to be in the top left ... just remove that entire
  * subsection and just replace it with my account and then it should show their address in small text and their total
  * diversify portfolio value to value all their diversify holdings. And it should link them to a page that shows like a
- * bunch of interesting stats about their account."
+ * bunch of interesting stats about their account." And later: "Capitalize my account on the site And on the My Account
+ * page, remove that settings panel."
  *
  * Plain version: this checks the account box at the top of the menu shows your address and how much you have, and
  * that pressing it opens a page with the details, on a computer and on a phone.
@@ -50,7 +51,7 @@ test('the account block shows the address and the account total, and opens the a
 
     await openConnected(page, vaultPath, holder);
     const block = page.getByTestId('app-menu').getByTestId('account-block');
-    await expect(block).toContainText('my account');
+    await expect(block).toContainText('My Account');
     await expect(block.getByTestId('account-block-address')).toHaveText(shortAddress(holder));
     await expect(block.getByTestId('account-block-total')).toHaveText(total);
     await expect(block).not.toHaveAttribute('aria-current');
@@ -59,6 +60,12 @@ test('the account block shows the address and the account total, and opens the a
     await expect(page).toHaveURL(/\/account$/);
     await expect(page.getByTestId('account-page')).toBeVisible();
     await expect(block).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByTestId('account-page').getByRole('heading')).toHaveText([
+      'My Account.',
+      'total value',
+      'points',
+      'vaults',
+    ]);
 
     await expect(page.getByTestId('account-address')).toHaveText(holder);
     await expect(page.getByTestId('account-total')).toHaveText(total);
@@ -149,7 +156,7 @@ test('without a wallet the block opens the wallet list, and the account page ask
 }) => {
   await page.goto(vaultPath);
   const block = page.getByTestId('app-menu').getByTestId('account-block');
-  await expect(block).toContainText('my account');
+  await expect(block).toContainText('My Account');
   await expect(block).toContainText('connect wallet');
   await expect(block.getByTestId('account-block-total')).toHaveCount(0);
   await block.click();
@@ -159,6 +166,7 @@ test('without a wallet the block opens the wallet list, and the account page ask
   await expect(page.getByTestId('account-page')).toContainText(
     'Connect a wallet to see your account.'
   );
+  await expect(page.getByTestId('account-page').getByRole('heading')).toHaveText(['My Account.']);
   await expect(page.getByTestId('account-total')).toHaveCount(0);
   await expect(page.getByTestId('account-points')).toHaveCount(0);
 });

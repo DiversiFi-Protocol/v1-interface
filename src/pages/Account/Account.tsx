@@ -149,11 +149,11 @@ function Points({ address }: { address: Address }) {
 /**
  * The Account page, opened from the account block at the top of the side menu: the connected wallet, its total value
  * in dollars and how that splits between what the app tracks (`useAccountHoldings`), its points from the indexer's
- * points ledger, its position in each listed vault with what waits in its requests, and the app's settings. Every
- * figure is read live; nothing is kept between visits.
+ * points ledger, and its position in each listed vault with what waits in its requests. Every figure is read live;
+ * nothing is kept between visits.
  *
- * Plain version: your account's page, with how much your tracked holdings are worth, your points, your vault
- * positions and the app's settings.
+ * Plain version: your account's page, with how much your tracked holdings are worth, your points and your vault
+ * positions.
  */
 export default function Account() {
   const { address, isConnected } = useAccount();
@@ -166,7 +166,7 @@ export default function Account() {
   return (
     <main className={s.main} data-testid="account-page">
       <div className={s.head}>
-        <h1 className={s.title}>my account.</h1>
+        <h1 className={s.title}>My Account.</h1>
         {connected ? (
           <div className={s.walletLine}>
             <span className={`mono ${s.address}`} data-testid="account-address">
@@ -218,19 +218,6 @@ export default function Account() {
           )}
         </>
       )}
-
-      <section aria-labelledby="account-settings" className={s.panel}>
-        <h2 id="account-settings" className={s.panelTitle}>
-          settings
-        </h2>
-        <dl className={s.balances}>
-          <div className={s.balanceRow}>
-            <dt>language</dt>
-            <dd>English</dd>
-          </div>
-        </dl>
-        <p className={s.note}>The app is in English only for now.</p>
-      </section>
     </main>
   );
 }
