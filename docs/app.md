@@ -19,7 +19,7 @@ Detail: `docs/reference/vaults.md`, "Deploys and previews".
 
 ## The app shell and its sections
 
-Every page renders in one frame in the diversifi.tech design: a side menu topped by the wallet's account block, with the app's sections under it, a top bar with DiversiFi's logo, the network and the wallet button, and a footer with the terms and DiversiFi's links.
+Every page renders in one frame in the diversifi.tech design: a side menu with DiversiFi's logo in the top left corner, the wallet's account block under it and then the app's sections, a top bar with the network and the wallet button, and a footer with the terms and DiversiFi's links.
 On a wide screen the menu sits beside the page; below 1024px it folds into a drawer behind a menu button.
 The sections are one list in one config; each entry says whether the network has anything for it, and a section without is neither in the menu nor routed, so the app never shows an empty section and a new section (v2's Savings, Claims or a portfolio) is one more entry.
 The menu groups them under headings, in order: diversified tokens, diversified savings and vaults; a heading with nothing on the network is not drawn.
@@ -33,11 +33,11 @@ The Account page, at `/account` and no section, shows the wallet with a link to 
 Points come from DiversiFi's indexer, which keeps the points ledger; the mainnet build reads the live one, and a build without one shows a dash for them, never zero.
 
 Plain version: every page has the same menu down the side, the same wallet button at the top and the same small print at the bottom.
-At the top of the menu is your account, with how much your holdings are worth and your points; pressing it opens a page with more about your account.
+In the top left corner is the DiversiFi logo, and under it is your account, with how much your holdings are worth and your points; pressing it opens a page with more about your account.
 The menu only lists the parts of the app that have something to show on this network, under a few headings.
 
 Detail: `docs/reference/shell.md`, "The section config", "Routes", "The shell" and "The account block and the Account page".
-Decided in: `docs/decisions/2026-12-09-one-app-shell-with-a-section-config.md`, `docs/decisions/2026-12-10-dfiusd-section-on-the-devnet-through-the-v2-reserve-manager.md`, `docs/decisions/2026-12-19-account-block-at-the-top-of-the-menu.md`, `docs/decisions/2026-12-20-footer-without-the-risk-note.md`, `docs/decisions/2026-12-20-account-holdings-greatest-first-without-zeros.md`.
+Decided in: `docs/decisions/2026-12-09-one-app-shell-with-a-section-config.md`, `docs/decisions/2026-12-10-dfiusd-section-on-the-devnet-through-the-v2-reserve-manager.md`, `docs/decisions/2026-12-19-account-block-at-the-top-of-the-menu.md`, `docs/decisions/2026-12-20-footer-without-the-risk-note.md`, `docs/decisions/2026-12-20-account-holdings-greatest-first-without-zeros.md`, `docs/decisions/2026-12-20-logo-at-the-top-left-of-the-menu.md`.
 
 ## The DFiUSD section
 

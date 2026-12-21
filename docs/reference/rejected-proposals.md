@@ -34,6 +34,9 @@ Tier-1 anchor: `docs/app.md`.
 - Lifetime deposited, withdrawn and earned on the Account page: `docs/decisions/2026-12-19-account-block-at-the-top-of-the-menu.md`.
 - An account total that leaves out the basket's coins in the wallet: `docs/decisions/2026-12-19-account-block-at-the-top-of-the-menu.md`.
 - Keeping the logo at the top of the menu above the account block: `docs/decisions/2026-12-19-account-block-at-the-top-of-the-menu.md`.
+  REVERSED: `docs/decisions/2026-12-20-logo-at-the-top-left-of-the-menu.md`.
+- The logo in the top bar on a wide screen, alone or beside the menu's: `docs/decisions/2026-12-20-logo-at-the-top-left-of-the-menu.md`.
+- A phone's top bar without the logo's mark: `docs/decisions/2026-12-20-logo-at-the-top-left-of-the-menu.md`.
 - A scheduled loss quoted with no condition, or worked out after the repayment a closing normally carries: `docs/decisions/2026-12-14-usd-prime-page-warns-savers-before-a-loss.md`.
 - A warning for a called loan still inside its notice period: `docs/decisions/2026-12-14-usd-prime-page-warns-savers-before-a-loss.md`.
 - The devnet chain's Tailscale address in the app, with anvil listening on every address: `docs/decisions/2026-12-18-devnet-chain-reached-through-the-site.md`.

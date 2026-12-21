@@ -50,12 +50,8 @@ test('on a network with vaults and no DFiUSD pool, the side menu lists Vaults un
   await expect(sectionsMenu(page)).toBeVisible();
   expect(await listedSections(page)).toEqual(['vaults']);
   await expect(page.getByTestId('app-menu').getByRole('heading')).toHaveText(['vaults']);
-  // The account block takes the top of the menu, where the logo was; the logo is in the top bar.
   const menuTop = page.getByTestId('app-menu').locator(':scope > :first-child');
   await expect(menuTop.getByTestId('account-block')).toBeVisible();
-  await expect(
-    page.getByRole('banner').getByRole('link', { name: 'DiversiFi home' })
-  ).toBeVisible();
   await expect(
     sectionsMenu(page).getByRole('link', { name: 'USD Prime', exact: true })
   ).toBeVisible();
@@ -65,6 +61,37 @@ test('on a network with vaults and no DFiUSD pool, the side menu lists Vaults un
   await page.goto('/dfiusd');
   await expect(page.getByTestId('not-found')).toBeVisible();
   await expect(page.getByTestId('section-link-dfiusd')).toHaveCount(0);
+});
+
+// Intent: Stephen asked for the logo in the top left corner, as part of the side menu
+// (docs/decisions/2026-12-20-logo-at-the-top-left-of-the-menu.md).
+test('the logo is in the top left corner, at the head of the side menu, on a desktop and in the phone drawer', async ({
+  page,
+}) => {
+  const menuLogo = page.getByTestId('app-menu').getByRole('link', { name: 'DiversiFi home' });
+  const topBarLogo = page.getByRole('banner').getByRole('link', { name: 'DiversiFi home' });
+  const expectLogoInTheCorner = async () => {
+    // The whole logo in view: the drawer has finished sliding in.
+    await expect(menuLogo).toBeInViewport({ ratio: 1 });
+    await expect(menuLogo).toHaveText('diversifi');
+    const logo = (await menuLogo.boundingBox())!;
+    const accountBlock = (await page.getByTestId('account-block').boundingBox())!;
+    expect(logo.x).toBeLessThan(32);
+    expect(logo.y).toBeLessThan(32);
+    expect(logo.y + logo.height).toBeLessThanOrEqual(accountBlock.y);
+  };
+
+  await page.goto('/account');
+  await expectLogoInTheCorner();
+  // One logo on a wide screen, not a second one in the top bar.
+  await expect(topBarLogo).toHaveCount(0);
+
+  // On a phone the closed drawer hides the menu's logo, so the top bar shows the mark.
+  await page.setViewportSize(VIEWPORTS.phone);
+  await expect(topBarLogo).toBeInViewport({ ratio: 1 });
+  await expect(menuLogo).toHaveCount(0);
+  await page.getByRole('button', { name: 'menu', exact: true }).click();
+  await expectLogoInTheCorner();
 });
 
 for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {

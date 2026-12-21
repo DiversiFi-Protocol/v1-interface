@@ -42,16 +42,16 @@ for (const { address, heading } of SERVED_PAGES) {
   });
 }
 
-test('the tab icon is the logo the header shows, as asked when the favicon was changed', async ({
+test('the tab icon is the logo the app shows, as asked when the favicon was changed', async ({
   page,
 }) => {
   await page.route(/^https?:\/\//, (route) =>
     THIS_COMPUTER.test(route.request().url()) ? route.continue() : route.abort()
   );
   await page.goto('/');
-  const headerDot = page.getByRole('link', { name: 'DiversiFi home' }).locator('svg > circle');
-  await expect(headerDot).toBeVisible();
-  const headerColors = await headerDot.evaluate((dot) => ({
+  const logoDot = page.getByRole('link', { name: 'DiversiFi home' }).locator('svg > circle');
+  await expect(logoDot).toBeVisible();
+  const logoColors = await logoDot.evaluate((dot) => ({
     dot: getComputedStyle(dot).fill,
     ring: getComputedStyle(dot.parentElement!.querySelector('g')!).stroke,
   }));
@@ -70,5 +70,5 @@ test('the tab icon is the logo the header shows, as asked when the favicon was c
     return { dot: colorAt(50, 50), ring: colorAt(75, 25) };
   });
 
-  expect(iconColors).toEqual(headerColors);
+  expect(iconColors).toEqual(logoColors);
 });

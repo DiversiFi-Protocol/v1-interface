@@ -1,6 +1,7 @@
 /* The app's one frame (AppShell.tsx) in the DiversiFi app design (design.css tokens): a side menu beside the page on a
    wide screen, a drawer behind the top bar's menu button below 1024px (NARROW_SCREEN_QUERY in AppShell.tsx). */
 .shell {
+  --top-bar-height: 72px;
   display: grid;
   grid-template-columns: 256px minmax(0, 1fr);
   min-height: 100vh;
@@ -16,20 +17,28 @@
   display: flex;
   flex-direction: column;
   gap: 32px;
-  padding: 20px 16px 20px 20px;
+  padding: 0 16px 20px 20px;
   border-right: 1px solid var(--line);
   background: var(--bg);
 }
-.menuHead {
+/* As tall as the top bar without its 1px rule, so the logo sits on the line of the wallet button beside it, and the
+   account block under it starts on the line of the top bar's rule. */
+.logoRow {
+  min-height: calc(var(--top-bar-height) - 1px);
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
 }
-.topLogo,
-.topLogo:hover {
+.menuLogo,
+.menuLogo:hover {
   color: var(--fg);
   text-decoration: none;
+}
+/* The mark's ring is drawn 5% inside its 26px box; this puts the ring itself, not the box, on the account block's
+   left edge. */
+.menuLogo {
+  margin-left: -1.3px;
 }
 .sections {
   display: flex;
@@ -130,7 +139,7 @@
   position: sticky;
   top: 0;
   z-index: 20;
-  min-height: 72px;
+  min-height: var(--top-bar-height);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -222,7 +231,7 @@
   gap: 4px 16px;
 }
 
-/* menu and close buttons, for the drawer only */
+/* the menu and close buttons, and the top bar's mark while the menu's logo is folded away, for the drawer only */
 .menuButton,
 .closeButton {
   display: none;
@@ -241,12 +250,14 @@
 .closeButton:hover {
   border-color: var(--strong);
 }
+.topLogo,
 .backdrop {
   display: none;
 }
 
 @media (max-width: 1023.98px) {
   .shell {
+    --top-bar-height: 64px;
     grid-template-columns: minmax(0, 1fr);
   }
   .menu {
@@ -257,7 +268,7 @@
     z-index: 50;
     width: min(320px, 86vw);
     height: auto;
-    padding: 14px 16px 20px;
+    padding: 0 16px 20px;
     transform: translateX(-100%);
     visibility: hidden;
     transition:
@@ -280,12 +291,9 @@
   .closeButton {
     display: inline-flex;
   }
-  /* The drawer's frame keeps the mark alone, so the wallet button keeps its room. */
-  .topLogoName {
-    display: none;
-  }
-  .top {
-    min-height: 64px;
+  /* The mark alone, so the wallet button keeps its room. */
+  .topLogo {
+    display: block;
   }
   .footLinks > :last-child {
     margin-left: 0;

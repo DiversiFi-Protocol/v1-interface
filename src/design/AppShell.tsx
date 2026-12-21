@@ -14,7 +14,7 @@ import AccountBlock from './AccountBlock';
 import s from './AppShell.module.css';
 import PageErrorBoundary from './PageErrorBoundary';
 import { SITE, X_PROFILE } from './coinData';
-import { Wordmark } from './coins';
+import { Mark, Wordmark } from './coins';
 import './design.css';
 import { type AppSection, SHOWN_SECTION_GROUPS } from './sections';
 import {
@@ -91,14 +91,15 @@ function WalletControl({ listeners }: { listeners: WalletButtonDisconnectListene
 }
 
 /**
- * The one frame every page of the app renders in: a side menu topped by the wallet's account block (`AccountBlock`)
- * with the sections this network has (`SHOWN_SECTIONS`) under it, a top bar with DiversiFi's logo, the network and the
- * wallet button, and a footer with the terms and DiversiFi's links. On a wide screen the menu stays beside the page;
- * below 1024px it is a drawer the top bar's menu button opens, and it closes on a choice, on Escape and on a tap
- * outside it. The devnet wallet's account menu sits in the side menu, in a devnet build only.
+ * The one frame every page of the app renders in: a side menu with DiversiFi's logo in its top left corner, the
+ * wallet's account block (`AccountBlock`) under it and then the sections this network has (`SHOWN_SECTIONS`), a top bar
+ * with the network and the wallet button, and a footer with the terms and DiversiFi's links. On a wide screen the menu
+ * stays beside the page; below 1024px it is a drawer the top bar's menu button opens, and it closes on a choice, on
+ * Escape and on a tap outside it, and the top bar carries the logo's mark while the drawer hides the logo. The devnet
+ * wallet's account menu sits in the side menu, in a devnet build only.
  *
- * Plain version: the same menu, wallet button and small print around every page, with your account at the top of the
- * menu. On a phone the menu folds away behind a button.
+ * Plain version: the same menu, wallet button and small print around every page, with the DiversiFi logo in the top
+ * left corner and your account under it. On a phone the menu folds away behind a button.
  */
 export default function AppShell() {
   const { pathname } = useLocation();
@@ -138,22 +139,27 @@ export default function AppShell() {
         )}
 
         <div id="app-menu" className={s.menu} inert={menuOutOfReach} data-testid="app-menu">
-          <div className={s.menuHead}>
+          <div>
+            <div className={s.logoRow}>
+              <a href={SITE} aria-label="DiversiFi home" className={s.menuLogo}>
+                <Wordmark size={22} mark={26} />
+              </a>
+              <button
+                ref={closeButton}
+                type="button"
+                className={s.closeButton}
+                aria-label="close menu"
+                onClick={() => {
+                  setMenuOpen(false);
+                  menuButton.current?.focus();
+                }}
+              >
+                <svg viewBox="0 0 16 16" width={16} height={16} aria-hidden="true">
+                  <path d="M3 3l10 10M13 3L3 13" stroke="currentColor" strokeWidth={1.5} />
+                </svg>
+              </button>
+            </div>
             <AccountBlock />
-            <button
-              ref={closeButton}
-              type="button"
-              className={s.closeButton}
-              aria-label="close menu"
-              onClick={() => {
-                setMenuOpen(false);
-                menuButton.current?.focus();
-              }}
-            >
-              <svg viewBox="0 0 16 16" width={16} height={16} aria-hidden="true">
-                <path d="M3 3l10 10M13 3L3 13" stroke="currentColor" strokeWidth={1.5} />
-              </svg>
-            </button>
           </div>
 
           {SHOWN_SECTION_GROUPS.length > 0 && (
@@ -220,7 +226,7 @@ export default function AppShell() {
                 </svg>
               </button>
               <a href={SITE} aria-label="DiversiFi home" className={s.topLogo}>
-                <Wordmark size={22} mark={26} textClassName={s.topLogoName} />
+                <Mark size={26} />
               </a>
             </div>
             <WalletControl listeners={disconnectListeners} />

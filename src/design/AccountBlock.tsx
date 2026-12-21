@@ -25,9 +25,9 @@ function PointsBadge({ text }: { text: string }) {
 }
 
 /**
- * The top of the side menu: the connected wallet's account, on every page. It shows the wallet's address in small
- * text, the account's total value in dollars (`useAccountHoldings`) and its points from the indexer's points ledger,
- * and opens the Account page. Without a wallet it opens the wallet list instead.
+ * Under the logo at the top of the side menu: the connected wallet's account, on every page. It shows the wallet's
+ * address in small text, the account's total value in dollars (`useAccountHoldings`) and its points from the indexer's
+ * points ledger, and opens the Account page. Without a wallet it opens the wallet list instead.
  *
  * Plain version: your account at the top left of the menu, with how much your holdings are worth and your points.
  * Press it to see more about your account.

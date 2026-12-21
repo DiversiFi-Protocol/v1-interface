@@ -45,7 +45,7 @@ src/
 │   └── environment.ts   # EnvVar class — validates VITE_ env vars, exposes chainId
 ├── state/               # Redux: theme + formSettings slices, persisted to localStorage
 ├── providers/           # Context providers (see Providers below)
-├── design/              # DiversiFi app design: AppShell (the one frame: side menu topped by AccountBlock, top bar, footer), sections.ts (the section config), AppScreen (swap/mint/redeem), PoolNotOnChain
+├── design/              # DiversiFi app design: AppShell (the one frame: side menu with the logo in its top left corner and AccountBlock under it, top bar, footer), sections.ts (the section config), AppScreen (swap/mint/redeem), PoolNotOnChain
 ├── devnet/              # Devnet wallet + account picker, devnet builds only (docs/reference/devnet.md)
 ├── abi/                 # Contract ABIs: IBackingPool, reserveManager, mintBurnRouter, indexToken, UniswapV4Router/Quoter, Permit2, usdPrime* (generated, the lens included)
 ├── icons/               # SVG icon components
