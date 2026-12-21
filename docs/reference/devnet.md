@@ -81,7 +81,7 @@ VITE_CHAIN_ID=31337 VITE_LOCAL_RPC_URL=/chain-rpc DEV_SERVER_CHAIN_RPC=http://12
   machine-resources run -m 2G -c 2 -d "v1-interface devnet app" -- pnpm exec vite --host 0.0.0.0 --port 5181 --strictPort
 ```
 
-Then open `http://100.68.115.70:5181/vaults`, which opens the USD Prime vault's page (`vaults.md`, "Routes and navigation").
+Then open `http://<this computer's Tailscale address>:5181/vaults`, which opens the USD Prime vault's page (`vaults.md`, "Routes and navigation").
 Port 5181 sits above the ports the v2 devnet's `devnet.sh` serves on, 5176 to 5180.
 On the laptop that hosts the USD Prime devnet this server already runs ("The hosted site"); restart its service rather than starting a second server, which `--strictPort` refuses.
 
