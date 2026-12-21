@@ -191,7 +191,6 @@ test('the trust strip says when the maintainer pauses minting, and burning stays
       strip.locator(`[data-item="${item}"]`).getByTestId('trust-value');
     await expect(valueOf('mint')).toHaveText('Open');
     await expect(valueOf('price')).toHaveText(/^\d\.\d{4} mUSDC$/);
-    await expect(valueOf('audit')).toContainText('Not audited yet; Nethermind, August 2025');
 
     await testClient.impersonateAccount({ address: world().maintainer });
     await testClient.setBalance({ address: world().maintainer, value: 10n ** 20n });
@@ -205,6 +204,19 @@ test('the trust strip says when the maintainer pauses minting, and burning stays
     await expect(valueOf('mint')).toHaveText('Paused by the maintainer');
     await expect(valueOf('burn')).toHaveText('Always open');
   });
+});
+
+// Intent: Stephen's ask of 2026-12-20 to remove the audits tag from the descriptions of tokens and vaults.
+test('the trust strip shows the price, minting and burning, and the page body names no audits', async ({
+  page,
+}) => {
+  await page.goto('/dfiusd');
+  await expect(page.getByTestId('dfiusd-trust-strip').getByTestId('trust-item')).toHaveText([
+    /^price now.*\d\.\d{4} mUSDC$/,
+    /^mint.*Open$/,
+    /^burn.*Always open$/,
+  ]);
+  await expect(page.getByRole('main')).not.toContainText(/audit/i);
 });
 
 test('a burn fee scheduled on the timelock is announced with when it can take effect', async ({

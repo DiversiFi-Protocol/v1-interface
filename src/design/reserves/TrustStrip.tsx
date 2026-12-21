@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
 
-import { AUDITS, type Audit } from '@/constants/audits';
 import { INDEX_TOKEN } from '@/constants/tokens';
 
 import { freezeGate } from '@/hooks/Governance/freezeGate';
@@ -48,45 +47,7 @@ function TrustItem({
   );
 }
 
-const AuditLink = ({ audit }: { audit: Audit }) => (
-  <a href={audit.href} target="_blank" rel="noopener noreferrer" data-testid="audit-link">
-    {audit.auditor}, {audit.date}
-  </a>
-);
-
-/** Which outside audits cover DFiUSD, and, where none does, what the existing reports reviewed. */
-function AuditNote() {
-  const covering = AUDITS.filter((audit) => audit.covers.dfiusd);
-  return (
-    <span className={s.audit} data-testid="audit-note">
-      {covering.length > 0 ? (
-        <>
-          Audited by{' '}
-          {covering.map((audit, index) => (
-            <span key={audit.href}>
-              {index > 0 && ', '}
-              <AuditLink audit={audit} />
-            </span>
-          ))}
-          .
-        </>
-      ) : (
-        <>
-          Not audited yet
-          {AUDITS.map((audit, index) => (
-            <span key={audit.href}>
-              {index === 0 ? '; ' : ', and '}
-              <AuditLink audit={audit} /> covered {audit.scope}
-            </span>
-          ))}
-          .
-        </>
-      )}
-    </span>
-  );
-}
-
-/** DFiUSD's price in its pool now, whether minting and burning are open, and its audits. v2 only. */
+/** DFiUSD's price in its pool now, and whether minting and burning are open. v2 only. */
 export default function TrustStrip() {
   const { data, isError } = useDfiusdTrust();
   // Who could let DFiUSD or the reserve manager be frozen: the freeze list's admins and governance.
@@ -160,7 +121,6 @@ export default function TrustStrip() {
             : `No pause or ceiling can stop a burn, only a freeze of ${INDEX_TOKEN.symbol} or the reserve manager, ${gate.clause}.`,
         }}
       />
-      <TrustItem kind="audit" label="audits" value={<AuditNote />} />
     </div>
   );
 }

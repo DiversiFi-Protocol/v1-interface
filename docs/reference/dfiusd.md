@@ -8,7 +8,7 @@
 
 Tier-1 anchor: `docs/app.md`, "The DFiUSD section".
 
-Decided in: `docs/decisions/2026-12-10-dfiusd-section-on-the-devnet-through-the-v2-reserve-manager.md`, `docs/decisions/2026-12-18-dfiusd-page-says-v1-is-winding-down.md`.
+Decided in: `docs/decisions/2026-12-10-dfiusd-section-on-the-devnet-through-the-v2-reserve-manager.md`, `docs/decisions/2026-12-18-dfiusd-page-says-v1-is-winding-down.md`, `docs/decisions/2026-12-20-no-audits-tag-on-tokens-and-vaults.md`.
 
 ## Which reserve a network has
 
@@ -108,7 +108,7 @@ Plain version: below the buttons, the page shows what backs DFiUSD and who can c
 | ----------------------------------------------------------------------- | ------- | ------------------ |
 | Total reserves, collateralization, asset count, max drift               | yes     | yes                |
 | What each savings fund has drawn, and surplus                           | no      | yes                |
-| Trust strip: price now, mint open or paused, burn always open, audits   | no      | yes                |
+| Trust strip: price now, mint open or paused, burn always open           | no      | yes                |
 | Allocation change under way (folded)                                    | yes     | yes                |
 | Scheduled governance changes (basket, fees, never-freeze)               | no      | yes                |
 | Reserve assets with target and drift, and composition                   | yes     | yes                |
@@ -120,6 +120,7 @@ Plain version: below the buttons, the page shows what backs DFiUSD and who can c
   An asset's share is of the coins held (`getAvailableReservesScaled`) on v2, the same measure the reserve bar uses, and of the total on v1.
   On v2 the total also counts what savings funds have drawn, and `useReserveDraws` splits that by fund.
 - Surplus is the reserve manager's `getSurplus` (total reserves less DFiUSD supply).
+- The trust strip names no audits; the footer links the published report (`shell.md`, "The shell").
 - `useDfiusdTrust` takes the price from the single recorded Uniswap pool holding DFiUSD (`DFIUSD_PRICE_POOL`); with none or several, no price is shown.
 - Protocol activity is read from the reserve manager's logs from the record's deploy block (`useProtocolActivity`).
 - Scheduled changes and roles come from the timelock named by the record (`TIMELOCK_ADDRESS`) and the contracts' role events (`src/hooks/Governance/`).

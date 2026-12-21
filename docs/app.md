@@ -55,7 +55,7 @@ On the real website the top of the page says the first version of DFiUSD is wind
 There, people can no longer buy or mint DFiUSD, and can still sell or redeem it.
 
 Detail: `docs/reference/dfiusd.md`, including "The v1 wind-down notice", "Buying and minting off on v1" and "The reserve figures".
-Decided in: `docs/decisions/2026-12-10-dfiusd-section-on-the-devnet-through-the-v2-reserve-manager.md`, `docs/decisions/2026-12-18-dfiusd-page-says-v1-is-winding-down.md`.
+Decided in: `docs/decisions/2026-12-10-dfiusd-section-on-the-devnet-through-the-v2-reserve-manager.md`, `docs/decisions/2026-12-18-dfiusd-page-says-v1-is-winding-down.md`, `docs/decisions/2026-12-20-no-audits-tag-on-tokens-and-vaults.md`.
 
 ## The Vaults section
 

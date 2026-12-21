@@ -60,6 +60,7 @@ Tier-1 anchor: `docs/app.md`.
 - A chain of the hosted devnet site's own beside the USD Prime devnet's: `docs/decisions/2026-12-20-hosted-devnet-site-reads-the-usd-prime-devnets-chain.md`.
 - Building the hosted devnet's chain again at each start instead of keeping a saved one: `docs/decisions/2026-12-20-hosted-devnet-site-reads-the-usd-prime-devnets-chain.md`.
 - Test coins for only the accounts the devnet wallet names: `docs/decisions/2026-12-20-hosted-devnet-site-reads-the-usd-prime-devnets-chain.md`.
+- An audits item in a token's, vault's or savings fund's description: `docs/decisions/2026-12-20-no-audits-tag-on-tokens-and-vaults.md`.
 - Opening the devnet wallet on an account the saved world already funds: `docs/decisions/2026-12-20-hosted-devnet-site-reads-the-usd-prime-devnets-chain.md`.
 - Leaving out of the account's holdings only what is worth exactly zero, so a fraction of a cent has a row reading $0.00: `docs/decisions/2026-12-20-account-holdings-greatest-first-without-zeros.md`.
 - Leaving out of the account's holdings one that has not read: `docs/decisions/2026-12-20-account-holdings-greatest-first-without-zeros.md`.
