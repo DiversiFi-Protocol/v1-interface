@@ -64,3 +64,4 @@ Tier-1 anchor: `docs/app.md`.
 - Opening the devnet wallet on an account the saved world already funds: `docs/decisions/2026-12-20-hosted-devnet-site-reads-the-usd-prime-devnets-chain.md`.
 - Leaving out of the account's holdings only what is worth exactly zero, so a fraction of a cent has a row reading $0.00: `docs/decisions/2026-12-20-account-holdings-greatest-first-without-zeros.md`.
 - Leaving out of the account's holdings one that has not read: `docs/decisions/2026-12-20-account-holdings-greatest-first-without-zeros.md`.
+- Waiting to list USD Prime on mainnet until its deposits open: `docs/decisions/2026-12-21-usd-prime-listed-on-mainnet.md`.

@@ -14,6 +14,7 @@ import {
   investPool,
   lendToSecondBorrower,
   lensInvestments,
+  listSecondBorrower,
   mineMonthWithPricesAroundItsStart,
   momentText,
   onContractRead,
@@ -187,6 +188,25 @@ test('the investments pie is shown inside Expand details, with every place the m
 
     await page.getByTestId('vault-info-details').getByText('Hide details').click();
     await expect(page.getByTestId('usd-prime-investments')).toBeHidden();
+  });
+});
+
+// A bug fixed when the vault was listed on Ethereum: its first borrower there was listed before accepting its terms,
+// and the pie drew that borrower's row with no name. Named by its id instead, as docs/reference/vaults.md says.
+test('a borrower that has not accepted its terms yet is named by its number in the pie', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    const borrowerId = await listSecondBorrower();
+    const name = `Borrower ${borrowerId}`;
+    await openDetails(page);
+    await expect(pie(page).locator('li')).toHaveText([
+      /^Cash/,
+      /^Aave v3/,
+      /^DEVNET-BORROWER/,
+      new RegExp(`^${name}`),
+    ]);
+    await expect(column(page, name, 'amount')).toHaveText(inUsdc(0n));
   });
 });
 
