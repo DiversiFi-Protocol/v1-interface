@@ -265,34 +265,41 @@ export const SECOND_BORROWER_RATE_WAD = parseUnits('0.12', 18);
 const SECOND_BORROWER_DRAWER = '0x23618e81E3f5cdF7f54C3d65f7FBc0aBf5B21E8f';
 const SECOND_BORROWER_RECEIVER = '0xa0Ee7A142d267C1f36714E4a8F75612F20a79720';
 
-/** Lists the second borrower and lends it `whole` USDC, the way the devnet's seed script does. */
-export const lendToSecondBorrower = async (whole: string) => {
-  const terms = {
-    drawer: SECOND_BORROWER_DRAWER,
-    receiver: SECOND_BORROWER_RECEIVER,
-    label: stringToHex(SECOND_BORROWER, { size: 32 }),
-    rateWad: SECOND_BORROWER_RATE_WAD,
-    penaltyRateWad: parseUnits('0.18', 18),
-    lateFee: usdc('100'),
-    drawLimit: usdc('1000'),
-    noticePeriod: 14n * 86_400n,
-  } as const;
+const SECOND_BORROWER_TERMS = {
+  drawer: SECOND_BORROWER_DRAWER,
+  receiver: SECOND_BORROWER_RECEIVER,
+  label: stringToHex(SECOND_BORROWER, { size: 32 }),
+  rateWad: SECOND_BORROWER_RATE_WAD,
+  penaltyRateWad: parseUnits('0.18', 18),
+  lateFee: usdc('100'),
+  drawLimit: usdc('1000'),
+  noticePeriod: 14n * 86_400n,
+} as const;
+
+/** Has the admin list the second borrower, which has not accepted its terms yet. Returns its id. */
+export const listSecondBorrower = async () => {
   const borrowerId = await publicClient.readContract({
     address: vault,
     abi: usdPrimeVaultAbi,
     functionName: 'nextBorrowerId',
   });
-  await sendAs(USD_PRIME.timelock, {
+  await asTimelock({
     address: vault,
     abi: usdPrimeVaultAbi,
     functionName: 'addBorrower',
-    args: [terms],
+    args: [SECOND_BORROWER_TERMS],
   });
+  return borrowerId;
+};
+
+/** Lists the second borrower and lends it `whole` USDC, the way the devnet's seed script does. */
+export const lendToSecondBorrower = async (whole: string) => {
+  const borrowerId = await listSecondBorrower();
   await sendAs(SECOND_BORROWER_DRAWER, {
     address: vault,
     abi: usdPrimeVaultAbi,
     functionName: 'acceptBorrowerTerms',
-    args: [borrowerId, terms],
+    args: [borrowerId, SECOND_BORROWER_TERMS],
   });
   await lend(SECOND_BORROWER_DRAWER, borrowerId, whole);
   return borrowerId;

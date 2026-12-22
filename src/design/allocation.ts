@@ -44,8 +44,13 @@ export type ChainAllocation = {
 const RATE_KINDS: readonly RateKind[] = ['none', 'contracted', 'variable', 'target'];
 const STATUSES: readonly SliceStatus[] = ['normal', 'impaired', 'emergency'];
 
-/** A `bytes32` label as text, without its padding. */
-export const decodeAllocationLabel = (label: Hex) => hexToString(label, { size: 32 });
+/**
+ * A `bytes32` label as text, without its padding; '' for a label of all zeros, such as a borrower's before it accepts
+ * its terms. viem's `hexToString` trims the padding but keeps one zero byte of an all-zero value, which would draw as
+ * a name with nothing in it.
+ */
+export const decodeAllocationLabel = (label: Hex) =>
+  BigInt(label) === 0n ? '' : hexToString(label, { size: 32 });
 
 /**
  * The slices of any vault's `IDFIVault.allocations`, each with its share of their sum. A vault's own page names them
