@@ -9,9 +9,12 @@ import { expect, test } from '@playwright/test';
  *
  * Plain version: the test opens each page of the app and checks that it shows its title and does not crash.
  */
-const SERVED_PAGES: { address: string; heading: string }[] = [
+const SERVED_PAGES: { address: string; heading: string | RegExp }[] = [
   { address: '/', heading: 'swap, mint and redeem DFiUSD' },
   { address: '/dfiusd', heading: 'swap, mint and redeem DFiUSD' },
+  // The USD Prime Vault's page, whose title is the vault's name once the chain answers, and "vault" until then.
+  { address: '/vaults/0xDF1114D093e5998EA4141ff755f8eF237aC4A48c', heading: /^vault$/ },
+  { address: '/vaults', heading: /^vault$/ },
   { address: '/account', heading: 'My Account.' },
   { address: '/terms/GeneralTerms', heading: 'Terms and Conditions' },
   { address: '/terms/DFiUSDTerms', heading: 'DFIUSD Terms and Conditions' },

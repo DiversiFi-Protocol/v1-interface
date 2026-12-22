@@ -4,7 +4,7 @@ import { USD_PRIME } from './chain';
 import { expect, test } from './test';
 
 /**
- * The app built for a network whose vault list is empty, as mainnet's is until USD Prime launches there
+ * The app built for a network whose vault list is empty, as Sepolia's is
  * (playwright.config.ts serves it with `VITE_LOCAL_VAULTS` empty), on the local chain, which has no DFiUSD pool either.
  * The Vaults section must not exist at all: no entry in the side menu, on a wide screen or a phone, and no route, so
  * merging the section can never show an empty page. DFiUSD has nothing to show here either, so the side menu holds the

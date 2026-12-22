@@ -162,12 +162,21 @@ export const parseVaultList = (parsed: unknown): VaultList => {
  * The vault list of each public network. Each entry's description is reviewed text: what the vault invests in and
  * how it can lose money. Empty until a product launches on that network, and an empty list hides the whole Vaults
  * section (its nav entries and its routes).
- *
- * Adding USD Prime on mainnet is one entry in the `[mainnet.id]` list below:
- * `{ address, kind: 'usd-prime', description, depositScreener, withdrawalScreener, lens }`.
  */
 const VAULTS_BY_PUBLIC_CHAIN: Record<typeof mainnet.id | typeof sepolia.id, VaultEntry[]> = {
-  [mainnet.id]: [],
+  [mainnet.id]: [
+    // The USD Prime Vault. Each address is copied from dfi-vaults' mainnet deployment record,
+    // `deployments/usd-prime-1.json`: its `core`, `depositScreener`, `withdrawalScreener` and `lens`.
+    {
+      address: '0xDF1114D093e5998EA4141ff755f8eF237aC4A48c',
+      kind: 'usd-prime',
+      description:
+        'Lends USDC to real-world borrowers chosen by DiversiFi and keeps the rest in Aave v3. A borrower that does not repay, or a loss at Aave, lowers the share value.',
+      depositScreener: '0xF808f463aa0F7c0C13A2eccA6AC8E1448C62f1e8',
+      withdrawalScreener: '0xE6a2aF45d10cD7a24F128F065bDD290125D7a781',
+      lens: '0xF4C73145F6bAcb9FAEcc728bc650B9EAd76F8886',
+    },
+  ],
   [sepolia.id]: [],
 };
 

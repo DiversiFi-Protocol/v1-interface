@@ -13,7 +13,7 @@ The app served at app.diversifi.tech: swap, mint and redeem DFiUSD against the r
 It is a React app on Vite, served by a Cloudflare Worker that adds a country check in front of the static files.
 Every push to `main` deploys production; every other branch gets a preview URL behind Cloudflare Access.
 
-Plain version: this is the website where people trade DFiUSD and, once vaults launch, put money into them.
+Plain version: this is the website where people trade DFiUSD and put money into vaults.
 
 Detail: `docs/reference/vaults.md`, "Deploys and previews".
 
@@ -64,13 +64,13 @@ It has four kinds: `usd-prime` (the USD Prime Vault from dfi-vaults), `erc4626` 
 Each kind has one adapter, so a new kind is one more adapter, never code for one vault.
 The section exists only on a network whose list is not empty: with an empty list there is no entry in the side menu and no route, so the app never shows an empty Vaults page.
 There is no page listing every vault: the side menu's entry, USD Prime, opens the USD Prime vault's own page, and so does `/vaults`.
-Mainnet and Sepolia list nothing yet; the local chain reads its list from the build's environment.
+Mainnet lists the USD Prime Vault deployed there, at the addresses of dfi-vaults' mainnet deployment record; Sepolia lists nothing yet; the local chain reads its list from the build's environment.
 
 Plain version: pages for vaults you can put money in; the menu links straight to USD Prime.
-It only appears once at least one vault is listed for the network the app runs on.
+It only appears once at least one vault is listed for the network the app runs on, and the real website lists the USD Prime Vault on Ethereum.
 
 Detail: `docs/reference/vaults.md`, "The vault list", "Routes and navigation" and "The other vault kinds".
-Decided in: `docs/decisions/2026-12-10-other-vault-kinds-ported-from-v2.md`, `docs/decisions/2026-12-09-vaults-section-hidden-while-the-list-is-empty.md`, `docs/decisions/2026-12-09-local-vault-list-fixed-at-build.md`, `docs/decisions/2026-12-18-vaults-address-opens-the-menu-vault.md`.
+Decided in: `docs/decisions/2026-12-10-other-vault-kinds-ported-from-v2.md`, `docs/decisions/2026-12-09-vaults-section-hidden-while-the-list-is-empty.md`, `docs/decisions/2026-12-09-local-vault-list-fixed-at-build.md`, `docs/decisions/2026-12-18-vaults-address-opens-the-menu-vault.md`, `docs/decisions/2026-12-21-usd-prime-listed-on-mainnet.md`.
 
 ## The USD Prime depositor page
 

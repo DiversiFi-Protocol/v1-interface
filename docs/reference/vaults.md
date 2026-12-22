@@ -14,8 +14,10 @@ Tier-1 anchor: `docs/app.md`, "The Vaults section", "The USD Prime depositor pag
 - An entry holds only what the chain cannot say: `address`, `kind`, a reviewed `description`, an optional http(s) `link`, an optional `estimatedReadySeconds` (kept for `erc7540` and `usd-prime`), and the `depositScreener` and `withdrawalScreener` a `usd-prime` vault requires, with its optional `lens` (`UsdPrimeLens`: the deposit fee quote, the queue positions and the projected rate; see "The USD Prime page" for what the page lacks without it).
   Name, symbol, asset, decimals and every figure are read from the chain.
 - `parseVaultList` reads the shared shape `{ "vaults": [...] }` that dfi-vaults' `script/usd-prime-devnet.sh` writes, and leaves out, with a logged reason, an entry whose address is not an address, whose kind has no adapter, which has no description, which is `usd-prime` and does not name both screeners, or which repeats an address.
-- Public networks: `VAULTS_BY_PUBLIC_CHAIN` in `src/constants/vaults.ts`, empty for mainnet (1) and Sepolia (11155111).
-  **Listing USD Prime on mainnet is one entry in its `[mainnet.id]` list**: `{ address, kind: 'usd-prime', description, depositScreener, withdrawalScreener, lens }`, with the description reviewed for what the vault invests in and how it can lose money.
+- Public networks: `VAULTS_BY_PUBLIC_CHAIN` in `src/constants/vaults.ts`.
+  Mainnet (1) lists the USD Prime Vault: `address`, `depositScreener`, `withdrawalScreener` and `lens` are the `core`, `depositScreener`, `withdrawalScreener` and `lens` of dfi-vaults' `deployments/usd-prime-1.json` (vault `0xDF1114D093e5998EA4141ff755f8eF237aC4A48c`, lens `0xF4C73145F6bAcb9FAEcc728bc650B9EAd76F8886`), with a two-sentence description of what it invests in and how it can lose money, and no `link` or `estimatedReadySeconds`.
+  Sepolia (11155111) lists nothing.
+  Decided in: `docs/decisions/2026-12-21-usd-prime-listed-on-mainnet.md`.
   On the devnet the USD Prime page shows no description ("The USD Prime page").
 - The local chain (31337): `VITE_LOCAL_VAULTS`, the list as JSON, read when the app is built or served; unset or unreadable is an empty list.
   Decided in: `docs/decisions/2026-12-09-local-vault-list-fixed-at-build.md`.
