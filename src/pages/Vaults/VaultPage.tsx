@@ -67,7 +67,7 @@ export default function VaultPage() {
   // Until this block's answer lands, a page with no warning on it has not said that there is none.
   const isOutlookUpdating = outlook === undefined || outlook?.isUpdating === true;
 
-  // On public networks USD Prime's page keeps the reviewed text on how the vault can lose money.
+  // On public networks USD Prime's page keeps its description, in the project owner's words.
   const isDescriptionHidden = entry?.kind === 'usd-prime' && chain.id === hardhat.id;
 
   if (entry == null) {

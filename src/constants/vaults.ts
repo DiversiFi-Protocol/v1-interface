@@ -32,8 +32,7 @@ const isVaultKind = (kind: unknown): kind is VaultKind =>
 
 /**
  * One listed vault. Only what the chain cannot say is written here: where the vault is, how it is entered and left,
- * and a reviewed description of what it invests in and how it can lose money. Its name, symbol, asset, decimals and
- * every figure are read from the chain.
+ * and a reviewed description of it. Its name, symbol, asset, decimals and every figure are read from the chain.
  */
 export type VaultEntry = {
   address: Address;
@@ -159,9 +158,9 @@ export const parseVaultList = (parsed: unknown): VaultList => {
 };
 
 /**
- * The vault list of each public network. Each entry's description is reviewed text: what the vault invests in and
- * how it can lose money. Empty until a product launches on that network, and an empty list hides the whole Vaults
- * section (its nav entries and its routes).
+ * The vault list of each public network. Each entry's description is in words the project owner chose or approved.
+ * Empty until a product launches on that network, and an empty list hides the whole Vaults section (its nav entries
+ * and its routes).
  */
 const VAULTS_BY_PUBLIC_CHAIN: Record<typeof mainnet.id | typeof sepolia.id, VaultEntry[]> = {
   [mainnet.id]: [
@@ -171,7 +170,7 @@ const VAULTS_BY_PUBLIC_CHAIN: Record<typeof mainnet.id | typeof sepolia.id, Vaul
       address: '0xDF1114D093e5998EA4141ff755f8eF237aC4A48c',
       kind: 'usd-prime',
       description:
-        'Lends USDC to real-world borrowers chosen by DiversiFi and keeps the rest in Aave v3. A borrower that does not repay, or a loss at Aave, lowers the share value.',
+        'USD Prime lends USDC to real-world borrowers curated by DiversiFi and keeps the rest in Aave v3.',
       depositScreener: '0xF808f463aa0F7c0C13A2eccA6AC8E1448C62f1e8',
       withdrawalScreener: '0xE6a2aF45d10cD7a24F128F065bDD290125D7a781',
       lens: '0xF4C73145F6bAcb9FAEcc728bc650B9EAd76F8886',

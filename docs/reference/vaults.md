@@ -15,7 +15,7 @@ Tier-1 anchor: `docs/app.md`, "The Vaults section", "The USD Prime depositor pag
   Name, symbol, asset, decimals and every figure are read from the chain.
 - `parseVaultList` reads the shared shape `{ "vaults": [...] }` that dfi-vaults' `script/usd-prime-devnet.sh` writes, and leaves out, with a logged reason, an entry whose address is not an address, whose kind has no adapter, which has no description, which is `usd-prime` and does not name both screeners, or which repeats an address.
 - Public networks: `VAULTS_BY_PUBLIC_CHAIN` in `src/constants/vaults.ts`.
-  Mainnet (1) lists the USD Prime Vault: `address`, `depositScreener`, `withdrawalScreener` and `lens` are the `core`, `depositScreener`, `withdrawalScreener` and `lens` of dfi-vaults' `deployments/usd-prime-1.json` (vault `0xDF1114D093e5998EA4141ff755f8eF237aC4A48c`, lens `0xF4C73145F6bAcb9FAEcc728bc650B9EAd76F8886`), with a two-sentence description of what it invests in and how it can lose money, and no `link` or `estimatedReadySeconds`.
+  Mainnet (1) lists the USD Prime Vault: `address`, `depositScreener`, `withdrawalScreener` and `lens` are the `core`, `depositScreener`, `withdrawalScreener` and `lens` of dfi-vaults' `deployments/usd-prime-1.json` (vault `0xDF1114D093e5998EA4141ff755f8eF237aC4A48c`, lens `0xF4C73145F6bAcb9FAEcc728bc650B9EAd76F8886`), with the project owner's one-sentence description of what it invests in, and no `link` or `estimatedReadySeconds`.
   Sepolia (11155111) lists nothing.
   Decided in: `docs/decisions/2026-12-21-usd-prime-listed-on-mainnet.md`.
   On the devnet the USD Prime page shows no description ("The USD Prime page").
