@@ -5,7 +5,7 @@ import { legalStyles } from './legalStyles';
 /** The address the USD Prime schedule names as the place the documents are published. */
 export default function TermsIndexPage() {
   return (
-    <main className="self-start">
+    <main className="min-h-screen">
       <article className="p-8 pt-20">
         <div className={legalStyles}>
           <h1>Terms</h1>
