@@ -17,7 +17,7 @@ src/
 ├── main.tsx             # Provider nesting order (see Providers below)
 ├── pages/
 │   ├── Account/         # Account page, opened from the menu's account block: total value, points, vault positions (docs/reference/shell.md)
-│   ├── Terms/           # Standalone legal pages: General Terms, USD Prime terms and schedule, Privacy Notice, the two DFiUSD documents (docs/reference/shell.md)
+│   ├── Terms/           # Standalone legal pages: the /terms index, General Terms, USD Prime terms and schedule, Privacy Notice, the two DFiUSD documents (docs/reference/shell.md)
 │   ├── Vaults/          # Vaults section: list, vault page, one actions component per vault kind (docs/reference/vaults.md)
 │   └── Blocked.tsx      # Geo-compliance block
 ├── components/
@@ -74,7 +74,7 @@ All fetching is abstracted into hooks returning `{ data, isLoading, isError, isF
 - Layout: one frame, `src/design/AppShell.tsx`: a side menu at 1024px and wider, a drawer behind a menu button below (docs/reference/shell.md)
 - Route enums in `src/constants/routes.ts`
 - Sections are one list, `APP_SECTIONS` in `src/design/sections.ts`: each names its menu heading (`SECTION_GROUPS`: diversified tokens, diversified savings, vaults), routes, pages and whether the network has it; a section the network does not have has no menu entry and no route. Add a section there and nowhere else.
-- Main routes: `/` and `/dfiusd` DFiUSD (where the network has a reserve manager, `RESERVE_MANAGER_AVAILABLE`: the v1 BackingPool on mainnet and Sepolia, the v2 reserve manager from `VITE_LOCAL_DEPLOYMENT` on the devnet; elsewhere `/` is a "not on this network" notice, docs/reference/dfiusd.md) · `/vaults/:vaultAddress` (only when the chain's vault list is not empty; no page lists every vault: the menu's USD Prime entry and `/vaults` open the USD Prime vault's page) · `/account` (no section: the account block at the top of the side menu opens it on every network) · `/blocked` and `/terms/*` (outside the shell)
+- Main routes: `/` and `/dfiusd` DFiUSD (where the network has a reserve manager, `RESERVE_MANAGER_AVAILABLE`: the v1 BackingPool on mainnet and Sepolia, the v2 reserve manager from `VITE_LOCAL_DEPLOYMENT` on the devnet; elsewhere `/` is a "not on this network" notice, docs/reference/dfiusd.md) · `/vaults/:vaultAddress` (only when the chain's vault list is not empty; no page lists every vault: the menu's USD Prime entry and `/vaults` open the USD Prime vault's page) · `/account` (no section: the account block at the top of the side menu opens it on every network) · `/blocked`, `/terms` (the index listing the five documents) and `/terms/*` (outside the shell)
 - A page in the shell draws only its own `<main>`, in the `src/design/design.css` tokens.
 
 ## Testing
