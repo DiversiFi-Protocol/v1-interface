@@ -1,13 +1,15 @@
-import { cn } from '@/lib/tw';
+import { TermsRoutes } from '@/constants/routes';
+
+import { legalStyles } from './legalStyles';
 
 export default function GeneralTermsPage() {
   return (
     <main>
       <article className="p-8 pt-20">
         <div className={legalStyles}>
-          <h1>Terms and Conditions</h1>
+          <h1>General Terms and Conditions</h1>
           <h1>DiversiFi</h1>
-          <h3>Last updated: September 2025</h3>
+          <h3>Last updated: December 2026</h3>
 
           <p>
             These Terms of Service (these “Terms”) explain the terms and conditions by which you may
@@ -33,9 +35,22 @@ export default function GeneralTermsPage() {
             these Terms on the entity’s behalf.
           </p>
 
+          <h3>Product Terms</h3>
           <p>
-            For terms applicable to DFiUSD, please refer to the relevant DFiUSD Terms and
-            Conditions.
+            The following terms supplement these General Terms only for the product to which they
+            relate.
+          </p>
+          <p>
+            For terms applicable to DFiUSD, please refer to the{' '}
+            <a href={TermsRoutes.DFiUSDTerms}>DFiUSD Terms and Conditions</a> and, for Mint Users,
+            the <a href={TermsRoutes.DFiUSDMintUserTerms}>DFiUSD Mint User Agreement</a>. Their
+            respective provisions governing which agreement applies remain unchanged.
+          </p>
+          <p>
+            For terms applicable to the USD Prime Vault, please refer to the{' '}
+            <a href={TermsRoutes.USDPrimeTerms}>USD Prime Vault Terms and Conditions</a>, including
+            the schedule. They form part of these Terms for USD Prime. In the event of a conflict
+            with the USD Prime terms or schedule, these General Terms control.
           </p>
 
           <h3>
@@ -83,9 +98,16 @@ export default function GeneralTermsPage() {
           </p>
 
           <p>
-            Any communications, whether via the App or other media, by Bravo Labs and its affiliates
-            relating to DFiUSD are done as a service provider to the Diversifi Foundation and
-            Company.
+            The software for the USD Prime Vault will be open source at its launch. Use of that
+            software is governed by the license accompanying it. These Terms do not change any
+            software license.
+          </p>
+
+          <p>
+            The description of permissionless activity above does not apply to the USD Prime Vault’s
+            access, screening and settlement procedures. The Services also include the screening,
+            administration and operational services specified in the applicable product terms.
+            Access to the App does not by itself entitle you to use a product.
           </p>
 
           <h3>
@@ -98,16 +120,18 @@ export default function GeneralTermsPage() {
             Services, you agree that you are using the Wallet under the terms and conditions of the
             applicable third-party provider of such Wallet. Wallets are not associated with,
             maintained by, supported by or affiliated with the Company. You acknowledge and agree
-            that we are not party to any transactions concluded while or after accessing our App,
-            and we do not have possession, custody or control over any digital assets appearing on
-            the App. When you interact with the App, you retain control over your digital assets at
-            all times. The Company accepts no responsibility or liability to you in connection with
-            your use of a Wallet or data provided by the App in consummating transactions using a
-            Wallet, and makes no representations and warranties regarding how the Services will
-            interact with any specific Wallet. The private keys and/or seed phrases necessary to
-            access the assets held in a Wallet are not held by or known to the Company. The Company
-            has no ability to help you access or recover your private keys and/or seed phrases for
-            your Wallet, so please keep them in a safe place.
+            that, except as described in the USD Prime terms, we are not party to any transactions
+            concluded while or after accessing our App, and we do not have possession, custody or
+            control over any digital assets appearing on the App. When you interact with the App,
+            you retain control over your digital assets at all times, subject to the controls,
+            delays and freezes described in the applicable product terms. The Company accepts no
+            responsibility or liability to you in connection with your use of a Wallet or data
+            provided by the App in consummating transactions using a Wallet, and makes no
+            representations and warranties regarding how the Services will interact with any
+            specific Wallet. The private keys and/or seed phrases necessary to access the assets
+            held in a Wallet are not held by or known to the Company. The Company has no ability to
+            help you access or recover your private keys and/or seed phrases for your Wallet, so
+            please keep them in a safe place.
           </p>
 
           <h3>
@@ -133,25 +157,27 @@ export default function GeneralTermsPage() {
           </h3>
 
           <p>
-            While the Company does not presently charge any fees for the Services or the App,
-            transactions executed by you utilizing data provided by the App and your use of the
-            Services may cause you to incur fees such as blockchain gas or similar network fees, as
-            well as fees charged by the Protocol, if any, and Third Party Protocols. All such fees
-            displayed within your Wallet utilizing data inputs provided by the App are merely
-            estimates and may not reflect actual costs incurred in broadcasting a transaction for
-            execution according to the applicable consensus mechanism. Additionally, your external
-            Wallet provider may impose a fee. We are not responsible for any fees charged by a third
-            party. Due to the nature of distributed, public blockchains, transactions executed by
-            you utilizing data provided by the App and the Services are non-refundable and the
-            Company is not able to alter or mitigate any such fees. You will be responsible for
-            paying any and all taxes, duties and assessments now or hereafter claimed or imposed by
-            any governmental authority associated with your use of the Services, the App, the
-            Protocol, and Third-Party Protocols. In certain cases, your transactions may not be
-            successful due to an error with the blockchain or the Wallet, or due to changes in the
-            distributed blockchain environment (e.g., during a spike in demand for block space
-            and/or activity on the relevant network). We accept no responsibility or liability to
-            you for any such failed transactions, or any transaction or gas fees that may be
-            incurred by you in connection with such failed transactions.
+            While the Company does not presently charge any fees for the Services or the App, except
+            as specified in the applicable product terms, transactions executed by you utilizing
+            data provided by the App and your use of the Services may cause you to incur fees such
+            as blockchain gas or similar network fees, as well as fees charged by the Protocol, if
+            any, and Third Party Protocols. All such fees displayed within your Wallet utilizing
+            data inputs provided by the App are merely estimates and may not reflect actual costs
+            incurred in broadcasting a transaction for execution according to the applicable
+            consensus mechanism. Additionally, your external Wallet provider may impose a fee. We
+            are not responsible for any fees charged by a third party. Due to the nature of
+            distributed, public blockchains, transactions executed by you utilizing data provided by
+            the App and the Services are non-refundable and the Company is not able to alter or
+            mitigate any such fees. This does not prevent the cancellation, return or credit of a
+            request as described in the applicable product terms. You will be responsible for paying
+            any and all taxes, duties and assessments now or hereafter claimed or imposed by any
+            governmental authority associated with your use of the Services, the App, the Protocol,
+            and Third-Party Protocols. In certain cases, your transactions may not be successful due
+            to an error with the blockchain or the Wallet, or due to changes in the distributed
+            blockchain environment (e.g., during a spike in demand for block space and/or activity
+            on the relevant network). We accept no responsibility or liability to you for any such
+            failed transactions, or any transaction or gas fees that may be incurred by you in
+            connection with such failed transactions.
           </p>
 
           <h3>
@@ -231,6 +257,14 @@ export default function GeneralTermsPage() {
             for any of several reasons, including, without limitation, the malfunction of equipment,
             periodic updating, maintenance or repair of the Service or other actions that Company,
             in its sole discretion, may elect to take.
+          </p>
+
+          <p>
+            For USD Prime only, the Company may give an eligible professional or institutional user
+            written permission to use the Services for its own account, including through its
+            authorized representatives. Such use is permitted notwithstanding the personal
+            non-commercial use restriction above and the commercial purpose restriction below. No
+            other use is authorized by that permission.
           </p>
 
           <p style={{ marginBottom: 0 }}>
@@ -416,10 +450,10 @@ export default function GeneralTermsPage() {
             regulatory body in any jurisdiction. You understand and acknowledge that we do not
             broker trading orders on your behalf, match orders for buyers and sellers of securities
             or any other assets, or offer any products, financial or otherwise, for sale or
-            distribution. We also do not facilitate the execution or settlement of your
-            transactions, which occur entirely on public distributed blockchains. The App is
-            strictly a means by which users may construct transaction data to be utilized by the
-            individual user by executing transactions utilizing Wallets.
+            distribution. We also do not, except as described in the USD Prime terms, facilitate the
+            execution or settlement of your transactions, which occur entirely on public distributed
+            blockchains. The App is strictly a means by which users may construct transaction data
+            to be utilized by the individual user by executing transactions utilizing Wallets.
           </p>
 
           <p>
@@ -621,14 +655,14 @@ export default function GeneralTermsPage() {
 
           <p>
             You have the right to opt-out and not be bound by the arbitration provisions set forth
-            in these Terms by sending written notice of your decision to opt-out to legal@. The
-            notice must be sent to the Company within thirty (30) days of your first accessing the
-            Services or agreeing to these Terms; otherwise you shall be bound to arbitrate disputes
-            on a non-class basis in accordance with these Terms. If you opt out of only the
-            arbitration provisions, and not also the class action waiver, the class action waiver
-            still applies. You may not opt out of only the class action waiver and not also the
-            arbitration provisions. If you opt-out of these arbitration provisions, the Company also
-            will not be bound by them.
+            in these Terms by sending written notice of your decision to opt-out to{' '}
+            <a href="mailto:legal@bravolabs.xyz">legal@bravolabs.xyz</a>. The notice must be sent to
+            the Company within thirty (30) days of your first accessing the Services or agreeing to
+            these Terms; otherwise you shall be bound to arbitrate disputes on a non-class basis in
+            accordance with these Terms. If you opt out of only the arbitration provisions, and not
+            also the class action waiver, the class action waiver still applies. You may not opt out
+            of only the class action waiver and not also the arbitration provisions. If you opt-out
+            of these arbitration provisions, the Company also will not be bound by them.
           </p>
 
           <p>
@@ -736,21 +770,6 @@ export default function GeneralTermsPage() {
     </main>
   );
 }
-
-const legalStyles = cn(
-  'mx-auto max-w-[54rem]',
-  'text-foreground text-justify',
-  '[&_a]:text-primary [&_a]:underline',
-  '[&_p]:text-sm [&_p]:leading-6 [&_p]:mb-8 [&_p]:font-normal',
-  '[&_ul]:list-none [&_ul]:pl-4 [&_ul]:my-4 [&_ul]:text-sm [&_ul]:leading-6 [&_ul]:font-normal',
-  '[&_ul>li]:before:content-["("_counter(list-item)_")_"] [&_ul>li]:counter-increment-list-item',
-  '[&_h1]:text-2xl [&_h1]:font-bold [&_h1]:mb-4',
-  '[&_h2]:text-xl [&_h2]:font-bold [&_h2]:mb-4',
-  '[&_h3]:text-lg [&_h3]:font-bold [&_h3]:mb-4',
-  '[&_h4]:text-base [&_h4]:font-bold [&_h4]:mb-4',
-  '[&_h5]:text-sm [&_h5]:font-bold [&_h5]:mb-4',
-  '[&_h6]:text-xs [&_h6]:font-bold [&_h6]:mb-4'
-);
 
 const Underline = ({ children }: { children: React.ReactNode }) => {
   return <span className="underline">{children}</span>;

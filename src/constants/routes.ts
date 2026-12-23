@@ -14,6 +14,8 @@ export enum PageRoutes {
 
 export enum TermsRoutes {
   GeneralTerms = '/terms/GeneralTerms',
+  USDPrimeTerms = '/terms/USDPrimeTerms',
+  PrivacyNotice = '/terms/PrivacyNotice',
   DFiUSDTerms = '/terms/DFiUSDTerms',
   DFiUSDMintUserTerms = '/terms/DFiUSDMintUserTerms',
 }
