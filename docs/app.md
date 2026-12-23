@@ -25,6 +25,7 @@ The sections are one list in one config; each entry says whether the network has
 The menu groups them under headings, in order: diversified tokens, diversified savings and vaults; a heading with nothing on the network is not drawn.
 Today there are two: DFiUSD (swap, mint and redeem DFiUSD, also the start page) under diversified tokens, and USD Prime (the Vaults section) under vaults.
 The terms pages and the blocked page stand alone, outside the frame.
+The terms pages are the General Terms, the USD Prime Vault terms with their schedule, a privacy notice, and the DFiUSD Terms and Mint User Agreement; the footer links all five.
 
 The account block shows the connected wallet's short address, the account's total value in dollars and its points, and opens the Account page; without a wallet it offers to connect one.
 The total counts what the app tracks: the wallet's DFiUSD, its position in each listed vault, shares waiting in a withdrawal request included, and the stablecoins of DFiUSD's basket in the wallet at a dollar each.
@@ -37,7 +38,7 @@ In the top left corner is the DiversiFi logo, and under it is your account, with
 The menu only lists the parts of the app that have something to show on this network, under a few headings.
 
 Detail: `docs/reference/shell.md`, "The section config", "Routes", "The shell" and "The account block and the Account page".
-Decided in: `docs/decisions/2026-12-09-one-app-shell-with-a-section-config.md`, `docs/decisions/2026-12-10-dfiusd-section-on-the-devnet-through-the-v2-reserve-manager.md`, `docs/decisions/2026-12-19-account-block-at-the-top-of-the-menu.md`, `docs/decisions/2026-12-20-footer-without-the-risk-note.md`, `docs/decisions/2026-12-20-account-holdings-greatest-first-without-zeros.md`, `docs/decisions/2026-12-20-logo-at-the-top-left-of-the-menu.md`, `docs/decisions/2026-12-20-my-account-capitalized-without-settings.md`.
+Decided in: `docs/decisions/2026-12-09-one-app-shell-with-a-section-config.md`, `docs/decisions/2026-12-10-dfiusd-section-on-the-devnet-through-the-v2-reserve-manager.md`, `docs/decisions/2026-12-19-account-block-at-the-top-of-the-menu.md`, `docs/decisions/2026-12-20-footer-without-the-risk-note.md`, `docs/decisions/2026-12-20-account-holdings-greatest-first-without-zeros.md`, `docs/decisions/2026-12-20-logo-at-the-top-left-of-the-menu.md`, `docs/decisions/2026-12-20-my-account-capitalized-without-settings.md`, `docs/decisions/2026-12-23-new-terms-published-without-savings-and-dfiusd.md`.
 
 ## The DFiUSD section
 

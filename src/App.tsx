@@ -9,6 +9,9 @@ import Blocked from './pages/Blocked';
 import DFiUSDMintUserTermsPage from './pages/Terms/DFiUSDMintUserTermsPage';
 import DFIUSDTermsPage from './pages/Terms/DFiUSDTermsPage';
 import GeneralTermsPage from './pages/Terms/GeneralTermsPage';
+import PrivacyNoticePage from './pages/Terms/PrivacyNoticePage';
+import TermsIndexPage from './pages/Terms/TermsIndexPage';
+import USDPrimeTermsPage from './pages/Terms/USDPrimeTermsPage';
 
 const Account = lazy(() => import('./pages/Account/Account'));
 const PoolNotOnChain = lazy(() => import('./design/PoolNotOnChain'));
@@ -36,7 +39,10 @@ function App() {
       </Route>
       <Route path={PageRoutes.Blocked} element={<Blocked />} />
       {[
+        { path: PageRoutes.Terms, Page: TermsIndexPage },
         { path: TermsRoutes.GeneralTerms, Page: GeneralTermsPage },
+        { path: TermsRoutes.USDPrimeTerms, Page: USDPrimeTermsPage },
+        { path: TermsRoutes.PrivacyNotice, Page: PrivacyNoticePage },
         { path: TermsRoutes.DFiUSDMintUserTerms, Page: DFiUSDMintUserTermsPage },
         { path: TermsRoutes.DFiUSDTerms, Page: DFIUSDTermsPage },
       ].map(({ path, Page }) => (
