@@ -441,11 +441,10 @@ export default function USDPrimeTermsPage() {
             </li>
             <li>
               Eligible users: verified professional or institutional users only, meeting the
-              definition of accredited, professional or qualified investors under the laws of the
-              country where they reside, in any country outside the Prohibited Jurisdictions,
-              excluding Prohibited Persons under the General Terms. No additional restricted persons
-              or territories. Section 2 governs transfers and permitted representatives. No market
-              is approved by silence.
+              definition of an accredited investor, in any country outside the Prohibited
+              Jurisdictions, excluding Prohibited Persons under the General Terms. No additional
+              restricted persons or territories. Section 2 governs transfers and permitted
+              representatives. No market is approved by silence.
             </li>
             <li>
               Fees, recipients, fee valuation method, minimums, material conflicts and current

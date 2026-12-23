@@ -54,8 +54,9 @@ export default function PrivacyNoticePage() {
             </li>
             <li>
               <strong>Settings stored in your browser.</strong> The App keeps its display settings
-              in your browser’s local storage. It does not use advertising cookies, and we do not
-              run third-party analytics in the App.
+              and the address and type of the wallet you connected in your browser’s local storage.
+              It does not use advertising cookies, and we do not run third-party analytics in the
+              App.
             </li>
             <li>
               <strong>Wallet connection.</strong> If you connect through WalletConnect, that service

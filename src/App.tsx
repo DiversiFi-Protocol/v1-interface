@@ -10,6 +10,7 @@ import DFiUSDMintUserTermsPage from './pages/Terms/DFiUSDMintUserTermsPage';
 import DFIUSDTermsPage from './pages/Terms/DFiUSDTermsPage';
 import GeneralTermsPage from './pages/Terms/GeneralTermsPage';
 import PrivacyNoticePage from './pages/Terms/PrivacyNoticePage';
+import TermsIndexPage from './pages/Terms/TermsIndexPage';
 import USDPrimeTermsPage from './pages/Terms/USDPrimeTermsPage';
 
 const Account = lazy(() => import('./pages/Account/Account'));
@@ -38,6 +39,7 @@ function App() {
       </Route>
       <Route path={PageRoutes.Blocked} element={<Blocked />} />
       {[
+        { path: PageRoutes.Terms, Page: TermsIndexPage },
         { path: TermsRoutes.GeneralTerms, Page: GeneralTermsPage },
         { path: TermsRoutes.USDPrimeTerms, Page: USDPrimeTermsPage },
         { path: TermsRoutes.PrivacyNotice, Page: PrivacyNoticePage },

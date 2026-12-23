@@ -16,6 +16,7 @@ const SERVED_PAGES: { address: string; heading: string | RegExp }[] = [
   { address: '/vaults/0xDF1114D093e5998EA4141ff755f8eF237aC4A48c', heading: /^vault$/ },
   { address: '/vaults', heading: /^vault$/ },
   { address: '/account', heading: 'My Account.' },
+  { address: '/terms', heading: /^Terms$/ },
   { address: '/terms/GeneralTerms', heading: 'General Terms and Conditions' },
   { address: '/terms/USDPrimeTerms', heading: 'USD Prime Vault Terms and Conditions' },
   { address: '/terms/PrivacyNotice', heading: 'Privacy Notice' },

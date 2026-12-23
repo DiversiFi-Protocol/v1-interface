@@ -3,13 +3,13 @@ import { expect, test } from '@playwright/test';
 /**
  * The terms the live site publishes, as the mainnet production bundle serves them (playwright.config.ts).
  *
- * Intent, from the request to add the new terms to the live site, "everything that we made except for savings,
- * DeFiUSD": the General Terms, the USD Prime terms with their schedule filled and a privacy notice are published and
- * linked to each other; the Diversified Savings terms are not served; the two DFiUSD documents are the ones that were
- * live before.
+ * Requirement (docs/decisions/2026-12-23-new-terms-published-without-savings-and-dfiusd.md): the General Terms, the
+ * USD Prime terms with their schedule filled and a privacy notice are published and linked to each other, and
+ * app.diversifi.tech/terms, the address the schedule names, lists them; no Diversified Savings terms are served; the
+ * two DFiUSD documents are the ones that were live before.
  *
- * Plain version: the test follows the footer to the terms, reads the USD Prime schedule, and checks that the savings
- * terms are absent and the DFiUSD terms are as they were.
+ * Plain version: the test follows the footer to the terms, reads the USD Prime schedule, opens the terms address, and
+ * checks that the savings terms are absent and the DFiUSD terms are as they were.
  */
 test('the footer opens the published terms, the USD Prime schedule is complete and the privacy notice is linked', async ({
   page,
@@ -83,5 +83,25 @@ test('the DFiUSD documents are the versions that were live before', async ({ pag
     await page.goto(address);
     await expect(page.getByRole('heading', { name: heading })).toBeVisible();
     await expect(page.getByText('Last updated: September 2025')).toBeVisible();
+  }
+});
+
+test('app.diversifi.tech/terms lists the five documents the footer links', async ({ page }) => {
+  await page.goto('/terms');
+  await expect(page.getByRole('heading', { name: 'Terms', exact: true })).toBeVisible();
+  const footerLinks = await (async () => {
+    await page.goto('/');
+    return page
+      .getByRole('navigation', { name: 'terms' })
+      .getByRole('link')
+      .evaluateAll((links) => links.map((link) => [link.textContent, link.getAttribute('href')]));
+  })();
+  expect(footerLinks).toHaveLength(5);
+  await page.goto('/terms');
+  for (const [label, href] of footerLinks) {
+    await expect(page.getByRole('link', { name: label!, exact: true })).toHaveAttribute(
+      'href',
+      href!
+    );
   }
 });

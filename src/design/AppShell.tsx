@@ -8,7 +8,6 @@ import { hardhat } from 'viem/chains';
 import { useAccount, useDisconnect } from 'wagmi';
 
 import { chainId as APP_CHAIN_ID } from '@/constants/chain';
-import { TermsRoutes } from '@/constants/routes';
 
 import AccountBlock from './AccountBlock';
 import s from './AppShell.module.css';
@@ -17,6 +16,7 @@ import { SITE, X_PROFILE } from './coinData';
 import { Mark, Wordmark } from './coins';
 import './design.css';
 import { type AppSection, SHOWN_SECTION_GROUPS } from './sections';
+import { TERMS_LINKS } from './termsLinks';
 import {
   WalletButtonDisconnectContext,
   type WalletButtonDisconnectListeners,
@@ -36,13 +36,6 @@ const LEARN_LINKS = [
 const SOCIAL_LINKS = [
   { label: 'X', href: X_PROFILE },
   { label: 'Discord', href: 'https://discord.gg/wcCvAmwpy5' },
-];
-const TERMS_LINKS = [
-  { label: 'General Terms', href: TermsRoutes.GeneralTerms },
-  { label: 'USD Prime Terms', href: TermsRoutes.USDPrimeTerms },
-  { label: 'DFiUSD Terms', href: TermsRoutes.DFiUSDTerms },
-  { label: 'Mint User Agreement', href: TermsRoutes.DFiUSDMintUserTerms },
-  { label: 'Privacy Notice', href: TermsRoutes.PrivacyNotice },
 ];
 
 const shortAddress = (address?: string) =>
