@@ -402,7 +402,7 @@ export default function USDPrimeTermsPage() {
             <strong>Settings verified on December 22, 2026 against the deployed contracts.</strong>
           </p>
 
-          <ul>
+          <ul className="text-left">
             <li>
               Provider: Diversifi Stables, Inc. (Panama): registered name Diversifi Stables Inc., a
               corporation (sociedad anónima) registered in the Public Registry of Panama, Commercial
