@@ -2,7 +2,7 @@
 
 This is the global reference document: the summary tier, written to be read end to end.
 Each section ends with a "Detail:" line naming the file in `docs/reference/` that carries its exact rules, and a "Decided in:" line naming the records in `docs/decisions/` that hold the reasoning.
-Only the parts documented in this structure so far are covered here; `AGENTS.md` describes the stack, the source tree and the conventions of the rest.
+Only the parts documented in this structure so far are covered here; `AGENTS.md` describes the stack and the conventions of the rest.
 
 Plain version: this is the main explanation of the app.
 Each part says which detail file to open next, and which file explains why it was built that way.
