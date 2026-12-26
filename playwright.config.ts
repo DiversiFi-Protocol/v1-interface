@@ -7,6 +7,7 @@ import {
   MAINNET_BUILD_DIR,
   PLAIN_HTTP_HOST,
   SITE_CHAIN_RPC_PATH,
+  TESTNET_BUILD_DIR,
 } from './browser-e2e/servers';
 
 /**
@@ -14,7 +15,7 @@ import {
  * driven the way a person drives it - typing into fields, reading what the page says, pressing buttons.
  *
  * They need `pnpm e2e:chain` first, which deploys that chain and writes the app's wiring to `.env.e2e.local`; the dev
- * servers below serve the app in the matching Vite mode. Seven servers: the app with the chain's vault list; the same
+ * servers below serve the app in the matching Vite mode. Eight servers: the app with the chain's vault list; the same
  * app given the chain's DiversiFi deployment records too, for the specs of the DFiUSD section (`*.dfiusd.spec.ts`);
  * the same
  * app built with an empty list, for the spec that checks the Vaults section is hidden then (`*.emptyList.spec.ts`);
@@ -22,7 +23,8 @@ import {
  * the site's own address, as a phone opens it on a Tailscale address (`*.devnetWallet.spec.ts`); and a mainnet build, given the devnet wallet's settings, for the spec
  * that checks the wallet is not in it (`*.mainnetBuild.spec.ts`). The sixth is the app with no lens named for USD
  * Prime, for the measured rate (`*.noLens.spec.ts`). The seventh is the app told where an indexer is, which its
- * specs start themselves (`*.indexer.spec.ts`, `./browser-e2e/indexer.ts`).
+ * specs start themselves (`*.indexer.spec.ts`, `./browser-e2e/indexer.ts`). The eighth is a testnet build, for the spec
+ * that checks it names Sepolia (`*.testnetBuild.spec.ts`).
  *
  * One worker: the tests share one chain, and each one that changes it takes a snapshot and reverts to it, which would
  * undo another test's work if two ran at once.
@@ -42,6 +44,8 @@ const noLensAppPort = appPort + 5;
 const NO_LENS_SPECS = '**/*.noLens.spec.ts';
 const indexerAppPort = appPort + 6;
 const INDEXER_SPECS = '**/*.indexer.spec.ts';
+const testnetBuildAppPort = appPort + 7;
+const TESTNET_BUILD_SPECS = '**/*.testnetBuild.spec.ts';
 
 /** One line of the chain script's wiring, or nothing before the chain is up, so listing the tests still works. */
 const wired = (name: string) => {
@@ -91,6 +95,7 @@ export default defineConfig({
         DFIUSD_SPECS,
         NO_LENS_SPECS,
         INDEXER_SPECS,
+        TESTNET_BUILD_SPECS,
       ],
     },
     {
@@ -128,6 +133,11 @@ export default defineConfig({
       name: 'mainnet-build',
       testMatch: MAINNET_BUILD_SPECS,
       use: { baseURL: `http://127.0.0.1:${mainnetBuildAppPort}` },
+    },
+    {
+      name: 'testnet-build',
+      testMatch: TESTNET_BUILD_SPECS,
+      use: { baseURL: `http://127.0.0.1:${testnetBuildAppPort}` },
     },
   ],
   webServer: [
@@ -205,6 +215,16 @@ export default defineConfig({
         VITE_DEVNET_WALLET: 'true',
         VITE_DEVNET_WALLET_LABELS: DEVNET_WALLET_LABELS,
       },
+    },
+    {
+      // The production bundle, as `pnpm build:testnet` makes it for testnet.diversifi.tech.
+      command:
+        `pnpm exec vite build --mode testnet --outDir ${TESTNET_BUILD_DIR} --emptyOutDir --logLevel warn && ` +
+        `pnpm exec vite preview --mode testnet --outDir ${TESTNET_BUILD_DIR} --port ${testnetBuildAppPort} ` +
+        `--strictPort --host 127.0.0.1`,
+      url: `http://127.0.0.1:${testnetBuildAppPort}`,
+      reuseExistingServer: false,
+      timeout: 300_000,
     },
   ],
 });

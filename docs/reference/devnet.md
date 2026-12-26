@@ -26,7 +26,7 @@ Decided in: `docs/decisions/2026-12-09-devnet-wallet-in-devnet-builds-only.md`.
   Labelled accounts come first in the order listed, the rest follow as "Anvil #N", and the first is the default.
 - The picker sits at the foot of the app shell's side menu (`src/design/AppShell.tsx`, in the drawer below 1024px), in the app design's tokens (`DevnetWalletPicker.module.css`), so it is on every page in the shell and on none outside it; the chosen account and whether the wallet is connected are kept in `localStorage` (`devnet-wallet-account`, `devnet-wallet-connected`), so both outlive a reload.
 - ConnectKit connects every wallet straight onto the app's network (`initialChainId`), since the devnet wallet refuses a switch to mainnet, ConnectKit's first chain.
-- The app shell's network pill reads `DEVNET` on chain 31337 (`src/design/AppShell.tsx`).
+- The app shell's network pill reads `DEVNET` on chain 31337 (`shell.md`, "The shell").
 
 ## The devnet chain
 

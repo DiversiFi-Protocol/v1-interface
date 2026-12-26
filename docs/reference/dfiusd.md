@@ -63,8 +63,9 @@ Ported from v2-interface's `src/hooks/ReserveManager` (`origin/main`), into `src
 
 ## Words per network
 
-- `NETWORK_SENTENCE_NAME` (`src/constants/chain.ts`): "Ethereum mainnet", or "the DiversiFi devnet" on the local chain; the connect note and the wrong-network text use it.
-- The wrong-network button says "switch to Ethereum", or "switch to the devnet".
+- `NETWORK_NAMES` (`src/constants/chain.ts`) states every network's own names, so none is shown under another's.
+- `NETWORK_SENTENCE_NAME`: "Ethereum mainnet", "Sepolia testnet", or "the DiversiFi devnet" on the local chain; the connect note and the wrong-network text use it.
+- `NETWORK_SWITCH_NAME`: the wrong-network button says "switch to Ethereum", "switch to Sepolia" or "switch to the devnet".
 - The forms carry no explanatory sentences: what swap, mint and redeem do, how the review's amounts are worked out and how to switch networks sit behind the shared info icon (`shell.md`, "The shell") beside the tabs (test id `dfiusd-mode-info`), the review title (`dfiusd-review-info`) and the wrong-network title (`dfiusd-network-info`).
   The connect note stays in view, because it says no funds move.
 - Without an explorer the done screen leaves out the transactions link, and on the local chain the screen leaves out the "check the reserve" links, whose page reads Ethereum.

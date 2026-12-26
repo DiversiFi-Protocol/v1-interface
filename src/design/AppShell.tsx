@@ -4,10 +4,9 @@ import DevnetWalletPicker from '@/devnet/DevnetWalletPicker';
 import { devnetWalletEnabled } from '@/devnet/devnetWallet';
 import { useModal } from 'connectkit';
 import { Link, Outlet, matchPath, useLocation } from 'react-router-dom';
-import { hardhat } from 'viem/chains';
 import { useAccount, useDisconnect } from 'wagmi';
 
-import { chainId as APP_CHAIN_ID } from '@/constants/chain';
+import { chainId as APP_CHAIN_ID, NETWORK_LABEL } from '@/constants/chain';
 
 import AccountBlock from './AccountBlock';
 import s from './AppShell.module.css';
@@ -21,9 +20,6 @@ import {
   WalletButtonDisconnectContext,
   type WalletButtonDisconnectListeners,
 } from './walletButtonDisconnect';
-
-/** The network pill's name for the app's network: the local chain is the devnet, every other one is Ethereum. */
-const NETWORK_NAME = APP_CHAIN_ID === hardhat.id ? 'DEVNET' : 'ETHEREUM';
 
 /** Below this width the side menu is a drawer behind the top bar's menu button (`AppShell.module.css` agrees). */
 const NARROW_SCREEN_QUERY = '(max-width: 1023.98px)';
@@ -64,7 +60,7 @@ function WalletControl({ listeners }: { listeners: WalletButtonDisconnectListene
   return (
     <div className={s.walletControl}>
       <span className={`${s.network} ${wrongNetwork ? s.networkWrong : ''}`}>
-        {wrongNetwork ? 'WRONG NETWORK' : NETWORK_NAME}
+        {wrongNetwork ? 'WRONG NETWORK' : NETWORK_LABEL}
       </span>
       <button
         type="button"
@@ -198,7 +194,7 @@ export default function AppShell() {
           )}
 
           <div className={s.menuFoot}>
-            <span className={s.menuNetwork}>network · {NETWORK_NAME}</span>
+            <span className={s.menuNetwork}>network · {NETWORK_LABEL}</span>
             {/* Only in a devnet build with the devnet wallet (devnet/devnetWallet.ts). */}
             {devnetWalletEnabled && <DevnetWalletPicker />}
           </div>

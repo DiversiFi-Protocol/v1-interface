@@ -17,6 +17,22 @@ export const chain: Chain = {
  */
 export const EXPLORER_URL: string | null = chainId === hardhat.id ? null : 'https://etherscan.io';
 
-/** The app network's name in a sentence: "DFiUSD is on Ethereum mainnet". */
-export const NETWORK_SENTENCE_NAME =
-  chainId === hardhat.id ? 'the DiversiFi devnet' : 'Ethereum mainnet';
+/**
+ * What the app calls each network: `label` in the top bar and the menu, `inSentence` in "DFiUSD is on Ethereum
+ * mainnet", and `switchTo` on the button that moves a wallet there. Every network states its own, so none can be shown
+ * under another's name.
+ */
+const NETWORK_NAMES: Record<
+  typeof chainId,
+  { label: string; inSentence: string; switchTo: string }
+> = {
+  [mainnet.id]: { label: 'ETHEREUM', inSentence: 'Ethereum mainnet', switchTo: 'Ethereum' },
+  [sepolia.id]: { label: 'SEPOLIA', inSentence: 'Sepolia testnet', switchTo: 'Sepolia' },
+  [hardhat.id]: { label: 'DEVNET', inSentence: 'the DiversiFi devnet', switchTo: 'the devnet' },
+};
+
+export const {
+  label: NETWORK_LABEL,
+  inSentence: NETWORK_SENTENCE_NAME,
+  switchTo: NETWORK_SWITCH_NAME,
+} = NETWORK_NAMES[chainId];
