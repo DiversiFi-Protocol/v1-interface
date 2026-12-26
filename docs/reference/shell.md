@@ -1,6 +1,6 @@
 # The app shell and its sections
 
-> **This file owns:** the one frame every page renders in (`AppShell`), its side menu, drawer, top bar and footer, the section config (`APP_SECTIONS`) and which section each network shows, the routes the shell builds from it, the info icon every form shares (`InfoTip`), the account block, the account's total value and the Account page (what they count, and the points they read from the indexer), and the shell's browser tests.
+> **This file owns:** the one frame every page renders in (`AppShell`), its side menu, drawer, top bar and footer, the section config (`APP_SECTIONS`) and which section each network shows, the routes the shell builds from it, the info icon every form shares (`InfoTip`), the account block, the account's total value and the Account page (what they count, the coins they price and the points they read from the indexer), and the shell's browser tests.
 >
 > **This file does NOT own:** what the Vaults pages show (`vaults.md`), the devnet wallet itself and the notice on a network without a reserve manager (`devnet.md`), the swap, mint and redeem screen's own behavior (`dfiusd.md`), or the reasoning, which the decision records hold.
 >
@@ -8,7 +8,7 @@
 
 Tier-1 anchor: `docs/app.md`, "The app shell and its sections".
 
-Decided in: `docs/decisions/2026-12-09-one-app-shell-with-a-section-config.md`, `docs/decisions/2026-12-10-dfiusd-section-on-the-devnet-through-the-v2-reserve-manager.md`, `docs/decisions/2026-12-19-account-block-at-the-top-of-the-menu.md`, `docs/decisions/2026-12-20-footer-without-the-risk-note.md`, `docs/decisions/2026-12-20-account-holdings-greatest-first-without-zeros.md`, `docs/decisions/2026-12-20-logo-at-the-top-left-of-the-menu.md`, `docs/decisions/2026-12-20-my-account-capitalized-without-settings.md`, `docs/decisions/2026-12-23-new-terms-published-without-savings-and-dfiusd.md`.
+Decided in: `docs/decisions/2026-12-09-one-app-shell-with-a-section-config.md`, `docs/decisions/2026-12-10-dfiusd-section-on-the-devnet-through-the-v2-reserve-manager.md`, `docs/decisions/2026-12-19-account-block-at-the-top-of-the-menu.md`, `docs/decisions/2026-12-20-footer-without-the-risk-note.md`, `docs/decisions/2026-12-20-account-holdings-greatest-first-without-zeros.md`, `docs/decisions/2026-12-20-logo-at-the-top-left-of-the-menu.md`, `docs/decisions/2026-12-20-my-account-capitalized-without-settings.md`, `docs/decisions/2026-12-23-new-terms-published-without-savings-and-dfiusd.md`, `docs/decisions/2026-12-26-account-total-counts-coins-chainlink-prices.md`.
 
 ## The section config
 
@@ -59,18 +59,18 @@ Decided in: `docs/decisions/2026-12-09-one-app-shell-with-a-section-config.md`, 
 
 ## The account block and the Account page
 
-Decided in: `docs/decisions/2026-12-19-account-block-at-the-top-of-the-menu.md`, `docs/decisions/2026-12-20-account-holdings-greatest-first-without-zeros.md`, `docs/decisions/2026-12-20-my-account-capitalized-without-settings.md`.
+Decided in: `docs/decisions/2026-12-19-account-block-at-the-top-of-the-menu.md`, `docs/decisions/2026-12-20-account-holdings-greatest-first-without-zeros.md`, `docs/decisions/2026-12-20-my-account-capitalized-without-settings.md`, `docs/decisions/2026-12-26-account-total-counts-coins-chainlink-prices.md`.
 
 - **The total** (`useAccountHoldings`, `src/pages/Account/useAccountHoldings.ts`) is the account's total value, one list of `AccountHolding`s, the same for the block and the page: the wallet's DFiUSD (`useAssetBalances`) where `RESERVE_MANAGER_AVAILABLE`, then one per `LISTED_VAULTS` entry, read together by `useListedVaultSnapshots` (`src/hooks/Vaults/useVaults.ts`) with the same queries as the vault's own page, so a vault open elsewhere is read once, and only while a wallet is connected, since the block is on every page.
   A vault position is `vaultHoldingInAssets` (`src/pages/Vaults/vaultFigures.ts`): the shares in the wallet at today's worth plus what waits in its requests, the same figure as the USD Prime page's Your deposits.
   It counts in dollars where the vault is `usd-prime` or its asset `isDollarAsset`; another vault shows in its own units and is left out of the dollars.
   Then each coin of DFiUSD's basket (`useBasketCoins`: brand order on v1, the reserve manager's own order on v2) at a dollar a coin, from the same `useAssetBalances` read, in the coin's own color.
-  Other coins in the wallet are not tracked and not counted.
-- **The list** (`holdings` from the same hook) is the page's: from the greatest dollar value to the least (`byGreatestValue`), then a vault with no dollar price, then what has not read.
-  A holding worth less than a cent (`LEAST_DOLLARS_LISTED`), or a vault with no dollar price holding nothing, is counted but not listed; one that has not read or is a lower bound (`leavesOut`) stays, at any figure.
-  A basket coin has no row until the wallet's balances answer.
+  Then ether and every other coin of `WALLET_COINS`, on Ethereum mainnet only, at the chain's own prices (`useWalletCoins`; "The coins the total prices"); one the basket or the vault list also names is counted once, as theirs.
+- **The list** (`holdings` from the same hook) is the page's: from the greatest dollar value to the least (`byGreatestValue`), then a holding with no dollar price, then what has not read.
+  A holding worth less than a cent (`LEAST_DOLLARS_LISTED`), or one with no dollar price holding nothing, is counted but not listed; one that has not read or is a lower bound (`leavesOut`) stays, at any figure.
+  A basket coin has no row until the wallet's balances answer, and the coins of `WALLET_COINS` none until theirs do; where that read fails before any answer, one row "Other coins" (`OTHER_COINS_UNREAD`) stands for them at `-`.
   DFiUSD and the vaults take their colors from `PRODUCT_COLORS` before the sort, so a holding's color does not follow its place.
-- `AccountTotal` is unread (shown `-`) while no wallet is connected, the v2 basket has not read, or any holding has not read; otherwise it is the sum in dollars, with "at least " before it (`formatAccountTotal`, `src/pages/Account/accountFigures.ts`) where a holding is a lower bound (`leavesOut`: requests not all read, or a frozen USD Prime wallet with settled requests to claim) or is a vault with no dollar price holding more than nothing.
+- `AccountTotal` is unread (shown `-`) while no wallet is connected, the v2 basket has not read, the coins of `WALLET_COINS` have not read, or any holding has not read; otherwise it is the sum in dollars, with "at least " before it (`formatAccountTotal`, `src/pages/Account/accountFigures.ts`) where a holding is a lower bound (`leavesOut`: requests not all read, or a frozen USD Prime wallet with settled requests to claim) or has no dollar price and holds more than nothing (`holdsWithoutPrice`).
   Dollars are cut to the cent (`formatDollarsHeld`).
 - **Points** (`useWalletPoints`, `src/hooks/Indexer/useIndexer.ts`; `readWalletPoints`, `src/lib/indexer/indexer.ts`): the indexer's `GET /v1/points/{chainId}/{wallet}` with the wallet in lowercase, read every 30 seconds, only in a build with `VITE_INDEXER_URL`.
   The mainnet build names the live indexer, `https://dfi-indexer.bravolabs.xyz` (`.env.mainnet`), which serves the points campaigns recreated on Ethereum mainnet; the testnet build names none.
@@ -82,9 +82,33 @@ Decided in: `docs/decisions/2026-12-19-account-block-at-the-top-of-the-menu.md`,
   The points read `-` until they read, where the build names no indexer, and where the indexer serves none on this chain.
 - **The Account page** (`src/pages/Account/Account.tsx`, test id `account-page`, in `account.module.css`), titled "My Account.":
   - Wallet: the full address (`account-address`) with a link to the network's block explorer (`account-explorer-link`) where it has one; without a wallet, "Connect a wallet to see your account." and a "connect wallet" button, and none of the panels below.
-  - Total value: the total (`account-total`), a bar split by each holding's share, and each listed holding in the same order (`account-holding`, `data-holding` `dfiusd`, the vault's or the coin's lowercase address) with its value (`account-holding-value`: dollars, or the vault's own units without a price, "at least" where it leaves some out, `-` unread) and its share of the total to a tenth of a percent (`account-holding-share`, `-` where the total is unread or zero or the holding has no dollar price); a wallet with nothing has the total alone.
+  - Total value: beside the title, where `WALLET_COINS` has any, an info icon "what is counted" (`account-total-info`) saying what the total counts and leaves out; the total (`account-total`), a bar split by each holding's share, and each listed holding in the same order (`account-holding`, `data-holding` `dfiusd`, `eth`, `other-coins`, or the vault's or the coin's lowercase address) with its value (`account-holding-value`: dollars, or its own units without a price, a vault's position in its asset, "at least" where it leaves some out, `-` unread) and its share of the total to a tenth of a percent (`account-holding-share`, `-` where the total is unread or zero or the holding has no dollar price); a wallet with nothing has the total alone.
   - Points, beside it on a wide screen: the total (`account-points`), "as of <hour>" or "not counted yet" (`account-points-as-of`), and each activity and pool (`account-points-row`); "Points are not served on this network yet." without an indexer or on a chain it does not serve, "Your points did not load. They show when they do." when the read fails before any answer; a failed refresh leaves the last answer standing, with no note.
   - Vaults, where the section is shown: one `VaultPositionRow` per listed vault (`account-vault`), with the shares held (`account-vault-shares`), one share's value (`account-vault-share-value`, to `USD_PRIME_SHARE_PRICE_DECIMALS` for USD Prime), the same position figure and waiting lines as the vault card (`account-vault-position`, `describeWalletPosition` in `src/pages/Vaults/vaultFigures.ts`) and a link to the vault's page.
+
+## The coins the total prices
+
+Decided in: `docs/decisions/2026-12-26-account-total-counts-coins-chainlink-prices.md`.
+
+- **The list** is `WALLET_COINS` (`src/constants/walletCoins.ts`), per network and empty on Sepolia and the devnet, where nothing is read.
+  Each `WalletCoin` has its symbol, address (null for ether), decimals, color and `price`: the `PriceFactor`s whose product is one coin's price in dollars.
+  A `feed` is a Chainlink price feed, in dollars, ether or bitcoin, with its decimals and its heartbeat, the longest Chainlink lets it go without an update; a `redemption` is what one whole coin pays out by its own contract (`convertToAssets`, or wstETH's `stEthPerToken`).
+  So stETH is one feed, rETH is rETH / ETH times ETH / USD, wstETH is its redemption times stETH / USD, and sDAI is its redemption alone, since it pays out a basket coin counted at a dollar.
+- **The read** (`readWalletCoins`, `src/lib/walletCoins.ts`, through `useWalletCoins`, `src/hooks/useWalletCoins.ts`) is one Multicall3 call, every 30 seconds while a wallet is connected: the block's time, every balance, and every feed and redemption once however many coins share it.
+- **A price is not used** where its feed did not answer, answered zero or less, or was last updated longer ago than its heartbeat and an hour (`LATE_UPDATE_GRACE_SECONDS`), by the block's time; the hour is for an update sent on time and mined late.
+  A coin the wallet holds then has no dollar price (`dollars` null); one it has none of is worth zero whatever its price.
+- **Adding a coin.**
+  Check each of these on the chain, and never take an address from a search result:
+  - the contract's own `symbol()` and `decimals()`;
+  - the feed is on Chainlink's list for Ethereum mainnet and not marked for retirement, its `description()` names the pair, its `decimals()` match, and the heartbeat is the list's;
+  - for a redemption by `convertToAssets`, the contract's `asset()` is the coin whose price follows it, or a basket coin;
+  - the price worked out this way is within 2% of a market price from elsewhere;
+  - the coin is in neither DFiUSD's basket nor the vault list, and is not a receipt for a deposit in a lending app, whose debts the total does not know;
+  - its color stands out from the panel at 4.5 to 1 and is no other coin's.
+
+Plain version: the app has a list of well-known coins, and for each one it knows where on the blockchain its price is published.
+Every 30 seconds it asks, in one question, how many of each you have and what each is worth.
+If a price is too old, it is not used, and you see the number of coins instead.
 
 ## Browser end-to-end tests
 
@@ -95,6 +119,9 @@ Decided in: `docs/decisions/2026-12-19-account-block-at-the-top-of-the-menu.md`,
 - `browser-e2e/vaultsHidden.emptyList.spec.ts`: with an empty vault list the menu has the account block and no sections nav, on a desktop and in the phone's drawer.
 - `browser-e2e/appShell.mainnetBuild.spec.ts`: the mainnet production build lists DFiUSD and USD Prime under the account block, opens on DFiUSD at `/` and at `/dfiusd`, and USD Prime and `/vaults` open the mainnet USD Prime vault's page.
 - `browser-e2e/account.mainnetBuild.spec.ts`: the mainnet production build asks the live indexer's address for the connected wallet's points and shows a recorded answer of it beside the account block and, with its hour and each pool's points, on the Account page.
+- `browser-e2e/accountWalletCoins.mainnetBuild.spec.ts`: on the mainnet production build, the Nouns DAO treasury's holdings (ether, wrapped and staked ether, ENS and USDC) each at its price, from the greatest to the least, with their sum on the Account page and beside the account block, and the info icon's text; with an ETH / USD answer three hours old, the coins it prices in their own units and the total "at least" the rest; and with the read of the other coins refused, "Other coins" and both totals at `-`.
+  It works the figures out itself, with integer arithmetic, from a recording of what mainnet answered at one block (`MainnetRecording`, `browser-e2e/mainnetRecording.ts`, saved in `browser-e2e/recordings/`), so it needs no network.
+  A change that makes the app read something more of mainnet needs a new recording: run the spec with `E2E_RECORD_MAINNET_RPC` set to a public Ethereum RPC, such as `https://ethereum-rpc.publicnode.com`, and commit the file it writes.
 - `browser-e2e/servedPages.mainnetBuild.spec.ts`: every page the mainnet production build serves (`/`, `/dfiusd`, the USD Prime vault's page and `/vaults`, `/account`, `/terms` and the five terms pages, `/blocked` and an unknown address) shows its heading and throws no uncaught error, and the linked tab icon has the colors of the logo's ring mark.
 - `browser-e2e/terms.mainnetBuild.spec.ts`: `/terms` lists the five documents the footer links; the footer opens the General Terms, which link the DFiUSD, Mint User and USD Prime documents and name no savings product; the USD Prime schedule has its eight entries filled with no bracket left and links the privacy notice; no Diversified Savings terms route is served; the DFiUSD documents keep their September 2025 date.
 - `browser-e2e/networkName.testnetBuild.spec.ts` and `browser-e2e/networkName.mainnetBuild.spec.ts` (`browser-e2e/networkWords.ts`): the testnet and mainnet production builds each name their own network, and never the other's, in the top bar, the phone's menu, the line under connect wallet and the wrong-network screen, whose button moves the wallet there.
