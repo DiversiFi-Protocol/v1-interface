@@ -9,13 +9,13 @@ Tier-1 anchor: `docs/app.md`, "Dependencies".
 `vite`, `react-router-dom` and `postcss` are pinned and recorded, and so is every package forced past an advisory for the packages that use it.
 The other direct dependencies are still ranges in `package.json` and have no record here.
 
-On 2026-12-26 `pnpm audit` reported no critical and no high advisory for the lockfile, 5 moderate and 1 low (see "Advisories that remain").
+On 2026-12-26 `pnpm audit` reported no critical and no high advisory for the lockfile, and 2 moderate, both for `uuid` (see "Advisories that remain").
 Before the earlier forced versions it reported 2 critical and 68 high.
-Main, where this change starts, reported 19 moderate and 4 low, and this change leaves 5 moderate and 1 low.
+Main, where this change starts, reported 19 moderate and 4 low, and this change leaves 2 moderate.
 
 Plain version: every known serious hole in the packages this app is made of is closed, and so is every smaller one that has a fix this app can take.
-The ones left have no fix this app takes today: each needs a new major version, or a change to a connector Stephen has not yet approved, or has no fix at all.
-They are listed below with who could use them.
+The one left has a fix only in a new major version of `uuid`, and taking it is Stephen's decision.
+It is listed below with who could use it.
 
 ## vite 6.4.6
 
@@ -31,7 +31,7 @@ Before the change, this repository's dev server refused a file outside the proje
 ### Checks
 
 - Advisories: `pnpm audit` and OSV report none for `vite@6.4.6`, and `pnpm audit` none for the `esbuild`, `rollup`, `fdir` and `tinyglobby` versions it resolves to.
-  The `postcss`, `nanoid` and `source-map-js` it uses are recorded below.
+  The `postcss`, `nanoid`, `source-map-js` and `picomatch` it uses are recorded below.
 - Registry signatures verify and match the lockfile's integrity hashes for `vite` and each package version that changed with it, with the Linux x64 binaries of `esbuild` and `rollup` standing for the platform packages.
 - Provenance: `vite@6.4.6` was published by the repository's `publish.yml` workflow from tag `v6.4.6`, commit `129b54cb423c69048f6a9b5d5766033c0173ef77`, which is the tag's commit.
   `rollup` and `tinyglobby` have provenance; `esbuild`, `fdir`, `picomatch` and `@types/estree` have none and their contents were not compared with their source.
@@ -130,7 +130,7 @@ Other packages bring them in, and those packages' current releases, or the versi
 - An entry names the major version it replaces, so a package that asks for another major version is left alone.
 - An entry can also hold a package back: after upgrading a package from the "Used by" column, check whether it asks for a newer version itself, and drop the entry if it does.
 - Each version is the smallest in its line that has no known advisory, counting advisories that only the package's own repository has published, and without a mistake that a later release corrects for what this project uses.
-  Each has no known advisory in the lockfile today, so none is listed in "Advisories that remain".
+  Each has no known advisory in the lockfile today, except `uuid`, which is listed in "Advisories that remain".
   Several lines skip a version for that reason: `minimatch` 3.1.4 made ESLint skip subfolders for a pattern like `src/**/*.ts`, `h3` 1.15.9 rewrote request addresses, `cross-spawn` 7.1.1 broke some Windows batch files, `lodash` 4.18.0 was withdrawn by its authors, `minimatch` 11.0.8 and 11.0.9 keep a low advisory that 11.0.10 fixes, and `minimatch` 9.0.6 to 9.0.8 ask for another major version of `brace-expansion`.
 
 Plain version: some packages bring in other packages that have holes.
@@ -148,10 +148,13 @@ This list tells the installer to use the repaired version of each one.
 | `h3`                   | 1.15.1         | 1.15.10 | `unstorage`, WalletConnect's storage                                             | server code; not loaded in the browser                                                                                                             |
 | `ws` 7                 | 7.5.10         | 7.5.16  | WalletConnect's relay connection                                                 | only a Node program; browsers use their own WebSocket                                                                                              |
 | `ws` 8                 | 8.17.1, 8.18.0 | 8.23.4  | `viem`, `isows`, the MetaMask package                                            | only a Node program; browsers use their own WebSocket                                                                                              |
-| `bn.js`                | 4.12.1, 5.2.1  | 4.12.3, 5.2.3 | `elliptic`, in WalletConnect (4); `@coinbase/wallet-sdk` 3.9.3, in the Coinbase Wallet connector (5) | moderate: `maskn(0)` leaves a number whose `toString` and `divmod` loop forever; reaching it needs a caller that masks by zero bits, and the callers were not read |
+| `bn.js`                | 5.2.1          | 5.2.3         | `@coinbase/wallet-sdk` 3.9.3, in the Coinbase Wallet connector; `elliptic` and its `bn.js` 4 copy left the lockfile with the wallet update | moderate: `maskn(0)` leaves a number whose `toString` and `divmod` loop forever; reaching it needs a caller that masks by zero bits, and the callers were not read; visitors reach this copy only through Coinbase's version 3 or headless mode, which ConnectKit does not ask for |
+| `@metamask/sdk` and `@metamask/sdk-communication-layer` | 0.32.0 | 0.33.1 | nothing in the page: ConnectKit does not import the MetaMask connector | moderate: 0.32.0 could install the hijacked `debug` 4.4.2 ([GHSA-qj3p-xc97-xw74](https://github.com/advisories/GHSA-qj3p-xc97-xw74)); 0.33.1 adds an analytics package that sends to a MetaMask address when the SDK runs, and this app does not load it |
+| `es-toolkit`           | 1.33.0         | 1.53.1        | `@walletconnect/core` | moderate: a compatibility template compiles attacker-supplied options ([GHSA-mc5p-3gj7-h877](https://github.com/advisories/GHSA-mc5p-3gj7-h877)); the callers in WalletConnect were not read |
 
-The Coinbase SDK loads with a dynamic import when a visitor uses Coinbase Wallet, so the `bn.js` 5 copy reaches the page only then.
-`@babel/runtime` 7.26.10 and `semver` 7.8.6 are not in the table: `@metamask/sdk` and `@metamask/utils` use them, and ConnectKit imports only the Coinbase, WalletConnect, injected and Safe connectors, none of which imports the MetaMask packages.
+The Coinbase connector uses its newer SDK, 4.3.0, unless it is asked for version 3 or headless mode.
+ConnectKit asks for neither, so the `bn.js` 5 copy that the version 3 SDK uses is in the lockfile but not reached by visitors.
+`@babel/runtime` 7.26.10 and `semver` 7.8.6 are not in the table: ConnectKit imports only the Coinbase, WalletConnect, injected and Safe connectors, and none of those imports the MetaMask packages.
 As far as those imports show, no visitor's page loads them.
 
 `decode-uri-component` crosses a version line its user did not ask for, because no 0.2 release has the fix.
@@ -175,7 +178,8 @@ They matter because the same computer writes what visitors download.
 | `cross-spawn`     | 7.0.6         | 7.1.2         | ESLint                                    | critical, Windows only: a crafted command or argument runs another command      |
 | `brace-expansion` | 1.1.11        | 1.1.22        | `minimatch` 3                             | a crafted file pattern stalls or crashes the tool                               |
 | `minimatch`       | 3.1.2         | 3.1.5         | ESLint                                    | a crafted file pattern stalls or crashes the tool                               |
-| `minimatch` 11    | not in main   | 11.0.10       | `typescript-eslint` 8.77.0's parser       | low: 11.0.6 to 11.0.9 can be made to skip a shared cache weighting ([GHSA-3924-r96c-gp9w](https://github.com/advisories/GHSA-3924-r96c-gp9w)); 11.0.10 is the smallest 11 release without it, and 11.0.27 is not pinned until it is audited |
+| `minimatch` 11    | not in the first forced set | 11.0.10 | `typescript-eslint` 8.77.0's parser       | low: 11.0.6 to 11.0.9 can be made to skip a shared cache weighting ([GHSA-3924-r96c-gp9w](https://github.com/advisories/GHSA-3924-r96c-gp9w)); 11.0.10 is the smallest 11 release without it, and 11.0.27 is not pinned until it is audited |
+| `picomatch`       | 2.3.1, 4.0.2  | 2.3.2, 4.0.7  | Vite's build and watch tools (`tinyglobby`, `fdir`, `anymatch`, `micromatch`, `readdirp`) | moderate: a crafted pattern with POSIX character classes is accepted through method injection ([GHSA-3v7f-55p6-f55p](https://github.com/advisories/GHSA-3v7f-55p6-f55p)); a crafted extglob quantifier takes quadratic time ([GHSA-c2c7-rcm5-vvqj](https://github.com/advisories/GHSA-c2c7-rcm5-vvqj)) |
 | `browserslist`    | 4.24.4        | 4.28.7        | Autoprefixer, Babel                       | a crafted statistics file or many different queries crash the tool              |
 | `flatted`         | 3.3.3         | 3.6.1         | ESLint's cache                            | a crafted cache file crashes the tool or changes built-in objects               |
 | `js-yaml`         | 4.1.0         | 4.3.3         | ESLint, configuration readers             | a crafted settings file stalls the tool                                         |
@@ -184,7 +188,7 @@ They matter because the same computer writes what visitors download.
 | `source-map-js`   | 1.2.1         | 1.2.2         | `postcss`, `sass`                         | a crafted source map stalls the build                                           |
 | `@babel/core`     | 7.26.9        | 7.29.6        | `@vitejs/plugin-react`                    | low: compiling crafted code can read a source map from the computer running it, when the input controls the source map link |
 | `semver` 6        | 6.3.1         | 6.3.2         | Babel (`@babel/core`)                     | moderate: a crafted version range with many `v` or `=` characters takes quadratic time |
-| `semver` 7        | 7.7.1         | 7.8.6         | `typescript-eslint`'s parser (its `@typescript-estree`) | moderate: a crafted version range with many `v` or `=` characters takes quadratic time; whether the rules parse a range from outside the project was not read |
+| `semver` 7        | 7.7.1         | 7.8.6         | `typescript-eslint`'s parser (its `@typescript-eslint/typescript-estree`) | moderate: a crafted version range with many `v` or `=` characters takes quadratic time; whether the rules parse a range from outside the project was not read |
 | `@eslint/plugin-kit` | 0.2.7      | 0.3.4         | ESLint, whose own range is `^0.2.7`, so 0.3.4 is outside it; the lint and type-check runs are the checks that it works | low: a crafted config comment makes ESLint's parser take a long time            |
 | `ajv`             | 6.12.6        | 6.14.0        | ESLint                                    | moderate: a crafted pattern with the `$data` option enabled; whether ESLint turns that option on was not read |
 | `yaml`            | 2.7.0         | 2.8.3         | Tailwind's config loader (`postcss-load-config`) | moderate: a deeply nested YAML document overflows the stack; only the project's own config files are read |
@@ -202,7 +206,10 @@ They matter because the same computer writes what visitors download.
 - `typescript-eslint` 8.77.0, a direct dependency moved inside its `^8.22.0` range, with its `@typescript-eslint/*` 8.77.0 packages, `@eslint-community/*`, `@isaacs/nonrecursive-glob-match`, `eslint-visitor-keys` 5.0.1, `ignore` 7.0.18, `ts-api-utils` 2.5.0, `balanced-match` 4.0.4 and `brace-expansion` 5.1.6.
   Its dependencies that other packages also use, such as `preact`, `tslib` and `wonka`, stay at the versions main already has.
 - `sucrase` 3.35.1, inside Tailwind's `^3.35.0`, no longer uses `glob`, so `glob` 10, `minimatch` 9 and `brace-expansion` 2 are gone from the lockfile.
-- `bn.js` 4.12.3 and 5.2.3 replace the 4.12.1 and 5.2.1 copies, and `semver`, `yaml`, `ajv` and `postcss-selector-parser` replace theirs, each in place.
+- `bn.js` 5.2.3 replaces the 5.2.1 copy, and `semver`, `yaml`, `ajv` and `postcss-selector-parser` replace theirs, each in place.
+  The 4.12.1 copy is gone with `elliptic`, which the wallet update removed.
+- The wallet update, which moved 25 versions in and 42 out: `wagmi` 2.14.16 (pinned exactly, since a range would let the lockfile take a newer release), `@wagmi/connectors` 5.7.12, `@wagmi/core` 2.16.7, `@walletconnect/*` 2.19.2 (`ethereum-provider`, `core`, `sign-client`, `types`, `universal-provider`, `utils`, `relay-auth` 1.1.0, `jsonrpc-ws-connection` 1.0.16), `@metamask/sdk` and `@metamask/sdk-communication-layer` 0.33.1, `@metamask/sdk-install-modal-web` 0.32.1, the new `@metamask/sdk-analytics` 0.0.5, `es-toolkit` 1.53.1, `viem` 2.23.2, `openapi-fetch` 0.13.8, `openapi-typescript-helpers` 0.0.15, `@noble/curves` 1.8.0, `@noble/hashes` 1.7.0, `base-x` 5.0.1, `bs58` 6.0.0, `debug` 4.3.4 and `ms` 2.1.2.
+  Gone: `elliptic`, `bn.js` 4, `brorand`, `hash.js`, `hmac-drbg`, `minimalistic-*`, `lodash.isequal`, the `@stablelib/*` 1.0 copies, the MetaMask 0.32.0 and WalletConnect 2.17.0 packages, `wagmi` 2.14.11, `@wagmi/connectors` 5.7.7 and `@wagmi/core` 2.16.4.
 
 ## SVGO, removed
 
@@ -244,37 +251,38 @@ The second set has its own bullet below.
 - Changes since the version before: read for each package's main code, with nothing suspicious found.
   Not read: type files, source maps and minified copies, most CommonJS duplicates, and the parts of `react-router` named in its record.
   The data packages (`caniuse-lite`, `electron-to-chromium`, `node-releases`) were checked for anything but data, not line by line.
-- Round of the second forced set, on 2026-12-26: the 53 versions the lockfile adds against main, which include the `typescript-eslint` family, `sucrase` 3.35.1 and the Babel 7.29 line listed above.
+- Round of the second forced set, on 2026-12-26: the 53 versions the second round added to the lockfile, which include the `typescript-eslint` family, `sucrase` 3.35.1 and the Babel 7.29 line listed above.
   Advisories: `pnpm audit` on the lockfile, and OSV's npm data for each of the 53 versions, which report none.
   Registry signatures: all 53 verify against the registry's published keys.
   Integrity: all 53 lockfile hashes equal the registry's.
   Provenance: 39 have it; 14 do not: `@babel/runtime`, `@humanfs/core`, `@humanfs/node`, `@humanfs/types`, the three `@jridgewell` packages, `ajv`, `balanced-match`, both `bn.js` versions, `postcss-selector-parser`, `sucrase` and `yaml`.
   Contents against source, for those 14: the published source files equal the files at the tagged commit for `ajv`, `balanced-match`, `yaml` and `postcss-selector-parser`, and for `@humanfs/node`, `@humanfs/core`, `@humanfs/types`, the three `@jridgewell` packages and `bn.js` 4.12.3 and 5.2.3, which were checked by hand against the same tags.
-  `@babel/runtime` differs from its tag in one file, which was not reproduced; `sucrase` has no tag for 3.35.1.
+  `@babel/runtime` differs from its tag only in `README.md`; its 230 generated files were not reproduced.
+  `sucrase` has no tag for 3.35.1.
   Built files, such as `dist/` and `lib/` outputs, were not compared with their source.
   Install scripts: none runs `install` or `postinstall`; `prepare` runs on some of the 53, which registry installs do not run.
   Changes read: `bn.js` 4.12.1 to 4.12.3 adds a length check in two places, and 5.2.1 to 5.2.3 adds the same two checks and two README notes, with nothing else changed.
   `semver` 7.7.1 to 7.8.6 changes range parsing, prerelease matching and the `inc` command; its changed hunks were read, not every file.
   `semver` 6.3.1 to 6.3.2 was diffed and not read.
   Not done: the diffs of the other moved versions were not read; their diffs are in the evidence folder, one summary and one file per package, and are not yet read.
+- Round of the wallet update, on 2026-12-26: the 25 versions it added.
+  Advisories: OSV has none for any of the 25, and `pnpm audit` reports only `uuid`.
+  Registry signatures verify for all 25, and each lockfile hash equals the archive that was checked.
+  Provenance: 5 have it (`@wagmi/connectors` 5.7.12, `@wagmi/core` 2.16.7, `es-toolkit` 1.53.1, `viem` 2.23.2 and `wagmi` 2.14.16); 20 do not.
+  Install scripts: not checked in this round.
+  Changes read, in part: WalletConnect's `core`, `sign-client`, `utils`, `universal-provider`, `types`, `ethereum-provider`, `relay-auth` and `jsonrpc-ws-connection`; `wagmi` 2.14.16 (its version only); `@wagmi/connectors` 5.7.12 (versions and dependency moves); `@wagmi/core` 2.16.7 (account-null handling, `waitForCallsStatus`, the `eth_simulateV1` types); `@metamask/sdk` and its communication layer 0.33.1 (the analytics package, and a stable anonymous id); `@metamask/sdk-install-modal-web` 0.32.1 (assets); `ms` 2.1.2 (metadata); and `@noble/curves` 1.8.0 (type-level changes).
+  Not read: `viem` 2.23.2, `es-toolkit` 1.53.1, `base-x`, `bs58`, `openapi-fetch`, `openapi-typescript-helpers`, `debug` 4.3.4, and most of `@noble/hashes` 1.7.0.
+  A pattern scan of the 25 found network addresses only in comments, except the MetaMask analytics endpoint, which the app does not load.
 
 ## Advisories that remain
 
 None is critical or high.
-Who can reach them is judged from the advisory's text and the packages that use them; the packages' own callers were not read, only the import lists of ConnectKit and `@wagmi/connectors`.
-Each one has no fix this app takes today.
-The MetaMask fix is in a connector release the app does not use yet, and `uuid`'s fix is a new major line.
-`elliptic` and `@stablelib/ed25519` come from WalletConnect 2.17.0, which this app uses, and no fixed release exists for them.
-WalletConnect 2.19.2, which `wagmi` 2.14.16 brings with `@wagmi/connectors` 5.7.12, has neither in its dependency tree; that was checked from registry metadata, not from a built bundle.
-`wagmi` 2.14.16 keeps the MetaMask SDK at 0.32.0, so it does not clear the MetaMask row.
-Taking a fix in a new major version, or a connector upgrade, is a decision for Stephen, because it changes code the wallet loads or the API those packages call.
+Who can reach it is judged from the advisory's text and the packages that use it; the packages' own callers were not read, only the import lists of ConnectKit and `@wagmi/connectors`.
+It has no fix this app takes today: the fix is a new major line that the MetaMask packages do not ask for, and taking it changes the API those packages call, so it is a decision for Stephen.
 
 | Package                                                        | Severity | Who could reach it here, and the fix                                                                                                                                                                                     |
 | -------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `@metamask/sdk` and `@metamask/sdk-communication-layer` 0.32.0 | moderate | nobody: they are named because they could install the hijacked `debug` 4.4.2, which the lockfile does not have. The fix is 0.33.1, which `@wagmi/connectors` 5.10.1 and later carry; this app's wagmi 2.14.11 uses connectors 5.7.7, which does not, and wagmi 2.14.16 uses connectors 5.7.12, which does not either. Moving it changes the MetaMask connector's package, which this app's pages do not load today. |
 | `uuid` 8.3.2 and 9.0.1                                         | moderate | in the MetaMask packages: only a caller that passes its own buffer. The fix is uuid 11.1.1, a new major line the MetaMask packages do not ask for.                                                                        |
-| `elliptic` 6.6.1                                               | low      | in WalletConnect; no fixed release exists                                                                                                                                                                                |
-| `@stablelib/ed25519` 1.0.3                                     | moderate | in WalletConnect's relay sign-in: one signature can be written in two valid forms; no fixed release exists                                                                                                               |
 
-Plain version: every hole left is in a wallet package.
-Each one has a fix only in a newer connector or a new major version, and choosing that is Stephen's decision.
+Plain version: the one hole left is in the `uuid` package that the MetaMask packages use.
+Its fix is a new major version, and choosing that is Stephen's decision.

@@ -22,7 +22,7 @@ Plain version: find the topic here, then read its detail file.
   Decisions: `2026-12-09-devnet-wallet-in-devnet-builds-only.md`, `2026-12-09-app-screen-says-when-dfiusd-is-not-on-the-network.md`, `2026-12-10-dfiusd-section-on-the-devnet-through-the-v2-reserve-manager.md`, `2026-12-18-devnet-chain-reached-through-the-site.md`, `2026-12-19-hosted-devnet-chain-holds-the-diversifi-world.md`, `2026-12-20-hosted-devnet-site-reads-the-usd-prime-devnets-chain.md`.
   Global reference: [The devnet build](../app.md#the-devnet-build).
 - [Dependencies](dependencies.md): the audit record of pinned dependencies (`vite`, `react-router-dom`, `postcss`), the packages forced past an advisory (`pnpm.overrides`, `patches/query-string@7.1.3.patch`), the pnpm version they need (`packageManager`), the advisories that remain, and the oldest iPhone version the styles are kept working for (`browserslist`).
-  Status: those three and every forced package pinned and audited; the other direct dependencies are not recorded yet.
+  Status: those three and every forced package pinned and recorded with what was checked; the other direct dependencies are not recorded yet.
   Decisions: none.
   Global reference: [Dependencies](../app.md#dependencies).
 - [Rejected proposals](rejected-proposals.md): one line per design ruled against, with the record that ruled it out.
