@@ -39,6 +39,9 @@ export type ReserveFigures = {
   composition: 'ready' | 'empty' | 'unavailable';
   /** Undefined until everything it needs has read. */
   drift: AllocationDrift | undefined;
+  /** When these figures were read, in milliseconds. Undefined while unread, and offline, when no new round is made. */
+  readAt: number | undefined;
+  /** Whether the first answer is still on its way. False once a read has failed, until one succeeds. */
   isLoading: boolean;
 };
 
@@ -92,7 +95,7 @@ export function useReserveFigures(fixedBasket: readonly SupportedAsset[]): Reser
     },
   });
 
-  const data = query.data;
+  const { data, dataUpdatedAt, isPaused, isPending, isPlaceholderData } = query;
   const liveAssets = live.reserveAssets;
 
   return useMemo(() => {
@@ -160,16 +163,34 @@ export function useReserveFigures(fixedBasket: readonly SupportedAsset[]): Reser
             })),
           });
 
+    const basketUnread = RESERVE_MANAGER_IS_V2 && live.isError && liveAssets == null;
+    // An unreachable node does not make the query an error: the batch succeeds with every entry marked failed.
+    const readFailed = data?.some(({ status }) => status === 'failure') ?? false;
+
     return {
       rows,
-      basketUnread: RESERVE_MANAGER_IS_V2 && live.isError && liveAssets == null,
+      basketUnread,
       totalScaled,
       availableScaled,
       supply,
       surplusScaled,
       composition,
       drift,
-      isLoading: query.isLoading || assets == null,
+      readAt: data == null || isPaused || isPlaceholderData ? undefined : dataUpdatedAt,
+      isLoading:
+        !basketUnread &&
+        !readFailed &&
+        !isPaused &&
+        (isPending || isPlaceholderData || assets == null),
     };
-  }, [data, assets, liveAssets, live.isError, query.isLoading]);
+  }, [
+    data,
+    assets,
+    liveAssets,
+    live.isError,
+    dataUpdatedAt,
+    isPaused,
+    isPending,
+    isPlaceholderData,
+  ]);
 }

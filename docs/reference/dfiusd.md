@@ -1,6 +1,6 @@
 # The DFiUSD section
 
-> **This file owns:** the swap, mint and redeem screen's two reserve contracts and how a network picks one (`RESERVE_MANAGER_ADDRESS`, `RESERVE_MANAGER_AVAILABLE`, `RESERVE_MANAGER_IS_V2`), the local deployment record (`VITE_LOCAL_DEPLOYMENT`, `LOCAL_DEPLOYMENT`, `parseLocalDeployment`), the basket the screen shows (`useBasketCoins`, `useReserveAssets`, `liveBasketCoins`, `useReserveReading`), mint and redeem through the v2 router (`src/hooks/ReserveManager/`), swaps through recorded pools (`RECORDED_SWAP_POOLS`, `recordedSwapRoute`, `plannedSwapFee`), the screen's words per network, the v1 wind-down notice above the screen (`DfiusdV1Notice`, `X_PROFILE`, `SUBSTACK`), buying and minting off on v1 (`V1_BUYING_AND_MINTING_OFF`), and the reserve figures under the screen (`src/design/reserves/`, `useReserveFigures`, `useDfiusdTrust`, `useProtocolActivity`, `src/hooks/Governance/`).
+> **This file owns:** the swap, mint and redeem screen's two reserve contracts and how a network picks one (`RESERVE_MANAGER_ADDRESS`, `RESERVE_MANAGER_AVAILABLE`, `RESERVE_MANAGER_IS_V2`), the local deployment record (`VITE_LOCAL_DEPLOYMENT`, `LOCAL_DEPLOYMENT`, `parseLocalDeployment`), the basket the screen shows (`useBasketCoins`, `useReserveAssets`, `liveBasketCoins`), the backing panel beside it (`ReserveBar`, `useReserveReading`), mint and redeem through the v2 router (`src/hooks/ReserveManager/`), swaps through recorded pools (`RECORDED_SWAP_POOLS`, `recordedSwapRoute`, `plannedSwapFee`), the screen's words per network, the v1 wind-down notice above the screen (`DfiusdV1Notice`, `X_PROFILE`, `SUBSTACK`), buying and minting off on v1 (`V1_BUYING_AND_MINTING_OFF`), and the reserve figures under the screen (`src/design/reserves/`, `useReserveFigures`, `useDfiusdTrust`, `useProtocolActivity`, `src/hooks/Governance/`).
 >
 > **This file does NOT own:** the section's place in the menu and its routes (`shell.md`), the devnet wallet and the notice on a network without a reserve manager (`devnet.md`), or the reasoning, which the decision record holds.
 >
@@ -38,8 +38,30 @@ Decided in: `docs/decisions/2026-12-10-dfiusd-section-on-the-devnet-through-the-
 
 - `useBasketCoins` (`src/design/useBasketCoins.ts`) is the basket the screen, the reserve bar, the mini bar and Account show: `COINS` (brand order) on v1, and on v2 the reserve manager's `getCurrentAssetParams`, polled every 10 seconds, with each token's symbol read once and kept by address (`useReserveAssets`, ported from v2-interface).
 - `liveBasketCoins` gives a live coin the colour of the coin it stands in for (mUSDC is drawn as USDC, by its symbol without the leading `m`), else a fallback colour; each coin counts as its own issuer.
-- `useReserveReading` reads held amounts and targets for the coins `useBasketCoins` names; `useAssetBalances` reads the wallet's balance of DFiUSD and of the same coins.
+- `useAssetBalances` reads the wallet's balance of DFiUSD and of the same coins.
 - On a network without an explorer (`EXPLORER_URL` null, the local chain) the reserve bar's coins link nowhere.
+
+## The backing panel
+
+The panel beside the screen shows each coin's share of the reserve and says whether those figures are live.
+`useReserveReading` takes them from the same round of reads as the reserve figures under the screen (`useReserveFigures`, below), so the bar, the table and the ring agree.
+
+| Reading       | When                                                                          | The panel's label   | Each coin's share |
+| ------------- | ----------------------------------------------------------------------------- | ------------------- | ----------------- |
+| `loading`     | the first answer is still on its way                                          | "READING"           | a blank block     |
+| `live`        | every coin's holding and target was read in the latest round                  | "LIVE · hh:mm UTC"  | its share         |
+| `unavailable` | a read failed, the holdings and the total disagree, or the browser is offline | "COULD NOT BE READ" | a dash            |
+
+- Only a `live` reading carries figures and a time, so no other state can show them.
+  Until then the bar's segments are grey and keep each coin's usual width (`s` in `coinData.ts`), which is never written out as a figure, in the names a screen reader reads or in the redeem form's coin list either.
+- The time is when the latest round was read (`readAt`), so it moves on while the reserves stay the same.
+- A failed read is told from the batch's entries, not from the query's error: an unreachable node leaves the query successful with every entry marked failed.
+- Offline, the app pauses its reads instead of failing them, so a paused query counts as unread.
+- The reads go on every 10 seconds in every state, so the panel comes back by itself.
+  A node that takes a request and never answers is noticed only once the request times out, so LIVE can stand for up to about a minute after that node's last answer, with the time of that answer.
+
+Plain version: the panel says LIVE and a time only when the app has just read what backs DFiUSD.
+When it cannot read it, it says so and shows no numbers, and it keeps trying by itself.
 
 ## Mint and redeem on v2
 
@@ -130,5 +152,6 @@ Plain version: below the buttons, the page shows what backs DFiUSD and who can c
 ## The reserve figures' tests
 
 `browser-e2e/dfiusdReserve.dfiusd.spec.ts` runs in the `dfiusd` Playwright project, whose server builds the app with the deployment records of the test chain.
+Its backing panel tests refuse the page its chain, let it answer again and take the browser offline, and check what the panel says each time.
 `scripts/usd-prime-e2e-chain.sh` loads the saved DiversiFi world (`DIVERSIFI_WORLD_DIR`) into its private anvil before deploying the USD Prime Vault on it.
-`browser-e2e/dfiusdReserve.mainnetBuild.spec.ts` checks which panels the Ethereum build has.
+`browser-e2e/dfiusdReserve.mainnetBuild.spec.ts` checks which panels the Ethereum build has, and that with Ethereum unreachable the backing panel says so and no coin's usual share shows as a figure.

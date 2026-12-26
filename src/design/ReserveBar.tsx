@@ -1,14 +1,13 @@
 // The live reserve bar from diversifi.tech (web/components/ReserveBar.tsx). Same look and behaviour; the numbers
-// come from the client's read-only hooks (usePoolReserves, useAssets) instead of our own chain reads.
+// come from the client's own reading (useReserveReading) instead of the site's chain reads.
 import { useEffect, useRef, useState } from 'react';
 
 import s from './ReserveBar.module.css';
 import { coinUrl, fmtK, hhmm } from './coinData';
-import type { ReserveMode, ReserveReading } from './useReserveReading';
+import type { ReserveReading } from './useReserveReading';
 
 type Props = {
   reading: ReserveReading;
-  mode: ReserveMode;
   size?: 'lg' | 'md' | 'sm';
   readout?: boolean;
   showTotal?: boolean;
@@ -21,14 +20,14 @@ const BAR_H = { lg: 72, md: 40, sm: 12 };
 
 export function ReserveBar({
   reading,
-  mode,
   size = 'md',
   readout = false,
   showTotal = true,
   animate = true,
   status = false,
 }: Props) {
-  const loading = mode === 'loading';
+  const live = reading.mode === 'live' ? reading : undefined;
+  const isLive = live != null;
   const root = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(560);
   const [p, setP] = useState(animate ? 0 : 1);
@@ -56,7 +55,7 @@ export function ReserveBar({
     []
   );
   useEffect(() => {
-    if (!animate || started.current || loading) return;
+    if (!animate || started.current || !isLive) return;
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const go = () => {
       started.current = true;
@@ -87,49 +86,64 @@ export function ReserveBar({
     );
     io.observe(el);
     return () => io.disconnect();
-  }, [animate, loading]);
+  }, [animate, isLive]);
 
-  const data = reading.coins;
-  const coins = data.map((c) => c.coin);
-  const minCol = ((w - 12) * Math.min(...data.map((c) => c.current))) / 100;
+  const { coins } = reading;
+  // With nothing read, or nothing held, there are no shares to draw: each coin keeps its usual width, in grey.
+  const holding = live != null && live.figures.some(({ current }) => current > 0);
+  const widths = coins.map((c, i) => (holding ? live.figures[i].current : c.s));
+  const minCol = ((w - 12) * Math.min(...widths)) / 100;
   const stagger = size !== 'sm' && minCol < (size === 'lg' ? 64 : 52);
   const tickerFs = minCol < 36 ? 11 : size === 'lg' ? 13 : 12;
   const shareFs = minCol < 36 ? 13 : minCol < 48 ? 16 : size === 'lg' ? 24 : 16;
-  const asOf = hhmm(reading.readAt) + ' UTC';
-  // Balanced when every coin is within 0.05 percentage points of its target; issuers counted from the coin list (DAI and USDS share one).
-  const balanced = data.every((c) => Math.abs(c.current - c.target) < 0.05);
+  // Issuers counted from the coin list (DAI and USDS share one).
   const issuers = new Set(coins.map((c) => c.issuer)).size;
 
-  const h = hover >= 0 && !loading ? hover : -1;
-  const hc = h >= 0 ? data[h] : null;
-  const rd = hc
-    ? {
-        label: hc.t,
+  const h = hover >= 0 && isLive ? hover : -1;
+  const readoutOf = ({ figures, total, readAt }: NonNullable<typeof live>) => {
+    const asOf = hhmm(readAt) + ' UTC';
+    const hovered = figures[h];
+    if (hovered != null) {
+      return {
+        label: coins[h].t,
         color: coins[h].color,
-        value: hc.current.toFixed(1) + '%',
+        value: hovered.current.toFixed(1) + '%',
         scope:
-          (showTotal ? fmtK(hc.held) + ' held · ' : '') +
+          (showTotal ? fmtK(hovered.held) + ' held · ' : '') +
           'target ' +
-          hc.target.toFixed(1) +
+          hovered.target.toFixed(1) +
           '% · as of ' +
           asOf,
-      }
-    : status
-      ? {
-          label: 'RESERVE STATUS',
-          color: '',
-          value: loading ? '—' : balanced ? 'balanced' : 'off target',
-          scope: loading
-            ? 'reading the reserve contract'
-            : `${issuers} issuers · ${data.length} coins · as of ${asOf}`,
-        }
+      };
+    }
+    if (status) {
+      // Balanced when every coin is within 0.05 percentage points of its target.
+      const balanced = figures.every(({ current, target }) => Math.abs(current - target) < 0.05);
+      return {
+        label: 'RESERVE STATUS',
+        color: '',
+        value: balanced ? 'balanced' : 'off target',
+        scope: `${issuers} issuers · ${coins.length} coins · as of ${asOf}`,
+      };
+    }
+    return {
+      label: 'RESERVE',
+      color: '',
+      value: showTotal ? fmtK(total) : 'multi-issuer',
+      scope: (showTotal ? 'every basket coin' : 'no single issuer') + ' · as of ' + asOf,
+    };
+  };
+  const rd =
+    live != null
+      ? readoutOf(live)
       : {
-          label: 'RESERVE',
+          label: status ? 'RESERVE STATUS' : 'RESERVE',
           color: '',
-          value: loading ? '—' : showTotal ? fmtK(reading.total) : 'multi-issuer',
-          scope: loading
-            ? 'reading the reserve contract'
-            : (showTotal ? 'every basket coin' : 'no single issuer') + ' · as of ' + asOf,
+          value: '-',
+          scope:
+            reading.mode === 'loading'
+              ? 'reading the reserve contract'
+              : 'could not read the reserve contract',
         };
 
   const onSegClick = (i: number) => (e: React.MouseEvent) => {
@@ -144,7 +158,6 @@ export function ReserveBar({
     <div
       ref={root}
       className={s.root}
-      style={{ opacity: mode === 'unavailable' ? 0.35 : 1 }}
       onMouseLeave={() => setHover(-1)}
       onPointerDown={(e) => {
         touch.current = e.pointerType === 'touch';
@@ -159,7 +172,7 @@ export function ReserveBar({
       )}
       <div
         className={s.bar}
-        style={{ height: BAR_H[size], transform: shown || loading ? 'scaleX(1)' : 'scaleX(0)' }}
+        style={{ height: BAR_H[size], transform: shown || !isLive ? 'scaleX(1)' : 'scaleX(0)' }}
       >
         {coins.map((c, i) => (
           <a
@@ -167,15 +180,15 @@ export function ReserveBar({
             href={coinUrl(c)}
             target="_blank"
             rel="noopener"
-            aria-label={`${c.t}, ${data[i].current.toFixed(1)} percent of the reserve.${coinUrl(c) ? ' Opens its balance on Etherscan.' : ''}`}
-            onMouseEnter={() => !loading && setHover(i)}
-            onFocus={() => !loading && setHover(i)}
+            aria-label={`${c.t}${live ? `, ${live.figures[i].current.toFixed(1)} percent of the reserve` : ''}.${coinUrl(c) ? ' Opens its balance on Etherscan.' : ''}`}
+            onMouseEnter={() => isLive && setHover(i)}
+            onFocus={() => isLive && setHover(i)}
             onBlur={() => setHover(-1)}
             onClick={onSegClick(i)}
             className={s.seg}
             style={{
-              flex: `${data[i].current} 1 0px`,
-              background: loading ? 'var(--line)' : c.color,
+              flex: `${widths[i]} 1 0px`,
+              background: holding ? c.color : 'var(--line)',
               opacity: h >= 0 && h !== i ? 0.28 : 1,
             }}
           />
@@ -186,11 +199,11 @@ export function ReserveBar({
           {coins.map((c, i) => (
             <div
               key={c.t}
-              onMouseEnter={() => !loading && setHover(i)}
+              onMouseEnter={() => isLive && setHover(i)}
               className={s.col}
               style={{
-                flex: `${data[i].current} 1 0px`,
-                opacity: !shown && !loading ? 0 : h >= 0 && h !== i ? 0.35 : 1,
+                flex: `${widths[i]} 1 0px`,
+                opacity: !shown && isLive ? 0 : h >= 0 && h !== i ? 0.35 : 1,
                 transitionDelay: settled ? '0ms' : 500 + i * 110 + 'ms',
               }}
             >
@@ -204,16 +217,20 @@ export function ReserveBar({
                 </span>
                 <span
                   style={{ fontSize: shareFs }}
-                  className={loading ? `${s.share} skel` : s.share}
+                  className={reading.mode === 'loading' ? `${s.share} skel` : s.share}
                 >
-                  {loading ? '00.0%' : (data[i].current * (shown ? p : 1)).toFixed(1) + '%'}
+                  {live
+                    ? (live.figures[i].current * (shown ? p : 1)).toFixed(1) + '%'
+                    : reading.mode === 'loading'
+                      ? '00.0%'
+                      : '-'}
                 </span>
               </div>
             </div>
           ))}
         </div>
       )}
-      {readout && mode !== 'unavailable' && (
+      {readout && (
         <div className={s.readout} aria-live="polite">
           <span className={s.rdLabel}>
             {rd.color && <i className="sw" style={{ background: rd.color }} />}

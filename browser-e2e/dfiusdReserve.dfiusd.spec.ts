@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import {
   type Address,
   encodeFunctionData,
@@ -8,7 +9,7 @@ import {
   zeroHash,
 } from 'viem';
 
-import { onSnapshot, publicClient, sendAs, testClient, world } from './chain';
+import { onSnapshot, publicClient, RPC_URL, sendAs, testClient, world } from './chain';
 import { expect, test } from './test';
 
 /*
@@ -178,6 +179,80 @@ test('the reserve figures are the ones the chain holds, split against the coins 
     // The backing bar shows the same split, to one decimal.
     await expect(bar).toContainText(`${(share * 100).toFixed(1).slice(0, -1)}`);
   }
+});
+
+// Intent: the backing panel says LIVE with a time only while its reserve figures have been read, and says plainly when
+// they could not be.
+const backingPanel = (page: Page) => page.getByRole('complementary', { name: 'backing' });
+
+const expectNoFigures = async (page: Page) => {
+  const panel = backingPanel(page);
+  await expect(panel).toContainText('COULD NOT BE READ');
+  await expect(panel).toContainText('could not read the reserve contract');
+  await expect(panel).not.toContainText('LIVE');
+  await expect(panel).not.toContainText('UTC');
+  await expect(panel).not.toContainText(/\d%/);
+};
+
+const expectLive = async (page: Page, time: string) => {
+  const panel = backingPanel(page);
+  await expect(panel).toContainText(`LIVE · ${time} UTC`);
+  await expect(panel).toContainText(/\d\.\d%/);
+  await expect(panel).not.toContainText('COULD NOT BE READ');
+};
+
+test('the backing panel is LIVE only while the chain answers, and comes back by itself', async ({
+  page,
+}) => {
+  let chainAnswers = false;
+  await page.route(
+    (url) => url.origin === new URL(RPC_URL).origin,
+    (route) => (chainAnswers ? route.fallback() : route.abort())
+  );
+  await page.clock.install({ time: new Date('2026-12-26T10:00:00Z') });
+
+  await page.goto('/dfiusd');
+  await expectNoFigures(page);
+
+  chainAnswers = true;
+  await page.clock.fastForward('10:00');
+  await expectLive(page, '10:10');
+  // Targets that failed to read at first are read again too: unread ones would make every coin look off its target.
+  await expect(backingPanel(page)).toContainText('balanced');
+
+  chainAnswers = false;
+  await page.clock.fastForward('10:00');
+  await expectNoFigures(page);
+
+  chainAnswers = true;
+  await page.clock.fastForward('10:00');
+  await expectLive(page, '10:30');
+});
+
+test('the time beside LIVE is that of the latest read, though the reserves did not change', async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date('2026-12-26T10:00:00Z') });
+  await page.goto('/dfiusd');
+  await expectLive(page, '10:00');
+  await page.clock.fastForward('05:00');
+  await expectLive(page, '10:05');
+});
+
+test('the backing panel stops saying LIVE while the browser is offline', async ({
+  page,
+  context,
+}) => {
+  await page.clock.install({ time: new Date('2026-12-26T10:00:00Z') });
+  await page.goto('/dfiusd');
+  await expectLive(page, '10:00');
+
+  await context.setOffline(true);
+  await page.clock.fastForward('05:00');
+  await expectNoFigures(page);
+
+  await context.setOffline(false);
+  await expectLive(page, '10:05');
 });
 
 test('the trust strip says when the maintainer pauses minting, and burning stays open', async ({
