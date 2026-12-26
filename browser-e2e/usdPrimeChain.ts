@@ -11,6 +11,7 @@ import {
   zeroHash,
 } from 'viem';
 
+import { usdPrimeDepositScreenerAbi } from '../src/abi/usdPrimeDepositScreener';
 import { usdPrimeLensAbi } from '../src/abi/usdPrimeLens';
 import { usdPrimeVaultAbi } from '../src/abi/usdPrimeVault';
 import { ACCOUNTS, publicClient, RPC_URL, sendAs, testClient, USD_PRIME } from './chain';
@@ -162,6 +163,14 @@ export const runAdminBatch = async (calls: readonly { target: Address; data: Hex
   await passTime(twoDays);
   await asProposer('executeBatch', batch);
 };
+
+/** What the deposit screener keeps of each request, in USDC units: a launch level the contracts' deploy script picks. */
+export const depositScreeningFee = () =>
+  publicClient.readContract({
+    address: USD_PRIME.depositScreener,
+    abi: usdPrimeDepositScreenerAbi,
+    functionName: 'screeningFee',
+  });
 
 /** Sets the vault's fees as its timelock, keeping the deploy's flat fees unless told otherwise. */
 export const setFees = ({

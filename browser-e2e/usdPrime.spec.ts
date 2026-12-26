@@ -44,7 +44,9 @@ import {
 import { expect, test } from './test';
 import {
   asOperator,
+  asTimelock,
   asYearlyRate,
+  depositScreeningFee,
   giveShares,
   investPool,
   lendToSecondBorrower,
@@ -103,7 +105,6 @@ const coreAbi = parseAbi([
 const screenerAbi = parseAbi([
   'function approve(uint256 requestId) returns (uint256)',
   'function reject(uint256 requestId)',
-  'function screeningFee() view returns (uint256)',
   'function requestsOf(address controller, uint256 start, uint256 count) view returns (uint256[] ids, uint256 total)',
 ]);
 const mintableAbi = parseAbi(['function mint(address to, uint256 amount)']);
@@ -505,11 +506,7 @@ test('a screened deposit shows its screening fee and maximum fee, and once appro
     await expect(route).toContainText('taken even if the request is turned down');
 
     const form = page.getByTestId('usd-prime-deposit');
-    const screeningFee = await publicClient.readContract({
-      address: USD_PRIME.depositScreener,
-      abi: screenerAbi,
-      functionName: 'screeningFee',
-    });
+    const screeningFee = await depositScreeningFee();
     // The smallest checked deposit is the vault's minimum plus the screening fee; the reason is behind the info icon.
     await expect(form.getByTestId('usd-prime-deposit-minimum')).toHaveText(
       `Minimum ${inUsdc(usdc('100') + screeningFee)}`
@@ -618,11 +615,7 @@ test('a screened deposit the operator rejects keeps only the screening fee', asy
       functionName: 'reject',
       args: [await newestScreenerRequest(USD_PRIME.depositScreener, screenedHolder)],
     });
-    const screeningFee = await publicClient.readContract({
-      address: USD_PRIME.depositScreener,
-      abi: screenerAbi,
-      functionName: 'screeningFee',
-    });
+    const screeningFee = await depositScreeningFee();
     const row = requestRows(page).first();
     await expect(row).toHaveAttribute('data-status', 'rejected', { timeout: 45_000 });
     await expect(row.getByTestId('usd-prime-request-status')).toHaveText(
@@ -645,17 +638,22 @@ test('a screened deposit the vault’s fee outgrows while the wallet’s USDC ap
     await openConnected(page, vaultPath, screenedHolder);
     const form = page.getByTestId('usd-prime-deposit');
     const usdcBefore = await balanceOf(USD_PRIME.usdc, screenedHolder);
-    await form.getByTestId('usd-prime-deposit-amount').fill('155');
-    // The 5 USDC screening fee and the vault's 1 USDC.
-    await expect(form.getByTestId('usd-prime-deposit-expected-fee')).toHaveText('6.00 USDC');
+    const screeningFee = await depositScreeningFee();
+    const leftByScreeningFee = usdc('150');
+    await form
+      .getByTestId('usd-prime-deposit-amount')
+      .fill(formatUnits(leftByScreeningFee + screeningFee, 6));
+    await expect(form.getByTestId('usd-prime-deposit-expected-fee')).toHaveText(
+      inUsdc(screeningFee + (await quotedDepositFee(leftByScreeningFee)))
+    );
 
     const waitingTransactions = async () => (await testClient.getTxpoolStatus()).pending;
     await withMiningPaused(async () => {
       await form.getByTestId('usd-prime-deposit-submit').click();
       await expect.poll(waitingTransactions).toBe(1);
-      // One block holds the USDC approval and the fee rise, so the page checks the request only once the fee is 150
-      // USDC, all that the screening fee leaves of the deposit.
-      const feeRise = setFees({ flatDepositFee: usdc('150') });
+      // One block holds the USDC approval and the fee rise, so the page checks the request only once the fee is all
+      // that the screening fee leaves of the deposit.
+      const feeRise = setFees({ flatDepositFee: leftByScreeningFee });
       await expect.poll(waitingTransactions).toBe(2);
       await testClient.mine({ blocks: 1 });
       await feeRise;
@@ -2593,8 +2591,15 @@ test('a screened request the screener would refuse for its fees is offered neith
       functionName: 'transfer',
       args: [screenedHolder, parseUnits('700', 18)],
     });
-    // A 5% withdrawal fee beside the flat 1 USDC and the 5 USDC screening fee. A request worth a little over 6 USDC
-    // then clears the fees the vault takes on what reaches it, but not the fees the screener weighs on all of it.
+    // A 5% withdrawal fee beside the flat 1 USDC and a 5 USDC screening fee. A request worth a little over 6 USDC
+    // then clears the fees the vault takes on what reaches it, but not the fees the screener weighs on all of it. A
+    // smaller screening fee would leave the two rules only cents apart.
+    await asTimelock({
+      address: USD_PRIME.withdrawalScreener,
+      abi: usdPrimeWithdrawalScreenerAbi,
+      functionName: 'setScreeningFee',
+      args: [usdc('5')],
+    });
     await setFees({
       withdrawalFeeWad: parseUnits('0.05', 18),
       performanceFeeWad: parseUnits('0.1', 18),
