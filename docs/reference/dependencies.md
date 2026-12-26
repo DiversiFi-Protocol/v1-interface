@@ -144,15 +144,16 @@ Not forked in this change, and the decision is Stephen's.
 The app depends on its hooks, and the attack value is high, since it runs in every visitor's page beside their wallet.
 The scores below make a case for a fork, which is a follow-up for Stephen to decide, as the `uuid` entry is.
 
-| Criterion        | Score  | Evidence                                                                                                                                                                                                                       |
-| ---------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Sub-dependencies | high   | 274 of the 880 package versions in the lockfile are reached through `wagmi`, and 200 of those no other part of the project reaches: `@wagmi/core`, `@wagmi/connectors`, `viem` 2.23.2, WalletConnect 2.19.2 and their packages |
-| Surface area     | medium | about a dozen hooks and functions, one connector and the chain list; the rest of the package is unused                                                                                                                         |
-| Attack value     | high   | runs in every visitor's page beside their wallet, and asks it for accounts and signatures                                                                                                                                      |
-| Author           | high   | published with npm provenance from the maintainers' repository                                                                                                                                                                 |
+| Criterion        | Score  | Evidence                                                                                                                                                                                                                                              |
+| ---------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sub-dependencies | high   | 298 of the 880 package versions in the lockfile are reached through `wagmi`, and 222 of those no other part of the project reaches, wagmi itself included: `@wagmi/core`, `@wagmi/connectors`, `viem` 2.23.2, WalletConnect 2.19.2 and their packages |
+| Surface area     | medium | about a dozen hooks and functions, one connector and the chain list; the rest of the package is unused                                                                                                                                                |
+| Attack value     | high   | runs in every visitor's page beside their wallet, and asks it for accounts and signatures                                                                                                                                                             |
+| Author           | high   | published with npm provenance from the maintainers' repository                                                                                                                                                                                        |
 
-The 200 counts ConnectKit as part of the app, since the app ships it; leaving ConnectKit out as well gives 232.
+The 222 keeps ConnectKit as part of the app, since the app ships it; leaving ConnectKit out as well gives 256.
 Both counts come from the lockfile's snapshot dependencies, with `wagmi`, `@wagmi/connectors` and `@wagmi/core` not walked from the rest of the project.
+`@wagmi/connectors` names `@coinbase/wallet-sdk` by its alias `cbw-sdk`, and the count follows that alias; a walk that misses it finds 25 fewer versions.
 
 ## Packages forced to a version
 
@@ -161,9 +162,9 @@ Other packages bring them in, and those packages' current releases, or the versi
 `pnpm.overrides` in `package.json` gives each one an exact version.
 
 - They work only with pnpm 9, so `packageManager` in `package.json` names 9.15.9, and pnpm 10, 11 and 12 switch to it on their own in this project.
-  Without that line, pnpm 10 refuses the lockfile in a frozen install, and pnpm 11 and 12 no longer read the `pnpm` part of `package.json`: they refuse a frozen install too, and a plain install drops every forced version and the patch.
+  Without that line, pnpm 10 refuses the lockfile in a frozen install, and pnpm 11 and 12 no longer read the `pnpm` part of `package.json`: they refuse a frozen install too, and a plain install drops every forced version and the patches.
   pnpm 11 still prints that it ignores the `pnpm` part, before it switches.
-  Moving to a newer pnpm means moving the forced versions and the patch to where it reads them, in the same change.
+  Moving to a newer pnpm means moving the forced versions and the patches to where it reads them, in the same change.
 - An entry names the major version it replaces, so a package that asks for another major version is left alone.
 - An entry can also hold a package back: after upgrading a package from the "Used by" column, check whether it asks for a newer version itself, and drop the entry if it does.
 - Each version is the smallest in its line that has no known advisory, counting advisories that only the package's own repository has published, and without a mistake that a later release corrects for what this project uses.
@@ -201,6 +202,9 @@ In the dev server every WalletConnect pairing address then fails with "decodeCom
 A visible difference: a `+` after the `#` of an address is no longer read as a space, which WalletConnect does not use.
 Remove the patch and the entry together once WalletConnect stops using `query-string` 7.
 
+Plain version: the repaired package is packed differently, so the package that uses it could not find it.
+A one-line change shows it where to look.
+
 `@walletconnect/universal-provider` 2.19.2 carries an old copy of es-toolkit's merge function, which copies a wallet's session namespaces into the app's state.
 A session whose `eip155` chains hold an object with a `__proto__` key can write into `Object.prototype`, which every object in the page inherits from.
 `patches/@walletconnect__universal-provider@2.19.2.patch` makes that copy skip the `__proto__` key, in both `dist/index.es.js` and `dist/index.cjs.js`: each file is one long line, so the patch replaces each whole line with the same line plus a `.filter(...)` on the list of keys.
@@ -208,13 +212,13 @@ The patch is recorded in `pnpm.patchedDependencies`, and pnpm applies it on inst
 The copy is patched, not the version: es-toolkit 1.39.4 fixes the same merge, but `universal-provider` 2.19.2 carries its own copy and asks for es-toolkit 1.33.0 exactly.
 Moving `universal-provider` to 2.23.4 was not taken: it is a different WalletConnect release that this change did not audit.
 Remove the patch and the entry together once `@walletconnect/universal-provider` moves to a version that carries the fix.
-The check that it holds is in the validation plan: a session with a `__proto__` key inside `chains` leaves `Object.prototype` unchanged in the patched package.
+On 2026-12-26 a session with a `__proto__` key inside `chains`, run through the namespace merge of each build, left `Object.prototype` unchanged with the patch in place and changed it without the patch; an ordinary session merged fully in both builds.
+The builds were the CommonJS file that Node loads and the ES file bundled for a browser with esbuild, which is what Vite serves.
+
+`dist/index.umd.js` in the same package is not patched: the package's exports send Node to the CommonJS file and bundlers to the ES file, so neither loads the UMD file.
 
 Plain version: a wallet can send data that tricks the page's copy of a merge function into changing a base object that every other object shares.
 The patch makes that copy skip the one key that does it.
-
-Plain version: the repaired package is packed differently, so the package that uses it could not find it.
-A one-line change shows it where to look.
 
 ### Packages used only by the build, the checks and the formatter
 
@@ -304,8 +308,8 @@ The second set has its own bullet below.
 - Round of the second forced set, on 2026-12-26: the 53 versions the second round added to the lockfile, which include the `typescript-eslint` family, `sucrase` 3.35.1 and the Babel 7.29 line listed above.
   `bn.js` 4.12.3 has since left the lockfile with the wallet update.
   Advisories: `pnpm audit` on the lockfile, and OSV's npm data for each of the 53 versions, which report none. Registry signatures: all 53 verify against the registry's published keys.
-  On 2026-12-26 the published advisories of the repositories behind these versions were read; apart from `minimatch`, which the wallet update moves to 11.0.25, none covers a version in use.
-  One older copy is in the lockfile: `@babel/generator` 7.26.9 (GHSA-3fx7-qvcv-cffr, high, only when printing minified JSX), used by the import sorter; main already has it, and this change does not add it.
+  On 2026-12-26 the published advisories of the repositories behind these versions were read; apart from `minimatch`, which the minimatch pin round moved to 11.0.25, none covers a version in use.
+  One older copy is in the lockfile: `@babel/generator` 7.26.9 (GHSA-3fx7-qvcv-cffr, high, only when printing minified JSX), used by the import sorter; it was in the lockfile before the second forced set.
   Integrity: all 53 lockfile hashes equal the registry's.
   Provenance: 39 have it; 14 do not: `@babel/runtime`, `@humanfs/core`, `@humanfs/node`, `@humanfs/types`, the three `@jridgewell` packages, `ajv`, `balanced-match`, both `bn.js` versions, `postcss-selector-parser`, `sucrase` and `yaml`.
   Contents against source, for those 14: the published source files equal the files at the tagged commit for `ajv`, `balanced-match`, `yaml` and `postcss-selector-parser`.
@@ -329,7 +333,7 @@ The second set has its own bullet below.
   Not read: the large generated files, and the native backend modules, which only the opt-in path loads.
 - Round of the wallet update, on 2026-12-26: the 25 versions it added.
   Advisories: OSV has none for any of the 25, and `pnpm audit` reports only `uuid`.
-  On 2026-12-26 the published advisories of the repositories behind these versions were read; apart from `minimatch`, none covers a version in use.
+  On 2026-12-26 the published advisories of the repositories behind these versions were read; none covers a version in use.
   Five packages name no repository in the registry data, so no repository advisory could be read for them: `@metamask/sdk-analytics`, and WalletConnect's `core`, `sign-client`, `types` and `utils`.
   Registry signatures verify for all 25, and each lockfile hash equals the archive that was checked.
   Provenance: 5 have it (`@wagmi/connectors` 5.7.12, `@wagmi/core` 2.16.7, `es-toolkit` 1.53.1, `viem` 2.23.2 and `wagmi` 2.14.16); 20 do not.
