@@ -79,19 +79,7 @@ export default defineConfig(({ command, mode }) => ({
     // `vite preview` forwards the same, as it takes the dev server's proxy when it has none of its own.
     proxy: command === 'serve' ? chainRpcForwarding(mode) : undefined,
   },
-  plugins: [
-    react(),
-    devServerPageErrors(),
-    svgr({
-      svgrOptions: {
-        plugins: ['@svgr/plugin-svgo', '@svgr/plugin-jsx'],
-        svgoConfig: {
-          floatPrecision: 2,
-        },
-      },
-      include: '**/*.svg',
-    }),
-  ],
+  plugins: [react(), devServerPageErrors(), svgr({ include: '**/*.svg' })],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),

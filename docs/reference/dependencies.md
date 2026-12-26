@@ -1,13 +1,19 @@
 # Dependencies
 
-> **This file owns:** the audit record of each pinned dependency: its version, what was checked, the findings and the fork decision.
+> **This file owns:** the audit record of each pinned dependency: its version, what was checked, the findings and the fork decision; the packages forced to a version for the packages that use them; and the browsers the build supports.
 >
 > **This file does NOT own:** the stack and its major versions (`AGENTS.md`, "Stack").
 
 Tier-1 anchor: `docs/app.md`, "Dependencies".
 
-Only `vite` is recorded so far.
+`vite`, `react-router-dom` and `postcss` are pinned and recorded, and so is every package forced past an advisory for the packages that use it.
 The other direct dependencies are still ranges in `package.json` and have no record here.
+
+On 2026-12-26 `pnpm audit` reported no critical and no high advisory for the lockfile, 19 moderate and 4 low (see "Advisories that remain").
+Before the forced versions it reported 2 critical and 68 high.
+
+Plain version: every known serious hole in the packages this app is made of is closed.
+Some smaller ones are still open, and they are listed below with who could use them.
 
 ## vite 6.4.6
 
@@ -23,13 +29,7 @@ Before the change, this repository's dev server refused a file outside the proje
 ### Checks
 
 - Advisories: `pnpm audit` and OSV report none for `vite@6.4.6`, and `pnpm audit` none for the `esbuild`, `rollup`, `fdir` and `tinyglobby` versions it resolves to.
-  It does report advisories in `vite`'s own tree, through `postcss@8.5.3`, which `vite` shares with `tailwindcss` and the project's own `postcss` entry and which this change does not move:
-  - `postcss` itself.
-  - `nanoid@3.3.8`, three high (`GHSA-28wg-ghj8-5hjv`, `GHSA-2v37-7h3g-55p8`, `GHSA-xwg4-73v4-xw9w`): a generator hangs or repeats ids when the caller passes it a zero, negative or oversized length.
-    Here only `postcss` calls it, with a length it chooses, so no visitor of a dev server and no input file sets it.
-  - `source-map-js@1.2.1`, one high (`GHSA-68fv-2mgg-jv7q`), also reached through `sass` and `css-tree`: a crafted source map stalls the process reading it.
-    Reaching it takes such a map in a stylesheet of the project or of one of its dependencies, so it needs someone who can already change what the build reads, not someone who can only reach a dev server.
-    Other packages also resolve to older `picomatch` versions with advisories (`vite` uses `4.0.7`), and the lockfile has further advisories outside `vite`'s tree.
+  The `postcss`, `nanoid`, `source-map-js` and `picomatch` it uses are recorded below.
 - Registry signatures verify and match the lockfile's integrity hashes for `vite` and each package version that changed with it, with the Linux x64 binaries of `esbuild` and `rollup` standing for the platform packages.
 - Provenance: `vite@6.4.6` was published by the repository's `publish.yml` workflow from tag `v6.4.6`, commit `129b54cb423c69048f6a9b5d5766033c0173ef77`, which is the tag's commit.
   `rollup` and `tinyglobby` have provenance; `esbuild`, `fdir`, `picomatch` and `@types/estree` have none and their contents were not compared with their source.
@@ -49,3 +49,186 @@ The publisher is the Vite team, releasing from CI with provenance, and stripping
 | Surface area     | medium | 2.7 MB unpacked before dependencies; only the dev server, preview and build are used          |
 | Attack value     | high   | runs during the build and writes what users load next to their wallets                        |
 | Author           | high   | established organization, trusted publishing from GitHub Actions                              |
+
+## react-router-dom 7.18.5
+
+Audited 2026-12-26.
+Pinned exactly, with the `react-router` 7.18.5 it is built on.
+It is the smallest release of the 7 line without a known advisory.
+
+### What it replaced, and why
+
+`7.2.0` had 12 high advisories, and this package ships to every visitor.
+Most need server rendering or the router's framework mode, which this app does not use.
+Two concern parts a browser-only app does use: slow matching of a crafted address ([GHSA-x8j4-g9rr-8j87](https://github.com/advisories/GHSA-x8j4-g9rr-8j87)) and script execution through a redirect to a crafted address ([GHSA-2w69-qvjg-hvjx](https://github.com/advisories/GHSA-2w69-qvjg-hvjx)).
+Here every link and redirect target is an address inside the app, so the second had no way in.
+
+### Checks
+
+- Advisories, signatures and install scripts: as in "Checks on every moved version".
+- Provenance: published from the repository's own GitHub Actions; its package names no commit, so the attestation is the only link to the source.
+- Changes: read for the parts this app uses.
+  Its data router, server code, server components code, vendored `turbo-stream` and CommonJS builds were not read, only searched for suspicious calls.
+  No dependency is new; `turbo-stream` and `@types/cookie` are gone.
+- Behavior: a redirect to another site's address now throws, and repeated slashes in an address are merged.
+  Neither reaches this app's routes.
+
+### Fork decision
+
+Not forked.
+Only the attack value is high, and the publisher is credible.
+
+| Criterion        | Score  | Evidence                                                                                                      |
+| ---------------- | ------ | ------------------------------------------------------------------------------------------------------------- |
+| Sub-dependencies | low    | 3 packages: `react-router`, `cookie`, `set-cookie-parser`; no install scripts                                 |
+| Surface area     | medium | 9 of 130 exports used; 43 KB of 201 KB minified reaches the page; 4.8 MB unpacked, mostly server code         |
+| Attack value     | high   | runs in every visitor's page beside their wallet; about 53 million downloads a week                           |
+| Author           | high   | an established organization's repository with a security policy; released from GitHub Actions with provenance |
+
+## postcss 8.5.26
+
+Audited 2026-12-26.
+Pinned exactly, and forced for every package that uses `postcss` 8.
+It is the smallest release with the advisories fixed and without the visitor mistake that `8.5.17` introduced, which `8.5.25` and `8.5.26` corrected.
+
+### What it replaced, and why
+
+`8.5.3` read any file a stylesheet's source map comment named ([GHSA-6g55-p6wh-862q](https://github.com/advisories/GHSA-6g55-p6wh-862q), [GHSA-r28c-9q8g-f849](https://github.com/advisories/GHSA-r28c-9q8g-f849)).
+It runs only in the build and the dev server, on this project's stylesheets and those of its packages, so using it takes someone who can already change what the build reads.
+
+### Checks
+
+- Advisories, signatures and install scripts: as in "Checks on every moved version".
+- Provenance: published from tag `8.5.26`, commit `07b25773f38f77919f2af02ae3e8896b0deb5988`, and all code files equal the source at that commit.
+- Changes: read from `8.5.3`.
+- Behavior: every stylesheet of the project comes out of the production steps the same as before.
+
+### Fork decision
+
+Not forked.
+Only the attack value is high, and stripping would remove almost nothing.
+
+| Criterion        | Score  | Evidence                                                                                   |
+| ---------------- | ------ | ------------------------------------------------------------------------------------------ |
+| Sub-dependencies | low    | 3 packages: `nanoid`, `picocolors`, `source-map-js`; no install scripts                    |
+| Surface area     | low    | 218 KB unpacked, nearly all of it the parser, plugin runner and printer the build uses     |
+| Attack value     | high   | runs during the build and writes the styles users load; about 456 million downloads a week |
+| Author           | medium | one npm maintainer, but released from GitHub Actions with provenance                       |
+
+## Packages forced to a version
+
+These packages are not in this project's own dependency list.
+Other packages bring them in, and those packages' current releases, or the versions this project holds them at, still accept the versions with holes.
+`pnpm.overrides` in `package.json` gives each one an exact version.
+
+- An entry names the major version it replaces, so a package that asks for another major version is left alone.
+- An entry can also hold a package back: after upgrading a package from the "Used by" column, check whether it asks for a newer version itself, and drop the entry if it does.
+- Each version is the smallest in its line without a known advisory, counting advisories that only the package's own repository has published, and without a mistake that a later release corrects for what this project uses.
+  Several lines skip a version for that reason: `minimatch` 3.1.4 made ESLint skip subfolders for a pattern like `src/**/*.ts`, `h3` 1.15.9 rewrote request addresses, `cross-spawn` 7.1.1 broke some Windows batch files, `lodash` 4.18.0 was withdrawn by its authors, and `minimatch` 9.0.6 to 9.0.8 ask for another major version of `brace-expansion`.
+
+Plain version: some packages bring in other packages that have holes.
+This list tells the installer to use the repaired version of each one.
+
+### Packages whose code can reach a visitor's browser
+
+| Package                | From           | To      | Used by                                                                          | Who could reach the hole here                                                                                                                      |
+| ---------------------- | -------------- | ------- | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sha.js`               | 2.4.11         | 2.4.12  | the Coinbase wallet package                                                      | critical: a crafted object could make a hash ignore what came before it; the wallet package hashes text only, so no visitor or site could pass one |
+| `decode-uri-component` | 0.2.2          | 0.5.1   | `query-string`, in WalletConnect                                                 | whoever supplies a pairing address could freeze the page that reads it; this app makes its own addresses                                           |
+| `socket.io-parser`     | 4.2.4          | 4.2.7   | the MetaMask package's relay connection                                          | the relay server could fill the page's memory                                                                                                      |
+| `lodash`               | 4.17.21        | 4.18.1  | `recharts`, which no source file imports; ConnectKit's styling; an import sorter | only code calling its `template` function, which none of the project's own code does                                                               |
+| `defu`                 | 6.1.4          | 6.1.5   | `unstorage`, through `h3`                                                        | server code; not loaded in the browser                                                                                                             |
+| `h3`                   | 1.15.1         | 1.15.10 | `unstorage`, WalletConnect's storage                                             | server code; not loaded in the browser                                                                                                             |
+| `ws` 7                 | 7.5.10         | 7.5.16  | WalletConnect's relay connection                                                 | only a Node program; browsers use their own WebSocket                                                                                              |
+| `ws` 8                 | 8.17.1, 8.18.0 | 8.23.4  | `viem`, `isows`, the MetaMask package                                            | only a Node program; browsers use their own WebSocket                                                                                              |
+
+`decode-uri-component` crosses a version line its user did not ask for, because no 0.2 release has the fix.
+The fixed release is an ES module, and `query-string` 7.1.3 loads it with `require`, which returns the module instead of the function.
+In the dev server every WalletConnect pairing address then fails with "decodeComponent is not a function".
+`patches/query-string@7.1.3.patch` takes the function out of the module, and pnpm applies it on install.
+A visible difference: a `+` after the `#` of an address is no longer read as a space, which WalletConnect does not use.
+Remove the patch and the entry together once WalletConnect stops using `query-string` 7.
+
+Plain version: the repaired package is packed differently, so the package that uses it could not find it.
+A one-line change shows it where to look.
+
+### Packages used only by the build, the checks and the formatter
+
+None of these ship to visitors.
+Reaching their holes takes someone who can already change this repository, one of its packages or the settings of the computer running the tool.
+They matter because the same computer writes what visitors download.
+
+| Package           | From          | To            | Used by                                   | The hole                                                                        |
+| ----------------- | ------------- | ------------- | ----------------------------------------- | ------------------------------------------------------------------------------- |
+| `cross-spawn`     | 7.0.6         | 7.1.2         | ESLint, `glob`'s command                  | critical, Windows only: a crafted command or argument runs another command      |
+| `brace-expansion` | 1.1.11, 2.0.1 | 1.1.22, 2.1.8 | `minimatch`                               | a crafted file pattern stalls or crashes the tool                               |
+| `minimatch`       | 3.1.2, 9.0.5  | 3.1.5, 9.0.9  | ESLint, its TypeScript rules, `glob`      | the same                                                                        |
+| `picomatch`       | 2.3.1, 4.0.2  | 2.3.2, 4.0.7  | Tailwind's file watcher, Vite, SVG import | the same                                                                        |
+| `glob`            | 10.4.5        | 10.5.0        | Tailwind, through `sucrase`               | its command-line tool, which nothing here runs, executes crafted file names     |
+| `browserslist`    | 4.24.4        | 4.28.7        | Autoprefixer, Babel                       | a crafted statistics file or many different queries crash the tool              |
+| `flatted`         | 3.3.3         | 3.6.1         | ESLint's cache                            | a crafted cache file crashes the tool or changes built-in objects               |
+| `js-yaml`         | 4.1.0         | 4.3.3         | ESLint, configuration readers             | a crafted settings file stalls the tool                                         |
+| `immutable`       | 5.1.3         | 5.1.8         | `sass`                                    | crafted data stalls the tool or changes built-in objects                        |
+| `nanoid`          | 3.3.8         | 3.3.18        | `postcss`                                 | a caller asking for an id of zero, negative or huge length never gets an answer |
+| `source-map-js`   | 1.2.1         | 1.2.2         | `postcss`, `sass`                         | a crafted source map stalls the build                                           |
+
+### Packages that moved with them
+
+- Newer: `crossws` 0.3.5, `electron-to-chromium` 1.5.515, `node-mock-http` 1.0.5, `node-releases` 2.0.71 and `update-browserslist-db` 1.4.1.
+- New beside an older copy that others still use: `caniuse-lite` 1.0.30001835, `debug` 4.4.3, `destr` 2.0.5, `isarray` 2.0.5 and `ufo` 1.6.4.
+- New: `baseline-browser-mapping` 2.11.46 for `browserslist`, `to-buffer` 1.2.2 and `typed-array-buffer` 1.0.3 for `sha.js`.
+
+## SVGO, removed
+
+`@svgr/plugin-svgo` shrank SVG files imported as components, and brought `svgo` and `domutils` with five high advisories between them.
+`svgo` 3.3.5 has its own fixes, but it brings in `domutils` 3, which has none.
+The fixed `domutils` 4 is an ES module that needs a newer Node version than `.nvmrc` names.
+No source file imports an SVG as a component today; they are served from `public/` as they are.
+So the plugin and its settings in `vite.config.ts` are gone, with the 15 packages only it used.
+An SVG imported as a component still works, without being shrunk.
+
+Plain version: a tool that made some pictures smaller had holes and nothing used it, so it was removed.
+
+## Browsers the build supports
+
+`browserslist` in `package.json` is `defaults` and iOS Safari from 15.6.
+The second entry is there because `defaults` follows usage data that arrives with the packages: with the newer data it starts at iOS 18.5, and the balance button's dotted underline lost the form older iPhones need (`-webkit-text-decoration`).
+15.6 is the oldest version the previous data covered.
+Lower or raise it on purpose, not through a package upgrade.
+
+## Checks on every moved version
+
+Done on 2026-12-26 for each version named in this file except `vite`'s, which has its own record.
+
+- Advisories: `pnpm audit` and OSV for all 895 package versions in the lockfile, and the advisories published in each moved package's own repository.
+  The last source mattered: advisories for `ws`, `js-yaml`, `flatted` and `brace-expansion` were not yet in the first two.
+- Install scripts: none runs `preinstall`, `install` or `postinstall`.
+  `cross-spawn`, `glob` and `minimatch` 9 have a `prepare` script, which does not run for a package installed from the registry.
+- Registry signatures verify for every one, and each lockfile hash equals the archive that was checked.
+- Published by the repository's own release job, with provenance: `postcss`, `react-router`, `react-router-dom`, `nanoid`, `browserslist`, `caniuse-lite`, `electron-to-chromium`, `node-releases`, `update-browserslist-db`, `baseline-browser-mapping`, `immutable` and `socket.io-parser`.
+- The others were published from a person's account, and their contents were compared with the tagged source:
+  - The same: `brace-expansion`, `cross-spawn`, `debug`, `decode-uri-component`, `flatted`, `isarray`, `minimatch` 3, `picomatch`, `sha.js`, `source-map-js`, `to-buffer`, `typed-array-buffer` and both `ws` lines.
+  - The same after building the source: `glob`, `minimatch` 9, and `defu`, `destr` and `ufo` apart from their export lines.
+  - `h3`: 1.15.9 was built and differs only in names the bundler chose; the two changed places in 1.15.10 were read.
+  - `lodash`: `lodash.js` is the same; the separate function files and the minified file were not reproduced, and the tagged commit is not the one the package names.
+  - Not reproduced: `js-yaml`'s `dist/` files, `crossws` and `node-mock-http`.
+- Changes since the version before: read for each package's main code, with nothing suspicious found.
+  Not read: type files, source maps and minified copies, most CommonJS duplicates, and the parts of `react-router` named in its record.
+  The data packages (`caniuse-lite`, `electron-to-chromium`, `node-releases`) were checked for anything but data, not line by line.
+
+## Advisories that remain
+
+None is critical or high.
+Who can reach them is judged from the advisory's text and the packages that use them; those callers' code was not read.
+
+| Package                                                             | Severity      | Who could reach it here                                                                                                       |
+| ------------------------------------------------------------------- | ------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `bn.js` 4.12.1 and 5.2.1                                            | moderate      | in the wallet packages: a caller asking for zero bits of a number never gets an answer                                        |
+| `elliptic` 6.6.1                                                    | low           | in WalletConnect; no fixed release exists                                                                                     |
+| `@stablelib/ed25519` 1.0.3                                          | moderate      | in WalletConnect's relay sign-in: one signature can be written in two valid forms; no fixed release exists                    |
+| `@metamask/sdk` and `@metamask/sdk-communication-layer` 0.32.0      | moderate      | nobody: they are named because they could install the hijacked `debug` 4.4.2, which the lockfile does not have                |
+| `uuid` 8.3.2 and 9.0.1                                              | moderate      | in the MetaMask packages: only a caller that passes its own buffer                                                            |
+| `@babel/runtime` and `@babel/helpers` 7.26.9                        | moderate      | only code that replaces text through named groups                                                                             |
+| `semver` 6.3.1 and 7.7.1                                            | moderate      | Babel, the TypeScript lint rules and MetaMask's helpers, with a crafted version range                                         |
+| `@babel/core`, `ajv`, `@eslint/plugin-kit`, `@humanfs/node`, `yaml` | low, moderate | the build and the checks only, with crafted files                                                                             |
+| `glob` 10.5.0, `minimatch` 9.0.9, `postcss-selector-parser` 6.1.2   | low, moderate | the build and the checks only, with crafted patterns or selectors; `glob` and `minimatch` are fixed only in later major lines |

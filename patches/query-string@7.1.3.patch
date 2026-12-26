@@ -1,0 +1,13 @@
+diff --git a/index.js b/index.js
+index d45e67d..0fb1b52 100644
+--- a/index.js
++++ b/index.js
+@@ -1,6 +1,7 @@
+ 'use strict';
+ const strictUriEncode = require('strict-uri-encode');
+-const decodeComponent = require('decode-uri-component');
++// The release without the denial of service is an ES module, so require returns its namespace, not the function.
++const decodeComponent = require('decode-uri-component').default;
+ const splitOnFirst = require('split-on-first');
+ const filterObject = require('filter-obj');
+ 
