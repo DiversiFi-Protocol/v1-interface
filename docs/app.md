@@ -126,3 +126,12 @@ There are no unit or integration tests.
 Plain version: the tests open the app in a browser and use it like a person would, on a test blockchain of their own.
 
 Detail: `docs/reference/vaults.md`, "Browser end-to-end tests"; the shell's checks are in `docs/reference/shell.md`, "Browser end-to-end tests", and the devnet wallet's in `docs/reference/devnet.md`.
+
+## Dependencies
+
+Dependencies whose version has been audited are pinned exactly and recorded with what was checked.
+So far that is `vite`, which serves the app in development and builds what production serves.
+
+Plain version: for the tool that builds the website, one exact checked version is written down.
+
+Detail: `docs/reference/dependencies.md`.
