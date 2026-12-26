@@ -568,10 +568,10 @@ function UsdPrimeRequestForm({
             interactive
           >
             <span>
-              Fees can rise before your request is settled, so the fee at settlement may be higher.
-              {screened
-                ? 'If it is above your max fee, your request is handed back to you, less the screening fee.'
-                : 'If it is above your max fee, your whole request is handed back to you, untouched.'}
+              Fees can rise before your request is settled, so the fee at settlement may be higher.{' '}
+              {wallet?.isWhitelisted
+                ? 'If it is above your max fee, your whole request is handed back to you, untouched.'
+                : `If it is above your max fee, your request is handed back to you, less ${wallet == null ? 'any' : 'the'} screening fee.`}
             </span>
             {screened && quote != null && (
               <span>

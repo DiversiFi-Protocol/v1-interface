@@ -187,7 +187,7 @@ const expectMaxFeeWords = async (page: Page, testId: string, words: string) => {
   const popUp = form.getByTestId(`${testId}-fee-info-text`);
   await form.getByTestId(`${testId}-fee-info`).hover();
   await expect(popUp).toBeVisible();
-  await expect(popUp).toContainText(words);
+  await expect(popUp).toContainText(`so the fee at settlement may be higher. ${words}`);
   await page.mouse.move(0, 0);
   await expect(popUp).toBeHidden();
 };
@@ -214,6 +214,14 @@ test('the side menu’s USD Prime entry opens the USD Prime vault’s page', asy
   await expect(page.getByTestId('usd-prime-route')).toHaveText(
     'Connect a wallet to see how your requests are handled.'
   );
+  // Whether this visitor's requests would be checked, and so pay a screening fee, is not known yet.
+  for (const testId of ['usd-prime-deposit', 'usd-prime-withdrawal']) {
+    await expectMaxFeeWords(
+      page,
+      testId,
+      'If it is above your max fee, your request is handed back to you, less any screening fee.'
+    );
+  }
   await expect(page.getByTestId('usd-prime-deposit-fee')).toHaveText('0.00%');
   await expect(page.getByTestId('usd-prime-fees')).toContainText(`plus ${inUsdc(usdc('1'))}`);
 
