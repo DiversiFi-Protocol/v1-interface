@@ -12,7 +12,12 @@ import { type WalletClient } from 'viem';
 import { hardhat } from 'viem/chains';
 import { useAccount, useDisconnect, useSwitchChain, useWalletClient } from 'wagmi';
 
-import { chainId as APP_CHAIN_ID, EXPLORER_URL, NETWORK_SENTENCE_NAME } from '@/constants/chain';
+import {
+  chainId as APP_CHAIN_ID,
+  EXPLORER_URL,
+  NETWORK_SENTENCE_NAME,
+  NETWORK_SWITCH_NAME,
+} from '@/constants/chain';
 import { RESERVE_MANAGER_IS_V2 } from '@/constants/contracts';
 import { EMPTY_ARR } from '@/constants/objects';
 import { BACKED_TOKEN, type SupportedAsset } from '@/constants/tokens';
@@ -92,7 +97,6 @@ const V1_BUYING_AND_MINTING_OFF = !RESERVE_MANAGER_IS_V2;
 
 const ON_DEVNET = APP_CHAIN_ID === hardhat.id;
 const NETWORK_ONLY = `${NETWORK_SENTENCE_NAME[0].toUpperCase()}${NETWORK_SENTENCE_NAME.slice(1)} only.`;
-const SWITCH_LABEL = ON_DEVNET ? 'switch to the devnet' : 'switch to Ethereum';
 const NO_COINS: Coin[] = [];
 
 /** The swap's pool fee in words: one pool on Ethereum, one or two recorded pools on the devnet. */
@@ -733,7 +737,7 @@ export default function AppScreen() {
                   style={{ flex: 2 }}
                   onClick={() => switchChain({ chainId: APP_CHAIN_ID })}
                 >
-                  {SWITCH_LABEL}
+                  switch to {NETWORK_SWITCH_NAME}
                 </button>
               </div>
             </div>

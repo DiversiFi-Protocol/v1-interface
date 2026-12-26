@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import type { Address } from 'viem';
+import type { Address, Hex } from 'viem';
 
 import { RPC_URL } from './chain';
 
@@ -119,6 +119,21 @@ export async function failTransactionAfter(
 
 /** Has the test wallet decline the next transaction it is asked to send, as a person would. */
 export const rejectNextTransaction = (page: Page) => failTransactionAfter(page, 0, 'decline');
+
+/** Has the test wallet move to another network, as a person choosing one inside their wallet does. */
+export const moveWalletToNetwork = (page: Page, chainIdHex: Hex) =>
+  page.evaluate(async (chainId) => {
+    type Announcement = CustomEvent<{
+      provider: { request: (call: { method: string; params: unknown[] }) => Promise<unknown> };
+    }>;
+    const { detail: wallet } = await new Promise<Announcement>((resolve) => {
+      window.addEventListener('eip6963:announceProvider', (event) =>
+        resolve(event as Announcement)
+      );
+      window.dispatchEvent(new Event('eip6963:requestProvider'));
+    });
+    await wallet.provider.request({ method: 'wallet_switchEthereumChain', params: [{ chainId }] });
+  }, chainIdHex);
 
 /** Opens `path` with the test wallet connected as `account`, through the app's own connect button and wallet list. */
 export async function openConnected(page: Page, path: string, account: Address) {
