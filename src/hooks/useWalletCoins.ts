@@ -12,8 +12,9 @@ const NO_COINS: WalletCoinBalance[] = [];
 
 /**
  * The connected wallet's balance and worth of each coin in `WALLET_COINS`, read again every 30 seconds. `balances` is
- * undefined until it reads, and `isError` says a first read failed; a failed refresh keeps the last answer. On a
- * network with no listed coins there is nothing to read and the answer is an empty list.
+ * undefined until it reads, and `isError` says no read has answered and at least one failed. It stays so while the next
+ * try runs, where React Query's own `isError` turns off. A failed refresh keeps the last answer. On a network with no
+ * listed coins there is nothing to read and the answer is an empty list.
  */
 export function useWalletCoins(): { balances: WalletCoinBalance[] | undefined; isError: boolean } {
   const { address } = useAccount();
@@ -30,5 +31,5 @@ export function useWalletCoins(): { balances: WalletCoinBalance[] | undefined; i
   });
   return WALLET_COINS.length === 0
     ? { balances: NO_COINS, isError: false }
-    : { balances: query.data, isError: query.data == null && query.isError };
+    : { balances: query.data, isError: query.data == null && query.errorUpdateCount > 0 };
 }

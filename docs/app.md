@@ -29,7 +29,7 @@ The terms pages are the General Terms, the USD Prime Vault terms with their sche
 
 The account block shows the connected wallet's short address, the account's total value in dollars and its points, and opens the Account page; without a wallet it offers to connect one.
 The total is the account's whole value as far as the app can price it: the wallet's DFiUSD, its position in each listed vault, shares waiting in a withdrawal request included, the stablecoins of DFiUSD's basket in the wallet at a dollar each, and, on Ethereum mainnet, ETH and a list of other coins at the prices Chainlink publishes on the chain.
-An info icon beside it says what is not counted: coins without a Chainlink price, deposits in other apps, and other networks.
+An info icon beside it says what is not counted: any other coin, deposits in other apps, and other networks.
 Until every part has read it is a dash, so a partial sum is never shown as the whole, and where a holding has no current price it reads "at least".
 The Account page, at `/account` and no section, shows the wallet with a link to the block explorer, the total and how it splits, from the greatest holding to the least and without what is worth nothing, the points, and each vault position with its shares and waiting requests, all read live from the chain and the indexer.
 Points come from DiversiFi's indexer, which keeps the points ledger; the mainnet build reads the live one, and a build without one shows a dash for them, never zero.

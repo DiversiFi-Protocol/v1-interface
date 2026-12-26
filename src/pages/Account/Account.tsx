@@ -56,13 +56,10 @@ function Holdings() {
           <InfoTip label="what is counted" testId="account-total-info">
             <span>
               Counts {BACKED_TOKEN.symbol}, vault positions, the stablecoins behind{' '}
-              {BACKED_TOKEN.symbol} at $1 each, and ETH and other Ethereum coins at Chainlink&apos;s
-              prices.
+              {BACKED_TOKEN.symbol} at $1 each, and ETH and many other Ethereum coins at
+              Chainlink&apos;s prices.
             </span>
-            <span>
-              Not counted: coins without a Chainlink price, deposits in other apps, and other
-              networks.
-            </span>
+            <span>Not counted: any other coin, deposits in other apps, and other networks.</span>
           </InfoTip>
         )}
       </div>

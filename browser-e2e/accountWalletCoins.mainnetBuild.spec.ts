@@ -1,3 +1,4 @@
+import type { Request } from '@playwright/test';
 import {
   type Address,
   decodeFunctionResult,
@@ -14,21 +15,31 @@ import { expect, test } from './test';
 import { openConnected } from './wallet';
 
 /**
- * The account total of a wallet that holds coins outside DiversiFi, in the production bundle on Ethereum mainnet,
- * answered from a recording of what mainnet said at one block (`./mainnetRecording`).
+ * The account total of wallets that hold coins outside DiversiFi, in the production bundle on Ethereum mainnet,
+ * answered from recordings of what mainnet said at one block (`./mainnetRecording`).
  *
  * Intent: Stephen's words of 2026-12-19, that the total is the wallet's "total account value, including things that
  * are not diversified" (docs/decisions/2026-12-26-account-total-counts-coins-chainlink-prices.md), under the rules the
  * total had already: "at least" where a holding has no price, and a dash, never a smaller sum, where one did not read
- * (docs/decisions/2026-12-19-account-block-at-the-top-of-the-menu.md).
+ * (docs/decisions/2026-12-19-account-block-at-the-top-of-the-menu.md), beside a row that says what did not
+ * (docs/decisions/2026-12-20-account-holdings-greatest-first-without-zeros.md).
  *
- * The wallet is the Nouns DAO treasury, a public contract that holds ether, staked ether of four kinds, ENS and USDC.
- * What it should show is worked out here from the recorded balances and prices, by the coins and price feeds named
- * here, with integer arithmetic.
+ * What each wallet should show is worked out here from the recorded balances and prices, by the coins and price feeds
+ * named here, with integer arithmetic.
  *
  * Plain version: on the real website, a wallet with ETH and other coins sees all of them added up at today's prices.
  */
-const WALLET = '0xb1a32FC9F9D8b2cf86C068Cae13108809547ef71';
+
+/** The Nouns DAO treasury, a public contract that holds ether, staked ether of four kinds, ENS and USDC. */
+const NOUNS_TREASURY = {
+  recordedAs: 'nounsTreasury',
+  address: '0xb1a32FC9F9D8b2cf86C068Cae13108809547ef71',
+} as const;
+/** A mainnet wallet that holds DFiUSD beside ether and USDC. No wallet holds USD Prime beside other coins yet. */
+const DFIUSD_HOLDER = {
+  recordedAs: 'dfiusdHolder',
+  address: '0x1c59D18a929ec9Aa0A7e0B511F5aAF375A6754bA',
+} as const;
 
 const READS = parseAbi([
   'function latestRoundData() view returns (uint80 roundId, int256 answer, uint256 startedAt, uint256 updatedAt, uint80 answeredInRound)',
@@ -58,19 +69,19 @@ const feedPrice = (recording: MainnetRecording, { address }: { address: Address 
     data: recording.answer(address, LATEST_PRICE),
   })[1];
 
-/** What the wallet holds by the recording, from the greatest worth to the least, each worth in `WORTH_DECIMALS`. */
-const heldBy = (recording: MainnetRecording) => {
+/** What `wallet` holds by the recording, from the greatest worth to the least, each worth in `WORTH_DECIMALS`. */
+const heldBy = (recording: MainnetRecording, wallet: Address) => {
   const units = (coin: Address) =>
     hexToBigInt(
       recording.answer(
         coin,
-        encodeFunctionData({ abi: READS, functionName: 'balanceOf', args: [WALLET] })
+        encodeFunctionData({ abi: READS, functionName: 'balanceOf', args: [wallet] })
       )
     );
   const ether = hexToBigInt(
     recording.answer(
       mainnet.contracts.multicall3.address,
-      encodeFunctionData({ abi: READS, functionName: 'getEthBalance', args: [WALLET] })
+      encodeFunctionData({ abi: READS, functionName: 'getEthBalance', args: [wallet] })
     )
   );
   const stethPerWsteth = hexToBigInt(
@@ -93,7 +104,14 @@ const heldBy = (recording: MainnetRecording) => {
     worth: coin.units * price * 10n ** BigInt(WORTH_DECIMALS - coin.decimals - decimals),
   });
   const stethPrice = priced(stethInDollars);
+  // DFiUSD, and a coin of its basket, count at a dollar each.
+  const aDollar = { price: 1n, decimals: 0 };
   return [
+    held(
+      'DFiUSD',
+      { units: units('0xDF100b8ABd3cd41fC5cC1236AD7c6629A901AfBf'), decimals: 18 },
+      aDollar
+    ),
     held('ETH', { units: ether, decimals: 18 }, priced(ethInDollars), true),
     held(
       'WETH',
@@ -128,13 +146,14 @@ const heldBy = (recording: MainnetRecording) => {
       { units: units('0xC18360217D8F7Ab5e7c516566761Ea12Ce7F9D72'), decimals: 18 },
       priced(ensInDollars)
     ),
-    // A coin of DFiUSD's basket, counted at a dollar.
     held(
       'USDC',
       { units: units('0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48'), decimals: 6 },
-      { price: 1n, decimals: 0 }
+      aDollar
     ),
-  ].sort((first, second) => (first.worth > second.worth ? -1 : 1));
+  ]
+    .filter((holding) => holding.units > 0n)
+    .sort((first, second) => (first.worth > second.worth ? -1 : 1));
 };
 
 const totalOf = (holdings: { worth: bigint }[]) =>
@@ -149,40 +168,53 @@ const amountText = (units: bigint, decimals: number) => {
   return unitsText(units, decimals, Math.max(2, zerosAfterThePoint + 2));
 };
 
-test('a wallet with coins outside DiversiFi sees each at its Chainlink price, and all of them in the total', async ({
-  page,
-}) => {
-  const recording = await MainnetRecording.open('nounsTreasury');
-  await recording.serve(page);
-  await openConnected(page, '/account', WALLET);
-  const total = page.getByTestId('account-total');
-  await expect(total).toContainText('$');
+for (const { holds, wallet } of [
+  { holds: 'only coins outside DiversiFi', wallet: NOUNS_TREASURY },
+  { holds: 'DFiUSD and coins outside DiversiFi', wallet: DFIUSD_HOLDER },
+]) {
+  test(`a wallet with ${holds} sees each at its price, and all of them in one total`, async ({
+    page,
+  }) => {
+    const recording = await MainnetRecording.open(wallet.recordedAs);
+    await recording.serve(page);
+    await openConnected(page, '/account', wallet.address);
+    const total = page.getByTestId('account-total');
+    await expect(total).toContainText('$');
 
-  const held = heldBy(recording);
-  const rows = page.getByTestId('account-holding');
-  await expect(rows).toHaveCount(held.length);
-  for (const [place, { symbol, worth }] of held.entries()) {
-    await expect(rows.nth(place)).toContainText(symbol);
-    await expect(rows.nth(place).getByTestId('account-holding-value')).toHaveText(
-      dollarsText(worth, WORTH_DECIMALS)
-    );
-  }
-  await expect(total).toHaveText(totalOf(held));
-  await expect(
-    page.getByTestId('app-menu').getByTestId('account-block').getByTestId('account-block-total')
-  ).toHaveText(totalOf(held));
+    const held = heldBy(recording, wallet.address);
+    const rows = page.getByTestId('account-holding');
+    await expect(rows).toHaveCount(held.length);
+    for (const [place, { symbol, worth }] of held.entries()) {
+      await expect(rows.nth(place)).toContainText(symbol);
+      await expect(rows.nth(place).getByTestId('account-holding-value')).toHaveText(
+        dollarsText(worth, WORTH_DECIMALS)
+      );
+    }
+    await expect(total).toHaveText(totalOf(held));
+    await expect(
+      page.getByTestId('app-menu').getByTestId('account-block').getByTestId('account-block-total')
+    ).toHaveText(totalOf(held));
+  });
+}
+
+test('the icon beside the total says what it leaves out', async ({ page }) => {
+  const recording = await MainnetRecording.open(NOUNS_TREASURY.recordedAs);
+  await recording.serve(page);
+  await openConnected(page, '/account', NOUNS_TREASURY.address);
 
   const whatIsCounted = page.getByTestId('account-total-info-text');
   await expect(whatIsCounted).toBeHidden();
   await page.getByRole('button', { name: 'what is counted' }).hover();
   await expect(whatIsCounted).toBeVisible();
-  await expect(whatIsCounted).toContainText('Not counted: coins without a Chainlink price');
+  await expect(whatIsCounted).toContainText(
+    'Not counted: any other coin, deposits in other apps, and other networks.'
+  );
 });
 
 test('coins whose price is out of date show their amount, and the total without them reads "at least"', async ({
   page,
 }) => {
-  const recording = await MainnetRecording.open('nounsTreasury');
+  const recording = await MainnetRecording.open(NOUNS_TREASURY.recordedAs);
   // Chainlink updates ETH / USD at least every hour.
   const threeHoursOld = recording.blockTime - 3n * 3_600n;
   await recording.serve(page, {
@@ -202,11 +234,11 @@ test('coins whose price is out of date show their amount, and the total without 
       });
     },
   });
-  await openConnected(page, '/account', WALLET);
+  await openConnected(page, '/account', NOUNS_TREASURY.address);
   const total = page.getByTestId('account-total');
   await expect(total).toContainText('$');
 
-  const held = heldBy(recording);
+  const held = heldBy(recording, NOUNS_TREASURY.address);
   const stillPriced = held.filter(({ pricedInEther }) => !pricedInEther);
   await expect(total).toHaveText(`at least ${totalOf(stillPriced)}`);
   const valueOf = (symbol: string) =>
@@ -226,11 +258,11 @@ test('coins whose price is out of date show their amount, and the total without 
 test('while the other coins cannot be read, the total is a dash and the list says they are missing', async ({
   page,
 }) => {
-  const recording = await MainnetRecording.open('nounsTreasury');
+  const recording = await MainnetRecording.open(NOUNS_TREASURY.recordedAs);
   await recording.serve(page, { refuse: FEEDS.ethInDollars.address });
-  await openConnected(page, '/account', WALLET);
+  await openConnected(page, '/account', NOUNS_TREASURY.address);
 
-  const usdc = heldBy(recording).find(({ symbol }) => symbol === 'USDC')!;
+  const usdc = heldBy(recording, NOUNS_TREASURY.address).find(({ symbol }) => symbol === 'USDC')!;
   const rows = page.getByTestId('account-holding');
   await expect(rows).toHaveCount(2);
   await expect(rows.first()).toContainText('USDC');
@@ -243,4 +275,19 @@ test('while the other coins cannot be read, the total is a dash and the list say
   await expect(
     page.getByTestId('app-menu').getByTestId('account-block').getByTestId('account-block-total')
   ).toHaveText('-');
+
+  // Coming back to the tab makes the app ask again. A refused ask is tried again a second later, and by then the page
+  // has drawn the new ask as under way.
+  const asksForOtherCoins = (request: Request) =>
+    (request.postData() ?? '')
+      .toLowerCase()
+      .includes(FEEDS.ethInDollars.address.slice(2).toLowerCase());
+  const askedAgain = page.waitForRequest(asksForOtherCoins);
+  await page.evaluate(() =>
+    document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))
+  );
+  await askedAgain;
+  await page.waitForRequest(asksForOtherCoins);
+  expect(await rows.count()).toBe(2);
+  expect(await rows.last().textContent()).toContain('Other coins');
 });

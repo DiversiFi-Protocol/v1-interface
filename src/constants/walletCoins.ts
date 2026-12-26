@@ -6,17 +6,17 @@ import { chainId } from './chain';
 /**
  * The coins the account total counts beyond DiversiFi's own and DFiUSD's basket: the network's ether, and coins whose
  * price the chain itself gives. A coin is listed only where Chainlink publishes a live price for it on Ethereum, or
- * where its own contract says what it redeems for in a coin that is priced. docs/reference/shell.md owns the rules
- * and how an entry is checked before it is added.
+ * where its own contract says what it redeems for in a coin that is priced; not every such coin is listed.
+ * docs/reference/shell.md owns the rules and how an entry is checked before it is added.
  *
  * Plain version: the list of coins the app knows how to price, with where on the blockchain each price is read.
  */
 
 /**
- * One number a coin's price is multiplied from. A `feed` is a Chainlink price feed: what one coin costs in dollars, in
- * ether or in bitcoin, as an integer with `decimals` decimals, published again at least every `heartbeatHours`. A
- * `redemption` is how much of the coin under it one whole coin pays out, by the coin's own contract; both coins have
- * 18 decimals.
+ * One number a coin's price is multiplied from. A `feed` is a Chainlink price feed: what one coin costs in dollars, or
+ * in ether, bitcoin or whatever the next factor prices, as an integer with `decimals` decimals, published again at
+ * least every `heartbeatHours`. A `redemption` is how much of the coin under it one whole coin pays out, by the coin's
+ * own contract; both coins have 18 decimals.
  */
 export type PriceFactor =
   | { kind: 'feed'; address: Address; decimals: number; heartbeatHours: number }
@@ -55,6 +55,11 @@ const ETH_IN_DOLLARS = feed('0x5f4eC3Df9cbd43714FE2740f5E3616155c5b8419', 8, 1);
 const BTC_IN_DOLLARS = feed('0xF4030086522a5bEEa4988F8cA5B36dbC97BeE88c', 8, 1);
 const STETH_IN_DOLLARS = feed('0xCfE54B5cD566aB89272946F602D76Ea879CAb4a8', 8, 1);
 const CRVUSD_IN_DOLLARS = feed('0xEEf0C605546958c1f899b6fB336C20671f9cD49F', 8, 24);
+const WSTETH_IN_STETH = redemption('0x7f39C581F595B53c5cb19bD0b3f8dA6c935E2Ca0', 'stEthPerToken');
+const SOLVBTC_IN_BTC = feed('0x936B31C428C29713343E05D631e69304f5cF5f49', 8, 24);
+const USDF_IN_DOLLARS = feed('0xb177857a1799aA5F7fEb5799Fdf12CbE8fdF78B1', 8, 24);
+const USDD_IN_DOLLARS = feed('0xBfC7d98Eea35380ceEC0a1DC1702Ea186723602C', 18, 24);
+const GOLD_OUNCE_IN_DOLLARS = feed('0x214eD9Da11D2fbe465a6fc601a91E62EbEc1a0D6', 8, 24);
 const DOLA_IN_DOLLARS = feed('0xE33592594f72Cc7ec8a05788be8E8455746C3a32', 8, 24);
 
 const MAINNET_WALLET_COINS: WalletCoin[] = [
@@ -79,10 +84,7 @@ const MAINNET_WALLET_COINS: WalletCoin[] = [
     address: '0x7f39C581F595B53c5cb19bD0b3f8dA6c935E2Ca0',
     decimals: 18,
     color: '#3f9fe8',
-    price: [
-      redemption('0x7f39C581F595B53c5cb19bD0b3f8dA6c935E2Ca0', 'stEthPerToken'),
-      STETH_IN_DOLLARS,
-    ],
+    price: [WSTETH_IN_STETH, STETH_IN_DOLLARS],
   },
   {
     symbol: 'rETH',
@@ -133,6 +135,38 @@ const MAINNET_WALLET_COINS: WalletCoin[] = [
     color: '#4f9dff',
     price: [feed('0x703118C4CbccCBF2AB31913e0f8075fbbb15f563', 18, 24), ETH_IN_DOLLARS],
   },
+  {
+    symbol: 'rsETH',
+    address: '0xA1290d69c65A6Fe4DF752f95823fae25cB99e5A7',
+    decimals: 18,
+    color: '#c9e66b',
+    price: [feed('0x9d2F2f96B24C444ee32E57c04F7d944bcb8c8549', 18, 24), ETH_IN_DOLLARS],
+  },
+  {
+    symbol: 'LsETH',
+    address: '0x8c1BEd5b9a0928467c9B1341Da1D7BD5e10b6549',
+    decimals: 18,
+    color: '#7fb2c9',
+    price: [feed('0xE858728eB31a25C4AcCcE17d01B68dCFC3A0ED2C', 18, 24), ETH_IN_DOLLARS],
+  },
+  {
+    symbol: 'tETH',
+    address: '0xD11c452fc99cF405034ee446803b6F6c1F6d5ED8',
+    decimals: 18,
+    color: '#9fd18a',
+    price: [
+      feed('0x7B2Fb2c667af80Bccc0B2556378352dFDE2be914', 18, 24),
+      WSTETH_IN_STETH,
+      STETH_IN_DOLLARS,
+    ],
+  },
+  {
+    symbol: 'ETH+',
+    address: '0xE72B141DF173b999AE7c1aDcbF60Cc9833Ce56a8',
+    decimals: 18,
+    color: '#d3a4f5',
+    price: [feed('0x66Ab900341C98de949EC31d11b3C4180743844F1', 18, 24)],
+  },
   // Bitcoin on Ethereum.
   {
     symbol: 'WBTC',
@@ -167,7 +201,32 @@ const MAINNET_WALLET_COINS: WalletCoin[] = [
     address: '0x7A56E1C57C7475CCf742a1832B028F0456652F97',
     decimals: 18,
     color: '#ffb56b',
-    price: [feed('0x936B31C428C29713343E05D631e69304f5cF5f49', 8, 24), BTC_IN_DOLLARS],
+    price: [SOLVBTC_IN_BTC, BTC_IN_DOLLARS],
+  },
+  {
+    symbol: 'xSolvBTC',
+    address: '0xd9D920AA40f578ab794426F5C90F6C731D159DEf',
+    decimals: 18,
+    color: '#e8a16f',
+    price: [
+      feed('0x1f34794A16D644b9810477EbF3f0b3870141E2e3', 18, 24),
+      SOLVBTC_IN_BTC,
+      BTC_IN_DOLLARS,
+    ],
+  },
+  {
+    symbol: 'FBTC',
+    address: '0xC96dE26018A54D51c097160568752c4E3BD6C364',
+    decimals: 8,
+    color: '#94a0b8',
+    price: [feed('0xe5346a4Fd329768A99455d969724768a00CA63FB', 18, 24), BTC_IN_DOLLARS],
+  },
+  {
+    symbol: 'hemiBTC',
+    address: '0x06ea695B91700071B161A434fED42D1DcbAD9f00',
+    decimals: 8,
+    color: '#ff8a5c',
+    price: [feed('0x7Ff41654D1551F01E622e2b1050EA027a3A6C9dc', 18, 24), BTC_IN_DOLLARS],
   },
   // Stablecoins DFiUSD does not hold, and savings coins that redeem for a stablecoin.
   {
@@ -231,7 +290,41 @@ const MAINNET_WALLET_COINS: WalletCoin[] = [
     address: '0xFa2B947eEc368f42195f24F36d2aF29f7c24CeC2',
     decimals: 18,
     color: '#7ec8d9',
-    price: [feed('0xb177857a1799aA5F7fEb5799Fdf12CbE8fdF78B1', 8, 24)],
+    price: [USDF_IN_DOLLARS],
+  },
+  {
+    symbol: 'sUSDf',
+    address: '0xc8CF6D7991f15525488b2A83Df53468D682Ba4B0',
+    decimals: 18,
+    color: '#a5dbe6',
+    price: [
+      redemption('0xc8CF6D7991f15525488b2A83Df53468D682Ba4B0', 'convertToAssets'),
+      USDF_IN_DOLLARS,
+    ],
+  },
+  {
+    symbol: 'apxUSD',
+    address: '0x98A878b1Cd98131B271883B390f68D2c90674665',
+    decimals: 18,
+    color: '#d9a3b0',
+    price: [feed('0x651b101f72F82630cf59c68E6EE4305aFBd3B1F5', 18, 24)],
+  },
+  {
+    symbol: 'USDD',
+    address: '0x4f8e5DE400DE08B164E7421B3EE387f461beCD1A',
+    decimals: 18,
+    color: '#4fc3b5',
+    price: [USDD_IN_DOLLARS],
+  },
+  {
+    symbol: 'sUSDD',
+    address: '0xC5d6A7B61d18AfA11435a889557b068BB9f29930',
+    decimals: 18,
+    color: '#86d9c0',
+    price: [
+      redemption('0xC5d6A7B61d18AfA11435a889557b068BB9f29930', 'convertToAssets'),
+      USDD_IN_DOLLARS,
+    ],
   },
   {
     symbol: 'AUSD',
@@ -373,6 +466,13 @@ const MAINNET_WALLET_COINS: WalletCoin[] = [
     color: '#e0bd4f',
     price: [feed('0x9944D86CEB9160aF5C5feB251FD671923323f8C3', 8, 24)],
   },
+  {
+    symbol: 'PAXGy',
+    address: '0x6c6494Fd9962eB98B94ffA48F6679058F820700e',
+    decimals: 18,
+    color: '#f2d987',
+    price: [feed('0xaaA69F0bC7E355581a83002B597Fe5c6C134ae08', 18, 24), GOLD_OUNCE_IN_DOLLARS],
+  },
   // Tokens of apps on Ethereum.
   {
     symbol: 'LINK',
@@ -473,6 +573,13 @@ const MAINNET_WALLET_COINS: WalletCoin[] = [
     price: [feed('0xCc70F09A6CC17553b2E31954cD36E4A2d89501f7', 8, 24)],
   },
   {
+    symbol: 'xSUSHI',
+    address: '0x8798249c2E607446EfB7Ad49eC89dD1865Ff4272',
+    decimals: 18,
+    color: '#e58fd0',
+    price: [feed('0xF05D9B6C08757EAcb1fbec18e36A1B7566a13DEB', 18, 24), ETH_IN_DOLLARS],
+  },
+  {
     symbol: 'BAL',
     address: '0xba100000625a3754423978a60c9317c58a424e3D',
     decimals: 18,
@@ -557,6 +664,13 @@ const MAINNET_WALLET_COINS: WalletCoin[] = [
     price: [feed('0x2a638b1203a3B62FF003598B7165Fc5cd5b13B00', 18, 24), ETH_IN_DOLLARS],
   },
   // Other networks, games and communities.
+  {
+    symbol: 'BNB',
+    address: '0xB8c77482e45F1F44dE1745F52C74426C631bDD52',
+    decimals: 18,
+    color: '#edc04a',
+    price: [feed('0x14e613AC84a31f709eadbdF89C6CC390fDc9540A', 8, 24)],
+  },
   {
     symbol: 'ARB',
     address: '0xB50721BCf8d664c30412Cfbc6cf7a15145234ad1',
