@@ -132,7 +132,8 @@ Detail: `docs/reference/vaults.md`, "Browser end-to-end tests"; the shell's chec
 Dependencies whose version has been audited are pinned exactly and recorded with what was checked.
 So far that is `vite`, which serves the app in development and builds what production serves, `postcss`, which processes its styles, and `react-router-dom`, which picks the page for an address.
 A package that other packages bring in is forced to a checked version when theirs has a serious advisory.
-The browsers the build supports are named in `package.json`, so a package upgrade cannot drop one unnoticed.
+The pnpm version is named in `package.json` too, because other versions ignore or refuse those forced versions.
+The styles keep the older spellings that iPhones from iOS 15.6 need, a version named there as well, so a package upgrade cannot drop them unnoticed.
 
 Plain version: for three packages the app uses, one exact checked version is written down.
 When a package brings in another one with a serious hole, the repaired version is used instead.

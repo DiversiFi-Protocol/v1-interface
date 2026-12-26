@@ -1,6 +1,6 @@
 # Dependencies
 
-> **This file owns:** the audit record of each pinned dependency: its version, what was checked, the findings and the fork decision; the packages forced to a version for the packages that use them; and the browsers the build supports.
+> **This file owns:** the audit record of each pinned dependency: its version, what was checked, the findings and the fork decision; the packages forced to a version for the packages that use them; the pnpm version they need; and the oldest iPhone version the styles are kept working for.
 >
 > **This file does NOT own:** the stack and its major versions (`AGENTS.md`, "Stack").
 
@@ -121,9 +121,14 @@ These packages are not in this project's own dependency list.
 Other packages bring them in, and those packages' current releases, or the versions this project holds them at, still accept the versions with holes.
 `pnpm.overrides` in `package.json` gives each one an exact version.
 
+- They work only with pnpm 9, so `packageManager` in `package.json` names 9.15.9, and pnpm 10, 11 and 12 switch to it on their own in this project.
+  Without that line, pnpm 10 refuses the lockfile in a frozen install, and pnpm 11 and 12 no longer read the `pnpm` part of `package.json`: they refuse a frozen install too, and a plain install drops every forced version and the patch.
+  pnpm 11 still prints that it ignores the `pnpm` part, before it switches.
+  Moving to a newer pnpm means moving the forced versions and the patch to where it reads them, in the same change.
 - An entry names the major version it replaces, so a package that asks for another major version is left alone.
 - An entry can also hold a package back: after upgrading a package from the "Used by" column, check whether it asks for a newer version itself, and drop the entry if it does.
-- Each version is the smallest in its line without a known advisory, counting advisories that only the package's own repository has published, and without a mistake that a later release corrects for what this project uses.
+- Each version is the smallest in its line without a known critical or high advisory, counting advisories that only the package's own repository has published, and without a mistake that a later release corrects for what this project uses.
+  All but two have no known advisory at all: `glob` 10.5.0 and `minimatch` 9.0.9 keep moderate ones, and `glob` low ones, that only later major versions fix (see "Advisories that remain").
   Several lines skip a version for that reason: `minimatch` 3.1.4 made ESLint skip subfolders for a pattern like `src/**/*.ts`, `h3` 1.15.9 rewrote request addresses, `cross-spawn` 7.1.1 broke some Windows batch files, `lodash` 4.18.0 was withdrawn by its authors, and `minimatch` 9.0.6 to 9.0.8 ask for another major version of `brace-expansion`.
 
 Plain version: some packages bring in other packages that have holes.
@@ -189,10 +194,12 @@ An SVG imported as a component still works, without being shrunk.
 
 Plain version: a tool that made some pictures smaller had holes and nothing used it, so it was removed.
 
-## Browsers the build supports
+## The oldest iPhone version the styles are kept working for
 
 `browserslist` in `package.json` is `defaults` and iOS Safari from 15.6.
-The second entry is there because `defaults` follows usage data that arrives with the packages: with the newer data it starts at iOS 18.5, and the balance button's dotted underline lost the form older iPhones need (`-webkit-text-decoration`).
+Only Autoprefixer follows it, when it adds the older spellings of style rules; scripts follow Vite's own default target, as `vite.config.ts` sets none.
+Only the iOS entry is held: `defaults` still moves with the browser data, so an upgrade can drop any other old browser from it.
+The iOS entry is there because of that: with the newer data `defaults` starts at iOS 18.5, and the balance button's dotted underline lost the form older iPhones need (`-webkit-text-decoration`).
 15.6 is the oldest version the previous data covered.
 Lower or raise it on purpose, not through a package upgrade.
 
