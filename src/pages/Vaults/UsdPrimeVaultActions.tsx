@@ -33,10 +33,10 @@ import { vaultFlowKey } from '@/lib/vaults/transactionFlows';
 import {
   defaultMaxFee,
   OPEN_STATUSES,
-  USD_PRIME_STATUS_WORDS,
   type UsdPrimeCash,
   type UsdPrimeRequest,
   type UsdPrimeState,
+  usdPrimeStatusWords,
 } from '@/lib/vaults/usdPrime';
 import {
   usdPrimeApprovalStep,
@@ -67,13 +67,13 @@ import s from './vaults.module.css';
  * The USD Prime Vault's actions on its page, ported from v2-interface's `pages/Vaults/UsdPrimeVaultActions.tsx` with
  * the same rules and test ids, drawn in the DiversiFi app design, with this app's own words on the request forms. Every deposit and withdrawal is a request the
  * operator settles later at that moment's price, each with a maximum fee: if the fees due when it is processed are
- * higher, the whole request is handed back. A whitelisted wallet requests at the vault itself; every other wallet at
+ * higher, the request is handed back. A whitelisted wallet requests at the vault itself; every other wallet at
  * a screening contract, which DiversiFi checks first and which charges a flat screening fee even when it turns a
- * request down. Claims always happen at the vault.
+ * request down or the vault later hands it back. Claims always happen at the vault.
  *
  * Plain version: you ask to put money in or take it out, DiversiFi processes the asks in order, and you then collect
- * what you are owed here. Each ask says the most you are willing to pay in fees, and is given back untouched if fees
- * went higher.
+ * what you are owed here. Each ask says the most you are willing to pay in fees, and is given back if fees went
+ * higher, less the checking fee if it had already passed its check.
  */
 
 /** One-press action (claim, cancel, requeue), with its own failure line. Its flow is kept under `flowKey`
@@ -569,8 +569,9 @@ function UsdPrimeRequestForm({
           >
             <span>
               Fees can rise before your request is settled, so the fee at settlement may be higher.
-              If it is above your max fee, your whole request is handed back to you, untouched
-              {screened ? ' and with no screening fee' : ''}.
+              {screened
+                ? 'If it is above your max fee, your request is handed back to you, less the screening fee.'
+                : 'If it is above your max fee, your whole request is handed back to you, untouched.'}
             </span>
             {screened && quote != null && (
               <span>
@@ -1025,7 +1026,7 @@ function RequestRow({
           {request.checked ? ', checked' : ''}
         </span>
         <span className={s.status} data-testid="usd-prime-request-status">
-          {USD_PRIME_STATUS_WORDS[request.status]}
+          {usdPrimeStatusWords(request)}
         </span>
       </div>
       <p className={s.small}>
