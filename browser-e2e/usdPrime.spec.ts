@@ -181,6 +181,17 @@ const request = async (page: Page, testId: string, amount: string) => {
   await expect(form.getByTestId(`${testId}-failure`)).toHaveCount(0);
 };
 
+/** Reads what the expected fee's pop-up says about the max fee, then moves off it, since it covers the send button. */
+const expectMaxFeeWords = async (page: Page, testId: string, words: string) => {
+  const form = page.getByTestId(testId);
+  const popUp = form.getByTestId(`${testId}-fee-info-text`);
+  await form.getByTestId(`${testId}-fee-info`).hover();
+  await expect(popUp).toBeVisible();
+  await expect(popUp).toContainText(`so the fee at settlement may be higher. ${words}`);
+  await page.mouse.move(0, 0);
+  await expect(popUp).toBeHidden();
+};
+
 const requestRows = (page: Page) => page.getByTestId('usd-prime-request');
 
 /**
@@ -203,6 +214,14 @@ test('the side menu’s USD Prime entry opens the USD Prime vault’s page', asy
   await expect(page.getByTestId('usd-prime-route')).toHaveText(
     'Connect a wallet to see how your requests are handled.'
   );
+  // Whether this visitor's requests would be checked, and so pay a screening fee, is not known yet.
+  for (const testId of ['usd-prime-deposit', 'usd-prime-withdrawal']) {
+    await expectMaxFeeWords(
+      page,
+      testId,
+      'If it is above your max fee, your request is handed back to you, less any screening fee.'
+    );
+  }
   await expect(page.getByTestId('usd-prime-deposit-fee')).toHaveText('0.00%');
   await expect(page.getByTestId('usd-prime-fees')).toContainText(`plus ${inUsdc(usdc('1'))}`);
 
@@ -540,7 +559,7 @@ test('a screened deposit shows its screening fee and maximum fee, and once appro
     await form.getByTestId('usd-prime-deposit-amount').fill('400');
     await form.getByTestId('usd-prime-deposit-fee-info').click();
     await expect(form.getByTestId('usd-prime-deposit-fee-info-text')).toContainText(
-      'handed back to you, untouched and with no screening fee'
+      'handed back to you, less the screening fee'
     );
     // Modify, in the pop-up, opens the max fee's field. A max fee below today's fee would only be handed straight
     // back, so it is refused.
@@ -625,6 +644,143 @@ test('a screened deposit the operator rejects keeps only the screening fee', asy
       `Screening fee kept: ${inUsdc(screeningFee)}. The rest was returned to you.`
     );
     expect(await balanceOf(USD_PRIME.usdc, screenedHolder)).toBe(before - screeningFee);
+  });
+});
+
+// A check compares the max fee with the screening fee alone, then keeps that fee; the vault compares what is left of the
+// max fee with its own fee only at settlement (dfi-vaults' `docs/reference/usd-prime-fees.md`, "The maximum fee"). So a
+// request returned by the vault has paid the screening fee, and one returned at its check has paid nothing.
+test('a screened deposit whose fee is above its max fee at settlement comes back less the screening fee, as its form says', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await openConnected(page, vaultPath, screenedHolder);
+    await expectMaxFeeWords(
+      page,
+      'usd-prime-deposit',
+      'If it is above your max fee, your request is handed back to you, less the screening fee.'
+    );
+    const usdcBefore = await balanceOf(USD_PRIME.usdc, screenedHolder);
+    await request(page, 'usd-prime-deposit', '1000');
+    await asOperator({
+      address: USD_PRIME.depositScreener,
+      abi: screenerAbi,
+      functionName: 'approve',
+      args: [await newestScreenerRequest(USD_PRIME.depositScreener, screenedHolder)],
+    });
+    await setFees({ flatDepositFee: usdc('50') });
+    await settleDeposits();
+
+    const screeningFee = await publicClient.readContract({
+      address: USD_PRIME.depositScreener,
+      abi: screenerAbi,
+      functionName: 'screeningFee',
+    });
+    expect(screeningFee).toBeGreaterThan(0n);
+    expect(await balanceOf(USD_PRIME.usdc, screenedHolder)).toBe(usdcBefore - screeningFee);
+    const row = requestRows(page).first();
+    await expect(row).toHaveAttribute('data-status', 'returned', { timeout: 45_000 });
+    await expect(row.getByTestId('usd-prime-request-status')).toHaveText(
+      'Handed back, less the screening fee'
+    );
+    await expect(row.getByTestId('usd-prime-request-screening')).toContainText(
+      `a screening fee of ${inUsdc(screeningFee)} was kept`
+    );
+  });
+});
+
+test('a screened withdrawal whose fee is above its max fee at settlement comes back less the screening fee, as its form says', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await giveShares(screenedHolder, '800');
+    await openConnected(page, vaultPath, screenedHolder);
+    await expectMaxFeeWords(
+      page,
+      'usd-prime-withdrawal',
+      'If it is above your max fee, your request is handed back to you, less the screening fee.'
+    );
+    const sharesBefore = await balanceOf(vault, screenedHolder);
+    await request(page, 'usd-prime-withdrawal', '500');
+    const screenerRequestId = await newestScreenerRequest(
+      USD_PRIME.withdrawalScreener,
+      screenedHolder
+    );
+    await asOperator({
+      address: USD_PRIME.withdrawalScreener,
+      abi: screenerAbi,
+      functionName: 'approve',
+      args: [screenerRequestId],
+    });
+    await setFees({ flatWithdrawalFee: usdc('50') });
+    await settleRedemptions();
+
+    const { screeningFeeShares } = await publicClient.readContract({
+      address: USD_PRIME.withdrawalScreener,
+      abi: usdPrimeWithdrawalScreenerAbi,
+      functionName: 'screeningRequest',
+      args: [screenerRequestId],
+    });
+    expect(screeningFeeShares).toBeGreaterThan(0n);
+    expect(await balanceOf(vault, screenedHolder)).toBe(sharesBefore - screeningFeeShares);
+    const row = requestRows(page).first();
+    await expect(row).toHaveAttribute('data-status', 'returned', { timeout: 45_000 });
+    await expect(row.getByTestId('usd-prime-request-status')).toHaveText(
+      'Handed back, less the screening fee'
+    );
+  });
+});
+
+test('a whitelisted deposit whose fee is above its max fee at settlement comes back whole, as its form says', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await openConnected(page, vaultPath, whitelistedHolder);
+    await expectMaxFeeWords(
+      page,
+      'usd-prime-deposit',
+      'If it is above your max fee, your whole request is handed back to you, untouched.'
+    );
+    const usdcBefore = await balanceOf(USD_PRIME.usdc, whitelistedHolder);
+    await request(page, 'usd-prime-deposit', '1000');
+    await setFees({ flatDepositFee: usdc('50') });
+    await settleDeposits();
+
+    expect(await balanceOf(USD_PRIME.usdc, whitelistedHolder)).toBe(usdcBefore);
+    const row = requestRows(page).first();
+    await expect(row).toHaveAttribute('data-status', 'returned', { timeout: 45_000 });
+    await expect(row.getByTestId('usd-prime-request-status')).toHaveText(
+      'Handed back whole, with no fee'
+    );
+  });
+});
+
+test('a screened deposit whose max fee is below the screening fee at its check comes back whole, and its row says so', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await openConnected(page, vaultPath, screenedHolder);
+    const usdcBefore = await balanceOf(USD_PRIME.usdc, screenedHolder);
+    await request(page, 'usd-prime-deposit', '1000');
+    await asTimelock({
+      address: USD_PRIME.depositScreener,
+      abi: usdPrimeDepositScreenerAbi,
+      functionName: 'setScreeningFee',
+      args: [usdc('50')],
+    });
+    await asOperator({
+      address: USD_PRIME.depositScreener,
+      abi: screenerAbi,
+      functionName: 'approve',
+      args: [await newestScreenerRequest(USD_PRIME.depositScreener, screenedHolder)],
+    });
+
+    expect(await balanceOf(USD_PRIME.usdc, screenedHolder)).toBe(usdcBefore);
+    const row = requestRows(page).first();
+    await expect(row).toHaveAttribute('data-status', 'returned', { timeout: 45_000 });
+    await expect(row.getByTestId('usd-prime-request-status')).toHaveText(
+      'Handed back whole, with no fee'
+    );
   });
 });
 

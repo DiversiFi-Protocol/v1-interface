@@ -177,6 +177,7 @@ export const setFees = ({
   depositFeeWad = 0n,
   withdrawalFeeWad = 0n,
   flatDepositFee = usdc('1'),
+  flatWithdrawalFee = usdc('1'),
   performanceFeeWad = 0n,
 }) =>
   asTimelock({
@@ -188,7 +189,7 @@ export const setFees = ({
         depositFeeWad,
         withdrawalFeeWad,
         flatDepositFee,
-        flatWithdrawalFee: usdc('1'),
+        flatWithdrawalFee,
         performanceFeeWad,
         feeRecipient: USD_PRIME.feeRecipient,
       },
