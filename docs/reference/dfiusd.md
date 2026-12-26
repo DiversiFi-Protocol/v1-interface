@@ -40,7 +40,9 @@ Decided in: `docs/decisions/2026-12-10-dfiusd-section-on-the-devnet-through-the-
 - `liveBasketCoins` gives a live coin the colour of the coin it stands in for (mUSDC is drawn as USDC, by its symbol without the leading `m`), else a fallback colour; each coin counts as its own issuer.
 - `useAssetBalances` reads the wallet's balance of DFiUSD and of the same coins.
 - On a network without an explorer (`EXPLORER_URL` null, the local chain) the reserve bar's coins link nowhere.
-- Under the reserve bar (`src/design/ReserveBar.tsx`) a coin's percentage has its name's font size, and its mark and label stand under the middle of its segment, in two rows where the segments are narrow.
+- Under the reserve bar (`src/design/ReserveBar.tsx`) a coin's percentage has its name's font size.
+  Its mark and label stand under the middle of its segment, except the first coin's, which keep to the bar's left end, and the last coin's, which keep to its right end.
+  Where the segments are narrow the labels take two rows.
   Decided in: `docs/decisions/2026-12-26-backing-bar-labels-in-one-size-under-each-segment.md`.
   `browser-e2e/reserveBar.mainnetBuild.spec.ts` checks, at four screen widths with the basket on target and at two of them with it off target, that the sizes match and that no name, percentage or mark touches another.
 
