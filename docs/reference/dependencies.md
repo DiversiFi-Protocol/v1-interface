@@ -263,8 +263,14 @@ The second set has its own bullet below.
   Install scripts: none runs `install` or `postinstall`; `prepare` runs on some of the 53, which registry installs do not run.
   Changes read: `bn.js` 4.12.1 to 4.12.3 adds a length check in two places, and 5.2.1 to 5.2.3 adds the same two checks and two README notes, with nothing else changed.
   `semver` 7.7.1 to 7.8.6 changes range parsing, prerelease matching and the `inc` command; its changed hunks were read, not every file.
-  `semver` 6.3.1 to 6.3.2 was diffed and not read.
-  Not done: the diffs of the other moved versions were not read; their diffs are in the evidence folder, one summary and one file per package, and are not yet read.
+  `semver` 6.3.1 to 6.3.2 replaces the comparator trimming with a linear scanner; it was read, and a test of 300,000 random strings against 6.3.1 showed only whitespace differences.
+  `sucrase` 3.35.1, `ajv` 6.14.0 (a new `regExp` option, with an invalid `$data` pattern now a failed check, not an exception), `yaml` 2.8.3 (a nesting guard and a cache for aliases), `postcss-selector-parser` 6.1.6 (a nesting-depth limit, and its `cssesc` copy vendored) and `@babel/runtime` 7.26.10 were read in part, with nothing suspicious found.
+  The Babel 7.29 line, sixteen packages, was read in part: `@babel/core` 7.29.6 now refuses an input source map outside its package root, and the parser, generator and types diffs were scanned by changed function name, not read line by line.
+  The typescript-eslint family and the ESLint helpers, twenty-three packages, were read in part.
+  `@typescript-eslint/typescript-estree` 8.77.0 adds an experimental native backend that is off by default; it can run code named in a tsconfig only when a project opts in, and an environment variable can switch the backend for a CI job.
+  Its optional peers, `@typescript/native` and `tsrs`, are not installed by the lockfile.
+  OSV returned no advisories for any of the 23 new versions in that family.
+  Not read: `@babel/helper-globals`, `@humanfs/types`, `@isaacs/nonrecursive-glob-match`, `@jridgewell/remapping`, `@typescript-eslint/project-service` and `@typescript-eslint/tsconfig-utils`, which are new to the lockfile; the large generated files; and the native backend modules, which only the opt-in path loads.
 - Round of the wallet update, on 2026-12-26: the 25 versions it added.
   Advisories: OSV has none for any of the 25, and `pnpm audit` reports only `uuid`.
   Registry signatures verify for all 25, and each lockfile hash equals the archive that was checked.
