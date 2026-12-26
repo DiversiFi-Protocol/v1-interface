@@ -51,6 +51,8 @@ Tier-1 anchor: `docs/app.md`.
 - USD Prime's one-month settlement time set as 30 days in the vault list rather than said by the page: `docs/decisions/2026-12-18-usd-prime-settles-in-one-month-with-level-request-forms.md`.
 - USD Prime's settlement time read from the vault's `TYPICAL_SETTLEMENT_SECONDS`: `docs/decisions/2026-12-18-usd-prime-settles-in-one-month-with-level-request-forms.md`.
 - USD Prime's one month shown even where the vault list sets its own estimate: `docs/decisions/2026-12-18-usd-prime-settles-in-one-month-with-level-request-forms.md`.
+- Changing USD Prime's on-chain settlement time to one month, by an upgrade for it alone or with the vault's next one: `docs/decisions/2026-12-26-usd-prime-contract-keeps-one-day-on-purpose.md`.
+- A new USD Prime lens that answers one month while the vault states one day: `docs/decisions/2026-12-26-usd-prime-contract-keeps-one-day-on-purpose.md`.
 - A fixed height, or an empty row in the deposit form, to level USD Prime's two request forms: `docs/decisions/2026-12-18-usd-prime-settles-in-one-month-with-level-request-forms.md`.
 - Only the buttons, not the notes, at the foot of USD Prime's request forms: `docs/decisions/2026-12-18-usd-prime-settles-in-one-month-with-level-request-forms.md`.
 - Keeping the hosted devnet's chain with USD Prime alone, and the DFiUSD notice on its site: `docs/decisions/2026-12-19-hosted-devnet-chain-holds-the-diversifi-world.md`.
