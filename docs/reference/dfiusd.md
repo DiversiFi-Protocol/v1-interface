@@ -1,6 +1,6 @@
 # The DFiUSD section
 
-> **This file owns:** the swap, mint and redeem screen's two reserve contracts and how a network picks one (`RESERVE_MANAGER_ADDRESS`, `RESERVE_MANAGER_AVAILABLE`, `RESERVE_MANAGER_IS_V2`), the local deployment record (`VITE_LOCAL_DEPLOYMENT`, `LOCAL_DEPLOYMENT`, `parseLocalDeployment`), the basket the screen shows (`useBasketCoins`, `useReserveAssets`, `liveBasketCoins`), the backing panel beside it (`ReserveBar`, `useReserveReading`), mint and redeem through the v2 router (`src/hooks/ReserveManager/`), swaps through recorded pools (`RECORDED_SWAP_POOLS`, `recordedSwapRoute`, `plannedSwapFee`), the screen's words per network, the v1 wind-down notice above the screen (`DfiusdV1Notice`, `X_PROFILE`, `SUBSTACK`), buying and minting off on v1 (`V1_BUYING_AND_MINTING_OFF`), and the reserve figures under the screen (`src/design/reserves/`, `useReserveFigures`, `useDfiusdTrust`, `useProtocolActivity`, `src/hooks/Governance/`).
+> **This file owns:** the swap, mint and redeem screen's two reserve contracts and how a network picks one (`RESERVE_MANAGER_ADDRESS`, `RESERVE_MANAGER_AVAILABLE`, `RESERVE_MANAGER_IS_V2`), the local deployment record (`VITE_LOCAL_DEPLOYMENT`, `LOCAL_DEPLOYMENT`, `parseLocalDeployment`), the basket the screen shows (`useBasketCoins`, `useReserveAssets`, `liveBasketCoins`), the backing panel beside it (`ReserveBar`, `useReserveReading`), mint and redeem through the v2 router (`src/hooks/ReserveManager/`), swaps through recorded pools (`RECORDED_SWAP_POOLS`, `recordedSwapRoute`, `plannedSwapFee`) and the least a swap may pay (`SWAP_TOLERANCE_BPS`), the screen's words per network, the v1 wind-down notice above the screen (`DfiusdV1Notice`, `X_PROFILE`, `SUBSTACK`), buying and minting off on v1 (`V1_BUYING_AND_MINTING_OFF`), and the reserve figures under the screen (`src/design/reserves/`, `useReserveFigures`, `useDfiusdTrust`, `useProtocolActivity`, `src/hooks/Governance/`).
 >
 > **This file does NOT own:** the section's place in the menu and its routes (`shell.md`), the devnet wallet and the notice on a network without a reserve manager (`devnet.md`), or the reasoning, which the decision record holds.
 >
@@ -8,7 +8,7 @@
 
 Tier-1 anchor: `docs/app.md`, "The DFiUSD section".
 
-Decided in: `docs/decisions/2026-12-10-dfiusd-section-on-the-devnet-through-the-v2-reserve-manager.md`, `docs/decisions/2026-12-18-dfiusd-page-says-v1-is-winding-down.md`, `docs/decisions/2026-12-20-no-audits-tag-on-tokens-and-vaults.md`.
+Decided in: `docs/decisions/2026-12-10-dfiusd-section-on-the-devnet-through-the-v2-reserve-manager.md`, `docs/decisions/2026-12-18-dfiusd-page-says-v1-is-winding-down.md`, `docs/decisions/2026-12-20-no-audits-tag-on-tokens-and-vaults.md`, `docs/decisions/2026-12-26-swaps-land-up-to-0-05-percent-under-the-quote.md`.
 
 ## Which reserve a network has
 
@@ -89,9 +89,13 @@ Ported from v2-interface's `src/hooks/ReserveManager` (`origin/main`), into `src
 - The local chain: only the record's pools (`RECORDED_SWAP_POOLS`).
   `recordedSwapRoute` takes the pair's own pool, else two pools through a coin both sides trade against (on the devnet, mUSDC), else no route.
   One pool quotes with `quoteExactInputSingle` and swaps with `SWAP_EXACT_IN_SINGLE`; two quote with `quoteExactInput` and swap with `SWAP_EXACT_IN`.
-- The minimum output is the quote, on both.
-  The swap deadline and the Permit2 expiry use the chain's time on the local chain (whose clock can lag the wall clock), with a 30-day Permit2 approval; Ethereum keeps the browser's time and one year.
+- The least a swap may pay is its quote less 0.05% (`SWAP_TOLERANCE_BPS` in `src/hooks/BackingPool/swapHook.ts`), rounded down, on both.
+  The review step's "you receive at least" row (test id `dfiusd-swap-least`) shows it rounded down to the cent: the newest quote's until confirm, then the one in the swap being sent.
+  Confirm stays off while the steps for the newest quote are prepared.
+- The swap is sent with 25% more gas than estimated, because a trade landing first can make it cost more.
+- The swap deadline and the Permit2 expiry use the chain's time on the local chain (whose clock can lag the wall clock), with a 30-day Permit2 approval; Ethereum keeps the browser's time and one year.
 - The fee line names the route's pools: "0.01% Uniswap pool fee" for one pool, "0.02% across 2 Uniswap pools" for two (`plannedSwapFee` before a quote).
+- `browser-e2e/dfiusdSwap.dfiusd.spec.ts` swaps on the devnet build while another wallet's trade is mined first in the same block: a sale and a two-pool purchase that still land, one that reverts past the tolerance, and a least that follows the quote until confirm.
 
 ## Words per network
 

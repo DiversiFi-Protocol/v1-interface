@@ -28,7 +28,12 @@ import {
   useSimulateBurn,
 } from '@/hooks/BackingPool/burnHook';
 import { useMintDepositAmounts, useMintSteps, useSimulateMint } from '@/hooks/BackingPool/mintHook';
-import { plannedSwapFee, useGetSwapQuote, useSwapSteps } from '@/hooks/BackingPool/swapHook';
+import {
+  SWAP_TOLERANCE_BPS,
+  plannedSwapFee,
+  useGetSwapQuote,
+  useSwapSteps,
+} from '@/hooks/BackingPool/swapHook';
 import { useGetAssetParamsForAllAssets } from '@/hooks/BackingPool/useAssets';
 import {
   useRouterBurnSteps,
@@ -43,6 +48,7 @@ import { useDebounce } from '@/hooks/useDebounce';
 
 import { MustBigNumber } from '@/lib/numbers';
 import { objectFromEntries } from '@/lib/objectHelpers';
+import { formatUnitsWithSymbol } from '@/lib/vaults/amounts';
 
 import DfiusdV1Notice from './DfiusdV1Notice';
 import InfoTip from './InfoTip';
@@ -60,6 +66,7 @@ type Toast = { color: string; text: string; word: string } | null;
 type Step = {
   type: string;
   execute: (signer: WalletClient) => Promise<{ success: boolean; error?: unknown }>;
+  minAmountOut?: bigint;
 };
 
 const CHAIN_NAMES: Record<number, string> = {
@@ -218,7 +225,7 @@ function useStepRunner(signer: WalletClient | undefined, onComplete: () => void)
     setError(undefined);
   }, []);
 
-  return { steps, idx, error, busy, start, retry, reset };
+  return { steps, job: steps ?? single, idx, error, busy, start, retry, reset };
 }
 
 /* Coin picker: a styled pill over a native <select>, so it works with keyboards, screen readers and phone pickers. */
@@ -378,12 +385,12 @@ export default function AppScreen() {
   const outT = side === 'buy' ? 'DFiUSD' : (sCoin?.t ?? '');
   const swapAmount = isSwap && sCoin != null ? debounced : '';
   const swapQuote = useGetSwapQuote({ assetIn, assetOut, amount: swapAmount });
-  const { amountOutBigInt, amountOut = '' } = swapQuote?.data ?? {};
+  const { leastAmountOut, amountOut = '' } = swapQuote?.data ?? {};
   const swapSteps = useSwapSteps({
     assetIn,
     assetOut,
     amount: swapAmount,
-    minAmountOut: amountOutBigInt ?? (0n * 9995n) / 10000n,
+    minAmountOut: leastAmountOut,
   });
   const swapPayBal = balOf(assetIn);
   const swapOut = isSwap && settled && swapQuote.data && amt > 0 ? num(amountOut) : null;
@@ -531,6 +538,8 @@ export default function AppScreen() {
   // The shell's wallet button disconnecting the wallet starts the screen over.
   useOnWalletButtonDisconnect(reset);
   const confirm = () => runner.start(activeSteps);
+  // Once confirmed, the least of the swap being sent: the quote behind `activeSteps` keeps moving during the approvals.
+  const statedLeast = (runner.job ?? activeSteps)?.find((x) => x.type === 'swap')?.minAmountOut;
   const rejected = runner.error != null && isRejection(runner.error);
   const failed = runner.error != null && !rejected;
 
@@ -988,7 +997,7 @@ export default function AppScreen() {
                 <p className="h3">{summary.title}</p>
                 <InfoTip label="about this request" testId="dfiusd-review-info">
                   {isSwap
-                    ? 'Swaps run through the DFiUSD pools on Uniswap.'
+                    ? `Swaps run through the DFiUSD pools on Uniswap. A swap that would pay less than the least shown, ${Number(SWAP_TOLERANCE_BPS) / 100}% under the quote, doesn’t go through.`
                     : 'Amounts are worked out from the reserve contract.'}{' '}
                   Your wallet will ask you to confirm each request.
                 </InfoTip>
@@ -1006,6 +1015,16 @@ export default function AppScreen() {
                     {summary.out}
                   </dd>
                 </div>
+                {isSwap && (
+                  <div>
+                    <dt>you receive at least</dt>
+                    <dd className="mono" data-testid="dfiusd-swap-least">
+                      {statedLeast == null
+                        ? '…'
+                        : formatUnitsWithSymbol(statedLeast, assetOut.decimals, outT)}
+                    </dd>
+                  </div>
+                )}
                 {isSwap && (
                   <div>
                     <dt>fee</dt>
@@ -1065,7 +1084,7 @@ export default function AppScreen() {
                   type="button"
                   className={`btn btn-primary ${s.b52}`}
                   style={{ flex: 2 }}
-                  disabled={runner.busy && runner.error == null}
+                  disabled={runner.error == null && (runner.busy || !activeSteps?.length)}
                   onClick={runner.error != null ? runner.retry : confirm}
                 >
                   {runner.busy && runner.error == null

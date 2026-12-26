@@ -51,9 +51,21 @@ const viewTransaction = (txHash: string) =>
         },
       };
 
+/**
+ * How far below its quote a swap may still be filled, in basis points: 0.05%. A trade in the same direction that lands
+ * between the quote and the swap lowers what the swap pays, so a swap sent for exactly its quote reverts.
+ */
+export const SWAP_TOLERANCE_BPS = 5n;
+
+/** Rounded down, so the limit is never tighter than the tolerance says. */
+const leastToReceive = (quotedAmountOut: bigint) =>
+  (quotedAmountOut * (10_000n - SWAP_TOLERANCE_BPS)) / 10_000n;
+
 type SwapStep = {
   type: 'network' | 'approve' | 'approve-permit2' | 'swap';
   execute: (signer: WalletClient) => Promise<{ success: boolean; error?: unknown }>;
+  /** The least the prepared swap accepts, on the swap step only, so the screen can state exactly what is sent. */
+  minAmountOut?: bigint;
 };
 
 const noRecordedRoute = (): never => {
@@ -69,7 +81,8 @@ export function useSwapSteps({
   assetIn: SupportedAsset;
   assetOut: SupportedAsset;
   amount: string;
-  minAmountOut: bigint;
+  /** Undefined until there is a quote; no steps are prepared without one. */
+  minAmountOut: bigint | undefined;
 }) {
   const { address: assetInAddress, decimals: assetInDecimals } = assetIn;
   const { address: assetOutAddress } = assetOut;
@@ -86,6 +99,9 @@ export function useSwapSteps({
 
     if (!address) {
       throw new Error('swapHook: No account address found');
+    }
+    if (minAmountOut == null) {
+      throw new Error('swapHook: No quote to take the least amount from');
     }
 
     // Step 1. Check network
@@ -285,15 +301,20 @@ export function useSwapSteps({
             inputToken: assetInAddress,
             outputToken: assetOutAddress,
             exactInput: amountBigInt,
-            minimumOutput: minAmountOut, // minAmountOut should never be undefined due to the query's enabled condition
+            minimumOutput: minAmountOut,
           });
 
     steps.push({
       type: 'swap',
+      minAmountOut,
       execute: async (signer: WalletClient) => {
         try {
-          // Execute the swap
-          const txHash = await signer.writeContract(swapData);
+          // A trade landing first can also make the swap cost more gas than estimated, so it is sent with headroom.
+          const gasEstimate = await client!.estimateContractGas(swapData);
+          const txHash = await signer.writeContract({
+            ...swapData,
+            gas: (gasEstimate * 125n) / 100n,
+          });
 
           const receipt = await client!.waitForTransactionReceipt({ hash: txHash });
           if (receipt.status !== 'success') {
@@ -327,7 +348,16 @@ export function useSwapSteps({
 
   return useQuery({
     enabled: !!client && !!address && amount.trim() !== '' && minAmountOut != null,
-    queryKey: ['swapSteps', assetInAddress, assetOutAddress, address, amount],
+    // The least is part of the key, so steps prepared for an earlier quote are never offered beside a newer one. As text,
+    // because a query key cannot hold a bigint.
+    queryKey: [
+      'swapSteps',
+      assetInAddress,
+      assetOutAddress,
+      address,
+      amount,
+      minAmountOut?.toString(),
+    ],
     queryFn: getStepsForSwap,
     refetchInterval: 10_000,
     staleTime: 10_000,
@@ -404,7 +434,7 @@ export function useGetSwapQuote({
       feePercent,
       /** How many pools the swap passes through. */
       poolCount: route?.hops.length ?? 1,
-      amountOutBigInt,
+      leastAmountOut: leastToReceive(amountOutBigInt),
     };
   }
 

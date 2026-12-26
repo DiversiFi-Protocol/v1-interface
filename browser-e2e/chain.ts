@@ -81,6 +81,9 @@ export const world = () => {
     tokens: Record<string, string>;
     swapVenue: {
       poolOperator: string;
+      quoter: string;
+      universalRouter: string;
+      permit2: string;
       pools: Record<
         string,
         { currency0: string; currency1: string; fee: number; tickSpacing: number; hooks: string }
@@ -92,9 +95,12 @@ export const world = () => {
     tokens: Object.fromEntries(
       Object.entries(deployment.tokens).map(([symbol, address]) => [symbol, getAddress(address)])
     ),
-    /** The Uniswap v4 venue's pools by name, and the contract that put their liquidity in. */
+    /** The Uniswap v4 venue's pools by name, the contract that put their liquidity in, and what a wallet swaps through. */
     swapVenue: {
       poolOperator: getAddress(deployment.swapVenue.poolOperator),
+      quoter: getAddress(deployment.swapVenue.quoter),
+      universalRouter: getAddress(deployment.swapVenue.universalRouter),
+      permit2: getAddress(deployment.swapVenue.permit2),
       pools: deployment.swapVenue.pools,
     },
     reserveManager: getAddress(deployment.contracts.reserveManager),
@@ -102,6 +108,7 @@ export const world = () => {
     timelock: getAddress(deployment.contracts.timelock),
     mintBurnRouter: getAddress(deployment.contracts.mintBurnRouter),
     holder: getAddress(deployment.accounts.userA),
+    secondHolder: getAddress(deployment.accounts.userB),
     admin: getAddress(deployment.accounts.admin),
     maintainer: getAddress(deployment.accounts.maintainer),
     governanceMultisig: getAddress(deployment.accounts.governanceMultisig),

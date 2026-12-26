@@ -24,6 +24,10 @@ Tier-1 anchor: `docs/app.md`.
 - Minting and redeeming straight at the v2 reserve manager, without the router's limits: `docs/decisions/2026-12-10-dfiusd-section-on-the-devnet-through-the-v2-reserve-manager.md`.
 - Swapping through pools found on chain instead of the recorded ones: `docs/decisions/2026-12-10-dfiusd-section-on-the-devnet-through-the-v2-reserve-manager.md`.
 - One setting per devnet address instead of the whole deployment record: `docs/decisions/2026-12-10-dfiusd-section-on-the-devnet-through-the-v2-reserve-manager.md`.
+- Sending a swap for exactly its quote: `docs/decisions/2026-12-26-swaps-land-up-to-0-05-percent-under-the-quote.md`.
+- The router's 1% tolerance on a swap: `docs/decisions/2026-12-26-swaps-land-up-to-0-05-percent-under-the-quote.md`.
+- A setting for the swap tolerance: `docs/decisions/2026-12-26-swaps-land-up-to-0-05-percent-under-the-quote.md`.
+- Leaving a swap's gas to the wallet: `docs/decisions/2026-12-26-swaps-land-up-to-0-05-percent-under-the-quote.md`.
 - A panel of its own for USD Prime's investments pie, or a second rate in the Vault info bar: `docs/decisions/2026-12-10-usd-prime-investments-inside-expand-details.md`.
 - A chart library for the investments ring: `docs/decisions/2026-12-10-usd-prime-investments-inside-expand-details.md`.
 - Taking the warning before a loss from the lens or an indexer, which leaves a build without them silent: `docs/decisions/2026-12-14-usd-prime-page-warns-savers-before-a-loss.md`.
