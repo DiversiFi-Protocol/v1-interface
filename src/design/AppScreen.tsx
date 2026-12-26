@@ -2,7 +2,7 @@
 // Everything that touches money is the client's own code: quotes, approvals and transactions come from
 // src/hooks/BackingPool (swapHook, mintHook, burnHook) where the reserve is the v1 BackingPool, and from
 // src/hooks/ReserveManager (routerHooks) where it is the v2 reserve manager; balances from useAssetBalances, reserve
-// figures from usePoolReserves/useAssets, and wallets from the existing Wagmi + ConnectKit setup. Screens for features the
+// figures from useReserveReading, and wallets from the existing Wagmi + ConnectKit setup. Screens for features the
 // client app doesn't have (one-coin rebalance, our own terms step, activity history, market price) are left out.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 

@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Page, Route } from '@playwright/test';
 import {
   type Address,
   encodeFunctionData,
@@ -201,57 +201,142 @@ const expectLive = async (page: Page, time: string) => {
   await expect(panel).not.toContainText('COULD NOT BE READ');
 };
 
+/** Stands between the page and its chain, whose requests are answered, refused, or held until `answer` is called. */
+const chainBehind = async (page: Page) => {
+  let mode: 'answer' | 'refuse' | 'hold' = 'answer';
+  const held: Route[] = [];
+  await page.route(
+    (url) => url.origin === new URL(RPC_URL).origin,
+    async (route) => {
+      if (mode === 'hold') held.push(route);
+      else await (mode === 'refuse' ? route.abort() : route.fallback());
+    }
+  );
+  return {
+    refuse: () => void (mode = 'refuse'),
+    hold: () => void (mode = 'hold'),
+    isAsked: () => expect.poll(() => held.length).toBeGreaterThan(0),
+    answer: async () => {
+      mode = 'answer';
+      await Promise.all(held.splice(0).map((route) => route.fallback()));
+    },
+  };
+};
+
+/** Every text the panel changes to from now on, so a wrong one that shows only for a moment counts too. */
+const panelTextsFromNow = async (page: Page) => {
+  const recorder = await backingPanel(page).evaluateHandle((panel) => {
+    const texts: string[] = [];
+    new MutationObserver(() => texts.push(panel.textContent ?? '')).observe(panel, {
+      characterData: true,
+      childList: true,
+      subtree: true,
+    });
+    return texts;
+  });
+  return () => recorder.jsonValue();
+};
+
+const expectLiveOnlyAt = (texts: string[], time: string) =>
+  expect(texts.filter((text) => text.includes('LIVE') && !text.includes(time))).toEqual([]);
+
 test('the backing panel is LIVE only while the chain answers, and comes back by itself', async ({
   page,
 }) => {
-  let chainAnswers = false;
-  await page.route(
-    (url) => url.origin === new URL(RPC_URL).origin,
-    (route) => (chainAnswers ? route.fallback() : route.abort())
-  );
+  const chain = await chainBehind(page);
+  chain.refuse();
   await page.clock.install({ time: new Date('2026-12-26T10:00:00Z') });
 
   await page.goto('/dfiusd');
   await expectNoFigures(page);
 
-  chainAnswers = true;
+  await chain.answer();
   await page.clock.fastForward('10:00');
   await expectLive(page, '10:10');
   // Targets that failed to read at first are read again too: unread ones would make every coin look off its target.
   await expect(backingPanel(page)).toContainText('balanced');
 
-  chainAnswers = false;
+  chain.refuse();
   await page.clock.fastForward('10:00');
   await expectNoFigures(page);
 
-  chainAnswers = true;
+  await chain.answer();
   await page.clock.fastForward('10:00');
   await expectLive(page, '10:30');
 });
 
-test('the time beside LIVE is that of the latest read, though the reserves did not change', async ({
+test('the time beside LIVE is that of the latest read, and a screen reader is not told each new one', async ({
   page,
 }) => {
   await page.clock.install({ time: new Date('2026-12-26T10:00:00Z') });
   await page.goto('/dfiusd');
   await expectLive(page, '10:00');
+  const announced = backingPanel(page).locator('[aria-live]');
+  await expect(announced).toContainText('as of 10:00 UTC');
+  const statusSaid = await announced.ariaSnapshot();
+  expect(statusSaid).toContain('balanced');
+
   await page.clock.fastForward('05:00');
   await expectLive(page, '10:05');
+  await expect(announced).toContainText('as of 10:05 UTC');
+  expect(await announced.ariaSnapshot()).toBe(statusSaid);
 });
 
-test('the backing panel stops saying LIVE while the browser is offline', async ({
+test('the backing panel stops saying LIVE offline, until the first answer after coming back', async ({
   page,
   context,
 }) => {
+  const chain = await chainBehind(page);
   await page.clock.install({ time: new Date('2026-12-26T10:00:00Z') });
   await page.goto('/dfiusd');
   await expectLive(page, '10:00');
 
   await context.setOffline(true);
-  await page.clock.fastForward('05:00');
+  // One round is enough: figures this recent are still too old once a newer read has failed.
+  await page.clock.fastForward('00:10');
   await expectNoFigures(page);
 
+  chain.hold();
+  const panelTexts = await panelTextsFromNow(page);
+  await page.clock.fastForward('10:00');
   await context.setOffline(false);
+  await chain.isAsked();
+  await expectNoFigures(page);
+  await chain.answer();
+  await expectLive(page, '10:10');
+  expectLiveOnlyAt(await panelTexts(), '10:10');
+});
+
+test('after a gap in the reads, as when a laptop sleeps, old figures are not LIVE before a new answer', async ({
+  page,
+}) => {
+  const chain = await chainBehind(page);
+  await page.clock.install({ time: new Date('2026-12-26T10:00:00Z') });
+  await page.goto('/dfiusd');
+  await expectLive(page, '10:00');
+
+  chain.hold();
+  await page.clock.fastForward('10:00');
+  await chain.isAsked();
+  const panel = backingPanel(page);
+  await expect(panel).toContainText('READING');
+  const panelTexts = await panelTextsFromNow(page);
+  await expect(panel).toContainText('reading the reserve contract');
+  await expect(panel).not.toContainText('UTC');
+  await chain.answer();
+  await expectLive(page, '10:10');
+  expectLiveOnlyAt(await panelTexts(), '10:10');
+});
+
+test('the backing panel keeps reading while its tab is hidden', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-12-26T10:00:00Z') });
+  await page.goto('/dfiusd');
+  await expectLive(page, '10:00');
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden' });
+    window.dispatchEvent(new Event('visibilitychange'));
+  });
+  await page.clock.fastForward('05:00');
   await expectLive(page, '10:05');
 });
 

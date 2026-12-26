@@ -48,20 +48,25 @@ The panel beside the screen shows each coin's share of the reserve and says whet
 
 | Reading       | When                                                                          | The panel's label   | Each coin's share |
 | ------------- | ----------------------------------------------------------------------------- | ------------------- | ----------------- |
-| `loading`     | the first answer is still on its way                                          | "READING"           | a blank block     |
-| `live`        | every coin's holding and target was read in the latest round                  | "LIVE · hh:mm UTC"  | its share         |
+| `loading`     | an answer is on its way, and there is none from the last 30 seconds           | "READING"           | a blank block     |
+| `live`        | the latest round read every coin's holding and target, at most 30 seconds ago | "LIVE · hh:mm UTC"  | its share         |
 | `unavailable` | a read failed, the holdings and the total disagree, or the browser is offline | "COULD NOT BE READ" | a dash            |
 
 - Only a `live` reading carries figures and a time, so no other state can show them.
   Until then the bar's segments are grey and keep each coin's usual width (`s` in `coinData.ts`), which is never written out as a figure, in the names a screen reader reads or in the redeem form's coin list either.
 - The time is when the latest round was read (`readAt`), so it moves on while the reserves stay the same.
+  The status under the bar is announced to a screen reader when it changes, so the time in it is hidden from one; the panel's label gives the same time.
 - A failed read is told from the batch's entries, not from the query's error: an unreachable node leaves the query successful with every entry marked failed.
-- Offline, the app pauses its reads instead of failing them, so a paused query counts as unread.
-- The reads go on every 10 seconds in every state, so the panel comes back by itself.
-  A node that takes a request and never answers is noticed only once the request times out, so LIVE can stand for up to about a minute after that node's last answer, with the time of that answer.
+- Offline, a round of reads fails like one to an unreachable node (`networkMode: 'always'`), so the last figures do not pass for read again while the first answer after coming back is on its way.
+- A round is made every 10 seconds, also offline and in a hidden tab, and at once when the browser comes back online, so the panel comes back by itself.
+- Figures older than three rounds (`LIVE_FIGURE_MAX_AGE_MS`, 30 seconds) are not live, whatever stopped the reads: a node that takes a request and never answers, a computer that slept, or a phone that suspended the tab.
+  LIVE can therefore stand for up to 30 seconds after the last answer, with the time of that answer.
+  A mint or redeem on v2 makes every figure on the page out of date, so the panel reads again before it says LIVE.
+- On v2 the targets come with the basket, a read of its own (`useReserveAssets`), and the same age and failure rules hold for it.
 
 Plain version: the panel says LIVE and a time only when the app has just read what backs DFiUSD.
 When it cannot read it, it says so and shows no numbers, and it keeps trying by itself.
+Numbers it read a while ago, such as before the computer slept, do not count until it has read them again.
 
 ## Mint and redeem on v2
 
@@ -152,6 +157,6 @@ Plain version: below the buttons, the page shows what backs DFiUSD and who can c
 ## The reserve figures' tests
 
 `browser-e2e/dfiusdReserve.dfiusd.spec.ts` runs in the `dfiusd` Playwright project, whose server builds the app with the deployment records of the test chain.
-Its backing panel tests refuse the page its chain, let it answer again and take the browser offline, and check what the panel says each time.
+Its backing panel tests refuse the page its chain, hold the answers back, let it answer again, take the browser offline and hide the tab, and check what the panel says each time, also for a moment.
 `scripts/usd-prime-e2e-chain.sh` loads the saved DiversiFi world (`DIVERSIFI_WORLD_DIR`) into its private anvil before deploying the USD Prime Vault on it.
 `browser-e2e/dfiusdReserve.mainnetBuild.spec.ts` checks which panels the Ethereum build has, and that with Ethereum unreachable the backing panel says so and no coin's usual share shows as a figure.

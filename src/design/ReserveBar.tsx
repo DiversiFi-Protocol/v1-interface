@@ -100,8 +100,7 @@ export function ReserveBar({
   const issuers = new Set(coins.map((c) => c.issuer)).size;
 
   const h = hover >= 0 && isLive ? hover : -1;
-  const readoutOf = ({ figures, total, readAt }: NonNullable<typeof live>) => {
-    const asOf = hhmm(readAt) + ' UTC';
+  const readoutOf = ({ figures, total }: NonNullable<typeof live>) => {
     const hovered = figures[h];
     if (hovered != null) {
       return {
@@ -112,8 +111,7 @@ export function ReserveBar({
           (showTotal ? fmtK(hovered.held) + ' held · ' : '') +
           'target ' +
           hovered.target.toFixed(1) +
-          '% · as of ' +
-          asOf,
+          '%',
       };
     }
     if (status) {
@@ -123,14 +121,14 @@ export function ReserveBar({
         label: 'RESERVE STATUS',
         color: '',
         value: balanced ? 'balanced' : 'off target',
-        scope: `${issuers} issuers · ${coins.length} coins · as of ${asOf}`,
+        scope: `${issuers} issuers · ${coins.length} coins`,
       };
     }
     return {
       label: 'RESERVE',
       color: '',
       value: showTotal ? fmtK(total) : 'multi-issuer',
-      scope: (showTotal ? 'every basket coin' : 'no single issuer') + ' · as of ' + asOf,
+      scope: showTotal ? 'every basket coin' : 'no single issuer',
     };
   };
   const rd =
@@ -237,7 +235,11 @@ export function ReserveBar({
             {rd.label}
           </span>
           <span className={s.rdValue}>{rd.value}</span>
-          <span className={s.rdScope}>{rd.scope}</span>
+          <span className={s.rdScope}>
+            {rd.scope}
+            {/* Hidden, or a screen reader would announce the unchanged status again whenever the time moves on. */}
+            {live && <span aria-hidden="true"> · as of {hhmm(live.readAt)} UTC</span>}
+          </span>
         </div>
       )}
     </div>

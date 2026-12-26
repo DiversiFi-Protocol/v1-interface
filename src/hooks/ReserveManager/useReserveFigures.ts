@@ -6,7 +6,7 @@ import { useReadContracts } from 'wagmi';
 import IBackingPool from '@/abi/IBackingPool';
 import { reserveManagerAbi } from '@/abi/reserveManager';
 import { RESERVE_MANAGER_ADDRESS, RESERVE_MANAGER_IS_V2 } from '@/constants/contracts';
-import { POLL_INTERVAL_MS } from '@/constants/polling';
+import { LIVE_FIGURE_MAX_AGE_MS, POLL_INTERVAL_MS } from '@/constants/polling';
 import { INDEX_TOKEN, type SupportedAsset } from '@/constants/tokens';
 
 import { type AllocationDrift, allocationDrift } from './allocationDrift';
@@ -39,9 +39,9 @@ export type ReserveFigures = {
   composition: 'ready' | 'empty' | 'unavailable';
   /** Undefined until everything it needs has read. */
   drift: AllocationDrift | undefined;
-  /** When these figures were read, in milliseconds. Undefined while unread, and offline, when no new round is made. */
+  /** When the latest round answered, in milliseconds. Undefined while unread or too old to call live. */
   readAt: number | undefined;
-  /** Whether the first answer is still on its way. False once a read has failed, until one succeeds. */
+  /** Whether an answer is on its way with nothing recent to show. False once a read has failed, until one succeeds. */
   isLoading: boolean;
 };
 
@@ -89,13 +89,21 @@ export function useReserveFigures(fixedBasket: readonly SupportedAsset[]): Reser
     contracts: [...wide, ...perAsset],
     query: {
       refetchInterval: POLL_INTERVAL_MS.brisk,
-      staleTime: POLL_INTERVAL_MS.brisk,
+      refetchIntervalInBackground: true,
+      staleTime: LIVE_FIGURE_MAX_AGE_MS,
+      // Offline, a round fails like one to an unreachable node. The default pauses it with the last figures in place,
+      // and they would pass for read again from the moment the browser is online until the next answer.
+      networkMode: 'always',
+      // Not `true`, which skips a round that is not stale yet, as the one that just failed offline never is.
+      refetchOnReconnect: 'always',
       // The last figures stay up while a changed basket is read.
       placeholderData: (previous) => previous,
     },
   });
 
-  const { data, dataUpdatedAt, isPaused, isPending, isPlaceholderData } = query;
+  const { data, dataUpdatedAt } = query;
+  // Also true while nothing has been read for this basket, placeholder figures included.
+  const outdated = query.isStale || live.isStale;
   const liveAssets = live.reserveAssets;
 
   return useMemo(() => {
@@ -165,7 +173,7 @@ export function useReserveFigures(fixedBasket: readonly SupportedAsset[]): Reser
 
     const basketUnread = RESERVE_MANAGER_IS_V2 && live.isError && liveAssets == null;
     // An unreachable node does not make the query an error: the batch succeeds with every entry marked failed.
-    const readFailed = data?.some(({ status }) => status === 'failure') ?? false;
+    const readFailed = live.isError || (data?.some(({ status }) => status === 'failure') ?? false);
 
     return {
       rows,
@@ -176,21 +184,8 @@ export function useReserveFigures(fixedBasket: readonly SupportedAsset[]): Reser
       surplusScaled,
       composition,
       drift,
-      readAt: data == null || isPaused || isPlaceholderData ? undefined : dataUpdatedAt,
-      isLoading:
-        !basketUnread &&
-        !readFailed &&
-        !isPaused &&
-        (isPending || isPlaceholderData || assets == null),
+      readAt: outdated || live.isError ? undefined : dataUpdatedAt,
+      isLoading: !readFailed && (outdated || assets == null),
     };
-  }, [
-    data,
-    assets,
-    liveAssets,
-    live.isError,
-    dataUpdatedAt,
-    isPaused,
-    isPending,
-    isPlaceholderData,
-  ]);
+  }, [data, assets, liveAssets, live.isError, dataUpdatedAt, outdated]);
 }
