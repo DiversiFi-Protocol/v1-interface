@@ -1,5 +1,6 @@
-// The live reserve bar from diversifi.tech (web/components/ReserveBar.tsx). Same look and behaviour; the numbers
-// come from the client's own reading (useReserveReading) instead of the site's chain reads.
+// The live reserve bar from diversifi.tech (web/components/ReserveBar.tsx). Same look and behaviour, except where the
+// labels under the bar sit and their one size; the numbers come from the client's own reading (useReserveReading)
+// instead of the site's chain reads.
 import { useEffect, useRef, useState } from 'react';
 
 import s from './ReserveBar.module.css';
@@ -94,8 +95,13 @@ export function ReserveBar({
   const widths = coins.map((c, i) => (holding ? live.figures[i].current : c.s));
   const minCol = ((w - 12) * Math.min(...widths)) / 100;
   const stagger = size !== 'sm' && minCol < (size === 'lg' ? 64 : 52);
-  const tickerFs = minCol < 36 ? 11 : size === 'lg' ? 13 : 12;
-  const shareFs = minCol < 36 ? 13 : minCol < 48 ? 16 : size === 'lg' ? 24 : 16;
+  const labelFs = minCol < 36 ? 11 : size === 'lg' ? 13 : 12;
+  // Two rows once the columns are narrower than a label. The last coin is always in the lower row: its label ends at
+  // the bar's right end and can reach back past its own column, and only the upper row has other coins' marks beside it.
+  const inLowerRow = (i: number) => stagger && (coins.length - 1 - i) % 2 === 0;
+  // The lower row's mark ends level with the upper row's text (.lab: 8px above, two lines of 1.2em, 4px between), so
+  // the two rows never share a line.
+  const lowerRowStem = 14 + 8 + labelFs * 2.4 + 4;
   // Issuers counted from the coin list (DAI and USDS share one).
   const issuers = new Set(coins.map((c) => c.issuer)).size;
 
@@ -193,7 +199,7 @@ export function ReserveBar({
         ))}
       </div>
       {size !== 'sm' && (
-        <div className={s.labels} aria-hidden="true">
+        <div className={s.labels} aria-hidden="true" data-testid="reserve-bar-labels">
           {coins.map((c, i) => (
             <div
               key={c.t}
@@ -205,16 +211,13 @@ export function ReserveBar({
                 transitionDelay: settled ? '0ms' : 500 + i * 110 + 'ms',
               }}
             >
-              <i className={s.stem} style={{ height: stagger && i % 2 ? 44 : 14 }} />
-              <div
-                className={s.lab}
-                style={{ alignSelf: stagger && i === coins.length - 1 ? 'flex-end' : 'flex-start' }}
-              >
-                <span style={{ fontSize: tickerFs }} className={s.ticker}>
+              <i className={s.stem} style={{ height: inLowerRow(i) ? lowerRowStem : 14 }} />
+              <div className={s.lab}>
+                <span style={{ fontSize: labelFs }} className={s.ticker}>
                   {c.t}
                 </span>
                 <span
-                  style={{ fontSize: shareFs }}
+                  style={{ fontSize: labelFs }}
                   className={reading.mode === 'loading' ? `${s.share} skel` : s.share}
                 >
                   {live

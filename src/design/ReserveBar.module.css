@@ -4,11 +4,15 @@
 /* tap area reaches 44 px tall on the 40 px bar without changing how it looks */
 .seg::after { content: ""; position: absolute; inset: -2px 0; }
 .labels { display: flex; gap: 2px; }
-.col { min-width: 0; display: flex; flex-direction: column; transition: opacity 300ms var(--ease); }
+/* A coin's mark and label stand at the middle of its segment, so a label wider than its segment has half of each
+   neighbor's to spare. The first and last keep to the bar's ends, in line with the text around the bar. */
+.col { min-width: 0; display: flex; flex-direction: column; align-items: center; transition: opacity 300ms var(--ease); }
+.col:last-child { align-items: flex-end; }
+.col:first-child { align-items: flex-start; }
 .stem { display: block; width: 2px; margin-top: 8px; background: var(--dim); }
-.lab { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; white-space: nowrap; }
-.ticker { font-weight: 500; line-height: 1.2; letter-spacing: .02em; color: var(--dim); }
-.share { font-weight: 600; line-height: 1; letter-spacing: -.03em; color: var(--fg); }
+.lab { display: flex; flex-direction: column; align-items: inherit; gap: 4px; margin-top: 8px; line-height: 1.2; letter-spacing: .02em; white-space: nowrap; }
+.ticker { font-weight: 500; color: var(--dim); }
+.share { font-weight: 600; color: var(--fg); }
 .readout { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--line); min-height: 45px; }
 .rdLabel { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; letter-spacing: .02em; color: var(--dim); }
 .rdValue { font-size: 20px; font-weight: 600; letter-spacing: -.03em; color: var(--fg); }
