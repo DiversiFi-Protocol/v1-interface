@@ -282,6 +282,18 @@ test('a swap that would pay less than the least it stated does not go through', 
   });
 });
 
+/** Records every text the wallet requests row shows from now on, however briefly. */
+const recordWalletRequests = (page: Page) =>
+  page.getByTestId('dfiusd-wallet-requests').evaluateHandle((row) => {
+    const shown = [row.textContent];
+    new MutationObserver(() => shown.push(row.textContent)).observe(row, {
+      characterData: true,
+      childList: true,
+      subtree: true,
+    });
+    return shown;
+  });
+
 test('the least stated follows the quote until confirm, then stays the one being sent', async ({
   page,
 }) => {
@@ -308,8 +320,12 @@ test('the least stated follows the quote until confirm, then stays the one being
       expect(await succeeded(otherTrade)).toBe(true);
       await waitForVisitorsTransaction(swapVenue.permit2);
 
+      const walletRequests = await recordWalletRequests(page);
       await expect(expectedPay).not.toHaveText(payAtConfirm, nextQuote);
       await expect(statedLeast(page)).toHaveText(leastAtConfirm);
+      expect(new Set(await walletRequests.jsonValue())).toEqual(
+        new Set(['✓ approve + … Permit2 approval + swap'])
+      );
 
       await testClient.mine({ blocks: 1 });
       const visitorsSwap = await waitForVisitorsTransaction(swapVenue.universalRouter);

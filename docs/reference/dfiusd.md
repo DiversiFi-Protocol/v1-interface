@@ -91,6 +91,7 @@ Ported from v2-interface's `src/hooks/ReserveManager` (`origin/main`), into `src
   One pool quotes with `quoteExactInputSingle` and swaps with `SWAP_EXACT_IN_SINGLE`; two quote with `quoteExactInput` and swap with `SWAP_EXACT_IN`.
 - The least a swap may pay is its quote less 0.05% (`SWAP_TOLERANCE_BPS` in `src/hooks/BackingPool/swapHook.ts`), rounded down, on both.
   The review step's "you receive at least" row (test id `dfiusd-swap-least`) shows it rounded down to the cent: the newest quote's until confirm, then the one in the swap being sent.
+  The "wallet requests" row (`dfiusd-wallet-requests`) keeps to the swap being sent the same way.
   Confirm stays off while the steps for the newest quote are prepared.
 - The swap is sent with 25% more gas than estimated, because a trade landing first can make it cost more.
 - The swap deadline and the Permit2 expiry use the chain's time on the local chain (whose clock can lag the wall clock), with a 30-day Permit2 approval; Ethereum keeps the browser's time and one year.

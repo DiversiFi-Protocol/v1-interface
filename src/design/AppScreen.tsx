@@ -538,8 +538,9 @@ export default function AppScreen() {
   // The shell's wallet button disconnecting the wallet starts the screen over.
   useOnWalletButtonDisconnect(reset);
   const confirm = () => runner.start(activeSteps);
-  // Once confirmed, the least of the swap being sent: the quote behind `activeSteps` keeps moving during the approvals.
-  const statedLeast = (runner.job ?? activeSteps)?.find((x) => x.type === 'swap')?.minAmountOut;
+  // Once confirmed, the steps being sent: a new quote during the approvals empties or replaces `activeSteps`.
+  const reviewedSteps = runner.job ?? activeSteps;
+  const statedLeast = reviewedSteps?.find((x) => x.type === 'swap')?.minAmountOut;
   const rejected = runner.error != null && isRejection(runner.error);
   const failed = runner.error != null && !rejected;
 
@@ -1039,7 +1040,9 @@ export default function AppScreen() {
                 </div>
                 <div>
                   <dt>wallet requests</dt>
-                  <dd className="mono">{stepsList(activeSteps)}</dd>
+                  <dd className="mono" data-testid="dfiusd-wallet-requests">
+                    {stepsList(reviewedSteps)}
+                  </dd>
                 </div>
               </dl>
               {isRedeem && (

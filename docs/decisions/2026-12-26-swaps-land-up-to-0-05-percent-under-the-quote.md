@@ -3,6 +3,7 @@
 Status: decided.
 Decided on 2026-12-26 by the implementing agent, while fixing a swap that was sent for exactly its quote, open to Stephen's review.
 The size, 0.05%, is not new: the swap form has named it in its code since 2025-09-15, when it was raised from 0.02%, but the code never applied it.
+This supersedes one sentence of `2026-12-10-dfiusd-section-on-the-devnet-through-the-v2-reserve-manager.md`, that the minimum output stays the quote.
 
 ## Question
 
@@ -19,9 +20,9 @@ On Ethereum only selling DFiUSD is open, so trades that land close together push
 
 A swap is sent with a least of its quote less 0.05% (`SWAP_TOLERANCE_BPS`), rounded down, on every network and in both directions.
 The review step has a row, "you receive at least", with exactly that amount rounded down to the cent, and the info icon beside the review title gives the 0.05%.
-Until confirm is pressed the row follows the quote; once it is pressed the row stays at the least of the swap being sent, even while a new quote arrives during the approvals.
+Until confirm is pressed the row follows the quote; once it is pressed the row stays at the least of the swap being sent, and the wallet requests keep their progress, even while a new quote arrives during the approvals.
 Confirm waits while a swap for the newest quote is being prepared, so a swap prepared for an older quote is never sent under a newer row.
-The swap is sent with a quarter more gas than its estimate, as mints, redemptions and vault requests are.
+The swap is sent with a quarter more gas than its estimate, as mints and redemptions through the router and vault requests are.
 
 ## Reasoning
 
