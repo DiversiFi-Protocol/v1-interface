@@ -71,3 +71,4 @@ Tier-1 anchor: `docs/app.md`.
 - Counting every coin a wallet service finds, unasked airdrops included: `docs/decisions/2026-12-26-account-total-counts-coins-chainlink-prices.md`.
 - Counting receipt coins of deposits in lending apps without the debt beside them: `docs/decisions/2026-12-26-account-total-counts-coins-chainlink-prices.md`.
 - Only shrinking the percentages under the backing bar, with the labels left at their segments' left ends: `docs/decisions/2026-12-26-backing-bar-labels-in-one-size-under-each-segment.md`.
+- Labels smaller than 11px under the backing bar on a phone: `docs/decisions/2026-12-26-backing-bar-labels-in-one-size-under-each-segment.md`.

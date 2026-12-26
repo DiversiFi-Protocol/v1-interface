@@ -212,14 +212,9 @@ export function ReserveBar({
               }}
             >
               <i className={s.stem} style={{ height: inLowerRow(i) ? lowerRowStem : 14 }} />
-              <div className={s.lab}>
-                <span style={{ fontSize: labelFs }} className={s.ticker}>
-                  {c.t}
-                </span>
-                <span
-                  style={{ fontSize: labelFs }}
-                  className={reading.mode === 'loading' ? `${s.share} skel` : s.share}
-                >
+              <div className={s.lab} style={{ fontSize: labelFs }}>
+                <span className={s.ticker}>{c.t}</span>
+                <span className={reading.mode === 'loading' ? `${s.share} skel` : s.share}>
                   {live
                     ? (live.figures[i].current * (shown ? p : 1)).toFixed(1) + '%'
                     : reading.mode === 'loading'
