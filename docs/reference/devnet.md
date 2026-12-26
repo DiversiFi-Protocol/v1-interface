@@ -44,6 +44,8 @@ Decided in: `docs/decisions/2026-12-19-hosted-devnet-chain-holds-the-diversifi-w
     It refuses 8555 while the USD Prime devnet runs there (`pids/anvil.pid` beside the saved world names a live process), since that devnet keeps its chain's history.
   - `fund` gives each of anvil's accounts 1,000,000 of every basket coin in the world's record, and of the listed USD Prime Vault's USDC, that it holds none of, and nothing else, so it can run on any chain holding the world and a second run sends nothing.
     The world alone funds only accounts #0 to #4, and the USD Prime deploy its roles with a USDC of its own that the app's account total does not count, so without `fund` the devnet wallet's first account reads $0.00.
+    It stops with an error naming the account and the coin when one of those transactions fails, one that was mined but failed on chain included, so a `fund` that exits 0 left every account holding every coin; `up` and `reset`, whose last step it is, stop the same way.
+    Another `fund` then gives out what is missing; another `up` does not, since it finds the chain ready and does nothing.
   - `status` says whether the chain holds the world and the listed vault.
   - It refuses port 8546, the shared fuzz devnet, and `E2E_CHAIN_PORT` (default 8591), the browser tests' chain.
 - The deploy writes the vault list to `USD_PRIME_MISC_VAULTS_PATH` (default `deployments/misc-vaults.json` in the dfi-vaults checkout).
