@@ -8,6 +8,7 @@ The implementing agent had recommended changing the contract to one month before
 
 The USD Prime page tells savers that settlement takes one month (`docs/decisions/2026-12-18-usd-prime-settles-in-one-month-with-level-request-forms.md`).
 The vault on Ethereum mainnet states one day in its constant `TYPICAL_SETTLEMENT_SECONDS`, and its lens passes that on as `settlementDelaySeconds()`.
+dfi-vaults' own test and changelog called that one day a placeholder, and the implementing agent found no record of anyone deciding on it.
 Is the contract changed to one month, or do the two figures differ on purpose?
 
 ## Decision
@@ -33,12 +34,13 @@ On 2026-12-26, at mainnet block 26717512, the vault and the lens each answered 8
 ## Alternatives considered
 
 - One month in the contract, by an upgrade before deposits open: it would give one answer everywhere while no saver's money is in the vault, at the cost of an upgrade for this figure alone.
-- One month in the contract with the vault's next upgrade: no upgrade is planned, so the figures would differ until one is, with nothing saying why.
+- One month in the contract with the vault's next upgrade: the change would be recorded as owed, and as no upgrade is planned, the contract would state one day until one is.
 - A new lens that answers one month by itself: ruled out by the implementing agent before the question was asked, because the vault itself would still state one day.
 
 ## Consequences
 
-- An app that shows the contract's figure without its condition tells savers one day where DiversiFi says one month; one that DiversiFi builds shows the condition with it.
+- An app that shows the contract's figure without its condition tells savers one day where DiversiFi says one month.
+  Showing the condition beside the figure in any app DiversiFi builds is the implementing agent's suggestion, open to the owner's review.
 - The difference is not a defect to fix, and a later upgrade of the vault leaves the constant as it is unless a new decision changes it.
 - Both figures are DiversiFi's statements, not waits measured from past settlements.
 
