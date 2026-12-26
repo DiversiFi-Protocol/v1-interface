@@ -9,11 +9,11 @@ Tier-1 anchor: `docs/app.md`, "Dependencies".
 `vite`, `react-router-dom` and `postcss` are pinned and recorded, and so is every package forced past an advisory for the packages that use it.
 The other direct dependencies are still ranges in `package.json` and have no record here.
 
-On 2026-12-26 `pnpm audit` reported no critical and no high advisory for the lockfile, 19 moderate and 4 low (see "Advisories that remain").
-Before the forced versions it reported 2 critical and 68 high.
+On 2026-12-26 `pnpm audit` reported no critical and no high advisory for the lockfile, 8 moderate and 1 low (see "Advisories that remain").
+Before the forced versions it reported 2 critical and 68 high; before the second round of forced versions it reported 19 moderate and 4 low.
 
-Plain version: every known serious hole in the packages this app is made of is closed.
-Some smaller ones are still open, and they are listed below with who could use them.
+Plain version: every known serious hole in the packages this app is made of is closed, and every smaller one that has a fix in its own major version is closed too.
+The ones left have no fix this app can take without a new major version or a different package, and they are listed below with who could use them.
 
 ## vite 6.4.6
 
@@ -128,7 +128,7 @@ Other packages bring them in, and those packages' current releases, or the versi
 - An entry names the major version it replaces, so a package that asks for another major version is left alone.
 - An entry can also hold a package back: after upgrading a package from the "Used by" column, check whether it asks for a newer version itself, and drop the entry if it does.
 - Each version is the smallest in its line without a known critical or high advisory, counting advisories that only the package's own repository has published, and without a mistake that a later release corrects for what this project uses.
-  All but two have no known advisory at all: `glob` 10.5.0 and `minimatch` 9.0.9 keep moderate ones, and `glob` low ones, that only later major versions fix (see "Advisories that remain").
+  All but two have no known advisory at all: `glob` 10.5.0 and `minimatch` 9.0.9 keep moderate ones, which only later major versions fix (see "Advisories that remain").
   Several lines skip a version for that reason: `minimatch` 3.1.4 made ESLint skip subfolders for a pattern like `src/**/*.ts`, `h3` 1.15.9 rewrote request addresses, `cross-spawn` 7.1.1 broke some Windows batch files, `lodash` 4.18.0 was withdrawn by its authors, and `minimatch` 9.0.6 to 9.0.8 ask for another major version of `brace-expansion`.
 
 Plain version: some packages bring in other packages that have holes.
@@ -146,6 +146,7 @@ This list tells the installer to use the repaired version of each one.
 | `h3`                   | 1.15.1         | 1.15.10 | `unstorage`, WalletConnect's storage                                             | server code; not loaded in the browser                                                                                                             |
 | `ws` 7                 | 7.5.10         | 7.5.16  | WalletConnect's relay connection                                                 | only a Node program; browsers use their own WebSocket                                                                                              |
 | `ws` 8                 | 8.17.1, 8.18.0 | 8.23.4  | `viem`, `isows`, the MetaMask package                                            | only a Node program; browsers use their own WebSocket                                                                                              |
+| `bn.js`                | 4.12.1, 5.2.1  | 4.12.3, 5.2.3 | the Coinbase wallet package (5); `elliptic`, in WalletConnect (4)           | moderate: `maskn(0)` leaves a number whose `toString` and `divmod` loop forever; reaching it needs a caller that masks by zero bits, and the wallet packages' callers were not read |
 
 `decode-uri-component` crosses a version line its user did not ask for, because no 0.2 release has the fix.
 The fixed release is an ES module, and `query-string` 7.1.3 loads it with `require`, which returns the module instead of the function.
@@ -176,12 +177,24 @@ They matter because the same computer writes what visitors download.
 | `immutable`       | 5.1.3         | 5.1.8         | `sass`                                    | crafted data stalls the tool or changes built-in objects                        |
 | `nanoid`          | 3.3.8         | 3.3.18        | `postcss`                                 | a caller asking for an id of zero, negative or huge length never gets an answer |
 | `source-map-js`   | 1.2.1         | 1.2.2         | `postcss`, `sass`                         | a crafted source map stalls the build                                           |
+| `@babel/core`     | 7.26.9        | 7.29.6        | `@vitejs/plugin-react`                    | low: compiling crafted code can read a source map from the computer running it, when the input controls the source map link |
+| `@babel/helpers`  | 7.26.9        | 7.26.10       | `@babel/core`                             | moderate: only code that replaces text through named groups                      |
+| `@babel/runtime`  | 7.26.9        | 7.26.10       | `recharts`, which no source file imports  | the same as `@babel/helpers`; not in the built app                              |
+| `@eslint/plugin-kit` | 0.2.7      | 0.3.4         | ESLint                                    | low: a crafted config comment makes ESLint's parser take a long time            |
+| `semver`          | 6.3.1, 7.7.1  | 6.3.2, 7.8.6  | Babel, the TypeScript lint rules          | moderate: a crafted version range with many `v` or `=` characters takes quadratic time |
+| `ajv`             | 6.12.6        | 6.14.0        | ESLint                                    | moderate: a crafted pattern with the `$data` option enabled; whether ESLint turns that option on was not read |
+| `yaml`            | 2.7.0         | 2.8.3         | Tailwind's config loader (`postcss-load-config`) | moderate: a deeply nested YAML document overflows the stack; only the project's own config files are read |
+| `@humanfs/node`   | 0.16.6        | 0.16.8        | ESLint                                    | moderate: a copy follows a symlink in the source tree and copies a file from outside it; ESLint's use of the copy was not read |
+| `postcss-selector-parser` | 6.1.2 | 6.1.6         | Tailwind                                  | moderate and low: a crafted selector takes quadratic time; only the project's own stylesheets are parsed |
 
 ### Packages that moved with them
 
 - Newer: `crossws` 0.3.5, `electron-to-chromium` 1.5.515, `node-mock-http` 1.0.5, `node-releases` 2.0.71 and `update-browserslist-db` 1.4.1.
 - New beside an older copy that others still use: `caniuse-lite` 1.0.30001835, `debug` 4.4.3, `destr` 2.0.5, `isarray` 2.0.5 and `ufo` 1.6.4.
 - New: `baseline-browser-mapping` 2.11.46 for `browserslist`, `to-buffer` 1.2.2 and `typed-array-buffer` 1.0.3 for `sha.js`.
+- The Babel 7.29 line that `@babel/core` 7.29.6 needs: `@babel/code-frame`, `@babel/compat-data`, `@babel/generator`, `@babel/helper-*`, `@babel/parser`, `@babel/template`, `@babel/traverse` and `@babel/types`, plus `@jridgewell/*`, `@eslint/core` 0.15.2, `@humanfs/core` 0.19.2 and `@humanfs/types` 0.15.0.
+  The 7.26 copies they replace are gone from the lockfile, as are `@ampproject/remapping` 2.3.0 and `@humanwhocodes/retry` 0.3.1; `@humanwhocodes/retry` 0.4.2 was already in the lockfile.
+- `bn.js` 4.12.3 and 5.2.3 replace the 4.12.1 and 5.2.1 copies, and `semver`, `yaml`, `ajv` and `postcss-selector-parser` replace theirs, each in place.
 
 ## SVGO, removed
 
@@ -223,19 +236,29 @@ Done on 2026-12-26 for each version named in this file except `vite`'s, which ha
   Not read: type files, source maps and minified copies, most CommonJS duplicates, and the parts of `react-router` named in its record.
   The data packages (`caniuse-lite`, `electron-to-chromium`, `node-releases`) were checked for anything but data, not line by line.
 
+- Round of the second forced set: the 32 versions the lockfile added, which are `@babel/core` 7.29.6 and its Babel 7.29 siblings, `@babel/helpers` and `@babel/runtime` 7.26.10, `@eslint/plugin-kit` 0.3.4, `@humanfs/node` 0.16.8, `ajv` 6.14.0, `bn.js` 4.12.3 and 5.2.3, `postcss-selector-parser` 6.1.6, `semver` 6.3.2 and 7.8.6, and `yaml` 2.8.3.
+  Advisories: `pnpm audit` on the lockfile, and each advisory's text read for the version it fixes.
+  OSV was not run for this round.
+  Registry integrity hashes equal the lockfile's for every added version.
+  Install scripts: none, except `prepare` on `@humanfs/core`, `@humanfs/node`, `@humanfs/types` and `postcss-selector-parser`, which registry installs do not run.
+  Not done: registry signatures and provenance were not checked for this round, and its packages' contents were not compared with their source.
+  Changes since the old versions were read only through the advisory text.
+
 ## Advisories that remain
 
 None is critical or high.
 Who can reach them is judged from the advisory's text and the packages that use them; those callers' code was not read.
+Each one has no fix in its own major version, or the only fix is a breaking change to a package the app's own packages depend on.
+Taking a fix in a new major version is a decision for Stephen, because it changes the API those packages call.
 
-| Package                                                             | Severity      | Who could reach it here                                                                                                       |
-| ------------------------------------------------------------------- | ------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `bn.js` 4.12.1 and 5.2.1                                            | moderate      | in the wallet packages: a caller asking for zero bits of a number never gets an answer                                        |
-| `elliptic` 6.6.1                                                    | low           | in WalletConnect; no fixed release exists                                                                                     |
-| `@stablelib/ed25519` 1.0.3                                          | moderate      | in WalletConnect's relay sign-in: one signature can be written in two valid forms; no fixed release exists                    |
-| `@metamask/sdk` and `@metamask/sdk-communication-layer` 0.32.0      | moderate      | nobody: they are named because they could install the hijacked `debug` 4.4.2, which the lockfile does not have                |
-| `uuid` 8.3.2 and 9.0.1                                              | moderate      | in the MetaMask packages: only a caller that passes its own buffer                                                            |
-| `@babel/runtime` and `@babel/helpers` 7.26.9                        | moderate      | only code that replaces text through named groups                                                                             |
-| `semver` 6.3.1 and 7.7.1                                            | moderate      | Babel, the TypeScript lint rules and MetaMask's helpers, with a crafted version range                                         |
-| `@babel/core`, `ajv`, `@eslint/plugin-kit`, `@humanfs/node`, `yaml` | low, moderate | the build and the checks only, with crafted files                                                                             |
-| `glob` 10.5.0, `minimatch` 9.0.9, `postcss-selector-parser` 6.1.2   | low, moderate | the build and the checks only, with crafted patterns or selectors; `glob` and `minimatch` are fixed only in later major lines |
+| Package                                                        | Severity | Who could reach it here, and the fix                                                                                                                                                                                     |
+| -------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `@metamask/sdk` and `@metamask/sdk-communication-layer` 0.32.0 | moderate | nobody: they are named because they could install the hijacked `debug` 4.4.2, which the lockfile does not have. The fix is 0.33.1, which `@wagmi/connectors` 6 uses; this app's wagmi uses the 5 line, which has none.          |
+| `uuid` 8.3.2 and 9.0.1                                         | moderate | in the MetaMask packages: only a caller that passes its own buffer. The fix is uuid 11.1.1, a new major line the MetaMask packages do not ask for.                                                                        |
+| `elliptic` 6.6.1                                               | low      | in WalletConnect; no fixed release exists                                                                                                                                                                                |
+| `@stablelib/ed25519` 1.0.3                                     | moderate | in WalletConnect's relay sign-in: one signature can be written in two valid forms; no fixed release exists                                                                                                               |
+| `glob` 10.5.0                                                  | moderate | the build and the checks only, through `sucrase` in Tailwind: its command-line tool, which nothing here runs, executes crafted file names. The fix is glob 13.0.7, a new major line.                                      |
+| `minimatch` 9.0.9                                              | moderate | the build and the checks only, with crafted patterns. The fix is minimatch 11.0.8, a new major line.                                                                                                                     |
+
+Plain version: the holes left are in packages with no safe update this app can take today.
+Some of them can only be reached by someone who already controls the build or the tools.
