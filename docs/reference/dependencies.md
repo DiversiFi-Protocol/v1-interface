@@ -341,6 +341,15 @@ The second set has its own bullet below.
   The 19 files that function needs equal the app's 2.23.4 files, except one that differs only in its version string.
   Not read in this change: the rest of `es-toolkit` and `@noble/hashes`, whose other files are re-exports or outside the default path.
   A pattern scan of the 25 found network addresses only in comments, except the MetaMask analytics endpoint, which the app does not load.
+- Round of the `minimatch` pin, on 2026-12-26: `minimatch` 11.0.25, which replaces 11.0.10 in the lockfile.
+  Advisories: `pnpm audit` reports none for it.
+  The five repository advisories that 11.0.10 has are listed in the `minimatch` 11 row; each one's range ends before 11.0.25.
+  Registry signature verifies, the lockfile integrity equals the archive's, and provenance is present.
+  Install scripts: none runs `preinstall`, `install` or `postinstall`; its `prepare` script builds the package only for an install from a git source, which registry installs do not run.
+  Its dependencies, `brace-expansion` 5.1.6 and `@isaacs/nonrecursive-glob-match` 1.1.13, are already in the lockfile.
+  Changes read, in part: the 452-line diff of the CommonJS `index.js` against 11.0.10, covering option handling, cache weight, brace and path limits, the pattern parser and the Windows path checks, and the `escape` and `assert-valid-pattern` changes.
+  The package has no network, process or eval call; the only environment read is the test platform override.
+  Not read: the ESM copy of `index.js`, which was only scanned for network, process and eval calls, and the type and source-map files.
 
 ## Advisories that remain
 
