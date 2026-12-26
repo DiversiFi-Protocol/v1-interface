@@ -4,6 +4,7 @@ import {
   encodeEventTopics,
   encodeFunctionData,
   erc20Abi,
+  formatUnits,
   type Hex,
   parseAbi,
   parseUnits,
@@ -26,6 +27,7 @@ import {
   asOperator,
   asTimelock,
   borrowerPositionOf,
+  depositScreeningFee,
   investPool,
   lendToSecondBorrower,
   onContractRead,
@@ -638,6 +640,9 @@ test('other scheduled admin changes are counted in one line, and each is said in
       abi: usdPrimeVaultAbi,
       functionName: 'feeConfig',
     });
+    // Raised by less than a cent, which two decimals would not show.
+    const screeningFee = await depositScreeningFee();
+    const raisedScreeningFee = screeningFee + usdc('0.004');
     const onVault = (functionName: string, args: readonly unknown[]) =>
       encodeFunctionData({ abi: usdPrimeVaultAbi, functionName, args } as never);
     const onTimelock = (signature: Hex, args: string) => `${signature}${args}` as Hex;
@@ -683,9 +688,9 @@ test('other scheduled admin changes are counted in one line, and each is said in
               outputs: [],
             },
           ],
-          args: [usdc('5.004')],
+          args: [raisedScreeningFee],
         }),
-        'The fee for checking a deposit goes from 5.00 USDC to 5.004 USDC.',
+        `The fee for checking a deposit goes from ${(Number(screeningFee) / 1e6).toFixed(2)} USDC to ${formatUnits(raisedScreeningFee, 6)} USDC.`,
       ],
       // updateDelay(uint256)
       [
