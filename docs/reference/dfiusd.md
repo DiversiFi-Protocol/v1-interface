@@ -40,11 +40,6 @@ Decided in: `docs/decisions/2026-12-10-dfiusd-section-on-the-devnet-through-the-
 - `liveBasketCoins` gives a live coin the colour of the coin it stands in for (mUSDC is drawn as USDC, by its symbol without the leading `m`), else a fallback colour; each coin counts as its own issuer.
 - `useAssetBalances` reads the wallet's balance of DFiUSD and of the same coins.
 - On a network without an explorer (`EXPLORER_URL` null, the local chain) the reserve bar's coins link nowhere.
-- Under the reserve bar (`src/design/ReserveBar.tsx`) a coin's percentage has its name's font size.
-  Its mark and label stand under the middle of its segment, except the first coin's, which keep to the bar's left end, and the last coin's, which keep to its right end.
-  Where the segments are narrow the labels take two rows.
-  Decided in: `docs/decisions/2026-12-26-backing-bar-labels-in-one-size-under-each-segment.md`.
-  `browser-e2e/reserveBar.mainnetBuild.spec.ts` checks, at four screen widths with the basket on target and at two of them with it off target, that the sizes match and that no name, percentage or mark touches another.
 
 ## The backing panel
 
@@ -68,6 +63,11 @@ The panel beside the screen shows each coin's share of the reserve and says whet
   LIVE can therefore stand for up to 30 seconds after the last answer, with the time of that answer.
   A mint or redeem on v2 makes every figure on the page out of date, so the panel reads again before it says LIVE.
 - On v2 the targets come with the basket, a read of its own (`useReserveAssets`), and the same age and failure rules hold for it.
+- Under the bar (`src/design/ReserveBar.tsx`) a coin's percentage has its name's font size.
+  Its mark and label stand under the middle of its segment, except the first coin's, which keep to the bar's left end, and the last coin's, which keep to its right end.
+  Where the segments are narrow the labels take two rows.
+  Decided in: `docs/decisions/2026-12-26-backing-bar-labels-in-one-size-under-each-segment.md`.
+  `browser-e2e/reserveBar.mainnetBuild.spec.ts` checks, at four screen widths with the basket on target and at two of them with it off target, that the sizes match and that no name, percentage or mark touches another.
 
 Plain version: the panel says LIVE and a time only when the app has just read what backs DFiUSD.
 When it cannot read it, it says so and shows no numbers, and it keeps trying by itself.
