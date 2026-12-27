@@ -12,7 +12,6 @@ import {
 } from 'viem';
 
 import { usdPrimeVaultAbi } from '../src/abi/usdPrimeVault';
-import { LOG_SCAN_REORG_OVERLAP_BLOCKS } from '../src/lib/vaults/logScan';
 import {
   ACCOUNTS,
   balanceOf,
@@ -104,13 +103,16 @@ const investPoolYesterday = async () => {
 };
 
 /**
- * The invested pool on contracts older than the blocks the page reads again. It asks for no event from before a
- * contract was deployed, and on a chain just started that is fewer blocks back, so every reading starts at the
- * contract's first block, wherever the last one stopped.
+ * The invested pool with its contracts' first blocks further back than anvil answers for: it holds the state of its
+ * newest 500 blocks, reverted ones included.
+ *
+ * The page rereads 64 blocks, but none from before a contract's first block, which it looks for on each visit. On a
+ * chain just started that block is nearer than 64 blocks, and once anvil forgets it the page starts from block 0, so
+ * a test that mines past the limit would have two visits disagree on where the history starts.
  */
-const investPoolOnOlderContracts = async () => {
+const investPoolLongAfterDeploy = async () => {
   await investPool();
-  await testClient.mine({ blocks: Number(LOG_SCAN_REORG_OVERLAP_BLOCKS) });
+  await testClient.mine({ blocks: 500 });
 };
 
 /**
@@ -847,7 +849,7 @@ test('a scheduled loss stays in the box while the timelock’s newest events can
   page,
 }) => {
   await onSnapshot(async () => {
-    await investPoolOnOlderContracts();
+    await investPoolLongAfterDeploy();
     const loss = await scheduleAdminChange(vault, await writeDownBy('120'), 5 * DAY);
     let isRefused: (read: EventRead) => boolean = () => false;
     await onEventReads(page, (route, read) =>
@@ -1178,7 +1180,7 @@ test('each reading of the vault’s history starts where the last one got to, wh
   page,
 }) => {
   await onSnapshot(async () => {
-    await investPoolOnOlderContracts();
+    await investPoolLongAfterDeploy();
     const deadline = await callIn('400');
     await passTime(Number(deadline - (await now())) + DAY + 3600);
     await bookLossOf('120')();
