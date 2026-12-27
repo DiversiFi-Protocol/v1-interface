@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react';
 
+import InfoTip from '@/design/InfoTip';
 import { useModal } from 'connectkit';
 import { type Address } from 'viem';
 import { useAccount } from 'wagmi';
 
 import { chain } from '@/constants/chain';
+import { BACKED_TOKEN } from '@/constants/tokens';
 import { LISTED_VAULTS, VAULTS_SECTION_SHOWN } from '@/constants/vaults';
+import { WALLET_COINS } from '@/constants/walletCoins';
 
 import { useWalletPoints } from '@/hooks/Indexer/useIndexer';
 
@@ -25,9 +28,9 @@ const formatHoldingValue = (holding: AccountHolding) => {
   const value =
     holding.dollars === null
       ? formatUnitsWithSymbol(
-          holding.inAssets,
-          holding.vault?.assetDecimals,
-          holding.vault?.assetSymbol
+          holding.inUnits?.amount,
+          holding.inUnits?.decimals,
+          holding.inUnits?.symbol
         )
       : formatDollarsHeld(holding.dollars);
   return holding.leavesOut ? `at least ${value}` : value;
@@ -45,9 +48,21 @@ function Holdings() {
   const shares = holdings.map((holding) => shareOfTotal(holding, total));
   return (
     <section aria-labelledby="account-holdings" className={s.panel}>
-      <h2 id="account-holdings" className={s.panelTitle}>
-        total value
-      </h2>
+      <div className={s.titleWithTip}>
+        <h2 id="account-holdings" className={s.panelTitle}>
+          total value
+        </h2>
+        {WALLET_COINS.length > 0 && (
+          <InfoTip label="what is counted" testId="account-total-info">
+            <span>
+              Counts {BACKED_TOKEN.symbol}, vault positions, the stablecoins behind{' '}
+              {BACKED_TOKEN.symbol} at $1 each, and ETH and many other Ethereum coins at
+              Chainlink&apos;s prices.
+            </span>
+            <span>Not counted: any other coin, deposits in other apps, and other networks.</span>
+          </InfoTip>
+        )}
+      </div>
       <p className={`mono ${s.bigFigure}`} data-testid="account-total">
         {formatAccountTotal(total)}
       </p>
@@ -148,11 +163,11 @@ function Points({ address }: { address: Address }) {
 
 /**
  * The Account page, opened from the account block at the top of the side menu: the connected wallet, its total value
- * in dollars and how that splits between what the app tracks (`useAccountHoldings`), its points from the indexer's
+ * in dollars and how that splits between its holdings (`useAccountHoldings`), its points from the indexer's
  * points ledger, and its position in each listed vault with what waits in its requests. Every figure is read live;
  * nothing is kept between visits.
  *
- * Plain version: your account's page, with how much your tracked holdings are worth, your points and your vault
+ * Plain version: your account's page, with how much your holdings are worth, your points and your vault
  * positions.
  */
 export default function Account() {

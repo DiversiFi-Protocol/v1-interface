@@ -47,6 +47,16 @@
   text-transform: uppercase;
   color: var(--dim);
 }
+/* The icon is taller than the title's line; its negative margin keeps this title level with the panel's beside it. */
+.titleWithTip {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.titleWithTip button {
+  margin: -4px 0;
+}
 .walletLine {
   display: flex;
   flex-wrap: wrap;

@@ -67,3 +67,6 @@ Tier-1 anchor: `docs/app.md`.
 - Leaving out of the account's holdings only what is worth exactly zero, so a fraction of a cent has a row reading $0.00: `docs/decisions/2026-12-20-account-holdings-greatest-first-without-zeros.md`.
 - Leaving out of the account's holdings one that has not read: `docs/decisions/2026-12-20-account-holdings-greatest-first-without-zeros.md`.
 - Waiting to list USD Prime on mainnet until its deposits open: `docs/decisions/2026-12-21-usd-prime-listed-on-mainnet.md`.
+- Pricing the account's coins with DefiLlama's prices, or from Uniswap pools: `docs/decisions/2026-12-26-account-total-counts-coins-chainlink-prices.md`.
+- Counting every coin a wallet service finds, unasked airdrops included: `docs/decisions/2026-12-26-account-total-counts-coins-chainlink-prices.md`.
+- Counting receipt coins of deposits in lending apps without the debt beside them: `docs/decisions/2026-12-26-account-total-counts-coins-chainlink-prices.md`.

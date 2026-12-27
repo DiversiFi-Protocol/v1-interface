@@ -20,8 +20,8 @@ import {
  * the same
  * app built with an empty list, for the spec that checks the Vaults section is hidden then (`*.emptyList.spec.ts`);
  * the app with the devnet wallet, opened over plain http on a host that is not localhost and reaching the chain through
- * the site's own address, as a phone opens it on a Tailscale address (`*.devnetWallet.spec.ts`); and a mainnet build, given the devnet wallet's settings, for the spec
- * that checks the wallet is not in it (`*.mainnetBuild.spec.ts`). The sixth is the app with no lens named for USD
+ * the site's own address, as a phone opens it on a Tailscale address (`*.devnetWallet.spec.ts`); and a mainnet build, given the devnet wallet's settings, for the specs
+ * of the production bundle, one of which checks the wallet is not in it (`*.mainnetBuild.spec.ts`). The sixth is the app with no lens named for USD
  * Prime, for the measured rate (`*.noLens.spec.ts`). The seventh is the app told where an indexer is, which its
  * specs start themselves (`*.indexer.spec.ts`, `./browser-e2e/indexer.ts`). The eighth is a testnet build, for the spec
  * that checks it names Sepolia (`*.testnetBuild.spec.ts`).
