@@ -368,8 +368,10 @@ It has no fix this app takes today: the fix is a new major line that the MetaMas
 
 The parent releases were read from the registry on 2026-12-26.
 `@metamask/sdk` 0.34.0, the newest, and `@metamask/sdk-communication-layer` 0.33.1, the newest, both ask for `uuid` `^8.3.2`.
-`@metamask/utils` 9.3.0, which brings in uuid 9.0.1 through `@metamask/rpc-errors` 6.4.0, asks for `uuid` `^9.0.1`; so do its newer 11.x releases, including 11.4.2, which `@metamask/rpc-errors` 7.0.3 asks for.
-Only `@metamask/utils` 12.1.0, a new major line, asks for no uuid.
+`uuid` 9.0.1 comes in through two parents: `@metamask/utils` 9.3.0, through `@metamask/rpc-errors` 6.4.0, and `@metamask/utils` 8.5.0, through `@metamask/providers` 16.1.0 and the `@metamask/json-rpc-engine` and `@metamask/json-rpc-middleware-stream` packages.
+Every `@metamask/utils` release from 8.4.0 to 12.0.0 asks for `uuid` `^9.0.1`, including 11.4.2, which `@metamask/rpc-errors` 7.0.3 asks for.
+The releases from 7.0.0 to 8.3.x ask for no uuid, and 12.0.1 and later ask for none too, but they are the 12 line, a new major line.
+Going back before 8.4.0 would not clear the advisory, because the SDK itself asks for `uuid` `^8.3.2`.
 So no parent release clears the advisory without a new major line in the MetaMask packages.
 
 Plain version: the one hole left is in the `uuid` package that the MetaMask packages use.
