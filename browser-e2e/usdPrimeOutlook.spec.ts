@@ -908,7 +908,7 @@ test('after the chain replaces blocks, a loss cancelled only on the old ones sti
   page,
 }) => {
   await onSnapshot(async () => {
-    await investPool();
+    await investPoolLongAfterDeploy();
     const writeDown = await writeDownBy('120');
     const scheduleBoth = async () => {
       await scheduleHarmlessChange(toHex('request minimums', { size: 32 }));
