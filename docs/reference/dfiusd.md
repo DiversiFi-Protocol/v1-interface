@@ -110,7 +110,7 @@ Ported from v2-interface's `src/hooks/ReserveManager` (`origin/main`), into `src
 
 - `EXPLORER_URL` (`src/constants/chain.ts`) is the network's own block explorer, as viem names it: `https://etherscan.io` on Ethereum, `https://sepolia.etherscan.io` on Sepolia, and null on the local chain, which has none.
   The reserve contract has one address on Ethereum and Sepolia, so a link to the other network's explorer opens the other network's reserve.
-- Every link to a transaction, an address or a token balance starts with it: the reserve bar's coins (`coinUrl`), the addresses under the reserve figures (`AddressLink`), the done screen's transactions link and the "View tx" button on each swap, mint and redeem message (`viewTransaction`, `src/lib/viewTransaction.ts`).
+- Every link to a transaction, an address or a token balance starts with it: the reserve bar's coins (`coinUrl`), the addresses under the reserve figures (`AddressLink`), the wallet on the Account page (`src/pages/Account/Account.tsx`), the done screen's transactions link and the "View tx" button on each swap, mint and redeem message (`viewTransaction`, `src/lib/viewTransaction.ts`).
   Where it is null, none of them is drawn.
 - `RESERVE_PAGE_URL` (`src/design/coinData.ts`) is the website's reserve page, `https://diversifi.tech/#reserve`, on Ethereum, and null on every other network, because that page reads Ethereum's reserve.
   Where it is null, the screen leaves out both "check the reserve" links: under the backing panel's reserve bar and on the done screen.

@@ -5,7 +5,7 @@ import { useModal } from 'connectkit';
 import { type Address } from 'viem';
 import { useAccount } from 'wagmi';
 
-import { chain } from '@/constants/chain';
+import { EXPLORER_URL } from '@/constants/chain';
 import { BACKED_TOKEN } from '@/constants/tokens';
 import { LISTED_VAULTS, VAULTS_SECTION_SHOWN } from '@/constants/vaults';
 import { WALLET_COINS } from '@/constants/walletCoins';
@@ -176,7 +176,6 @@ export default function Account() {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const connected = mounted && isConnected && address != null;
-  const explorer = chain.blockExplorers?.default;
 
   return (
     <main className={s.main} data-testid="account-page">
@@ -187,14 +186,14 @@ export default function Account() {
             <span className={`mono ${s.address}`} data-testid="account-address">
               {address}
             </span>
-            {explorer != null && (
+            {EXPLORER_URL != null && (
               <a
-                href={`${explorer.url}/address/${address}`}
+                href={`${EXPLORER_URL}/address/${address}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 data-testid="account-explorer-link"
               >
-                {explorer.name} ↗
+                Etherscan ↗
               </a>
             )}
           </div>
