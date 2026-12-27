@@ -12,6 +12,7 @@ import {
 } from 'viem';
 
 import { usdPrimeVaultAbi } from '../src/abi/usdPrimeVault';
+import { LOG_SCAN_REORG_OVERLAP_BLOCKS } from '../src/lib/vaults/logScan';
 import {
   ACCOUNTS,
   balanceOf,
@@ -100,6 +101,16 @@ const writeDownBy = async (whole: string) =>
 const investPoolYesterday = async () => {
   await investPool();
   await passTime(DAY);
+};
+
+/**
+ * The invested pool on contracts older than the blocks the page reads again. It asks for no event from before a
+ * contract was deployed, and on a chain just started that is fewer blocks back, so every reading starts at the
+ * contract's first block, wherever the last one stopped.
+ */
+const investPoolOnOlderContracts = async () => {
+  await investPool();
+  await testClient.mine({ blocks: Number(LOG_SCAN_REORG_OVERLAP_BLOCKS) });
 };
 
 /**
@@ -836,7 +847,7 @@ test('a scheduled loss stays in the box while the timelock’s newest events can
   page,
 }) => {
   await onSnapshot(async () => {
-    await investPool();
+    await investPoolOnOlderContracts();
     const loss = await scheduleAdminChange(vault, await writeDownBy('120'), 5 * DAY);
     let isRefused: (read: EventRead) => boolean = () => false;
     await onEventReads(page, (route, read) =>
@@ -1167,7 +1178,7 @@ test('each reading of the vault’s history starts where the last one got to, wh
   page,
 }) => {
   await onSnapshot(async () => {
-    await investPool();
+    await investPoolOnOlderContracts();
     const deadline = await callIn('400');
     await passTime(Number(deadline - (await now())) + DAY + 3600);
     await bookLossOf('120')();
