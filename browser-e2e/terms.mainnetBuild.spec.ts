@@ -155,3 +155,48 @@ for (const address of ['/terms/GeneralTerms', '/terms/DFiUSDTerms', '/terms/DFiU
     expect(drawnHeadings.filter((heading) => heading.widestGapInSpaces > 1.2)).toEqual([]);
   });
 }
+
+/**
+ * Requirement (bug report of 2026-12-26: on an iPhone the lines of the USD Prime terms ran past the side of the screen
+ * until the reader slid the page): the text of the USD Prime terms fits the width of an iPhone and the page does not
+ * slide sideways.
+ *
+ * Plain version: the test opens the USD Prime terms at phone width, tries to slide the page sideways, and checks that
+ * the page stays where it is and that no line ends past the side of the screen.
+ */
+test('on a phone, the USD Prime terms fit the screen and do not slide sideways', async ({
+  page,
+}) => {
+  // The narrowest iPhone window, a small one with its display zoomed: lines that fit it fit every wider one.
+  const screenWidth = 320;
+  await page.setViewportSize({ width: screenWidth, height: 844 });
+  await page.goto('/terms/USDPrimeTerms');
+  const terms = page.getByRole('main');
+  await expect(
+    terms.getByRole('heading', { name: 'USD Prime Vault Terms and Conditions' })
+  ).toBeVisible();
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+
+  const drawnTexts = await terms.evaluate((element) => {
+    const drawn: { text: string; rightEdge: number }[] = [];
+    const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    while (texts.nextNode()) {
+      const range = document.createRange();
+      range.selectNodeContents(texts.currentNode);
+      drawn.push({
+        text: texts.currentNode.nodeValue!,
+        rightEdge: range.getBoundingClientRect().right,
+      });
+    }
+    return drawn;
+  });
+  // Only a contract address is wider than the screen, so a page without one would prove nothing.
+  expect(drawnTexts.filter(({ text }) => /^0x[0-9a-f]{40}$/i.test(text))).not.toEqual([]);
+  expect(drawnTexts.filter(({ rightEdge }) => rightEdge > screenWidth)).toEqual([]);
+
+  const slidBy = await page.evaluate(() => {
+    window.scrollTo({ left: document.documentElement.scrollWidth, behavior: 'instant' });
+    return window.scrollX;
+  });
+  expect(slidBy).toBe(0);
+});
