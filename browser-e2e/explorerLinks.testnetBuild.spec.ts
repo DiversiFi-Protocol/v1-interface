@@ -36,7 +36,9 @@ test.describe('with a wallet that redeems on a copy of Sepolia', () => {
     await sepolia.answerPage(page);
     await sepolia.giveDfiusd(ACCOUNTS.screenedDepositor, '90');
     await sepolia.pauseMining();
+    const allowancesRead = sepolia.pageReadsAllowances(page, ACCOUNTS.screenedDepositor);
     await openConnected(page, '/', ACCOUNTS.screenedDepositor, sepolia.rpcUrl);
+    await allowancesRead;
 
     const swapScreen = page.getByRole('region', { name: 'swap, mint and redeem' });
     await swapScreen.getByRole('tab', { name: 'mint & redeem' }).click();

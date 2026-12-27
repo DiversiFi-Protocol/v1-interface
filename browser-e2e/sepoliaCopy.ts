@@ -10,6 +10,7 @@ import {
   createPublicClient,
   createTestClient,
   createWalletClient,
+  encodeFunctionData,
   erc20Abi,
   type Hex,
   http,
@@ -38,6 +39,8 @@ const RPC_URL = `http://127.0.0.1:${SEPOLIA_COPY_PORT}`;
 /** The app's own provider for Sepolia (`src/providers/Web3Provider.tsx`). */
 const APP_RPC = /^https:\/\/eth-sepolia\.g\.alchemy\.com\//;
 
+/** The reserve contract, at the same address on Ethereum and on Sepolia. */
+export const RESERVE: Address = '0x8978F3A0227453Dd0821bC8A85e4bEF96DAF8327';
 const DFIUSD: Address = '0xDF100b8ABd3cd41fC5cC1236AD7c6629A901AfBf';
 /** An ordinary account that holds 99,870 DFiUSD on Sepolia. */
 const DFIUSD_HOLDER: Address = '0xCaF1f847B6CC342f321eba0745a4989490BFCd97';
@@ -131,6 +134,23 @@ export const startSepoliaCopy = async () => {
       page.route(APP_RPC, (route) =>
         route.fulfill({ status: 307, headers: { location: RPC_URL } })
       ),
+    /**
+     * Resolves once the page has read what `account` lets the reserve spend. The page works out a redeem's approvals
+     * when the amount is typed, and leaves them all out while it has not read this.
+     */
+    pageReadsAllowances: async (page: Page, account: Address) => {
+      const allowanceCall = encodeFunctionData({
+        abi: erc20Abi,
+        functionName: 'allowance',
+        args: [account, RESERVE],
+      }).slice(2);
+      const answer = await page.waitForResponse(
+        (response) =>
+          response.url().startsWith(RPC_URL) &&
+          (response.request().postData()?.includes(allowanceCall) ?? false)
+      );
+      await answer.finished();
+    },
     /** Gives `account` DFiUSD from an account that holds it on Sepolia. */
     giveDfiusd: async (account: Address, amount: string) => {
       const wallet = createWalletClient({ account: DFIUSD_HOLDER, chain: sepolia, transport });

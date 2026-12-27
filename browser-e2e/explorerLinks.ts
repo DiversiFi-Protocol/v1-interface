@@ -1,10 +1,8 @@
 import type { Page } from '@playwright/test';
 import type { Address } from 'viem';
 
+import { RESERVE } from './sepoliaCopy';
 import { expect } from './test';
-
-/** The reserve contract, at the same address on Ethereum and on Sepolia. */
-const RESERVE: Address = '0x8978F3A0227453Dd0821bC8A85e4bEF96DAF8327';
 
 /**
  * The start page's explorer links, all of them: each coin's balance in the reserve, the reserve contract and each
