@@ -22,7 +22,7 @@ React 19 + TypeScript 5.7 + Vite 6 | Wagmi 2 + Viem + ConnectKit | TanStack Quer
 | REST           | `useQuery` (React Query)                       | ETH price from AWS API Gateway                                                 |
 | Indexer        | `useQuery` (`hooks/Indexer/`)                  | 30s; off without `VITE_INDEXER_URL`                                            |
 
-All fetching is abstracted into hooks returning `{ data, isLoading, isError, isFetching }`.
+All fetching is abstracted into hooks that give a page `data` and an `isError` that holds until a read answers (`src/hooks/steadyRead.ts`), since React Query's own drops on each retry: `docs/reference/shell.md`, "When a read fails".
 
 ## Routing
 

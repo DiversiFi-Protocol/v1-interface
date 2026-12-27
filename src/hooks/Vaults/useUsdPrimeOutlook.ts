@@ -6,7 +6,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import type { Address, PublicClient } from 'viem';
-import { usePublicClient } from 'wagmi';
+import { useAccount, usePublicClient } from 'wagmi';
 
 import { usdPrimeVaultAbi } from '@/abi/usdPrimeVault';
 import { chain } from '@/constants/chain';
@@ -81,17 +81,18 @@ const shareValueHistoryQueryOptions = (
 /**
  * Null when no block's outlook could be read; undefined before the first answer. `isUpdating` while it is an older
  * block's, and `hasFailed` once a newer one could not be read, until one is: a loss the page knows of still stands then,
- * and there may be more.
+ * and there may be more. `hasVaultFailed` is whether the page's own read of the vault has failed and not answered since.
  */
 export function useUsdPrimeOutlook(
-  vault: VaultSnapshot | undefined
+  vault: VaultSnapshot | undefined,
+  hasVaultFailed: boolean
 ): (UsdPrimeOutlookRead & { isUpdating: boolean; hasFailed: boolean }) | null | undefined {
   const client = usePublicClient({ chainId: chain.id });
   const queryClient = useQueryClient();
+  const { address: account } = useAccount();
   const state = vault?.requests?.kind === 'usd-prime' ? vault.requests.usdPrime : undefined;
-  const account = state?.wallet?.account;
   const subject = [VAULT_QUERY_SCOPE, 'usdPrimeOutlook', chain.id, vault?.entry.address, account];
-  const query = useQuery({
+  const { data, error, errorUpdateCount, isError, isPlaceholderData } = useQuery({
     queryKey: [...subject, vault?.blockNumber.toString()],
     queryFn: async ({ signal }): Promise<Omit<UsdPrimeOutlookRead, 'writtenOff'>> => {
       if (client == null || vault == null || state == null) throw new Error('No vault to read.');
@@ -123,7 +124,13 @@ export function useUsdPrimeOutlook(
         ? VAULT_POLL_MS
         : false,
   });
-  const read = useSteadyRead(query, subject);
+  // The figures that stand in for an account not read yet come without `state`, so this read cannot start until that
+  // account's do. Once those have failed so has this, and it says so until it answers itself.
+  const cannotStart = hasVaultFailed && vault?.entry.kind === 'usd-prime' && state == null;
+  const read = useSteadyRead(
+    { data, error, errorUpdateCount, isError: isError || cannotStart, isPlaceholderData },
+    subject
+  );
   // A query of its own, so a warning never waits for a scan of the vault's whole history.
   const needsWrittenOff =
     client != null &&

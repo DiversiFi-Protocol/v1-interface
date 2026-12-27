@@ -1,5 +1,5 @@
 import type { Request } from '@playwright/test';
-import { getAbiItem, toFunctionSelector } from 'viem';
+import { encodeFunctionData, getAbiItem, toFunctionSelector } from 'viem';
 
 import { usdPrimeLensAbi } from '../src/abi/usdPrimeLens';
 import { usdPrimeVaultAbi } from '../src/abi/usdPrimeVault';
@@ -12,7 +12,14 @@ import {
   watchNotes,
 } from './failedReads';
 import { expect, test } from './test';
-import { giveShares, investPool, passTime } from './usdPrimeChain';
+import {
+  borrowerPositionOf,
+  giveShares,
+  investPool,
+  passTime,
+  scheduleAdminChange,
+  usdc,
+} from './usdPrimeChain';
 import { moveWalletToAccount, openConnected } from './wallet';
 
 /**
@@ -98,56 +105,104 @@ test('that no contract is at the vault’s address stays said on the Account pag
   await expect(page.getByTestId('account-vault')).not.toContainText('There is no contract');
 });
 
-for (const { place, path, said, shown } of [
-  {
-    place: 'the vault page keeps its figures and says they are the last ones read',
-    path: vaultPath,
-    said: 'The latest read did not finish. Showing the figures from the block below.',
-    shown: {
+/** The line that says the page could not look for losses, which stands where a warning would. */
+const LOSSES_UNCHECKED = {
+  '[data-testid="usd-prime-outlook-unchecked"]':
+    'Could not check for late loans or scheduled losses. Trying again.',
+};
+
+// From `docs/decisions/2026-12-14-usd-prime-page-warns-savers-before-a-loss.md`: a failed check that shows nothing looks
+// the same as no warning, so every failed read says so, and a check still under way is tagged.
+test('when the wallet moves to an account that cannot be read, the vault page keeps its figures, and says that they are the last ones read and that losses could not be checked for, until each is read', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await investPool();
+    const { counted } = await borrowerPositionOf(USD_PRIME.borrowerId);
+    await scheduleAdminChange(
+      vault,
+      encodeFunctionData({
+        abi: usdPrimeVaultAbi,
+        functionName: 'writeDown',
+        args: [USD_PRIME.borrowerId, counted - usdc('120')],
+      }),
+      5 * 86_400
+    );
+    const lossReads = await serviceBehind(page, { picks: readsOneBlock });
+    const chain = await serviceBehind(page);
+    await page.clock.install();
+    await openConnected(page, vaultPath, holder);
+    const position = page.getByTestId('vault-page-position');
+    const lossWarning = page.getByTestId('usd-prime-warning');
+    await expect(position).toContainText('USDC');
+    await expect(lossWarning).toBeVisible();
+
+    chain.refuse();
+    await moveWalletToAccount(page, otherAccount);
+    await expect(page.getByTestId('vault-outlook-updating')).toBeVisible();
+    const notes = {
+      [UNANSWERED_PAGE]:
+        'The latest read did not finish. Showing the figures from the block below.',
       '[data-testid="vault-page-share-price"]': 'USDC',
       '[data-testid="vault-page-position"]': '-',
-    },
-  },
-  {
-    place: 'the Account page says the vault did not answer',
-    path: '/account',
-    said: 'This vault did not answer. Its figures will show when it does.',
-    shown: {
-      '[data-testid="account-vault-shares"]': '-',
-    },
-  },
-]) {
-  test(`when the wallet moves to an account that cannot be read, ${place}, until it is read`, async ({
-    page,
-  }) => {
-    await onSnapshot(async () => {
-      await giveShares(holder, '300');
-      const chain = await serviceBehind(page);
-      await page.clock.install();
-      await openConnected(page, path, holder);
-      const held = page.getByTestId(
-        path === vaultPath ? 'vault-page-position' : 'account-vault-shares'
-      );
-      await expect(held).toContainText('29');
+      ...LOSSES_UNCHECKED,
+    };
+    await expectNotes(page, notes);
+    // Its amounts were the other account's.
+    await expect(lossWarning).toHaveCount(0);
 
-      chain.refuse();
-      await moveWalletToAccount(page, otherAccount);
-      const notes = { [path === vaultPath ? UNANSWERED_PAGE : ACCOUNT_ROW]: said, ...shown };
-      await expectNotes(page, notes);
+    chain.hold();
+    const replacedNotes = await watchNotes(page, notes);
+    const replacedLossNote = await watchNotes(page, LOSSES_UNCHECKED);
+    await page.clock.fastForward('00:10');
+    await chain.isAsked();
+    await page.clock.runFor(1000);
+    expect(await replacedNotes()).toEqual({});
 
-      chain.hold();
-      const replacedNotes = await watchNotes(page, notes);
-      await page.clock.fastForward('00:10');
-      await chain.isAsked();
-      await page.clock.runFor(1000);
-      expect(await replacedNotes()).toEqual({});
+    // The account's figures come first, and the losses are looked for at their block.
+    lossReads.hold();
+    await chain.answer();
+    await expect(position).toContainText('0.00');
+    await expect(page.locator(UNANSWERED_PAGE)).toHaveCount(0);
+    await lossReads.isAsked();
+    await page.clock.runFor(1000);
+    expect(await replacedLossNote()).toEqual({});
 
-      await chain.answer();
-      await expect(held).toContainText('0.00');
-      await expect(page.getByText(said)).toHaveCount(0);
-    });
+    await lossReads.answer();
+    await expect(lossWarning).toBeVisible();
+    await expect(page.getByTestId('usd-prime-outlook-unchecked')).toHaveCount(0);
   });
-}
+});
+
+test('when the wallet moves to an account that cannot be read, the Account page says the vault did not answer, until it does', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await giveShares(holder, '300');
+    const chain = await serviceBehind(page);
+    await page.clock.install();
+    await openConnected(page, '/account', holder);
+    const shares = page.getByTestId('account-vault-shares');
+    await expect(shares).toContainText('29');
+
+    chain.refuse();
+    await moveWalletToAccount(page, otherAccount);
+    const said = 'This vault did not answer. Its figures will show when it does.';
+    const notes = { [ACCOUNT_ROW]: said, '[data-testid="account-vault-shares"]': '-' };
+    await expectNotes(page, notes);
+
+    chain.hold();
+    const replacedNotes = await watchNotes(page, notes);
+    await page.clock.fastForward('00:10');
+    await chain.isAsked();
+    await page.clock.runFor(1000);
+    expect(await replacedNotes()).toEqual({});
+
+    await chain.answer();
+    await expect(shares).toContainText('0.00');
+    await expect(page.getByText(said)).toHaveCount(0);
+  });
+});
 
 test('what could not be read at the block shown stays said while it is asked again, at that block and at the next one', async ({
   page,
@@ -162,8 +217,7 @@ test('what could not be read at the block shown stays said while it is asked aga
     await page.goto(vaultPath);
     await page.getByTestId('vault-info-details').getByText('Expand details').click();
     const notes = {
-      '[data-testid="usd-prime-outlook-unchecked"]':
-        'Could not check for late loans or scheduled losses. Trying again.',
+      ...LOSSES_UNCHECKED,
       '[data-testid="vault-page-rate"]': 'Could not read',
       '[data-testid="usd-prime-investments"]': 'Could not read the investments.',
       '[data-testid="usd-prime-past-rate"]': 'Could not measure',
