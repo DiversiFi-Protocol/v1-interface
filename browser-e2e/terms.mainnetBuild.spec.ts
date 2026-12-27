@@ -105,3 +105,53 @@ test('app.diversifi.tech/terms lists the five documents the footer links', async
     );
   }
 });
+
+/**
+ * Requirement (bug report of 2026-12-26: in a 390 px wide window the General Terms title read "General        Terms
+ * and"): on the General Terms, the DFiUSD Terms and the Mint User Agreement, a heading that wraps on a phone keeps
+ * ordinary spaces between its words.
+ *
+ * Plain version: the test opens the three documents at phone width and checks that no two words of a heading stand
+ * further apart than one space.
+ */
+for (const address of ['/terms/GeneralTerms', '/terms/DFiUSDTerms', '/terms/DFiUSDMintUserTerms']) {
+  test(`on a phone, the headings of ${address} keep ordinary spaces between their words`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(address);
+    const headings = page.getByRole('main').getByRole('heading');
+    await expect(headings.first()).toBeVisible();
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+
+    const drawnHeadings = await headings.evaluateAll((elements) =>
+      elements.map((heading) => {
+        const pen = document.createElement('canvas').getContext('2d')!;
+        pen.font = getComputedStyle(heading).font;
+        const words: DOMRect[] = [];
+        const texts = document.createTreeWalker(heading, NodeFilter.SHOW_TEXT);
+        while (texts.nextNode()) {
+          for (const word of texts.currentNode.nodeValue!.matchAll(/\S+/g)) {
+            const range = document.createRange();
+            range.setStart(texts.currentNode, word.index);
+            range.setEnd(texts.currentNode, word.index + word[0].length);
+            words.push(range.getBoundingClientRect());
+          }
+        }
+        const gapsOnALine = words
+          .slice(1)
+          .map((word, index) => word.left - words[index].right)
+          .filter((gap) => gap >= 0);
+        return {
+          text: heading.textContent,
+          wraps: words[words.length - 1].top >= words[0].bottom,
+          widestGapInSpaces: Math.max(0, ...gapsOnALine) / pen.measureText(' ').width,
+        };
+      })
+    );
+
+    // Only a heading that wraps can be stretched, so a page without one would prove nothing.
+    expect(drawnHeadings.filter((heading) => heading.wraps)).not.toEqual([]);
+    expect(drawnHeadings.filter((heading) => heading.widestGapInSpaces > 1.2)).toEqual([]);
+  });
+}
