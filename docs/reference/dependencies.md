@@ -365,5 +365,8 @@ It has no fix this app takes today: the fix is a new major line that the MetaMas
 | ---------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `uuid` 8.3.2 and 9.0.1 | moderate | in the MetaMask packages: only a caller that passes its own buffer. The fix is uuid 11.1.1, a new major line the MetaMask packages do not ask for. |
 
+The newest MetaMask SDK on the registry, 0.34.0, also asks for `uuid` `^8.3.2`, so a move to it would not clear this.
+Its communication layer is still 0.33.1, which the forced set keeps.
+
 Plain version: the one hole left is in the `uuid` package that the MetaMask packages use.
 Its fix is a new major version, and choosing that is Stephen's decision.
