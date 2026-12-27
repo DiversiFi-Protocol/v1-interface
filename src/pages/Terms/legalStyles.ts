@@ -5,8 +5,9 @@ export const legalStyles = cn(
   'text-foreground text-justify',
   // Justified, a heading that wraps on a phone is stretched to the full width, with wide gaps between its few words.
   '[&_:is(h1,h2,h3,h4,h5,h6)]:text-left',
-  // An unbroken contract address is wider than a phone, and the page, a flex item of the body, grows to its longest
-  // unbroken word: `break-words` would leave that width as it is, `anywhere` does not.
+  // An unbroken contract address is too long for a phone's line, which is the screen less the page's margins, and the
+  // page, a flex item of the body, grows to its longest unbroken word: `break-words` would leave that width as it is,
+  // `anywhere` does not.
   '[&_code]:[overflow-wrap:anywhere]',
   '[&_a]:text-primary [&_a]:underline',
   '[&_p]:text-sm [&_p]:leading-6 [&_p]:mb-8 [&_p]:font-normal',

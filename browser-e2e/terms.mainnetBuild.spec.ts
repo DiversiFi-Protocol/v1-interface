@@ -190,7 +190,7 @@ test('on a phone, the USD Prime terms fit the screen and do not slide sideways',
     }
     return drawn;
   });
-  // Only a contract address is wider than the screen, so a page without one would prove nothing.
+  // Only a contract address is too long for its line, so a page without one would prove nothing.
   expect(drawnTexts.filter(({ text }) => /^0x[0-9a-f]{40}$/i.test(text))).not.toEqual([]);
   expect(drawnTexts.filter(({ rightEdge }) => rightEdge > screenWidth)).toEqual([]);
 
