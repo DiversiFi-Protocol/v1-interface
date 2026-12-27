@@ -103,12 +103,12 @@ const investPoolYesterday = async () => {
 };
 
 /**
- * The invested pool with its contracts' first blocks further back than anvil answers for: it holds the state of its
- * newest 500 blocks, reverted ones included.
+ * The invested pool with its contracts' first blocks more than 500 blocks back.
  *
  * The page rereads 64 blocks, but none from before a contract's first block, which it looks for on each visit. On a
- * chain just started that block is nearer than 64 blocks, and once anvil forgets it the page starts from block 0, so
- * a test that mines past the limit would have two visits disagree on where the history starts.
+ * chain just started that block is nearer than 64 blocks, so a reading starts there instead. anvil keeps the state of
+ * its newest 500 blocks in memory, reverted ones included, and with `--max-persisted-states 0` answers for no older
+ * one: a first block forgotten partway through a test has the next visit start from block 0.
  */
 const investPoolLongAfterDeploy = async () => {
   await investPool();
