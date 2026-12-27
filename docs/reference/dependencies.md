@@ -121,7 +121,8 @@ Only the attack value is high, and stripping would remove almost nothing.
 ## wagmi 2.14.16
 
 Audited 2026-12-26.
-Pinned exactly, not as a range: a range such as `^2.14.16` would let the lockfile take 2.17.1 or later, and 2.17.1 brings `zod` 3.22.4, whose high advisory is fixed only in zod's new major line (4.6.6).
+Pinned exactly, not as a range: a range such as `^2.14.16` would let the lockfile take 2.17.1 or later, and both 2.17.1 and 2.19.5, the release the range resolves to today, bring `zod` 3.22.4 through `@reown/appkit-wallet`, whose high advisory is fixed only in zod's new major line (4.6.6).
+Both were resolved in scratch lockfiles on 2026-12-26.
 
 ### What it replaced, and why
 
@@ -365,8 +366,11 @@ It has no fix this app takes today: the fix is a new major line that the MetaMas
 | ---------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `uuid` 8.3.2 and 9.0.1 | moderate | in the MetaMask packages: only a caller that passes its own buffer. The fix is uuid 11.1.1, a new major line the MetaMask packages do not ask for. |
 
-The newest MetaMask SDK on the registry, 0.34.0, also asks for `uuid` `^8.3.2`, so a move to it would not clear this.
-Its communication layer is still 0.33.1, which the forced set keeps.
+The parent releases were read from the registry on 2026-12-26.
+`@metamask/sdk` 0.34.0, the newest, and `@metamask/sdk-communication-layer` 0.33.1, the newest, both ask for `uuid` `^8.3.2`.
+`@metamask/utils` 9.3.0, which brings in uuid 9.0.1 through `@metamask/rpc-errors` 6.4.0, asks for `uuid` `^9.0.1`; so do its newer 11.x releases, including 11.4.2, which `@metamask/rpc-errors` 7.0.3 asks for.
+Only `@metamask/utils` 12.1.0, a new major line, asks for no uuid.
+So no parent release clears the advisory without a new major line in the MetaMask packages.
 
 Plain version: the one hole left is in the `uuid` package that the MetaMask packages use.
 Its fix is a new major version, and choosing that is Stephen's decision.
