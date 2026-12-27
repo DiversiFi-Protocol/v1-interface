@@ -4,6 +4,8 @@ import { usePublicClient } from 'wagmi';
 import { chain } from '@/constants/chain';
 import type { VaultEntry } from '@/constants/vaults';
 
+import { hasReadFailed } from '@/hooks/steadyRead';
+
 import { VAULT_ADAPTERS } from '@/lib/vaults/adapters';
 import { VAULT_QUERY_SCOPE } from '@/lib/vaults/steps';
 
@@ -70,5 +72,9 @@ export function useVaultQuote(
     refetchInterval: QUOTE_POLL_MS,
     staleTime: QUOTE_POLL_MS,
   });
-  return { quote: query.data, isEstimate: entry.kind === 'erc7540', isError: query.isError };
+  return {
+    quote: query.data,
+    isEstimate: entry.kind === 'erc7540',
+    isError: hasReadFailed(query),
+  };
 }

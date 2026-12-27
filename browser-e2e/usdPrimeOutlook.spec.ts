@@ -22,6 +22,7 @@ import {
   testClient,
   USD_PRIME,
 } from './chain';
+import { expectNotes, readsOneBlock, serviceBehind, watchNotes } from './failedReads';
 import { expect, test } from './test';
 import {
   asOperator,
@@ -841,6 +842,47 @@ test('when the late loans or the timelock cannot be read, the page says it could
       'If no more is repaid, a loss of about 50% can land any time now'
     );
     await expect(unchecked).toHaveCount(0);
+  });
+});
+
+// Intent: a note that something did not load stays up until a read answers; and, from the decision record above, a saver
+// sees a loss before it lands, so one the page knows of never leaves it because a newer block could not be read.
+test('when a newer block’s outlook cannot be read, the page says so and keeps the loss it knows of, tagged, until it can', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await investPoolYesterday();
+    const loss = await scheduleAdminChange(vault, await writeDownBy('120'), 5 * DAY);
+    const reads = await serviceBehind(page, { picks: readsOneBlock });
+    await page.clock.install();
+    await page.goto(vaultPath);
+    // 120 of about 1,000 USDC.
+    const warned = `If no more is repaid, a loss of about 12% lands ${await dayOf(loss.readyAt)}`;
+    await expect(title(page)).toHaveText(warned);
+    await expect(page.getByTestId('usd-prime-outlook-unchecked')).toHaveCount(0);
+
+    reads.refuse();
+    await testClient.mine({ blocks: 1 });
+    await page.clock.fastForward('00:10');
+    const notes = {
+      '[data-testid="usd-prime-outlook-unchecked"]':
+        'Could not check for late loans or scheduled losses. Trying again.',
+      '[data-testid="usd-prime-warning-title"]': warned,
+      '[data-testid="usd-prime-warning-updating"]': 'updating',
+    };
+    await expectNotes(page, notes);
+
+    reads.hold();
+    const replacedNotes = await watchNotes(page, notes);
+    await page.clock.fastForward('00:10');
+    await reads.isAsked();
+    await page.clock.runFor(1000);
+    expect(await replacedNotes()).toEqual({});
+
+    await reads.answer();
+    await expect(page.getByTestId('usd-prime-outlook-unchecked')).toHaveCount(0);
+    await expect(page.getByTestId('usd-prime-warning-updating')).toHaveCount(0);
+    await expect(title(page)).toHaveText(warned);
   });
 });
 

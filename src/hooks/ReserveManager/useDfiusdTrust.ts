@@ -24,6 +24,8 @@ import { POLL_INTERVAL_MS } from '@/constants/polling';
 import { INDEX_TOKEN } from '@/constants/tokens';
 import type { PoolKey } from '@/constants/uniswap';
 
+import { steadyRead } from '@/hooks/steadyRead';
+
 export type DfiusdMarketPrice =
   /** No pool to read on this network: no swap hub recorded, or no Uniswap periphery. */
   | { kind: 'no-pool' }
@@ -92,7 +94,7 @@ export function useDfiusdTrust() {
   const client = usePublicClient({ chainId: chain.id });
   const pool = DFIUSD_PRICE_POOL;
 
-  return useQuery({
+  const query = useQuery({
     queryKey: ['dfiusdTrust', chain.id, RESERVE_MANAGER_ADDRESS, pool],
     enabled: client != null && RESERVE_MANAGER_IS_V2,
     refetchInterval: POLL_INTERVAL_MS.steady,
@@ -151,4 +153,5 @@ export function useDfiusdTrust() {
       };
     },
   });
+  return steadyRead(query);
 }

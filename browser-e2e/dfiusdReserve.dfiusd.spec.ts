@@ -1,16 +1,21 @@
-import type { Page, Route } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import {
   type Address,
   encodeFunctionData,
   erc20Abi,
+  getAbiItem,
   getAddress,
   maxUint256,
   parseAbi,
+  toFunctionSelector,
   zeroHash,
 } from 'viem';
 
-import { onSnapshot, publicClient, RPC_URL, sendAs, testClient, world } from './chain';
+import uniswapV4Quoter from '../src/abi/uniswapV4Quoter';
+import { ACCOUNTS, onSnapshot, publicClient, sendAs, testClient, world } from './chain';
+import { callsFunction, expectNotes, serviceBehind, watchNotes } from './failedReads';
 import { expect, test } from './test';
+import { openConnected } from './wallet';
 
 /*
  * DFiUSD's reserve figures under the swap panel, on the chain holding the DiversiFi world. Intent: this app shows
@@ -101,6 +106,12 @@ const mintAndRedeem = async () => {
     ],
   });
 };
+
+const SWAP_SCREEN = '[aria-label="swap, mint and redeem"]';
+/** The two calls a swap is quoted by: through one pool, and through two. */
+const SWAP_QUOTES = (['quoteExactInputSingle', 'quoteExactInput'] as const).map((name) =>
+  toFunctionSelector(getAbiItem({ abi: uniswapV4Quoter, name }))
+);
 
 const dollars = (scaled: bigint) =>
   new Intl.NumberFormat('en', { style: 'currency', currency: 'USD' }).format(Number(scaled) / 1e18);
@@ -201,28 +212,6 @@ const expectLive = async (page: Page, time: string) => {
   await expect(panel).not.toContainText('COULD NOT BE READ');
 };
 
-/** Stands between the page and its chain, whose requests are answered, refused, or held until `answer` is called. */
-const chainBehind = async (page: Page) => {
-  let mode: 'answer' | 'refuse' | 'hold' = 'answer';
-  const held: Route[] = [];
-  await page.route(
-    (url) => url.origin === new URL(RPC_URL).origin,
-    async (route) => {
-      if (mode === 'hold') held.push(route);
-      else await (mode === 'refuse' ? route.abort() : route.fallback());
-    }
-  );
-  return {
-    refuse: () => void (mode = 'refuse'),
-    hold: () => void (mode = 'hold'),
-    isAsked: () => expect.poll(() => held.length).toBeGreaterThan(0),
-    answer: async () => {
-      mode = 'answer';
-      await Promise.all(held.splice(0).map((route) => route.fallback()));
-    },
-  };
-};
-
 /** Every text the panel changes to from now on, so a wrong one that shows only for a moment counts too. */
 const panelTextsFromNow = async (page: Page) => {
   const recorder = await backingPanel(page).evaluateHandle((panel) => {
@@ -243,7 +232,7 @@ const expectLiveOnlyAt = (texts: string[], time: string) =>
 test('the backing panel is LIVE only while the chain answers, and comes back by itself', async ({
   page,
 }) => {
-  const chain = await chainBehind(page);
+  const chain = await serviceBehind(page);
   chain.refuse();
   await page.clock.install({ time: new Date('2026-12-26T10:00:00Z') });
 
@@ -286,7 +275,7 @@ test('the backing panel stops saying LIVE offline, until the first answer after 
   page,
   context,
 }) => {
-  const chain = await chainBehind(page);
+  const chain = await serviceBehind(page);
   await page.clock.install({ time: new Date('2026-12-26T10:00:00Z') });
   await page.goto('/dfiusd');
   await expectLive(page, '10:00');
@@ -310,7 +299,7 @@ test('the backing panel stops saying LIVE offline, until the first answer after 
 test('after a gap in the reads, as when a laptop sleeps, old figures are not LIVE before a new answer', async ({
   page,
 }) => {
-  const chain = await chainBehind(page);
+  const chain = await serviceBehind(page);
   await page.clock.install({ time: new Date('2026-12-26T10:00:00Z') });
   await page.goto('/dfiusd');
   await expectLive(page, '10:00');
@@ -338,6 +327,79 @@ test('the backing panel keeps reading while its tab is hidden', async ({ page })
   });
   await page.clock.fastForward('05:00');
   await expectLive(page, '10:05');
+});
+
+// Intent: a note that something did not load stays up until a read answers, rather than going each time the page asks
+// again.
+test('what could not be read for the reserve page stays said while it is asked for again, until it is read', async ({
+  page,
+}) => {
+  const chain = await serviceBehind(page);
+  chain.refuse();
+  await page.clock.install();
+  await page.goto('/dfiusd');
+  await page.getByRole('heading', { name: 'Who runs DFiUSD' }).click();
+  const activity = page.getByRole('region', { name: 'protocol activity' });
+  const notes = {
+    'aside[aria-label="backing"]': 'could not read the reserve contract',
+    '[data-item="price"] [data-testid="trust-value"]': 'did not read',
+    '[data-item="mint"] [data-testid="trust-value"]': 'did not read',
+    '[data-testid="pending-changes"]': 'A scheduled change may be missing',
+    '[aria-labelledby="reserve-assets-title"]': 'The reserve basket could not be read',
+    '[aria-labelledby="protocol-activity-title"]': 'The chain’s events could not be read.',
+    '[data-testid="dfiusd-governance"]': 'Couldn’t load who runs DFiUSD. Retrying.',
+  };
+  await expectNotes(page, notes);
+  const tryAgain = activity.getByRole('button', { name: 'Try again' });
+  await expect(tryAgain).toBeEnabled();
+
+  chain.hold();
+  const replacedNotes = await watchNotes(page, notes);
+  await tryAgain.click();
+  await page.clock.fastForward('01:00');
+  await chain.isAsked();
+  await page.clock.runFor(1000);
+  expect(await replacedNotes()).toEqual({});
+  await expect(activity.getByRole('button', { name: 'Reading…' })).toBeDisabled();
+
+  await chain.answer();
+  await page.clock.fastForward('01:00');
+  await expect(backingPanel(page)).toContainText('LIVE');
+  await expect(page.locator('[data-item="price"]')).toContainText(/\d\.\d{4} mUSDC/);
+  await expect(page.locator('[data-item="mint"]')).toContainText('Open');
+  await expect(page.getByTestId('pending-changes')).toHaveCount(0);
+  await expect(page.getByTestId('reserve-assets').locator('tbody tr')).not.toHaveCount(0);
+  await expect(activity.getByTestId('activity-tile').first()).toBeVisible();
+  await expect(
+    page.getByTestId('dfiusd-governance-role-group').and(page.locator('[data-role="maintainer"]'))
+  ).toBeVisible();
+});
+
+// Intent: the same words, for the swap form's own note.
+test('that the pool cannot fill a swap stays said while it is asked again, until it gives a price', async ({
+  page,
+}) => {
+  const quotes = await serviceBehind(page, {
+    picks: (request) => SWAP_QUOTES.some((quote) => callsFunction(request, quote)),
+  });
+  quotes.refuse();
+  await page.clock.install();
+  await openConnected(page, '/dfiusd', ACCOUNTS.screenedDepositor);
+  const swapScreen = page.getByRole('region', { name: 'swap, mint and redeem' });
+  await swapScreen.getByRole('textbox', { name: 'you pay' }).fill('10');
+  const note = { [SWAP_SCREEN]: 'the pool can’t fill this amount. try a smaller one.' };
+  await expectNotes(page, note);
+
+  quotes.hold();
+  const replacedNotes = await watchNotes(page, note);
+  await page.clock.fastForward('00:20');
+  await quotes.isAsked();
+  await page.clock.runFor(1000);
+  expect(await replacedNotes()).toEqual({});
+
+  await quotes.answer();
+  await expect(swapScreen).toContainText(/1 mUSDC = \d\.\d{4} DFiUSD/);
+  await expect(swapScreen).not.toContainText('can’t fill');
 });
 
 test('the trust strip says when the maintainer pauses minting, and burning stays open', async ({

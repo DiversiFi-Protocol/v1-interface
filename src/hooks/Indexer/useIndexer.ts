@@ -4,6 +4,8 @@ import { usePublicClient } from 'wagmi';
 
 import { chain } from '@/constants/chain';
 
+import { steadyRead } from '@/hooks/steadyRead';
+
 import {
   HAS_INDEXER,
   readBorrowerTotals,
@@ -20,8 +22,8 @@ const useIndexerRead = <Answer>(
   name: string,
   vault: Address,
   read: (vault: Address, signal?: AbortSignal) => Promise<Answer>
-) =>
-  useQuery({
+) => {
+  const query = useQuery({
     queryKey: [INDEXER_QUERY_SCOPE, name, chain.id, vault],
     queryFn: ({ signal }) => read(vault, signal),
     enabled: HAS_INDEXER,
@@ -29,6 +31,8 @@ const useIndexerRead = <Answer>(
     staleTime: INDEXER_REFRESH_MS,
     refetchIntervalInBackground: false,
   });
+  return steadyRead(query);
+};
 
 export const useSharePrice = (vault: Address) =>
   useIndexerRead('sharePrice', vault, readSharePrice);
@@ -64,8 +68,8 @@ export const useBorrowerHistory = (vault: Address, lens: Address) => {
  * The wallet's points from the indexer's points ledger, which moves once an hour. Null where the indexer does not serve
  * this chain; not read without an indexer or a wallet.
  */
-export const useWalletPoints = (wallet: Address | undefined) =>
-  useQuery({
+export const useWalletPoints = (wallet: Address | undefined) => {
+  const query = useQuery({
     queryKey: [INDEXER_QUERY_SCOPE, 'walletPoints', chain.id, wallet],
     queryFn: ({ signal }) => {
       if (wallet == null) throw new Error('No wallet to read points for.');
@@ -76,3 +80,5 @@ export const useWalletPoints = (wallet: Address | undefined) =>
     staleTime: INDEXER_REFRESH_MS,
     refetchIntervalInBackground: false,
   });
+  return steadyRead(query);
+};

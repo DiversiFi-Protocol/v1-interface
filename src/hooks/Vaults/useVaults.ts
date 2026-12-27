@@ -12,6 +12,8 @@ import { useAccount, usePublicClient } from 'wagmi';
 import { chain } from '@/constants/chain';
 import type { VaultEntry } from '@/constants/vaults';
 
+import { hasReadFailed, steadyRead, useSteadyRead } from '@/hooks/steadyRead';
+
 import { VAULT_ADAPTERS } from '@/lib/vaults/adapters';
 import { findCreationBlock, measureYearlyRate } from '@/lib/vaults/history';
 import { readVaultOverview, type VaultOverview } from '@/lib/vaults/overview';
@@ -66,8 +68,8 @@ export type VaultSnapshot = VaultOverview & {
 
 /**
  * One vault's figures and the connected wallet's position and requests, read at one block. While a wallet's first
- * read is in flight, the same vault's last figures stand in, with the position left out when they were read for
- * another wallet or none, so a wallet that connects does not empty the page or the forms under it.
+ * read is in flight or has failed, the same vault's last figures stand in, with the position left out when they were
+ * read for another wallet or none, so a wallet that connects does not empty the page or the forms under it.
  */
 export function useVaultSnapshot(entry: VaultEntry | undefined) {
   const { address: account } = useAccount();
@@ -76,13 +78,18 @@ export function useVaultSnapshot(entry: VaultEntry | undefined) {
   const creation = useVaultCreationBlock(
     entry != null && scansLogsForRequests(entry) ? entry.address : undefined
   );
-  const snapshot = useQuery(
-    vaultSnapshotQueryOptions(queryClient, client, entry, account, creation.data?.block)
+  const options = vaultSnapshotQueryOptions(
+    queryClient,
+    client,
+    entry,
+    account,
+    creation.data?.block
   );
+  const snapshot = useSteadyRead(useQuery(options), options.queryKey);
   return {
-    ...snapshot,
-    isError: snapshot.isError || (account != null && creation.isError),
-    error: snapshot.error ?? (account != null ? creation.error : null),
+    data: snapshot.data,
+    isError: snapshot.isError || (account != null && hasReadFailed(creation)),
+    error: snapshot.error,
   };
 }
 
@@ -208,21 +215,15 @@ const fetchInvestments = (
 
 /**
  * The USD Prime investments pie and borrowers from the vault's lens, read at the block the page shows. The last block's
- * answer stands in while the next is read. Null when the lens did not answer or belongs to another vault; undefined
- * before the first answer.
+ * answer stands in while the next is read. Null from when the lens fails to answer, at any block, until it does, and
+ * when it belongs to another vault; undefined before the first answer.
  */
 export function useLensInvestments(entry: VaultEntry, blockNumber: bigint) {
   const client = usePublicClient({ chainId: chain.id });
   const queryClient = useQueryClient();
-  const investments = useQuery({
-    queryKey: [
-      VAULT_QUERY_SCOPE,
-      'lensInvestments',
-      chain.id,
-      entry.address,
-      entry.lens,
-      blockNumber.toString(),
-    ],
+  const subject = [VAULT_QUERY_SCOPE, 'lensInvestments', chain.id, entry.address, entry.lens];
+  const query = useQuery({
+    queryKey: [...subject, blockNumber.toString()],
     queryFn: async () => {
       if (client == null || entry.lens == null) throw new Error('No lens to read.');
       const lens = await findOwnLens(queryClient, client, entry);
@@ -240,27 +241,23 @@ export function useLensInvestments(entry: VaultEntry, blockNumber: bigint) {
     staleTime: Infinity,
     refetchInterval: (query) => (query.state.status === 'error' ? VAULT_POLL_MS : false),
   });
+  const investments = useSteadyRead(query, subject);
   return investments.isError ? null : investments.data;
 }
 
 /**
  * The projected rate of a vault the list names a lens for, read at the block the page shows, apart from the snapshot so
  * the forms and balances never wait for it. The last block's rate stands in, marked as updating, while the next is
- * read. Null when the lens did not answer or belongs to another vault; undefined before the first answer. A read that
- * failed is tried again at the vault's pace, so it recovers on a chain that mines nothing.
+ * read. Null from when the lens fails to answer, at any block, until it does, and when it belongs to another vault;
+ * undefined before the first answer. A read that failed is tried again at the vault's pace, so it recovers on a chain
+ * that mines nothing.
  */
 export function useProjectedRate(entry: VaultEntry | undefined, blockNumber: bigint | undefined) {
   const client = usePublicClient({ chainId: chain.id });
   const queryClient = useQueryClient();
-  const rate = useQuery({
-    queryKey: [
-      VAULT_QUERY_SCOPE,
-      'projectedRate',
-      chain.id,
-      entry?.address,
-      entry?.lens,
-      blockNumber?.toString(),
-    ],
+  const subject = [VAULT_QUERY_SCOPE, 'projectedRate', chain.id, entry?.address, entry?.lens];
+  const query = useQuery({
+    queryKey: [...subject, blockNumber?.toString()],
     queryFn: async () => {
       if (client == null || entry?.lens == null || blockNumber == null) {
         throw new Error('No lens to read.');
@@ -275,6 +272,7 @@ export function useProjectedRate(entry: VaultEntry | undefined, blockNumber: big
     staleTime: Infinity,
     refetchInterval: (query) => (query.state.status === 'error' ? VAULT_POLL_MS : false),
   });
+  const rate = useSteadyRead(query, subject);
   return rate.isError
     ? { rate: null, isUpdating: false }
     : { rate: rate.data, isUpdating: rate.isPlaceholderData };
@@ -357,7 +355,7 @@ export function useMeasuredRate(entry: VaultEntry | undefined, vault: VaultSnaps
     refetchInterval: RATE_REFRESH_MS,
   });
   // A creation lookup that failed is the rate not measured, not a rate still on its way.
-  return { data: rate.data, isError: rate.isError || creation.isError };
+  return { data: rate.data, isError: hasReadFailed(rate) || hasReadFailed(creation) };
 }
 
 /**
@@ -366,7 +364,7 @@ export function useMeasuredRate(entry: VaultEntry | undefined, vault: VaultSnaps
  */
 export function useQueueTiming(entry: VaultEntry | undefined) {
   const client = usePublicClient({ chainId: chain.id });
-  return useQuery({
+  const query = useQuery({
     queryKey: [VAULT_QUERY_SCOPE, 'queueTiming', chain.id, entry?.address],
     queryFn: () => {
       if (client == null || entry == null) throw new Error('No vault to read.');
@@ -377,4 +375,5 @@ export function useQueueTiming(entry: VaultEntry | undefined) {
     staleTime: VAULT_POLL_MS,
     refetchIntervalInBackground: false,
   });
+  return steadyRead(query);
 }

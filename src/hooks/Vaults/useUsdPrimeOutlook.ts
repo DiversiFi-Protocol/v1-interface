@@ -16,6 +16,7 @@ import { VAULT_QUERY_SCOPE } from '@/lib/vaults/steps';
 import type { UsdPrimeState } from '@/lib/vaults/usdPrime';
 import { readUsdPrimeOutlook, type UsdPrimeOutlook } from '@/lib/vaults/usdPrimeOutlook';
 
+import { useSteadyRead } from '../steadyRead';
 import { creationBlockQueryOptions, VAULT_POLL_MS, type VaultSnapshot } from './useVaults';
 
 /**
@@ -77,23 +78,21 @@ const shareValueHistoryQueryOptions = (
       status === 'error' || data?.complete === false ? VAULT_POLL_MS : false,
   });
 
-/** Null when the outlook could not be read; undefined before the first answer. `isUpdating` while it is an older block's. */
+/**
+ * Null when no block's outlook could be read; undefined before the first answer. `isUpdating` while it is an older
+ * block's, and `hasFailed` once a newer one could not be read, until one is: a loss the page knows of still stands then,
+ * and there may be more.
+ */
 export function useUsdPrimeOutlook(
   vault: VaultSnapshot | undefined
-): (UsdPrimeOutlookRead & { isUpdating: boolean }) | null | undefined {
+): (UsdPrimeOutlookRead & { isUpdating: boolean; hasFailed: boolean }) | null | undefined {
   const client = usePublicClient({ chainId: chain.id });
   const queryClient = useQueryClient();
   const state = vault?.requests?.kind === 'usd-prime' ? vault.requests.usdPrime : undefined;
   const account = state?.wallet?.account;
-  const read = useQuery({
-    queryKey: [
-      VAULT_QUERY_SCOPE,
-      'usdPrimeOutlook',
-      chain.id,
-      vault?.entry.address,
-      vault?.blockNumber.toString(),
-      account,
-    ],
+  const subject = [VAULT_QUERY_SCOPE, 'usdPrimeOutlook', chain.id, vault?.entry.address, account];
+  const query = useQuery({
+    queryKey: [...subject, vault?.blockNumber.toString()],
     queryFn: async ({ signal }): Promise<Omit<UsdPrimeOutlookRead, 'writtenOff'>> => {
       if (client == null || vault == null || state == null) throw new Error('No vault to read.');
       const outlook = await readUsdPrimeOutlook({
@@ -124,6 +123,7 @@ export function useUsdPrimeOutlook(
         ? VAULT_POLL_MS
         : false,
   });
+  const read = useSteadyRead(query, subject);
   // A query of its own, so a warning never waits for a scan of the vault's whole history.
   const needsWrittenOff =
     client != null &&
@@ -137,27 +137,32 @@ export function useUsdPrimeOutlook(
     ...shareValueHistoryQueryOptions(client, queryClient, vault),
     enabled: needsWrittenOff && vault != null,
   });
-  if (read.isError) return null;
-  if (read.data == null) return undefined;
+  if (read.data == null) return read.isError ? null : undefined;
   const { readThrough, writtenOff } = history.data ?? {};
   return {
     ...read.data,
     writtenOff:
       readThrough != null && readThrough >= read.data.vault.blockNumber ? writtenOff : undefined,
     isUpdating: read.isPlaceholderData,
+    hasFailed: read.isError,
   };
 }
 
-/** Null when the vault's history could not be read; undefined before the first answer, or while not `enabled`. */
+/**
+ * Null when no block's history could be read; undefined before the first answer, or while not `enabled`. Once a newer
+ * block's could not be read, the last one read stands, not `complete`, until one is.
+ */
 export function useShareValueHistory(vault: VaultSnapshot | undefined, enabled = true) {
   const client = usePublicClient({ chainId: chain.id });
   const queryClient = useQueryClient();
-  const history = useQuery({
+  const query = useQuery({
     ...shareValueHistoryQueryOptions(client, queryClient, vault),
     enabled: enabled && client != null && vault?.entry.kind === 'usd-prime',
     placeholderData: keepPreviousData,
   });
-  return history.isError ? null : history.data;
+  const history = useSteadyRead(query, ['shareValueHistory', vault?.entry.address]);
+  if (history.data == null) return history.isError ? null : undefined;
+  return history.isError ? { ...history.data, complete: false } : history.data;
 }
 
 export type ShareValueStep = {

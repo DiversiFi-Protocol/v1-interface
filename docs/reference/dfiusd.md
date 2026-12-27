@@ -111,6 +111,7 @@ Ported from v2-interface's `src/hooks/ReserveManager` (`origin/main`), into `src
 - The local chain: only the record's pools (`RECORDED_SWAP_POOLS`).
   `recordedSwapRoute` takes the pair's own pool, else two pools through a coin both sides trade against (on the devnet, mUSDC), else no route.
   One pool quotes with `quoteExactInputSingle` and swaps with `SWAP_EXACT_IN_SINGLE`; two quote with `quoteExactInput` and swap with `SWAP_EXACT_IN`.
+- That the pool can't fill an amount stays said while the quote is asked for again, until it gives a price (`shell.md`, "When a read fails").
 - The least a swap may pay is its quote less 0.05% (`SWAP_TOLERANCE_BPS` in `src/hooks/BackingPool/swapHook.ts`), rounded down, on both.
   The review step's "you receive at least" row (test id `dfiusd-swap-least`) shows it rounded down to the cent: the newest quote's until confirm, then the one in the swap being sent.
   The "wallet requests" row (`dfiusd-wallet-requests`) keeps to the swap being sent the same way.
@@ -195,6 +196,8 @@ Plain version: below the buttons, the page shows what backs DFiUSD and who can c
 - The trust strip names no audits; the footer links the published report (`shell.md`, "The shell").
 - `useDfiusdTrust` takes the price from the single recorded Uniswap pool holding DFiUSD (`DFIUSD_PRICE_POOL`); with none or several, no price is shown.
 - Protocol activity is read from the reserve manager's logs from the record's deploy block (`useProtocolActivity`).
+  When they could not be read, its "Try again" button asks at once, and is off and says "Reading…" while any try runs.
+- What each panel says of a read that failed stays until one answers (`shell.md`, "When a read fails").
 - Scheduled changes and roles come from the timelock named by the record (`TIMELOCK_ADDRESS`) and the contracts' role events (`src/hooks/Governance/`).
 - Savings funds are named from the deployment record and `VITE_LOCAL_EXTRA_FUND_RECORDS`, a JSON array of further records.
 
@@ -202,5 +205,6 @@ Plain version: below the buttons, the page shows what backs DFiUSD and who can c
 
 `browser-e2e/dfiusdReserve.dfiusd.spec.ts` runs in the `dfiusd` Playwright project, whose server builds the app with the deployment records of the test chain.
 Its backing panel tests refuse the page its chain, hold the answers back, let it answer again, take the browser offline and hide the tab, and check what the panel says each time, also for a moment.
+Two more check that every panel's note that it could not be read, and the swap form's, stays while the page asks again, and goes once it is answered.
 `scripts/usd-prime-e2e-chain.sh` loads the saved DiversiFi world (`DIVERSIFI_WORLD_DIR`) into its private anvil before deploying the USD Prime Vault on it.
 `browser-e2e/dfiusdReserve.mainnetBuild.spec.ts` checks which panels the Ethereum build has, and that with Ethereum unreachable the backing panel says so and no coin's usual share shows as a figure.

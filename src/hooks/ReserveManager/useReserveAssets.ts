@@ -8,6 +8,8 @@ import { RESERVE_MANAGER_ADDRESS, RESERVE_MANAGER_IS_V2 } from '@/constants/cont
 import { LIVE_FIGURE_MAX_AGE_MS, POLL_INTERVAL_MS } from '@/constants/polling';
 import type { SupportedAsset } from '@/constants/tokens';
 
+import { hasReadFailed } from '@/hooks/steadyRead';
+
 import { truncateAddress } from '@/lib/addressUtils';
 
 /** The 0.88 fixed-point scale `targetAllocationQ88` is stored in. */
@@ -90,5 +92,5 @@ export function useReserveAssets(): {
     }));
   }, [params, symbols.data, symbols.isError]);
 
-  return { reserveAssets, isError: basket.isError, isStale: basket.isStale };
+  return { reserveAssets, isError: hasReadFailed(basket), isStale: basket.isStale };
 }

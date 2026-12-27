@@ -7,6 +7,8 @@ import { usdPrimeVaultAbi } from '@/abi/usdPrimeVault';
 import { chain } from '@/constants/chain';
 import type { VaultEntry } from '@/constants/vaults';
 
+import { useSteadyRead } from '@/hooks/steadyRead';
+
 import { VAULT_QUERY_SCOPE } from '@/lib/vaults/steps';
 import { findOwnLens, type UsdPrimeState } from '@/lib/vaults/usdPrime';
 
@@ -60,16 +62,19 @@ export function useUsdPrimeFeeQuote(
 ) {
   const client = usePublicClient({ chainId: chain.id });
   const queryClient = useQueryClient();
+  const request = [
+    VAULT_QUERY_SCOPE,
+    'usd-prime-fee-quote',
+    chain.id,
+    entry.address,
+    entry.lens,
+    direction,
+    screened,
+    amount?.toString(),
+  ];
   const query = useQuery({
     queryKey: [
-      VAULT_QUERY_SCOPE,
-      'usd-prime-fee-quote',
-      chain.id,
-      entry.address,
-      entry.lens,
-      direction,
-      screened,
-      amount?.toString(),
+      ...request,
       state?.depositScreeningFee.toString(),
       state?.withdrawalScreeningFeeShares.toString(),
     ],
@@ -132,5 +137,8 @@ export function useUsdPrimeFeeQuote(
     refetchInterval: FEE_QUOTE_POLL_MS,
     staleTime: FEE_QUOTE_POLL_MS,
   });
-  return { quote: query.data, isError: query.isError };
+  // The screening fee in shares moves with the share value, so the same request is quoted afresh as blocks go by. Only
+  // the failure is kept from one to the next: a quote of an earlier share value must not price a request sent now.
+  const { isError } = useSteadyRead(query, request);
+  return { quote: query.data, isError };
 }

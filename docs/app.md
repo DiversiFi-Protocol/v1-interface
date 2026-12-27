@@ -42,6 +42,8 @@ Today there are two: DFiUSD (swap, mint and redeem DFiUSD, also the start page) 
 The terms pages stand alone, outside the frame.
 The terms pages are the General Terms, the USD Prime Vault terms with their schedule, a privacy notice, and the DFiUSD Terms and Mint User Agreement; the footer links all five.
 
+On every page, a note that something did not load stays up until it loads, rather than going away each time the app tries again.
+
 The account block shows the connected wallet's short address, the account's total value in dollars and its points, and opens the Account page; without a wallet it offers to connect one.
 The total is the account's whole value as far as the app can price it: the wallet's DFiUSD, its position in each listed vault, shares waiting in a withdrawal request included, the stablecoins of DFiUSD's basket in the wallet at a dollar each, and, on Ethereum mainnet, ETH and a list of other coins at the prices Chainlink publishes on the chain.
 An info icon beside it says what is not counted: any other coin, deposits in other apps, and other networks.
@@ -52,8 +54,9 @@ Points come from DiversiFi's indexer, which keeps the points ledger; the mainnet
 Plain version: every page has the same menu down the side, the same wallet button at the top and the same small print at the bottom.
 In the top left corner is the DiversiFi logo, and under it is your account, with how much your holdings are worth, your ETH and other well-known coins included, and your points; pressing it opens a page with more about your account.
 The menu only lists the parts of the app that have something to show on this network, under a few headings.
+When something does not load, the page says so until it does.
 
-Detail: `docs/reference/shell.md`, "The section config", "Routes", "The shell", "The account block and the Account page" and "The coins the total prices".
+Detail: `docs/reference/shell.md`, "The section config", "Routes", "The shell", "When a read fails", "The account block and the Account page" and "The coins the total prices".
 Decided in: `docs/decisions/2026-12-09-one-app-shell-with-a-section-config.md`, `docs/decisions/2026-12-10-dfiusd-section-on-the-devnet-through-the-v2-reserve-manager.md`, `docs/decisions/2026-12-19-account-block-at-the-top-of-the-menu.md`, `docs/decisions/2026-12-20-footer-without-the-risk-note.md`, `docs/decisions/2026-12-20-account-holdings-greatest-first-without-zeros.md`, `docs/decisions/2026-12-20-logo-at-the-top-left-of-the-menu.md`, `docs/decisions/2026-12-20-my-account-capitalized-without-settings.md`, `docs/decisions/2026-12-23-new-terms-published-without-savings-and-dfiusd.md`, `docs/decisions/2026-12-26-account-total-counts-coins-chainlink-prices.md`.
 
 ## The DFiUSD section

@@ -42,6 +42,7 @@ import {
   useRouterSimulateMint,
 } from '@/hooks/ReserveManager/routerHooks';
 import { useReserveFigures } from '@/hooks/ReserveManager/useReserveFigures';
+import { hasReadFailed } from '@/hooks/steadyRead';
 import { useAssetBalances } from '@/hooks/useAssetBalances';
 import { useDebounce } from '@/hooks/useDebounce';
 import { useTransactingWallet } from '@/hooks/useTransactingWallet';
@@ -437,7 +438,7 @@ export default function AppScreen() {
   const swapPayBal = side === 'buy' && sCoin == null ? undefined : balOf(assetIn);
   const swapOut = isSwap && settled && swapQuote.data && amt > 0 ? num(amountOut) : null;
   let swapErr = '';
-  if (isSwap && amt > 0 && settled && swapQuote.isError)
+  if (isSwap && amt > 0 && settled && hasReadFailed(swapQuote))
     swapErr = 'the pool can’t fill this amount. try a smaller one.';
   else if (isSwap && swapPayBal !== undefined && amt > swapPayBal)
     swapErr = 'amount is above your balance.';

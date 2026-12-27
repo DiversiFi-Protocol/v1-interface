@@ -1,3 +1,4 @@
+import { expectNotes, serviceBehind, watchNotes } from './failedReads';
 import { expect, test } from './test';
 import { openConnected } from './wallet';
 
@@ -7,6 +8,9 @@ import { openConnected } from './wallet';
  *
  * Intent: the app's mainnet build reads a wallet's points in the Ethereum mainnet campaigns from the live indexer at
  * dfi-indexer.bravolabs.xyz.
+ *
+ * Intent: a note that something did not load stays up until a read answers, rather than going each time the page asks
+ * again.
  *
  * Every other outside request is refused (`./test`). The live indexer's answer is a recording: what it served for this
  * wallet on 2026-12-20, one of the three that earned points.
@@ -71,4 +75,29 @@ test('on mainnet a wallet that earned points sees them from the live indexer', a
     '677,436.87',
     '732,706.21',
   ]);
+});
+
+test('that the points did not load stays said while they are asked for again, until they load', async ({
+  page,
+}) => {
+  await page.route(LIVE_POINTS_ADDRESS, (route) => route.fulfill({ json: RECORDED_ANSWER }));
+  const indexer = await serviceBehind(page, { url: LIVE_POINTS_ADDRESS });
+  indexer.refuse();
+  await page.clock.install();
+  await openConnected(page, '/account', EARNER);
+  const note = {
+    '[aria-labelledby="account-points"]': 'Your points did not load. They show when they do.',
+  };
+  await expectNotes(page, note);
+
+  indexer.hold();
+  const replacedNotes = await watchNotes(page, note);
+  await page.clock.fastForward('00:30');
+  await indexer.isAsked();
+  await page.clock.runFor(1000);
+  expect(await replacedNotes()).toEqual({});
+
+  await indexer.answer();
+  await expect(page.getByTestId('account-points')).toHaveText('4,696,818.52');
+  await expect(page.getByTestId('account-page')).not.toContainText('did not load');
 });

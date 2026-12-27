@@ -91,7 +91,7 @@ export default function UsdPrimeInvestments({
               history: !HAS_INDEXER
                 ? undefined
                 : (history.data ?? {
-                    unavailable: history.isPending ? 'Reading…' : 'Unavailable',
+                    unavailable: history.isError ? 'Unavailable' : 'Reading…',
                   }),
             })}
             colorOf={colorOf}

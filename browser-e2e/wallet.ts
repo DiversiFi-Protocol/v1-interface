@@ -27,6 +27,7 @@ function installTestWallet({ rpcUrl, account }: { rpcUrl: string; account: strin
     if (body.error) throw Object.assign(new Error(body.error.message), body.error);
     return body.result;
   };
+  let selected = account;
   const flags = window as unknown as {
     __testWalletFault?: { sendsFirst: number; fault: 'decline' | 'lose-answer' };
   };
@@ -36,14 +37,19 @@ function installTestWallet({ rpcUrl, account }: { rpcUrl: string; account: strin
         case 'eth_requestAccounts':
           connected = true;
           emit('connect', { chainId: chainIdHex });
-          return [account];
+          return [selected];
         case 'eth_accounts':
-          return connected ? [account] : [];
+          return connected ? [selected] : [];
         case 'eth_chainId':
           return chainIdHex;
         case 'wallet_switchEthereumChain':
           chainIdHex = (params?.[0] as { chainId: string }).chainId;
           emit('chainChanged', chainIdHex);
+          return null;
+        // Not a wallet's own method: `moveWalletToAccount` asks for it.
+        case 'test_selectAccount':
+          selected = params?.[0] as string;
+          emit('accountsChanged', [selected]);
           return null;
         case 'wallet_addEthereumChain':
           return null;
@@ -120,20 +126,33 @@ export async function failTransactionAfter(
 /** Has the test wallet decline the next transaction it is asked to send, as a person would. */
 export const rejectNextTransaction = (page: Page) => failTransactionAfter(page, 0, 'decline');
 
+/** Asks the test wallet something from outside the app, as its own window does when a person picks something in it. */
+const askWallet = (page: Page, method: string, params: unknown[]) =>
+  page.evaluate(
+    async (call) => {
+      type Announcement = CustomEvent<{
+        provider: { request: (call: { method: string; params: unknown[] }) => Promise<unknown> };
+      }>;
+      const { detail: wallet } = await new Promise<Announcement>((resolve) => {
+        window.addEventListener('eip6963:announceProvider', (event) =>
+          resolve(event as Announcement)
+        );
+        window.dispatchEvent(new Event('eip6963:requestProvider'));
+      });
+      await wallet.provider.request(call);
+    },
+    { method, params }
+  );
+
 /** Has the test wallet move to another network, as a person choosing one inside their wallet does. */
 export const moveWalletToNetwork = (page: Page, chainIdHex: Hex) =>
-  page.evaluate(async (chainId) => {
-    type Announcement = CustomEvent<{
-      provider: { request: (call: { method: string; params: unknown[] }) => Promise<unknown> };
-    }>;
-    const { detail: wallet } = await new Promise<Announcement>((resolve) => {
-      window.addEventListener('eip6963:announceProvider', (event) =>
-        resolve(event as Announcement)
-      );
-      window.dispatchEvent(new Event('eip6963:requestProvider'));
-    });
-    await wallet.provider.request({ method: 'wallet_switchEthereumChain', params: [{ chainId }] });
-  }, chainIdHex);
+  askWallet(page, 'wallet_switchEthereumChain', [{ chainId: chainIdHex }]);
+
+/** Has the test wallet move to another of the chain's unlocked accounts, as a person choosing one in their wallet does. */
+export const moveWalletToAccount = async (page: Page, account: Address) => {
+  await askWallet(page, 'test_selectAccount', [account]);
+  await page.getByRole('button', { name: `connected as ${account}. disconnect` }).waitFor();
+};
 
 /**
  * Puts the test wallet, holding `account`, in every page opened from here on, connected only once `connectWallet` runs.

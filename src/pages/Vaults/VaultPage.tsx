@@ -176,7 +176,7 @@ export default function VaultPage() {
             {outlook !== undefined && (
               <UsdPrimeWarning
                 warning={lossWarning}
-                outlook={outlook?.outlook ?? null}
+                outlook={outlook == null || outlook.hasFailed ? null : outlook.outlook}
                 isUpdating={isOutlookUpdating}
               />
             )}

@@ -20,6 +20,7 @@ import {
   readGovernanceHolder,
   roleHoldersNow,
 } from '@/hooks/Governance/roleHolders';
+import { steadyRead } from '@/hooks/steadyRead';
 
 /** DFiUSD's freeze list and the accounts that run it, or why there is none. */
 export type DfiusdFreezeGovernance =
@@ -80,7 +81,7 @@ export function useDfiusdGovernance() {
   const client = usePublicClient({ chainId: chain.id });
   const fundVaults = FUNDS.map((fund) => fund.savingsVault);
 
-  return useQuery({
+  const query = useQuery({
     queryKey: ['dfiusdGovernance', chain.id, RESERVE_MANAGER_ADDRESS, fundVaults],
     enabled: client != null && RESERVE_MANAGER_IS_V2,
     refetchInterval: POLL_INTERVAL_MS.background,
@@ -160,4 +161,5 @@ export function useDfiusdGovernance() {
       };
     },
   });
+  return steadyRead(query);
 }

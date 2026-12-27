@@ -1,6 +1,6 @@
 # The app shell and its sections
 
-> **This file owns:** the one frame every page renders in (`AppShell`), its side menu, drawer, top bar and footer, the section config (`APP_SECTIONS`) and which section each network shows, the routes the shell builds from it, the info icon every form shares (`InfoTip`), the account block, the account's total value and the Account page (what they count, the coins they price and the points they read from the indexer), and the shell's browser tests.
+> **This file owns:** the one frame every page renders in (`AppShell`), its side menu, drawer, top bar and footer, the section config (`APP_SECTIONS`) and which section each network shows, the routes the shell builds from it, the info icon every form shares (`InfoTip`), how long any page says that something did not load (`steadyRead`), the account block, the account's total value and the Account page (what they count, the coins they price and the points they read from the indexer), and the shell's browser tests.
 >
 > **This file does NOT own:** what the Vaults pages show (`vaults.md`), the devnet wallet itself and the notice on a network without a reserve manager (`devnet.md`), the swap, mint and redeem screen's own behavior (`dfiusd.md`), or the reasoning, which the decision records hold.
 >
@@ -64,6 +64,22 @@ Decided in: `docs/decisions/2026-12-09-one-app-shell-with-a-section-config.md`, 
   An `interactive` tip holds controls, such as the USD Prime max fee's Modify button and field: its text is a group named by the label instead of the button's description, and a press on the icon pins it open (`aria-expanded`) until a press outside it or Escape.
 - **Disconnect**: the wallet button tells the open page through `useOnWalletButtonDisconnect` (`src/design/walletButtonDisconnect.ts`); the swap screen uses it to start over, as it did with the old top nav's `onDisconnect`.
 
+## When a read fails
+
+A note that something did not load stays up until a read of it answers, on every page.
+React Query's own `isError` does not: it goes back to false each time a query that never answered is asked again, for as long as that try and its retries run, so a note that follows it disappears and comes back on every poll.
+`src/hooks/steadyRead.ts` holds what the hooks give their pages instead:
+
+- `hasReadFailed(query)` says whether a query has failed and not answered since; `steadyRead(query)` gives its data with that as `isError`.
+- `useSteadyRead(query, subject)` is for a query whose key moves while it asks after the same thing, such as one read at the block a vault page shows: a new block is a new query, which has not failed yet.
+  It keeps the failure, the error and the last answer for `subject`, the key without the part that moves, until the subject answers; another vault, wallet or amount starts with none of them.
+- An answer read before a failure stays on the page beside the note, where the page says how old it is.
+  A quote is the exception: the USD Prime fee quote keeps only its failure (`useUsdPrimeFeeQuote`), so a request is never priced with an older one.
+- What a page works out from the entries of a batch, such as the backing panel's reading, does not need this: a failed round stays the query's answer until the next one lands (`dfiusd.md`, "The backing panel").
+
+Plain version: when the app cannot get something, it says so, and it keeps saying so while it tries again.
+The message goes away only when the thing has loaded.
+
 ## The account block and the Account page
 
 Decided in: `docs/decisions/2026-12-19-account-block-at-the-top-of-the-menu.md`, `docs/decisions/2026-12-20-account-holdings-greatest-first-without-zeros.md`, `docs/decisions/2026-12-20-my-account-capitalized-without-settings.md`, `docs/decisions/2026-12-26-account-total-counts-coins-chainlink-prices.md`.
@@ -90,8 +106,9 @@ Decided in: `docs/decisions/2026-12-19-account-block-at-the-top-of-the-menu.md`,
 - **The Account page** (`src/pages/Account/Account.tsx`, test id `account-page`, in `account.module.css`), titled "My Account.":
   - Wallet: the full address (`account-address`) with a link to the network's block explorer (`account-explorer-link`) where it has one; without a wallet, "Connect a wallet to see your account." and a "connect wallet" button, and none of the panels below.
   - Total value: beside the title, where `WALLET_COINS` has any, an info icon "what is counted" (`account-total-info`) saying what the total counts and leaves out; the total (`account-total`), a bar split by each holding's share, and each listed holding in the same order (`account-holding`, `data-holding` `dfiusd`, `eth`, `other-coins`, or the vault's or the coin's lowercase address) with its value (`account-holding-value`: dollars, or its own units without a price, a vault's position in its asset, "at least" where it leaves some out, `-` unread) and its share of the total to a tenth of a percent (`account-holding-share`, `-` where the total is unread or zero or the holding has no dollar price); a wallet with nothing has the total alone.
-  - Points, beside it on a wide screen: the total (`account-points`), "as of <hour>" or "not counted yet" (`account-points-as-of`), and each activity and pool (`account-points-row`); "Points are not served on this network yet." without an indexer or on a chain it does not serve, "Your points did not load. They show when they do." when the read fails before any answer; a failed refresh leaves the last answer standing, with no note.
+  - Points, beside it on a wide screen: the total (`account-points`), "as of <hour>" or "not counted yet" (`account-points-as-of`), and each activity and pool (`account-points-row`); "Points are not served on this network yet." without an indexer or on a chain it does not serve, "Your points did not load. They show when they do." from when the read fails before any answer until one lands; a failed refresh leaves the last answer standing, with no note.
   - Vaults, where the section is shown: one `VaultPositionRow` per listed vault (`account-vault`), with the shares held (`account-vault-shares`), one share's value (`account-vault-share-value`, to `USD_PRIME_SHARE_PRICE_DECIMALS` for USD Prime), the same position figure and waiting lines as the vault card (`account-vault-position`, `describeWalletPosition` in `src/pages/Vaults/vaultFigures.ts`) and a link to the vault's page.
+    A vault that did not answer for the connected wallet says so ("This vault did not answer. Its figures will show when it does."), with its shares and position at `-`; a share value read before the wallet moved to this account stays.
 
 ## The coins the total prices
 
@@ -126,7 +143,7 @@ If a price is too old, it is not used, and you see the number of coins instead.
 - `browser-e2e/account.indexer.spec.ts` (the `indexer` project): dfi-indexer run with a points schedule for the world's DFiUSD pool, one point a second for two hours; the pool's only liquidity provider sees the indexer's points beside the account block, on the Account page with the hour they are counted to and the pool's row, and in the phone's drawer.
 - `browser-e2e/vaultsHidden.emptyList.spec.ts`: with an empty vault list the menu has the account block and no sections nav, on a desktop and in the phone's drawer.
 - `browser-e2e/appShell.mainnetBuild.spec.ts`: the mainnet production build lists DFiUSD and USD Prime under the account block, opens on DFiUSD at `/` and at `/dfiusd`, and USD Prime and `/vaults` open the mainnet USD Prime vault's page.
-- `browser-e2e/account.mainnetBuild.spec.ts`: the mainnet production build asks the live indexer's address for the connected wallet's points and shows a recorded answer of it beside the account block and, with its hour and each pool's points, on the Account page.
+- `browser-e2e/account.mainnetBuild.spec.ts`: the mainnet production build asks the live indexer's address for the connected wallet's points and shows a recorded answer of it beside the account block and, with its hour and each pool's points, on the Account page; and that the points did not load stays said while they are asked for again.
 - `browser-e2e/accountWalletCoins.mainnetBuild.spec.ts`: on the mainnet production build, the holdings of the Nouns DAO treasury (ether, wrapped and staked ether, ENS and USDC) and of a wallet with DFiUSD, ether and USDC, each at its price, from the greatest to the least, with their sum on the Account page and beside the account block; the info icon's text; with an ETH / USD answer three hours old, the coins it prices in their own units and the total "at least" the rest; and with the read of the other coins refused, "Other coins" and both totals at `-`, the row staying while the read is tried again.
   It works the figures out itself, with integer arithmetic, from a recording per wallet of what mainnet answered at one block (`MainnetRecording`, `browser-e2e/mainnetRecording.ts`, saved in `browser-e2e/recordings/`), so it needs no network.
   A change that makes the app read something more of mainnet needs a new recording: run the spec with `E2E_RECORD_MAINNET_RPC` set to a public Ethereum RPC, such as `https://ethereum-rpc.publicnode.com`, and commit the files it writes.
