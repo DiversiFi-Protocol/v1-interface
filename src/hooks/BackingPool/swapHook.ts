@@ -12,7 +12,7 @@ import {
 import { useAccount, useChainId, usePublicClient } from 'wagmi';
 
 import Permit2Abi from '@/abi/permit2';
-import { EXPLORER_URL, chain, chainId } from '@/constants/chain';
+import { chain, chainId } from '@/constants/chain';
 import {
   PERMIT2_ADDRESS,
   RECORDED_SWAP_POOLS,
@@ -37,19 +37,9 @@ import {
   recordedSwapRoute,
   routeFeePercent,
 } from '@/lib/uniswapUtils';
+import { viewTransaction } from '@/lib/viewTransaction';
 
 import { useEthereumPrice } from '../useEthereumPrice';
-
-/** A toast's link to the transaction on the explorer, or none on a network without one. */
-const viewTransaction = (txHash: string) =>
-  EXPLORER_URL == null
-    ? undefined
-    : {
-        label: 'View tx',
-        onClick: () => {
-          window.open(`${EXPLORER_URL}/tx/${txHash}`, '_blank');
-        },
-      };
 
 /**
  * How far below its quote a swap may still be filled, in basis points: 0.05%. A trade in the same direction that lands

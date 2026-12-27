@@ -9,7 +9,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useModal } from 'connectkit';
 import { toast } from 'sonner';
 import { type WalletClient } from 'viem';
-import { hardhat } from 'viem/chains';
 import { useAccount, useDisconnect, useSwitchChain, useWalletClient } from 'wagmi';
 
 import {
@@ -54,7 +53,7 @@ import DfiusdV1Notice from './DfiusdV1Notice';
 import InfoTip from './InfoTip';
 import { ReserveBar } from './ReserveBar';
 import s from './app.module.css';
-import { type Coin, SITE, f2, hhmm } from './coinData';
+import { type Coin, RESERVE_PAGE_URL, f2, hhmm } from './coinData';
 import { Mark, MiniBar, TokenIcon } from './coins';
 import ReservePage from './reserves/ReservePage';
 import { useReserveReading } from './useReserveReading';
@@ -102,7 +101,6 @@ const useBurnStepsHere = RESERVE_MANAGER_IS_V2 ? useRouterBurnSteps : useBurnSte
  */
 const V1_BUYING_AND_MINTING_OFF = !RESERVE_MANAGER_IS_V2;
 
-const ON_DEVNET = APP_CHAIN_ID === hardhat.id;
 const NETWORK_ONLY = `${NETWORK_SENTENCE_NAME[0].toUpperCase()}${NETWORK_SENTENCE_NAME.slice(1)} only.`;
 
 /** The swap's pool fee in words: one pool on Ethereum, one or two recorded pools on the devnet. */
@@ -1147,9 +1145,9 @@ export default function AppScreen() {
                 )}
               </dl>
               <div className={s.btnRow}>
-                {!ON_DEVNET && (
+                {RESERVE_PAGE_URL != null && (
                   <a
-                    href={`${SITE}/#reserve`}
+                    href={RESERVE_PAGE_URL}
                     className={`btn btn-secondary ${s.b52}`}
                     style={{ flex: 1 }}
                   >
@@ -1196,9 +1194,8 @@ export default function AppScreen() {
             every DFiUSD is backed by the whole basket.
           </p>
           <ReserveBar reading={reading} size="md" readout showTotal={false} status />
-          {/* The site's reserve page reads Ethereum, so the devnet has no page to send people to. */}
-          {!ON_DEVNET && (
-            <a href={`${SITE}/#reserve`} style={{ fontSize: 15 }}>
+          {RESERVE_PAGE_URL != null && (
+            <a href={RESERVE_PAGE_URL} style={{ fontSize: 15 }}>
               check the reserve →
             </a>
           )}

@@ -1,7 +1,9 @@
 // Display data for the app screens, copied from diversifi.tech (web/lib/coins.ts, web/components/brand.tsx).
 // Colours, display names and issuers only: amounts, addresses and decimals always come from the client's
 // constants and hooks (SUPPORTED_RESERVE_ASSETS, BACKED_TOKEN, and the live basket on v2), matched here by address.
-import { EXPLORER_URL } from '@/constants/chain';
+import { mainnet } from 'viem/chains';
+
+import { EXPLORER_URL, chainId } from '@/constants/chain';
 import { RESERVE_MANAGER_ADDRESS } from '@/constants/contracts';
 import { SUPPORTED_RESERVE_ASSETS, type SupportedAsset } from '@/constants/tokens';
 
@@ -97,6 +99,8 @@ export const liveBasketCoins = (
 };
 
 export const SITE = 'https://diversifi.tech';
+/** The website's reserve page, or null off Ethereum: the page reads Ethereum's reserve, whatever network links to it. */
+export const RESERVE_PAGE_URL: string | null = chainId === mainnet.id ? `${SITE}/#reserve` : null;
 export const X_PROFILE = 'https://x.com/0xDiversiFi';
 export const SUBSTACK = 'https://diversifi.substack.com';
 /** A coin's balance in the reserve on the explorer, or undefined on a network without one. */

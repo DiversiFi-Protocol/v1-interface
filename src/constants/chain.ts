@@ -12,10 +12,11 @@ export const chain: Chain = {
 }[chainId];
 
 /**
- * The block explorer the app links transactions, addresses and token balances to, or null on the local chain, which
- * has none. Etherscan on both public networks, as the app has always linked them.
+ * The block explorer the app links transactions, addresses and token balances to: the network's own, because a
+ * contract at the same address on two networks opens the wrong one on another network's explorer. Null on the local
+ * chain, which has none.
  */
-export const EXPLORER_URL: string | null = chainId === hardhat.id ? null : 'https://etherscan.io';
+export const EXPLORER_URL: string | null = chain.blockExplorers?.default.url ?? null;
 
 /**
  * What the app calls each network: `label` in the top bar and the menu, `inSentence` in "DFiUSD is on Ethereum

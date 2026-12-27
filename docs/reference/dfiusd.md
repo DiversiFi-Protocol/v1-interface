@@ -1,6 +1,6 @@
 # The DFiUSD section
 
-> **This file owns:** the swap, mint and redeem screen's two reserve contracts and how a network picks one (`RESERVE_MANAGER_ADDRESS`, `RESERVE_MANAGER_AVAILABLE`, `RESERVE_MANAGER_IS_V2`), the local deployment record (`VITE_LOCAL_DEPLOYMENT`, `LOCAL_DEPLOYMENT`, `parseLocalDeployment`), the basket the screen shows (`useBasketCoins`, `useReserveAssets`, `liveBasketCoins`), the backing panel beside it (`ReserveBar`, `useReserveReading`), mint and redeem through the v2 router (`src/hooks/ReserveManager/`), swaps through recorded pools (`RECORDED_SWAP_POOLS`, `recordedSwapRoute`, `plannedSwapFee`) and the least a swap may pay (`SWAP_TOLERANCE_BPS`), the screen's words per network, the v1 wind-down notice above the screen (`DfiusdV1Notice`, `X_PROFILE`, `SUBSTACK`), buying and minting off on v1 (`V1_BUYING_AND_MINTING_OFF`), and the reserve figures under the screen (`src/design/reserves/`, `useReserveFigures`, `useDfiusdTrust`, `useProtocolActivity`, `src/hooks/Governance/`).
+> **This file owns:** the swap, mint and redeem screen's two reserve contracts and how a network picks one (`RESERVE_MANAGER_ADDRESS`, `RESERVE_MANAGER_AVAILABLE`, `RESERVE_MANAGER_IS_V2`), the local deployment record (`VITE_LOCAL_DEPLOYMENT`, `LOCAL_DEPLOYMENT`, `parseLocalDeployment`), the basket the screen shows (`useBasketCoins`, `useReserveAssets`, `liveBasketCoins`), the backing panel beside it (`ReserveBar`, `useReserveReading`), mint and redeem through the v2 router (`src/hooks/ReserveManager/`), swaps through recorded pools (`RECORDED_SWAP_POOLS`, `recordedSwapRoute`, `plannedSwapFee`) and the least a swap may pay (`SWAP_TOLERANCE_BPS`), the screen's words per network and its links per network (`EXPLORER_URL`, `RESERVE_PAGE_URL`, `viewTransaction`), the v1 wind-down notice above the screen (`DfiusdV1Notice`, `X_PROFILE`, `SUBSTACK`), buying and minting off on v1 (`V1_BUYING_AND_MINTING_OFF`), and the reserve figures under the screen (`src/design/reserves/`, `useReserveFigures`, `useDfiusdTrust`, `useProtocolActivity`, `src/hooks/Governance/`).
 >
 > **This file does NOT own:** the section's place in the menu and its routes (`shell.md`), the devnet wallet and the notice on a network without a reserve manager (`devnet.md`), or the reasoning, which the decision record holds.
 >
@@ -39,7 +39,7 @@ Decided in: `docs/decisions/2026-12-10-dfiusd-section-on-the-devnet-through-the-
 - `useBasketCoins` (`src/design/useBasketCoins.ts`) is the basket the screen, the reserve bar, the mini bar and Account show: `COINS` (brand order) on v1, and on v2 the reserve manager's `getCurrentAssetParams`, polled every 10 seconds, with each token's symbol read once and kept by address (`useReserveAssets`, ported from v2-interface).
 - `liveBasketCoins` gives a live coin the colour of the coin it stands in for (mUSDC is drawn as USDC, by its symbol without the leading `m`), else a fallback colour; each coin counts as its own issuer.
 - `useAssetBalances` reads the wallet's balance of DFiUSD and of the same coins.
-- On a network without an explorer (`EXPLORER_URL` null, the local chain) the reserve bar's coins link nowhere.
+- The reserve bar's coins link to their balance in the reserve on the network's explorer ("Links per network"), and nowhere on a network without one.
 
 ## The backing panel
 
@@ -105,7 +105,19 @@ Ported from v2-interface's `src/hooks/ReserveManager` (`origin/main`), into `src
 - `NETWORK_SWITCH_NAME`: the wrong-network button says "switch to Ethereum", "switch to Sepolia" or "switch to the devnet".
 - The forms carry no explanatory sentences: what swap, mint and redeem do, how the review's amounts are worked out and how to switch networks sit behind the shared info icon (`shell.md`, "The shell") beside the tabs (test id `dfiusd-mode-info`), the review title (`dfiusd-review-info`) and the wrong-network title (`dfiusd-network-info`).
   The connect note stays in view, because it says no funds move.
-- Without an explorer the done screen leaves out the transactions link, and on the local chain the screen leaves out the "check the reserve" links, whose page reads Ethereum.
+
+## Links per network
+
+- `EXPLORER_URL` (`src/constants/chain.ts`) is the network's own block explorer, as viem names it: `https://etherscan.io` on Ethereum, `https://sepolia.etherscan.io` on Sepolia, and null on the local chain, which has none.
+  The reserve contract has one address on Ethereum and Sepolia, so a link to the other network's explorer opens the other network's reserve.
+- Every link to a transaction, an address or a token balance starts with it: the reserve bar's coins (`coinUrl`), the addresses under the reserve figures (`AddressLink`), the done screen's transactions link and the "View tx" button on each swap, mint and redeem message (`viewTransaction`, `src/lib/viewTransaction.ts`).
+  Where it is null, none of them is drawn.
+- `RESERVE_PAGE_URL` (`src/design/coinData.ts`) is the website's reserve page, `https://diversifi.tech/#reserve`, on Ethereum, and null on every other network, because that page reads Ethereum's reserve.
+  Where it is null, the screen leaves out both "check the reserve" links: under the backing panel's reserve bar and on the done screen.
+- `browser-e2e/explorerLinks.testnetBuild.spec.ts` and `browser-e2e/explorerLinks.mainnetBuild.spec.ts` (`browser-e2e/explorerLinks.ts`) check the testnet and mainnet production builds: every explorer link on the start page, and the link to the reserve page on Ethereum only.
+  The testnet spec also redeems 5 DFiUSD on a private copy of Sepolia's reserve (`vaults.md`, "Browser end-to-end tests") and presses "View tx" after each approval and the redeem.
+
+Plain version: on the test website, links open the test network's pages, and nothing there offers the real reserve as if it were the test one.
 
 ## The v1 wind-down notice
 

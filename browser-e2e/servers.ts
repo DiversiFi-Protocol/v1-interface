@@ -31,3 +31,6 @@ export const TESTNET_BUILD_DIR = 'node_modules/.e2e-testnet-build';
 
 /** The port the specs run their indexer on, which the indexer project's app is told. */
 export const INDEXER_PORT = Number(process.env.E2E_INDEXER_PORT ?? 8592);
+
+/** The port the specs run their copy of Sepolia's reserve on (`./sepoliaCopy.ts`). */
+export const SEPOLIA_COPY_PORT = Number(process.env.E2E_SEPOLIA_COPY_PORT ?? 8593);

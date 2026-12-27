@@ -19,6 +19,7 @@ import { MustBigNumber } from '@/lib/numbers';
 import { queryClient } from '@/lib/queryClient';
 import { sleep } from '@/lib/sleep';
 import { newTransactionToastId } from '@/lib/transactionToastId';
+import { viewTransaction } from '@/lib/viewTransaction';
 
 import { useEthereumPrice } from '../useEthereumPrice';
 import { useGetAssetParamsForAllAssets } from './useAssets';
@@ -160,12 +161,7 @@ export function useMintSteps({ amount }: { amount: string }) {
 
               toast.success(`${asset.symbol} Token approval has been submitted`, {
                 id: notifId,
-                action: {
-                  label: 'View tx',
-                  onClick: () => {
-                    window.open(`https://etherscan.io/tx/${txHash}`, '_blank');
-                  },
-                },
+                action: viewTransaction(txHash),
               });
 
               queryClient.invalidateQueries({
@@ -213,12 +209,7 @@ export function useMintSteps({ amount }: { amount: string }) {
 
           toast.success('Mint has been submitted', {
             id: notifId,
-            action: {
-              label: 'View tx',
-              onClick: () => {
-                window.open(`https://etherscan.io/tx/${txHash}`, '_blank');
-              },
-            },
+            action: viewTransaction(txHash),
           });
 
           return {

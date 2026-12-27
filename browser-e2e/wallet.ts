@@ -135,9 +135,12 @@ export const moveWalletToNetwork = (page: Page, chainIdHex: Hex) =>
     await wallet.provider.request({ method: 'wallet_switchEthereumChain', params: [{ chainId }] });
   }, chainIdHex);
 
-/** Puts the test wallet, holding `account`, in every page opened from here on, connected only once `connectWallet` runs. */
-export const installWallet = (page: Page, account: Address) =>
-  page.addInitScript(installTestWallet, { rpcUrl: RPC_URL, account });
+/**
+ * Puts the test wallet, holding `account`, in every page opened from here on, connected only once `connectWallet` runs.
+ * The wallet sends to the browser tests' chain, or to the anvil at `rpcUrl`.
+ */
+export const installWallet = (page: Page, account: Address, rpcUrl: string = RPC_URL) =>
+  page.addInitScript(installTestWallet, { rpcUrl, account });
 
 /** Connects the installed test wallet on the page as it stands, through the app's own connect button and wallet list. */
 export async function connectWallet(page: Page, account: Address) {
@@ -146,9 +149,14 @@ export async function connectWallet(page: Page, account: Address) {
   await page.getByRole('button', { name: `connected as ${account}. disconnect` }).waitFor();
 }
 
-/** Opens `path` with the test wallet connected as `account`. */
-export async function openConnected(page: Page, path: string, account: Address) {
-  await installWallet(page, account);
+/** Opens `path` with the test wallet connected as `account`, sending as `installWallet` says. */
+export async function openConnected(
+  page: Page,
+  path: string,
+  account: Address,
+  rpcUrl: string = RPC_URL
+) {
+  await installWallet(page, account, rpcUrl);
   await page.goto(path);
   await connectWallet(page, account);
 }

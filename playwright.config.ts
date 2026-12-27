@@ -23,8 +23,8 @@ import {
  * the site's own address, as a phone opens it on a Tailscale address (`*.devnetWallet.spec.ts`); and a mainnet build, given the devnet wallet's settings, for the specs
  * of the production bundle, one of which checks the wallet is not in it (`*.mainnetBuild.spec.ts`). The sixth is the app with no lens named for USD
  * Prime, for the measured rate (`*.noLens.spec.ts`). The seventh is the app told where an indexer is, which its
- * specs start themselves (`*.indexer.spec.ts`, `./browser-e2e/indexer.ts`). The eighth is a testnet build, for the spec
- * that checks it names Sepolia (`*.testnetBuild.spec.ts`).
+ * specs start themselves (`*.indexer.spec.ts`, `./browser-e2e/indexer.ts`). The eighth is a testnet build, for the specs
+ * that check it names Sepolia and links to its pages (`*.testnetBuild.spec.ts`).
  *
  * One worker: the tests share one chain, and each one that changes it takes a snapshot and reverts to it, which would
  * undo another test's work if two ran at once.
