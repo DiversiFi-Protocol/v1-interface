@@ -15,3 +15,6 @@ export const POLL_INTERVAL_MS = {
   /** What takes a search through the chain's logs: who runs DFiUSD, scheduled changes and the protocol's activity. */
   background: 30_000,
 } as const;
+
+/** The oldest a reserve figure may be and still be called live: three rounds, so one slow answer is not a gap. */
+export const LIVE_FIGURE_MAX_AGE_MS = 3 * POLL_INTERVAL_MS.brisk;

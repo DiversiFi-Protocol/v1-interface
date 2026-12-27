@@ -2,7 +2,7 @@
 // Everything that touches money is the client's own code: quotes, approvals and transactions come from
 // src/hooks/BackingPool (swapHook, mintHook, burnHook) where the reserve is the v1 BackingPool, and from
 // src/hooks/ReserveManager (routerHooks) where it is the v2 reserve manager; balances from useAssetBalances, reserve
-// figures from usePoolReserves/useAssets, and wallets from the existing Wagmi + ConnectKit setup. Screens for features the
+// figures from useReserveReading, and wallets from the existing Wagmi + ConnectKit setup. Screens for features the
 // client app doesn't have (one-coin rebalance, our own terms step, activity history, market price) are left out.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -97,7 +97,6 @@ const V1_BUYING_AND_MINTING_OFF = !RESERVE_MANAGER_IS_V2;
 
 const ON_DEVNET = APP_CHAIN_ID === hardhat.id;
 const NETWORK_ONLY = `${NETWORK_SENTENCE_NAME[0].toUpperCase()}${NETWORK_SENTENCE_NAME.slice(1)} only.`;
-const NO_COINS: Coin[] = [];
 
 /** The swap's pool fee in words: one pool on Ethereum, one or two recorded pools on the devnet. */
 const poolFeeWords = (fee: { feePercent: number; poolCount: number } | undefined) =>
@@ -306,12 +305,9 @@ const FlipIcon = () => (
 );
 
 export default function AppScreen() {
-  const { reading, mode } = useReserveReading();
+  const reading = useReserveReading();
   // The basket in the reserve bar's order: the fixed list on v1, the reserve manager's own list on v2.
-  const basketCoins = useMemo(
-    () => (reading.coins.length ? reading.coins.map((c) => c.coin) : NO_COINS),
-    [reading.coins]
-  );
+  const basketCoins = reading.coins;
   const { address, isConnected, chainId } = useAccount();
   const { disconnect } = useDisconnect();
   const { switchChain } = useSwitchChain();
@@ -641,7 +637,9 @@ export default function AppScreen() {
               <span style={{ fontSize: 12 }} className="dim">
                 {isMint
                   ? `balance ${ready ? f2(down2(balOf(c.asset))) : '—'}`
-                  : reading.coins[i].current.toFixed(1) + '%'}
+                  : reading.mode === 'live'
+                    ? reading.figures[i].current.toFixed(1) + '%'
+                    : '-'}
               </span>
             </span>
             <span
@@ -1152,10 +1150,19 @@ export default function AppScreen() {
         <aside aria-label="backing" className={s.aside}>
           <div className="rail">
             <span>BACKING</span>
-            <span style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--fg)' }}>
-              <span className="livedot" />
-              LIVE · {hhmm(reading.readAt)} UTC
-            </span>
+            {reading.mode === 'live' ? (
+              <span style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--fg)' }}>
+                <span className="livedot" />
+                LIVE · {hhmm(reading.readAt)} UTC
+              </span>
+            ) : reading.mode === 'loading' ? (
+              <span>READING</span>
+            ) : (
+              <span style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--warn)' }}>
+                <i className="dot" style={{ background: 'var(--warn)' }} />
+                COULD NOT BE READ
+              </span>
+            )}
           </div>
           <p
             style={{
@@ -1166,7 +1173,7 @@ export default function AppScreen() {
           >
             every DFiUSD is backed by the whole basket.
           </p>
-          <ReserveBar reading={reading} mode={mode} size="md" readout showTotal={false} status />
+          <ReserveBar reading={reading} size="md" readout showTotal={false} status />
           {/* The site's reserve page reads Ethereum, so the devnet has no page to send people to. */}
           {!ON_DEVNET && (
             <a href={`${SITE}/#reserve`} style={{ fontSize: 15 }}>

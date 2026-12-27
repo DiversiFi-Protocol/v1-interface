@@ -5,7 +5,7 @@ import { RESERVE_MANAGER_IS_V2 } from '@/constants/contracts';
 import { PROTOCOL_ACTIVITY_AVAILABLE } from '@/hooks/ReserveManager/useProtocolActivity';
 import { type ReserveRow, useReserveFigures } from '@/hooks/ReserveManager/useReserveFigures';
 
-import { COINS } from '../coinData';
+import { FIXED_BASKET } from '../coinData';
 import { useBasketCoins } from '../useBasketCoins';
 import AllocationChange from './AllocationChange';
 import Composition from './Composition';
@@ -16,8 +16,6 @@ import ReserveHeadline from './ReserveHeadline';
 import TrustStrip from './TrustStrip';
 import WhoRunsDfiusd from './WhoRunsDfiusd';
 import s from './reserves.module.css';
-
-const FIXED_BASKET = COINS.map((coin) => coin.asset);
 
 /**
  * DFiUSD's reserve, under the swap, mint and redeem panel. Ported from v2-interface's reserve page. The trust strip,

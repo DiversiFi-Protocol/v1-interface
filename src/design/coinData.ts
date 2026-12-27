@@ -71,11 +71,14 @@ export const COINS: Coin[] = (() => {
     }));
 })();
 
+/** The v1 pool's basket in the order the screens draw it, for the reads that share one round (`useReserveFigures`). */
+export const FIXED_BASKET: SupportedAsset[] = COINS.map((coin) => coin.asset);
+
 /**
  * A live v2 basket (`useBasketCoins`), in the reserve manager's own order. A devnet stand-in coin takes the colour of
  * the coin it stands in for (mUSDC is drawn as USDC); every coin is its own issuer, because the app knows nothing
- * about who issues a coin it did not ship with. `s` is the coin's target share, which the bar shows until the
- * reserve's own figures arrive.
+ * about who issues a coin it did not ship with. `s` is the coin's target share, which sets the width of its segment
+ * until the reserve's own figures arrive.
  */
 export const liveBasketCoins = (
   assets: readonly (SupportedAsset & { targetAllocation: number })[]
