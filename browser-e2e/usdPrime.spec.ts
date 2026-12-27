@@ -671,11 +671,7 @@ test('a screened deposit whose fee is above its max fee at settlement comes back
     await setFees({ flatDepositFee: usdc('50') });
     await settleDeposits();
 
-    const screeningFee = await publicClient.readContract({
-      address: USD_PRIME.depositScreener,
-      abi: screenerAbi,
-      functionName: 'screeningFee',
-    });
+    const screeningFee = await depositScreeningFee();
     expect(screeningFee).toBeGreaterThan(0n);
     expect(await balanceOf(USD_PRIME.usdc, screenedHolder)).toBe(usdcBefore - screeningFee);
     const row = requestRows(page).first();
