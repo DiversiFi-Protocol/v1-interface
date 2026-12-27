@@ -239,11 +239,11 @@ test('the side menu’s USD Prime entry opens the USD Prime vault’s page', asy
 const REQUEST_FORMS = ['usd-prime-deposit', 'usd-prime-withdrawal'] as const;
 const APPROVED_LIST_WORDS = 'Wallets on DiversiFi’s approved list pay no screening fee.';
 
-const withdrawalScreeningFee = (functionName: 'screeningFee' | 'screeningFeeShares') =>
+const withdrawalScreeningFee = () =>
   publicClient.readContract({
     address: USD_PRIME.withdrawalScreener,
     abi: usdPrimeWithdrawalScreenerAbi,
-    functionName,
+    functionName: 'screeningFee',
   });
 
 const askOnBothForms = async (page: Page) => {
@@ -270,14 +270,9 @@ const askWithNoWallet = async (page: Page, account: Address) => {
 const expectRequestFigures = async (page: Page, route: 'screened' | 'vault') => {
   const isScreened = route === 'screened';
   const depositFee = isScreened ? await depositScreeningFee() : 0n;
-  const withdrawalFee = isScreened ? await withdrawalScreeningFee('screeningFee') : 0n;
-  const withdrawalFeeShares = isScreened ? await withdrawalScreeningFee('screeningFeeShares') : 0n;
-  const vaultWithdrawalFee = await publicClient.readContract({
-    address: vault,
-    abi: usdPrimeVaultAbi,
-    functionName: 'quoteRedeemFee',
-    args: [parseUnits('500', 18) - withdrawalFeeShares],
-  });
+  const withdrawalFee = isScreened ? await withdrawalScreeningFee() : 0n;
+  const withdrawalFeeShares = isScreened ? await screeningFeeShares() : 0n;
+  const vaultWithdrawalFee = await redeemFee(parseUnits('500', 18) - withdrawalFeeShares);
   await expect(page.getByTestId('usd-prime-deposit-minimum')).toHaveText(
     `Minimum ${inUsdc(usdc('100') + depositFee)}`
   );
@@ -311,7 +306,7 @@ test('with no wallet connected, both request forms show what a checked wallet is
     await expectRequestFigures(page, 'screened');
     for (const [testId, screeningFee] of [
       ['usd-prime-deposit', await depositScreeningFee()],
-      ['usd-prime-withdrawal', await withdrawalScreeningFee('screeningFee')],
+      ['usd-prime-withdrawal', await withdrawalScreeningFee()],
     ] as const) {
       await expect(page.getByTestId(`${testId}-info-text`)).toContainText(APPROVED_LIST_WORDS);
       await expect(page.getByTestId(`${testId}-fee-info-text`)).toContainText(
