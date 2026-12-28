@@ -12,7 +12,7 @@ React 19 + TypeScript 5.7 + Vite 6 | Wagmi 2 + Viem + ConnectKit | TanStack Quer
 
 ## Providers (nesting order in main.tsx)
 
-`Redux` → `PersistGate` → `ThemeProvider` → `Web3Provider` (Wagmi + QueryClient + ConnectKit) → `ChainProvider` (auto-switch to default chain) → `ComplianceProvider` (geo-block) → `BrowserRouter`
+`Redux` → `PersistGate` → `ThemeProvider` → `Web3Provider` (Wagmi + QueryClient + ConnectKit) → `ChainProvider` (auto-switch to default chain) → `ComplianceProvider` (disconnects a wallet under sanctions) → `BrowserRouter`
 
 ## Networking
 
@@ -26,13 +26,14 @@ All fetching is abstracted into hooks returning `{ data, isLoading, isError, isF
 
 ## Routing
 
-- Every page but the blocked and terms pages renders in one frame, `src/design/AppShell.tsx`, and is loaded with `lazy()` + `Suspense`. The routes, the sections and what each network shows: `docs/reference/shell.md`.
+- Every page but the terms pages renders in one frame, `src/design/AppShell.tsx`, and is loaded with `lazy()` + `Suspense`. The routes, the sections and what each network shows: `docs/reference/shell.md`.
 - Add a section in `APP_SECTIONS` (`src/design/sections.ts`), with its path in `src/constants/routes.ts`, and nowhere else.
 - A page in the shell draws only its own `<main>`, in the `src/design/design.css` tokens.
 
 ## Testing
 
 - Browser end-to-end tests only, in `browser-e2e/`: `pnpm e2e:chain` (needs a dfi-vaults checkout, `USD_PRIME_CONTRACTS_DIR`), then `pnpm test:browser`. Install the browser once with `pnpm exec playwright install chromium`. Run `pnpm e2e:chain` first; its private anvil loads the saved DiversiFi world (`DIVERSIFI_WORLD_DIR`), which the `dfiusd` project's specs read. The `indexer` project's specs also need dfi-indexer and dfi-bot-status checkouts (`DFI_INDEXER_DIR`, `DFI_BOT_STATUS_DIR`). See `docs/reference/vaults.md`, "Browser end-to-end tests".
+- The Cloudflare Worker in front of the app (`worker/`), which says where a visitor may not transact from: `pnpm test:worker`, which needs no chain but Node.js 22.19 or newer. See `docs/reference/country-check.md`.
 - Serving a devnet build to a phone (its chain with DFiUSD and USD Prime, `scripts/devnet-chain.sh`; devnet wallet; Tailscale address): `docs/reference/devnet.md`.
 - `pnpm lint` and `pnpm exec tsc -b` must pass.
 

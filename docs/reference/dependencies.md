@@ -7,9 +7,10 @@
 Tier-1 anchor: `docs/app.md`, "Dependencies".
 
 `vite`, `react-router-dom`, `postcss` and `wagmi` are pinned and recorded, and so is every package forced past an advisory for the packages that use it.
+So is `wrangler`, which only the country check's tests run; it has a package file and a lockfile of its own in `browser-e2e/wrangler/`.
 The other direct dependencies are still ranges in `package.json` and have no record here.
 
-On 2026-12-26 `pnpm audit` reported no critical and no high advisory for the lockfile, and 2 moderate, both for `uuid` (see "Advisories that remain").
+On 2026-12-26 `pnpm audit` reported no critical and no high advisory for the app's lockfile, and 2 moderate, both for `uuid` (see "Advisories that remain").
 Before the earlier forced versions it reported 2 critical and 68 high.
 Before the second forced set, the audit reported 19 moderate and 4 low.
 After the second forced set it reported 5 moderate and 1 low, and after the wallet update it reports 2 moderate.
@@ -155,6 +156,41 @@ The scores below make a case for a fork, which is a follow-up for Stephen to dec
 The 222 keeps ConnectKit as part of the app, since the app ships it; leaving ConnectKit out as well gives 256.
 Both counts come from the lockfile's snapshot dependencies, with `wagmi`, `@wagmi/connectors` and `@wagmi/core` not walked from the rest of the project.
 `@wagmi/connectors` names `@coinbase/wallet-sdk` by its alias `cbw-sdk`, and the count follows that alias; a walk that misses it finds 25 fewer versions.
+
+## wrangler 4.176.2
+
+Audited 2026-12-26.
+Pinned exactly in `browser-e2e/wrangler/package.json`, with a lockfile that pins the 83 packages it installs.
+It is no part of the app or of its build: `pnpm test:worker` and the `jurisdiction` project of `pnpm test:browser` install it and run its local server, `wrangler dev`, with no Cloudflare token.
+The sites' deploys use the Wrangler that Cloudflare's build brings.
+It stays until the site moves to workerd.
+Decided in: `docs/decisions/2026-12-26-the-site-moves-from-wrangler-to-workerd.md`.
+
+### What it replaced, and why
+
+Nothing: the country check had no test.
+Why it is kept apart from the app's own packages is in `docs/decisions/2026-12-27-unauthorized-jurisdictions-view-under-a-banner.md`.
+
+### Checks
+
+- Advisories: `pnpm audit` reports none for any of the 83 packages.
+- Registry signatures verify for all 83, and so does the provenance of the 25 that have it.
+- Provenance: `wrangler` was published from Cloudflare's own repository, `cloudflare/workers-sdk`.
+- Install scripts: `workerd` and `esbuild` have one.
+  Each checks its own program for this computer and downloads it from the npm registry where the install left it out.
+- Changes: there is no earlier audit to diff against, and the source was not read.
+
+### Fork decision
+
+Not forked.
+Only the number of packages is high, the publisher is credible, and workerd replaces it.
+
+| Criterion        | Score  | Evidence                                                                                            |
+| ---------------- | ------ | --------------------------------------------------------------------------------------------------- |
+| Sub-dependencies | high   | 83 packages, 2 of them with install scripts                                                         |
+| Surface area     | medium | 278 MB installed, over half of it the `workerd` program; only the local server is used              |
+| Attack value     | medium | runs on a developer's computer during the tests; holds no token and writes nothing that is deployed |
+| Author           | high   | Cloudflare, releasing from its own repository with provenance                                       |
 
 ## Packages forced to a version
 

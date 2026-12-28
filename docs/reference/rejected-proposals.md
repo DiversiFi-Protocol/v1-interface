@@ -71,6 +71,8 @@ Tier-1 anchor: `docs/app.md`.
 - Leaving out of the account's holdings only what is worth exactly zero, so a fraction of a cent has a row reading $0.00: `docs/decisions/2026-12-20-account-holdings-greatest-first-without-zeros.md`.
 - Leaving out of the account's holdings one that has not read: `docs/decisions/2026-12-20-account-holdings-greatest-first-without-zeros.md`.
 - Waiting to list USD Prime on mainnet until its deposits open: `docs/decisions/2026-12-21-usd-prime-listed-on-mainnet.md`.
+- Keeping Wrangler for the Worker's tests only, with the site going on deploying through it: `docs/decisions/2026-12-26-the-site-moves-from-wrangler-to-workerd.md`.
+- Running the Worker's tests on workerd with an imitation of Cloudflare's file serving while Wrangler deploys the site: `docs/decisions/2026-12-26-the-site-moves-from-wrangler-to-workerd.md`.
 - Pricing the account's coins with DefiLlama's prices, or from Uniswap pools: `docs/decisions/2026-12-26-account-total-counts-coins-chainlink-prices.md`.
 - Counting every coin a wallet service finds, unasked airdrops included: `docs/decisions/2026-12-26-account-total-counts-coins-chainlink-prices.md`.
 - Counting receipt coins of deposits in lending apps without the debt beside them: `docs/decisions/2026-12-26-account-total-counts-coins-chainlink-prices.md`.
@@ -78,3 +80,11 @@ Tier-1 anchor: `docs/app.md`.
 - Labels smaller than 11px under the backing bar on a phone: `docs/decisions/2026-12-26-backing-bar-labels-in-one-size-under-each-segment.md`.
 - USD Prime's request forms showing the vault's own figures, with a word about the screening fee, before a wallet connects: `docs/decisions/2026-12-26-usd-prime-forms-count-the-screening-fee-before-a-wallet-connects.md`.
 - USD Prime's request forms with no figures until a wallet connects: `docs/decisions/2026-12-26-usd-prime-forms-count-the-screening-fee-before-a-wallet-connects.md`.
+- Refusing visitors from an unauthorized jurisdiction the whole site: `docs/decisions/2026-12-27-unauthorized-jurisdictions-view-under-a-banner.md`.
+- Keeping the site's own list of 28 countries beside the terms' longer one: `docs/decisions/2026-12-27-unauthorized-jurisdictions-view-under-a-banner.md`.
+- Refusing the whole site only to places under near-total United States sanctions: `docs/decisions/2026-12-27-unauthorized-jurisdictions-view-under-a-banner.md`.
+- Leaving withdrawals and claims open to a holder in an unauthorized jurisdiction: `docs/decisions/2026-12-27-unauthorized-jurisdictions-view-under-a-banner.md`.
+- Asking where the visitor is only when the page opens: `docs/decisions/2026-12-27-unauthorized-jurisdictions-view-under-a-banner.md`.
+- Letting a page that was not told where its visitor is transact: `docs/decisions/2026-12-27-unauthorized-jurisdictions-view-under-a-banner.md`.
+- Running the Worker for the files under `/assets/`: `docs/decisions/2026-12-27-unauthorized-jurisdictions-view-under-a-banner.md`.
+- Wrangler among the app's own packages, for the Worker's tests: `docs/decisions/2026-12-27-unauthorized-jurisdictions-view-under-a-banner.md`.

@@ -10,12 +10,27 @@ Each part says which detail file to open next, and which file explains why it wa
 ## What the app is
 
 The app served at app.diversifi.tech: swap, mint and redeem DFiUSD against the reserve, and, on a network that lists any, the Vaults section.
-It is a React app on Vite, served by a Cloudflare Worker that adds a country check in front of the static files.
+It is a React app on Vite, served by a Cloudflare Worker that tells each page whether its visitor may transact from where they are ("The country check").
 Every push to `main` deploys production; every other branch gets a preview URL behind Cloudflare Access.
 
 Plain version: this is the website where people trade DFiUSD and put money into vaults.
 
 Detail: `docs/reference/vaults.md`, "Deploys and previews".
+
+## The country check
+
+Anyone can open and read app.diversifi.tech.
+A visitor from one of the jurisdictions the General Terms prohibit sees a banner above every page, "you are accessing this app from an unauthorized jurisdiction", and cannot transact: every button that sends is off, and nothing reaches their wallet.
+The Worker knows where the visitor is and says so on each page; the app only follows that answer, and asks for it again before every request to the wallet, so a page left open while its visitor travels is stopped too.
+A page that was not told cannot transact either, so a deploy that went past the Worker would show itself instead of turning the check off unseen.
+The Sepolia site has the check turned off, and a local chain has none.
+This check is about where the visitor is; a connected wallet under sanctions is disconnected by the app wherever its owner is.
+
+Plain version: people in some places may not use the app to move money.
+They can still open it and look around, with a strip at the top that says so, and every button that moves money is off.
+
+Detail: `docs/reference/country-check.md`, "What the Worker says", "What the app does with it" and "What it cannot do".
+Decided in: `docs/decisions/2026-12-27-unauthorized-jurisdictions-view-under-a-banner.md`.
 
 ## The app shell and its sections
 
@@ -24,7 +39,7 @@ On a wide screen the menu sits beside the page; below 1024px it folds into a dra
 The sections are one list in one config; each entry says whether the network has anything for it, and a section without is neither in the menu nor routed, so the app never shows an empty section and a new section (v2's Savings, Claims or a portfolio) is one more entry.
 The menu groups them under headings, in order: diversified tokens, diversified savings and vaults; a heading with nothing on the network is not drawn.
 Today there are two: DFiUSD (swap, mint and redeem DFiUSD, also the start page) under diversified tokens, and USD Prime (the Vaults section) under vaults.
-The terms pages and the blocked page stand alone, outside the frame.
+The terms pages stand alone, outside the frame.
 The terms pages are the General Terms, the USD Prime Vault terms with their schedule, a privacy notice, and the DFiUSD Terms and Mint User Agreement; the footer links all five.
 
 The account block shows the connected wallet's short address, the account's total value in dollars and its points, and opens the Account page; without a wallet it offers to connect one.
@@ -127,16 +142,18 @@ Decided in: `docs/decisions/2026-12-09-devnet-wallet-in-devnet-builds-only.md`, 
 
 The app is tested end to end in a real browser against a private anvil chain on which dfi-vaults' own deploy and devnet scripts put the real USD Prime contracts, with the operator's side played from the test.
 The same chain starts from a saved DiversiFi world, which the tests of the DFiUSD section read.
+The country check is tested behind the real Worker with its deployed settings: the production build visited from every unauthorized place, and a build for the test chain on which a connected wallet tries every form from a place where it may transact and one where it may not.
 There are no unit or integration tests.
 
 Plain version: the tests open the app in a browser and use it like a person would, on a test blockchain of their own.
 
-Detail: `docs/reference/vaults.md`, "Browser end-to-end tests"; the shell's checks are in `docs/reference/shell.md`, "Browser end-to-end tests", and the devnet wallet's in `docs/reference/devnet.md`.
+Detail: `docs/reference/vaults.md`, "Browser end-to-end tests"; the shell's checks are in `docs/reference/shell.md`, "Browser end-to-end tests", the devnet wallet's in `docs/reference/devnet.md`, and the country check's in `docs/reference/country-check.md`, "Browser end-to-end tests".
 
 ## Dependencies
 
 Dependencies whose version has been audited are pinned exactly and recorded with what was checked.
 So far that is `vite`, which serves the app in development and builds what production serves, `postcss`, which processes its styles, `react-router-dom`, which picks the page for an address, and `wagmi`, which connects the app to the visitor's wallet and chain.
+The country check's tests run a pinned and audited Wrangler that is kept apart from the app's own packages.
 A package that other packages bring in is forced to a checked version when theirs has an advisory with a fix this app can take, whatever its severity.
 The pnpm version is named in `package.json` too, because other versions ignore or refuse those forced versions.
 The styles keep the older spellings that iPhones from iOS 15.6 need, a version named there as well, so a package upgrade cannot drop them unnoticed.
