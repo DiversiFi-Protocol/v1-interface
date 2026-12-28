@@ -4,10 +4,14 @@ import { readFileSync } from 'node:fs';
 import {
   DEVNET_WALLET_LABELS,
   INDEXER_PORT,
+  INSTALL_WRANGLER,
+  JURISDICTION_BUILD_DIR,
   MAINNET_BUILD_DIR,
   PLAIN_HTTP_HOST,
+  serveThroughWorker,
   SITE_CHAIN_RPC_PATH,
   TESTNET_BUILD_DIR,
+  WRANGLER_STAYS_LOCAL,
 } from './browser-e2e/servers';
 
 /**
@@ -15,7 +19,7 @@ import {
  * driven the way a person drives it - typing into fields, reading what the page says, pressing buttons.
  *
  * They need `pnpm e2e:chain` first, which deploys that chain and writes the app's wiring to `.env.e2e.local`; the dev
- * servers below serve the app in the matching Vite mode. Eight servers: the app with the chain's vault list; the same
+ * servers below serve the app in the matching Vite mode. Nine servers: the app with the chain's vault list; the same
  * app given the chain's DiversiFi deployment records too, for the specs of the DFiUSD section (`*.dfiusd.spec.ts`);
  * the same
  * app built with an empty list, for the spec that checks the Vaults section is hidden then (`*.emptyList.spec.ts`);
@@ -24,7 +28,10 @@ import {
  * of the production bundle, one of which checks the wallet is not in it (`*.mainnetBuild.spec.ts`). The sixth is the app with no lens named for USD
  * Prime, for the measured rate (`*.noLens.spec.ts`). The seventh is the app told where an indexer is, which its
  * specs start themselves (`*.indexer.spec.ts`, `./browser-e2e/indexer.ts`). The eighth is a testnet build, for the specs
- * that check it names Sepolia and links to its pages (`*.testnetBuild.spec.ts`).
+ * that check it names Sepolia and links to its pages (`*.testnetBuild.spec.ts`). The ninth is a build for the test chain
+ * served by the site's own Worker, which says where the visitor is, for the specs of who may transact
+ * (`*.jurisdiction.spec.ts`). The specs of the Worker itself need no chain and have a config of their own,
+ * `playwright.worker.config.ts`.
  *
  * One worker: the tests share one chain, and each one that changes it takes a snapshot and reverts to it, which would
  * undo another test's work if two ran at once.
@@ -46,6 +53,9 @@ const indexerAppPort = appPort + 6;
 const INDEXER_SPECS = '**/*.indexer.spec.ts';
 const testnetBuildAppPort = appPort + 7;
 const TESTNET_BUILD_SPECS = '**/*.testnetBuild.spec.ts';
+const jurisdictionAppPort = appPort + 8;
+const JURISDICTION_SPECS = '**/*.jurisdiction.spec.ts';
+const WORKER_SPECS = '**/*.worker.spec.ts';
 
 /** One line of the chain script's wiring, or nothing before the chain is up, so listing the tests still works. */
 const wired = (name: string) => {
@@ -64,6 +74,19 @@ const vaultListWithoutLens = () => {
   return list === ''
     ? ''
     : JSON.stringify(JSON.parse(list), (key, value) => (key === 'lens' ? undefined : value));
+};
+
+/** The chain's vault list and DiversiFi's savings vault, whose forms take and give shares at once. */
+const vaultListWithSavingsVault = () => {
+  const list = wired('VITE_LOCAL_VAULTS');
+  const deployment = wired('E2E_DIVERSIFI_DEPLOYMENT');
+  if (list === '' || deployment === '') return '';
+  const { vaults } = JSON.parse(list) as { vaults: object[] };
+  const { savingsVault } = (JSON.parse(deployment) as { contracts: { savingsVault: string } })
+    .contracts;
+  return JSON.stringify({
+    vaults: [...vaults, { address: savingsVault, kind: 'erc4626', description: 'Saves DFiUSD.' }],
+  });
 };
 
 /** One Vite dependency cache per server, so two servers never overwrite each other's prepared files. */
@@ -96,6 +119,8 @@ export default defineConfig({
         NO_LENS_SPECS,
         INDEXER_SPECS,
         TESTNET_BUILD_SPECS,
+        JURISDICTION_SPECS,
+        WORKER_SPECS,
       ],
     },
     {
@@ -138,6 +163,11 @@ export default defineConfig({
       name: 'testnet-build',
       testMatch: TESTNET_BUILD_SPECS,
       use: { baseURL: `http://127.0.0.1:${testnetBuildAppPort}` },
+    },
+    {
+      name: 'jurisdiction',
+      testMatch: JURISDICTION_SPECS,
+      use: { baseURL: `http://127.0.0.1:${jurisdictionAppPort}` },
     },
   ],
   webServer: [
@@ -225,6 +255,25 @@ export default defineConfig({
       url: `http://127.0.0.1:${testnetBuildAppPort}`,
       reuseExistingServer: false,
       timeout: 300_000,
+    },
+    {
+      command:
+        `${INSTALL_WRANGLER} && ` +
+        `pnpm exec vite build --mode e2e --outDir ${JURISDICTION_BUILD_DIR} --emptyOutDir --logLevel warn && ` +
+        serveThroughWorker({
+          settings: 'wrangler.mainnet.jsonc',
+          buildDir: JURISDICTION_BUILD_DIR,
+          port: jurisdictionAppPort,
+        }),
+      url: `http://127.0.0.1:${jurisdictionAppPort}`,
+      reuseExistingServer: false,
+      timeout: 300_000,
+      env: {
+        VITE_LOCAL_VAULTS: vaultListWithSavingsVault(),
+        VITE_LOCAL_DEPLOYMENT: wired('E2E_DIVERSIFI_DEPLOYMENT'),
+        VITE_LOCAL_EXTRA_FUND_RECORDS: wired('E2E_DIVERSIFI_EXTRA_FUNDS'),
+        ...WRANGLER_STAYS_LOCAL,
+      },
     },
   ],
 });

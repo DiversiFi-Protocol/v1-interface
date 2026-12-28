@@ -105,6 +105,8 @@ export const world = () => {
     },
     reserveManager: getAddress(deployment.contracts.reserveManager),
     indexToken: getAddress(deployment.contracts.indexToken),
+    /** DiversiFi's savings vault, which takes DFiUSD and gives its shares at once. */
+    savingsVault: getAddress(deployment.contracts.savingsVault),
     timelock: getAddress(deployment.contracts.timelock),
     mintBurnRouter: getAddress(deployment.contracts.mintBurnRouter),
     holder: getAddress(deployment.accounts.userA),

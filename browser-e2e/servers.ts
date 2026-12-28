@@ -32,6 +32,9 @@ export const TESTNET_BUILD_DIR = 'node_modules/.e2e-testnet-build';
 /** The mainnet build the Worker's tests serve (playwright.worker.config.ts), so the two configs can run at once. */
 export const WORKER_BUILD_DIR = 'node_modules/.e2e-worker-build';
 
+/** The local chain's app as the Worker serves it, for the specs of what a visitor from each place can send. */
+export const JURISDICTION_BUILD_DIR = 'node_modules/.e2e-jurisdiction-build';
+
 const WRANGLER_DIR = 'browser-e2e/wrangler';
 
 /** Installs the Wrangler pinned for the tests, which is kept out of the app's own packages. */
