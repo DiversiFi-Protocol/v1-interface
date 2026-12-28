@@ -14,5 +14,5 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["playwright.config.ts", "browser-e2e"]
+  "include": ["playwright.config.ts", "playwright.worker.config.ts", "browser-e2e"]
 }

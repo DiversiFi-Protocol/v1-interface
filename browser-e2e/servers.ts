@@ -29,6 +29,36 @@ export const MAINNET_BUILD_DIR = 'node_modules/.e2e-mainnet-build';
 /** Where the testnet build is written, away from `dist` likewise. */
 export const TESTNET_BUILD_DIR = 'node_modules/.e2e-testnet-build';
 
+/** The mainnet build the Worker's tests serve (playwright.worker.config.ts), so the two configs can run at once. */
+export const WORKER_BUILD_DIR = 'node_modules/.e2e-worker-build';
+
+const WRANGLER_DIR = 'browser-e2e/wrangler';
+
+/** Installs the Wrangler pinned for the tests, which is kept out of the app's own packages. */
+export const INSTALL_WRANGLER = `pnpm --dir ${WRANGLER_DIR} install --frozen-lockfile --prefer-offline`;
+
+/**
+ * Serves a build through the site's own Worker, with the settings it is deployed with, in Cloudflare's runtime on this
+ * computer.
+ */
+export const serveThroughWorker = ({
+  settings,
+  buildDir,
+  port,
+}: {
+  settings: 'wrangler.mainnet.jsonc' | 'wrangler.testnet.jsonc';
+  buildDir: string;
+  port: number;
+}) =>
+  `${WRANGLER_DIR}/node_modules/.bin/wrangler dev --config ${settings} --assets ${buildDir} ` +
+  `--ip 127.0.0.1 --port ${port} --show-interactive-dev-session=false`;
+
+/** Without these, Wrangler asks Cloudflare where this computer is and reports its use. */
+export const WRANGLER_STAYS_LOCAL = {
+  CLOUDFLARE_CF_FETCH_ENABLED: 'false',
+  WRANGLER_SEND_METRICS: 'false',
+};
+
 /** The port the specs run their indexer on, which the indexer project's app is told. */
 export const INDEXER_PORT = Number(process.env.E2E_INDEXER_PORT ?? 8592);
 

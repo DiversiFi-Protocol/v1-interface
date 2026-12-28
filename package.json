@@ -18,6 +18,7 @@
     "e2e:chain:down": "./scripts/usd-prime-e2e-chain.sh down",
     "e2e:chain:status": "./scripts/usd-prime-e2e-chain.sh status",
     "test:browser": "playwright test",
+    "test:worker": "playwright test --config playwright.worker.config.ts",
     "sync:usd-prime-abis": "node scripts/sync-usd-prime-abis.mjs"
   },
   "dependencies": {
