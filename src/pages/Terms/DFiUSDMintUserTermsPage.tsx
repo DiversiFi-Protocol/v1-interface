@@ -7,7 +7,7 @@ export default function DFiUSDMintUserTermsPage() {
         <div className={legalStyles}>
           <h1>DFIUSD Mint User Agreement</h1>
           <h1>DiversiFi</h1>
-          <h3>Last updated: September 2025</h3>
+          <h3>Last updated: December 2026</h3>
 
           <p>
             This DFIUSD Mint User Agreement (this “Agreement”) is a contract between you (“you” or a

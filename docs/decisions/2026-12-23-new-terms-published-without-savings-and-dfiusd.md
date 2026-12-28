@@ -1,6 +1,6 @@
 # New terms published without savings and DFiUSD
 
-Status: decided.
+Status: superseded in part by `2026-12-27-unauthorized-jurisdictions-view-under-a-banner.md`: the Mint User Agreement no longer stays as it was live; its prohibited places gain Iraq and it says December 2026.
 The project owner chose this on 2026-12-23: add the new terms to the live site, everything written except the savings and DFiUSD terms.
 The provider, notice address, fee collector and the Genesis Block disclosure were chosen by the project owner from the options offered on the same day; the qualification test is the project owner's own written-in answer, "any accredited investor from outside of the prohibited jurisdictions".
 The wording of the schedule's entries and of the privacy notice was drafted in-house.

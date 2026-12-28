@@ -84,6 +84,7 @@ Tier-1 anchor: `docs/app.md`.
 - Keeping the site's own list of 28 countries beside the terms' longer one: `docs/decisions/2026-12-27-unauthorized-jurisdictions-view-under-a-banner.md`.
 - Refusing the whole site only to places under near-total United States sanctions: `docs/decisions/2026-12-27-unauthorized-jurisdictions-view-under-a-banner.md`.
 - Leaving withdrawals and claims open to a holder in an unauthorized jurisdiction: `docs/decisions/2026-12-27-unauthorized-jurisdictions-view-under-a-banner.md`.
+- Leaving the old date on the DFiUSD Mint User Agreement when a place was added to it: `docs/decisions/2026-12-27-unauthorized-jurisdictions-view-under-a-banner.md`.
 - Asking where the visitor is only when the page opens: `docs/decisions/2026-12-27-unauthorized-jurisdictions-view-under-a-banner.md`.
 - Letting a page that was not told where its visitor is transact: `docs/decisions/2026-12-27-unauthorized-jurisdictions-view-under-a-banner.md`.
 - Running the Worker for the files under `/assets/`: `docs/decisions/2026-12-27-unauthorized-jurisdictions-view-under-a-banner.md`.

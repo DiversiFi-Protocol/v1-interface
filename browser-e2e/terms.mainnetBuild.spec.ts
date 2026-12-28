@@ -24,7 +24,7 @@ const drawnTextsOf = async (terms: Locator) => {
  * Requirement (docs/decisions/2026-12-23-new-terms-published-without-savings-and-dfiusd.md): the General Terms, the
  * USD Prime terms with their schedule filled and a privacy notice are published and linked to each other, and
  * app.diversifi.tech/terms, the address the schedule names, lists them; no Diversified Savings terms are served; the
- * two DFiUSD documents are the ones that were live before.
+ * DFiUSD Terms are the ones that were live before.
  *
  * Plain version: the test follows the footer to the terms, reads the USD Prime schedule, opens the terms address, and
  * checks that the savings terms are absent and the DFiUSD terms are as they were.
@@ -93,14 +93,21 @@ test('the footer links the USD Prime terms and the privacy notice, and no saving
   await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
 });
 
-test('the DFiUSD documents are the versions that were live before', async ({ page }) => {
-  for (const [address, heading] of [
-    ['/terms/DFiUSDTerms', 'DFIUSD Terms and Conditions'],
-    ['/terms/DFiUSDMintUserTerms', 'DFIUSD Mint User Agreement'],
+/**
+ * Requirement (docs/decisions/2026-12-27-unauthorized-jurisdictions-view-under-a-banner.md): the Mint User Agreement,
+ * whose list of prohibited places gains Iraq, carries the date of that amendment, and the DFiUSD Terms, which do not
+ * change, keep theirs.
+ */
+test('the DFiUSD Terms keep the date they were live with, and the Mint User Agreement has the date of its amendment', async ({
+  page,
+}) => {
+  for (const [address, heading, date] of [
+    ['/terms/DFiUSDTerms', 'DFIUSD Terms and Conditions', 'September 2025'],
+    ['/terms/DFiUSDMintUserTerms', 'DFIUSD Mint User Agreement', 'December 2026'],
   ]) {
     await page.goto(address);
     await expect(page.getByRole('heading', { name: heading })).toBeVisible();
-    await expect(page.getByText('Last updated: September 2025')).toBeVisible();
+    await expect(page.getByText(/^Last updated: /)).toHaveText(`Last updated: ${date}`);
   }
 });
 

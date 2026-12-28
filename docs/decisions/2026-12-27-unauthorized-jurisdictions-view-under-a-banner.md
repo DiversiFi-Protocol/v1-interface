@@ -3,6 +3,7 @@
 Status: decided.
 Decided by Stephen on 2026-12-27: "instead of entirely blocking a jursidiction for the diversifi site, just show a banner at the top that says "you are accessing this app from an unauthorized jursidiction" and block any transacting".
 From a written plan he also chose which places count, the same banner for the places under near-total United States sanctions, and the new wording of the terms.
+On 2026-12-28 he chose the new date of the DFiUSD Mint User Agreement.
 The means below follow that plan; the choices the plan left open were made by the implementing agent and are open to his review.
 
 ## Question
@@ -18,6 +19,8 @@ How can they read the app and still not transact through it, and which places do
   Quotes, connecting a wallet and reading a position still work.
 - The places are the Prohibited Jurisdictions of the General Terms, 39 that Cloudflare can tell apart.
   Iraq, which the site refused and the terms did not name, joins the terms.
+- The DFiUSD Mint User Agreement, which names the same places and gains Iraq too, says "Last updated: December 2026" instead of September 2025.
+  The DFiUSD Terms do not change and keep their date.
 - The Worker says where the visitor stands on each page and in a header of each answer, and the app shows the banner and refuses to send by that answer.
 - The app asks the site again before every request to the wallet.
 - A page that does not say where its visitor stands cannot transact, except on a local chain.
@@ -35,6 +38,7 @@ How can they read the app and still not transact through it, and which places do
   Taking it for a yes would turn the block off without anyone noticing.
 - One list of reasons means a visitor is given one, and nobody who may not transact is asked for anything first.
 - The terms had everyone who opened the app declare that they are not a Prohibited Person, which a visitor who may only look cannot truthfully do.
+- The Mint User Agreement says that it is amended by posting it with an updated revision date, and adding a place amends it.
 - Pages are never kept by a browser or a cache, because a kept page would carry one place's answer to another.
 
 ## Alternatives considered
@@ -43,6 +47,7 @@ How can they read the app and still not transact through it, and which places do
 - Keeping the 28 countries: rejected, because people in 11 places could go on breaking the terms with no warning.
 - Refusing the whole site to places under near-total United States sanctions, with the banner for the rest: rejected, because it stops no transaction the banner does not already stop, and needs a second list and a second page.
 - Leaving withdrawals and claims open to a holder in an unauthorized jurisdiction: rejected, because the request was to block any transacting.
+- Leaving September 2025 on the Mint User Agreement: rejected, because the agreement asks for a new date with each amendment.
 - Asking where the visitor is only when the page opens: rejected, because a page can stay open while its visitor travels.
 - Taking a page without an answer as allowed: rejected, because one wrong deploy would turn the block off.
 - Running the Worker for the built files too: rejected, because each of them would count toward Cloudflare's daily limit on requests to a Worker, and a file alone sends nothing.
