@@ -79,6 +79,7 @@ export const world = () => {
     contracts: Record<string, string>;
     accounts: Record<string, string>;
     tokens: Record<string, string>;
+    underlyingVaults: Record<string, string>;
     swapVenue: {
       poolOperator: string;
       quoter: string;
@@ -105,8 +106,8 @@ export const world = () => {
     },
     reserveManager: getAddress(deployment.contracts.reserveManager),
     indexToken: getAddress(deployment.contracts.indexToken),
-    /** DiversiFi's savings vault, which takes DFiUSD and gives its shares at once. */
-    savingsVault: getAddress(deployment.contracts.savingsVault),
+    /** A vault of mDAI that gives its shares, and pays them out, at once. */
+    instantVault: getAddress(deployment.underlyingVaults.daiSync),
     timelock: getAddress(deployment.contracts.timelock),
     mintBurnRouter: getAddress(deployment.contracts.mintBurnRouter),
     holder: getAddress(deployment.accounts.userA),

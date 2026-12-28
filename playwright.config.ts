@@ -76,16 +76,18 @@ const vaultListWithoutLens = () => {
     : JSON.stringify(JSON.parse(list), (key, value) => (key === 'lens' ? undefined : value));
 };
 
-/** The chain's vault list and DiversiFi's savings vault, whose forms take and give shares at once. */
-const vaultListWithSavingsVault = () => {
+/** The chain's vault list and a vault whose forms give shares, and pay them out, at once. */
+const vaultListWithInstantVault = () => {
   const list = wired('VITE_LOCAL_VAULTS');
   const deployment = wired('E2E_DIVERSIFI_DEPLOYMENT');
   if (list === '' || deployment === '') return '';
   const { vaults } = JSON.parse(list) as { vaults: object[] };
-  const { savingsVault } = (JSON.parse(deployment) as { contracts: { savingsVault: string } })
-    .contracts;
+  const { underlyingVaults } = JSON.parse(deployment) as { underlyingVaults: { daiSync: string } };
   return JSON.stringify({
-    vaults: [...vaults, { address: savingsVault, kind: 'erc4626', description: 'Saves DFiUSD.' }],
+    vaults: [
+      ...vaults,
+      { address: underlyingVaults.daiSync, kind: 'erc4626', description: 'Lends mDAI.' },
+    ],
   });
 };
 
@@ -269,7 +271,7 @@ export default defineConfig({
       reuseExistingServer: false,
       timeout: 300_000,
       env: {
-        VITE_LOCAL_VAULTS: vaultListWithSavingsVault(),
+        VITE_LOCAL_VAULTS: vaultListWithInstantVault(),
         VITE_LOCAL_DEPLOYMENT: wired('E2E_DIVERSIFI_DEPLOYMENT'),
         VITE_LOCAL_EXTRA_FUND_RECORDS: wired('E2E_DIVERSIFI_EXTRA_FUNDS'),
         ...WRANGLER_STAYS_LOCAL,

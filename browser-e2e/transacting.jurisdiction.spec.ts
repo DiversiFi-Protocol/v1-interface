@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { type Address, erc20Abi } from 'viem';
+import { type Address, erc20Abi, erc4626Abi, parseEther } from 'viem';
 
 import { usdPrimeVaultAbi } from '../src/abi/usdPrimeVault';
 import { ACCOUNTS, balanceOf, onSnapshot, RPC_URL, sendAs, USD_PRIME, world } from './chain';
@@ -23,9 +23,8 @@ const GERMANY: VisitorPlace = { country: 'DE' };
 
 const usdPrimePath = `/vaults/${USD_PRIME.vault}`;
 const saver = ACCOUNTS.whitelistedDepositor;
-const { holder, indexToken: dfiusd } = world();
-const savingsVault = world().savingsVault;
-const savingsPath = `/vaults/${savingsVault}`;
+const { holder, indexToken: dfiusd, instantVault } = world();
+const { mDAI } = world().tokens;
 
 const MOVES_SOMETHING = [
   'eth_sendTransaction',
@@ -63,7 +62,8 @@ type Send = {
 
 const typeOnDfiusdScreen = async (page: Page, field: string, amount: string) => {
   await swapScreen(page).getByRole('textbox', { name: field }).fill(amount);
-  await expect(swapScreen(page).getByText('network cost (est.)').locator('..')).toContainText('$');
+  const receives = swapScreen(page).getByText(/^you (get|receive)$/);
+  await expect(receives.locator('+ div').locator('span').first()).toHaveText(/[1-9]/);
 };
 const sendThroughReview = async (page: Page, review: string) => {
   const screen = swapScreen(page);
@@ -112,6 +112,22 @@ const haveDepositsToClaimAndCancel = async () => {
   await requestDeposit('400');
   await settleDeposits();
   await requestDeposit('200');
+};
+
+const haveSharesToWithdraw = async () => {
+  const deposited = parseEther('60');
+  await sendAs(holder, {
+    address: mDAI,
+    abi: erc20Abi,
+    functionName: 'approve',
+    args: [instantVault, deposited],
+  });
+  await sendAs(holder, {
+    address: instantVault,
+    abi: erc4626Abi,
+    functionName: 'deposit',
+    args: [deposited, holder],
+  });
 };
 
 const PAGES: {
@@ -169,7 +185,7 @@ const PAGES: {
       },
       {
         name: 'cancel',
-        offButton: { testId: 'usd-prime-request-cancel', says: 'Cancel' },
+        offButton: { testId: 'usd-prime-request-cancel', says: 'Cancel request' },
         press: sendRow('usd-prime-request-cancel'),
         moves: { token: USD_PRIME.usdc, direction: 'in' },
       },
@@ -191,22 +207,23 @@ const PAGES: {
   },
   {
     name: 'the page of a vault that settles at once',
-    path: savingsPath,
+    path: `/vaults/${instantVault}`,
     account: holder,
+    prepare: haveSharesToWithdraw,
     sends: [
       {
         name: 'deposit',
         fill: typeOnForm('vault-deposit', '100', 'vault-deposit-preview'),
         offButton: formOff('vault-deposit'),
         press: sendForm('vault-deposit', 'vault-deposit-submit'),
-        moves: { token: savingsVault, direction: 'in' },
+        moves: { token: mDAI, direction: 'out' },
       },
       {
         name: 'withdrawal',
         fill: typeOnForm('vault-withdraw', '40', 'vault-withdraw-preview'),
         offButton: formOff('vault-withdraw'),
         press: sendForm('vault-withdraw', 'vault-withdraw-submit'),
-        moves: { token: savingsVault, direction: 'out' },
+        moves: { token: mDAI, direction: 'in' },
       },
     ],
   },
