@@ -11,7 +11,8 @@
 }
 .window {
   width: 100%;
-  max-width: 520px;
+  /* The fingerprint's 64 characters fit on one line. */
+  max-width: 532px;
   padding: 22px;
   border: 1px solid var(--line);
   border-radius: 8px;

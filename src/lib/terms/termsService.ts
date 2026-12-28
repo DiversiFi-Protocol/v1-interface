@@ -4,6 +4,7 @@ import { type Address, getAddress, type Hex } from 'viem';
 import { envVar } from '@/constants/environment';
 
 import { termsMessage } from './termsMessage';
+import { timeLimit } from './timeLimit';
 
 /*
  * The signed-terms service (dfi-indexer, docs/reference/terms.md): it says whether an account has accepted a version
@@ -19,7 +20,7 @@ const ask = async (path: string, request?: RequestInit) => {
   if (envVar.termsServiceUrl == null) throw new Error('This build names no terms service.');
   const response = await fetch(`${envVar.termsServiceUrl}/v1/acceptances${path}`, {
     ...request,
-    signal: AbortSignal.timeout(ANSWER_WITHIN_MS),
+    signal: timeLimit(ANSWER_WITHIN_MS),
   });
   if (response.status === 403) throw new SignatureRefusedError();
   if (!response.ok) throw new Error(`The terms service answered ${response.status}.`);

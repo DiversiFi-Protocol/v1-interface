@@ -56,7 +56,7 @@ The link in it is app.diversifi.tech's on every copy of the site.
 3. The browser's own record, one local storage key for each version and account (`dfi-terms-accepted:<fingerprint>:<account>`): accepted, without asking the service.
 4. The service (`termsService.ts`, `GET /v1/acceptances/<fingerprint>/<account>`): `accepted`, which the browser then remembers, or `not-accepted`.
 
-A request that fails or takes over 10 seconds makes the answer `unconfirmed`, and nothing is sent.
+A request that fails or takes over 10 seconds (`timeLimit`) makes the answer `unconfirmed`, and nothing is sent.
 
 ## The window
 
@@ -90,8 +90,10 @@ A request that fails or takes over 10 seconds makes the answer `unconfirmed`, an
 
 The `terms` project (`*.terms.spec.ts`) runs the app against dfi-indexer's own terms service on a private PostgreSQL (`browser-e2e/termsService.ts`, `browser-e2e/postgres.ts`), and a 2 of 3 Safe with the code Safe 1.4.1 has on Ethereum (`browser-e2e/safe.ts`, `browser-e2e/recordings/safe.json`).
 
-- `browser-e2e/termsAcceptance.terms.spec.ts`: a first signature, its exact text and what the service saved; a Safe whose owners sign on different days; a declined signature; a Safe's signature with too few owners; a new version in an open tab; terms that change between an approval and its deposit; the service down, for an unknown account and for a remembered one; a signature that could not be saved; an account that signed in another browser; and every page readable without signing.
+- `browser-e2e/termsAcceptance.terms.spec.ts`: a first signature, its exact text and what the service saved; a Safe whose owners sign on different days; a declined signature; a Safe's signature with too few owners; a new version in an open tab; terms that change between an approval and its deposit; a wallet found to be high risk between the two; the service down, for an unknown account and for a remembered one; a signature that could not be saved; an account that signed in another browser; a browser without `AbortSignal.timeout`; and every page readable without signing.
 - `browser-e2e/termsEverySend.terms.spec.ts`: each kind of transaction this chain has, from an unsigned account: the window opens and the wallet is asked to send nothing, and once signed the same press reaches the wallet.
-  The `erc7540` and `queued-withdrawal` kinds have no vault on this chain; they send through the same `useVaultFlow`.
-- `browser-e2e/termsUnreachable.mainnetBuild.spec.ts`: the mainnet production build with the service out of reach sends nothing and says it could not confirm; a wallet the screening oracle flags is disconnected and never asked to sign.
+  The `erc7540` and `queued-withdrawal` kinds have no vault on this chain, and DiversiFi's savings vault, its one `erc4626` vault, refuses every withdrawal but one in kind (`WithdrawDisabled`).
+  Those send through the same `useVaultFlow`.
+- `browser-e2e/termsUnreachable.mainnetBuild.spec.ts`: the mainnet production build with the service out of reach sends nothing and says it could not confirm; a wallet the screening oracle flags is disconnected and the window closes.
+- `browser-e2e/screening.ts` flags a wallet while the page is open, on the recordings of Ethereum in `browser-e2e/recordings/`.
 - How the tests are run: `vaults.md`, "Browser end-to-end tests".
