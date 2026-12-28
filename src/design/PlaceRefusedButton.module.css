@@ -15,7 +15,8 @@
   height: auto;
   min-height: 48px;
   padding: 4px 12px;
-  line-height: 1.2;
+  /* An even number of whole pixels, as "back" has, so the two labels round to the same line. */
+  line-height: 20px;
 }
 .reload {
   min-height: 44px;
