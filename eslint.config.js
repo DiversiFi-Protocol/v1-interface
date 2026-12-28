@@ -55,6 +55,7 @@ export default tseslint.config(
                 'useSignTypedData',
                 'useSendTransaction',
                 'useWriteContract',
+                'useContractWrite',
                 'useDeployContract',
                 'useSendCalls',
               ],
@@ -70,6 +71,7 @@ export default tseslint.config(
             {
               group: [
                 'wagmi/actions',
+                'wagmi/codegen',
                 'wagmi/experimental',
                 '@wagmi/core',
                 '@wagmi/core/*',
