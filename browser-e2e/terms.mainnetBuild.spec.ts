@@ -104,6 +104,35 @@ test('the DFiUSD documents are the versions that were live before', async ({ pag
   }
 });
 
+/**
+ * Requirement (docs/decisions/2026-12-27-unauthorized-jurisdictions-view-under-a-banner.md): the terms say that someone
+ * in a prohibited jurisdiction may view the App and may not transact, so a visitor who only reads agrees to nothing
+ * untrue, and the privacy notice says what the place of a visitor is used for. The words are the ones the project owner
+ * approved.
+ */
+test('the terms let a visitor from a prohibited jurisdiction view the App, in the approved words', async ({
+  page,
+}) => {
+  for (const [address, sentences] of [
+    [
+      '/terms/GeneralTerms',
+      [
+        'You must be 18 years of age or older and not be a Prohibited Person to use the Services, other than to view the App without transacting.',
+        'The Company may utilize certain tools, such as IP-based geofencing, to enforce the above restrictions. A visitor whose location appears to be in a Prohibited Jurisdiction may view the App but may not transact through it, and nothing in the App is offered to them. By transacting through the Services and/or the App, you represent that you are not a Prohibited Person.',
+      ],
+    ],
+    [
+      '/terms/PrivacyNotice',
+      [
+        'We use the country and region derived from the IP address to show a notice to visitors from Prohibited Jurisdictions and to block their transactions, and we and our providers keep the logs needed to secure and operate the App.',
+      ],
+    ],
+  ] as const) {
+    await page.goto(address);
+    for (const sentence of sentences) await expect(page.getByText(sentence)).toBeVisible();
+  }
+});
+
 test('app.diversifi.tech/terms lists the five documents the footer links', async ({ page }) => {
   await page.goto('/terms');
   await expect(page.getByRole('heading', { name: 'Terms', exact: true })).toBeVisible();

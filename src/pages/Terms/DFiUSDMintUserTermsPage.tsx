@@ -620,8 +620,8 @@ export default function DFiUSDMintUserTermsPage() {
             or Restricted Persons. You further represent that you are not a citizen, resident, or
             organized in, the following jurisdictions (the “Prohibited Jurisdictions”): Abkhazia,
             Afghanistan, Angola, Belarus, Burundi, Central African Republic, Congo, Cuba, Crimea,
-            Ethiopia, Guinea- Bissau, Iran, Ivory Coast (Cote DʼIvoire), Lebanon, Liberia, Libya,
-            Mali, Burma (Myanmar), Nicaragua, North Korea, Northern Cyprus, Russia, Somalia,
+            Ethiopia, Guinea- Bissau, Iran, Iraq, Ivory Coast (Cote DʼIvoire), Lebanon, Liberia,
+            Libya, Mali, Burma (Myanmar), Nicaragua, North Korea, Northern Cyprus, Russia, Somalia,
             Somaliland, South Ossetia, South Sudan, Sudan, Syria, Ukraine (Donetsk and Luhansk
             regions), United States, Venezuela, Yemen, Zimbabwe.
           </p>

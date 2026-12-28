@@ -49,8 +49,9 @@ export default function PrivacyNoticePage() {
             <li>
               <strong>Connection information.</strong> Our hosting provider, Cloudflare, receives
               your IP address and request details when your browser loads the App. We use the
-              country derived from the IP address to block access from Prohibited Jurisdictions, and
-              we and our providers keep the logs needed to secure and operate the App.
+              country and region derived from the IP address to show a notice to visitors from
+              Prohibited Jurisdictions and to block their transactions, and we and our providers
+              keep the logs needed to secure and operate the App.
             </li>
             <li>
               <strong>Settings stored in your browser.</strong> The App keeps its display settings
