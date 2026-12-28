@@ -37,6 +37,7 @@ Decided in: `docs/decisions/2026-12-09-one-app-shell-with-a-section-config.md`, 
 - The terms pages (`TermsRoutes`) render on their own, outside the shell.
   `/terms` (`TermsIndexPage`) lists the five documents with the footer's labels, because the USD Prime schedule names app.diversifi.tech/terms as the place they are published.
   The terms are `GeneralTermsPage` (which links the product terms), `USDPrimeTermsPage` (its schedule names the provider, notice address, contract addresses, administrator, eligible users and fees, as verified on 2026-12-22), `PrivacyNoticePage`, `DFiUSDTermsPage` and `DFiUSDMintUserTermsPage`.
+  The words of every one but the privacy notice are what an account signs, so a change to them needs a new version (`terms-acceptance.md`, "The versions of the terms").
   Each carries its "Last updated" date; the DFiUSD Terms keep the September 2025 text and date, except that their second heading now names the coin in full, and no Diversified Savings terms are served (`docs/decisions/2026-12-23-new-terms-published-without-savings-and-dfiusd.md`).
   The Mint User Agreement is the September 2025 text with Iraq among its prohibited places, and says December 2026 (`docs/decisions/2026-12-27-unauthorized-jurisdictions-view-under-a-banner.md`).
   `/terms` and all five documents share one set of styles, `legalStyles` (`src/pages/Terms/legalStyles.ts`): headings are left-aligned, so a heading that wraps on a phone keeps ordinary spaces between its words, and paragraphs and lists are justified, except the USD Prime schedule's list, which `USDPrimeTermsPage` left-aligns.
@@ -62,6 +63,7 @@ Decided in: `docs/decisions/2026-12-09-one-app-shell-with-a-section-config.md`, 
   The text is placed against the nearest positioned ancestor, so a form gives its title row `position: relative` and the text spans the form's width; each use names a test id, and the text carries it with `-text`.
   Where that ancestor is a bordered box rather than a title row inside one, the caller moves the text onto the box's own edges with `textClassName`, as the DFiUSD v1 notice does.
   An `interactive` tip holds controls, such as the USD Prime max fee's Modify button and field: its text is a group named by the label instead of the button's description, and a press on the icon pins it open (`aria-expanded`) until a press outside it or Escape.
+- **Terms window** (`TermsWindow`): the shell draws the one window that asks an account to sign the terms, over whichever page asked for the wallet (`terms-acceptance.md`, "The window").
 - **Disconnect**: the wallet button tells the open page through `useOnWalletButtonDisconnect` (`src/design/walletButtonDisconnect.ts`, listening on the `WalletButtonDisconnectContext` that `AppShell` provides); the swap screen uses it to start over, as it did with the old top nav's `onDisconnect`.
 
 ## When a read fails

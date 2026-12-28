@@ -11,6 +11,7 @@ Each part says which detail file to open next, and which file explains why it wa
 
 The app served at app.diversifi.tech: swap, mint and redeem DFiUSD against the reserve, and, on a network that lists any, the Vaults section.
 It is a React app on Vite, served by a Cloudflare Worker that tells each page whether its visitor may transact from where they are ("The country check").
+An account signs the current terms before its first transaction, and a service on DiversiFi's own computer keeps the signatures.
 
 Plain version: this is the website where people trade DFiUSD and put money into vaults.
 
@@ -40,6 +41,26 @@ They can still open it and look around, with a strip at the top that says so, an
 
 Detail: `docs/reference/country-check.md`, "What the Worker says", "What the app does with it" and "What it cannot do".
 Decided in: `docs/decisions/2026-12-27-unauthorized-jurisdictions-view-under-a-banner.md`.
+
+## Accepting the terms before transacting
+
+On app.diversifi.tech and testnet.diversifi.tech an account can send nothing, token approvals, withdrawals and claims included, until it has signed the current terms.
+Every page is readable without a wallet or a signature; the question comes when a button that sends is pressed.
+The account signs one free text message naming the version of the terms, the account and a fingerprint of the exact text of the General Terms and each product's terms.
+DiversiFi's signed-terms service checks the signature and keeps it, and the browser remembers a confirmed one, so an account that signed is not asked again for that version.
+Any change to those words is a new version, which every account signs before its next transaction, and a build fails when the words changed and no version was recorded.
+Before each send, approvals included, the app asks its own site which version is current, so a tab left open across a change sends nothing until it is reloaded.
+When neither the browser nor the service can say that the account signed, nothing is sent and the app says so.
+Every wallet is asked the same way; a shared wallet collects its owners' signatures itself.
+All of this sits in the one place the app takes a wallet from, where a wallet the screening oracle flagged is refused first; a lint rule bans every other way to a wallet that can send.
+The local test chain has no check.
+
+Plain version: before you do anything with money in the app, you sign a free message that you accept the terms, once.
+If the terms change, you sign again.
+If the app cannot find out whether you signed, it sends nothing and tells you.
+
+Detail: `docs/reference/terms-acceptance.md`.
+Decided in: `docs/decisions/2026-12-26-accounts-sign-the-terms-before-they-transact.md`.
 
 ## The app shell and its sections
 
@@ -157,11 +178,12 @@ Decided in: `docs/decisions/2026-12-09-devnet-wallet-in-devnet-builds-only.md`, 
 The app is tested end to end in a real browser against a private anvil chain on which dfi-vaults' own deploy and devnet scripts put the real USD Prime contracts, with the operator's side played from the test.
 The same chain starts from a saved DiversiFi world, which the tests of the DFiUSD section read.
 The country check is tested behind the real Worker with its deployed settings: the production build visited from every unauthorized place, and a build for the test chain on which a connected wallet tries every form from a place where it may transact and one where it may not.
+The tests of the signed terms run the real signed-terms service beside it.
 There are no unit or integration tests.
 
 Plain version: the tests open the app in a browser and use it like a person would, on a test blockchain of their own.
 
-Detail: `docs/reference/vaults.md`, "Browser end-to-end tests"; the shell's checks are in `docs/reference/shell.md`, "Browser end-to-end tests", the devnet wallet's in `docs/reference/devnet.md`, and the country check's in `docs/reference/country-check.md`, "Browser end-to-end tests".
+Detail: `docs/reference/vaults.md`, "Browser end-to-end tests"; the shell's checks are in `docs/reference/shell.md`, "Browser end-to-end tests", the devnet wallet's in `docs/reference/devnet.md`, the country check's in `docs/reference/country-check.md`, "Browser end-to-end tests", and those of the signed terms in `docs/reference/terms-acceptance.md`.
 
 ## Dependencies
 

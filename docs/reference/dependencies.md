@@ -140,7 +140,7 @@ Version 2.14.16 brings `@wagmi/connectors` 5.7.12, which brings WalletConnect 2.
 - Install scripts: none.
 - Changes: the version and dependency moves were read in the lockfile's diff.
   The package's own code was read only in the saved diff from 2.14.11, which shows the version number and one new experimental hook, `useWaitForCallsStatus`.
-  The app imports about a dozen hooks and functions from it (`useAccount`, `useReadContract`, `useReadContracts`, `usePublicClient`, `useWalletClient`, `useChainId`, `useSwitchChain`, `useDisconnect`, `createConfig`, `http` and `WagmiProvider`), plus the `injected` connector and the chain list.
+  The app imports about a dozen hooks and functions from it (`useAccount`, `useReadContract`, `useReadContracts`, `usePublicClient`, `useWalletClient`, `useSignMessage`, `useChainId`, `useSwitchChain`, `useDisconnect`, `createConfig`, `http` and `WagmiProvider`), plus the `injected` connector and the chain list.
 
 ### Fork decision
 
