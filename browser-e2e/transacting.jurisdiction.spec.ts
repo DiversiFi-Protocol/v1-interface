@@ -321,22 +321,24 @@ test('a page opened in Germany and pressed in the United States asks the wallet 
   page,
   baseURL,
 }) => {
-  const visitor = await placeVisitor(page, baseURL!, GERMANY);
-  const asked = watchWalletRequests(page);
-  await openConnected(page, usdPrimePath, saver);
-  const deposit = page.getByTestId('usd-prime-deposit');
-  await deposit.getByTestId('usd-prime-deposit-amount').fill('300');
-  const submit = deposit.getByTestId('usd-prime-deposit-submit');
-  await expect(submit).toHaveText('Approve and request deposit');
-  await expect(submit).toBeEnabled();
-  await expect(banner(page)).toHaveCount(0);
+  await onSnapshot(async () => {
+    const visitor = await placeVisitor(page, baseURL!, GERMANY);
+    const asked = watchWalletRequests(page);
+    await openConnected(page, usdPrimePath, saver);
+    const deposit = page.getByTestId('usd-prime-deposit');
+    await deposit.getByTestId('usd-prime-deposit-amount').fill('300');
+    const submit = deposit.getByTestId('usd-prime-deposit-submit');
+    await expect(submit).toHaveText('Approve and request deposit');
+    await expect(submit).toBeEnabled();
+    await expect(banner(page)).toHaveCount(0);
 
-  visitor.moveTo(UNITED_STATES);
-  await submit.click();
-  await expect(banner(page)).toBeVisible();
-  await expect(submit).toHaveText('Unavailable in your jurisdiction');
-  await expect(submit).toBeDisabled();
-  expect(asked).toEqual([]);
+    visitor.moveTo(UNITED_STATES);
+    await submit.click();
+    await expect(banner(page)).toBeVisible();
+    await expect(submit).toHaveText('Unavailable in your jurisdiction');
+    await expect(submit).toBeDisabled();
+    expect(asked).toEqual([]);
+  });
 });
 
 test('a visitor who moves between the approval and the request has only the approval sent', async ({
@@ -399,22 +401,24 @@ test('when the site cannot say where the visitor is, nothing is sent and the but
   page,
   baseURL,
 }) => {
-  await placeVisitor(page, baseURL!, GERMANY);
-  const asked = watchWalletRequests(page);
-  await openConnected(page, usdPrimePath, saver);
-  const deposit = page.getByTestId('usd-prime-deposit');
-  await deposit.getByTestId('usd-prime-deposit-amount').fill('300');
-  const submit = deposit.getByTestId('usd-prime-deposit-submit');
-  await expect(submit).toBeEnabled();
+  await onSnapshot(async () => {
+    await placeVisitor(page, baseURL!, GERMANY);
+    const asked = watchWalletRequests(page);
+    await openConnected(page, usdPrimePath, saver);
+    const deposit = page.getByTestId('usd-prime-deposit');
+    await deposit.getByTestId('usd-prime-deposit-amount').fill('300');
+    const submit = deposit.getByTestId('usd-prime-deposit-submit');
+    await expect(submit).toBeEnabled();
 
-  await page.route(new URL('/terms-version.json', baseURL).href, (route) => route.abort());
-  await submit.click();
-  await expect(submit).toHaveText('We could not check your location');
-  await expect(submit).toBeDisabled();
-  expect(asked).toEqual([]);
+    await page.route(new URL('/terms-version.json', baseURL).href, (route) => route.abort());
+    await submit.click();
+    await expect(submit).toHaveText('We could not check your location');
+    await expect(submit).toBeDisabled();
+    expect(asked).toEqual([]);
 
-  await page.unroute(new URL('/terms-version.json', baseURL).href);
-  await deposit.getByRole('button', { name: 'Reload' }).click();
-  await expect(submit).toHaveText('Request deposit');
-  await expect(banner(page)).toHaveCount(0);
+    await page.unroute(new URL('/terms-version.json', baseURL).href);
+    await deposit.getByRole('button', { name: 'Reload' }).click();
+    await expect(submit).toHaveText('Request deposit');
+    await expect(banner(page)).toHaveCount(0);
+  });
 });
