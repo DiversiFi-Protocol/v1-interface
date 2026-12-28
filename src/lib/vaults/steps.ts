@@ -15,6 +15,7 @@ import { chain } from '@/constants/chain';
 import type { VaultKind } from '@/constants/vaults';
 
 import { queryClient } from '@/lib/queryClient';
+import { transactingRefusalIn } from '@/lib/transacting/refusals';
 import {
   TransactionNotConfirmedError,
   waitForTransactionConfirmation,
@@ -119,8 +120,9 @@ export const stepOf = ({
           gas: withGasHeadroom(gasEstimate),
         } as unknown as Parameters<WalletClient['writeContract']>[0]);
       } catch (error) {
-        // Only a refusal says the wallet did not send it: any other error can come after the wallet broadcast it.
-        if (isWalletRejection(error)) throw error;
+        // Only a refusal, the person's or the app's own, says the wallet did not send it: any other error can come
+        // after the wallet broadcast it.
+        if (isWalletRejection(error) || transactingRefusalIn(error) != null) throw error;
         throw new SendOutcomeUnknownError(description, error);
       }
       const receipt = await waitForTransactionConfirmation({ client, hash, description });
@@ -247,6 +249,8 @@ export const vaultFailureMessage = (error: unknown) => {
   }
   if (isWalletRejection(error))
     return 'You declined the request in your wallet, so nothing was sent.';
+  const appRefusal = transactingRefusalIn(error);
+  if (appRefusal != null) return appRefusal.shortMessage;
   const refusal = contractRevertName(error);
   if (refusal != null) {
     return (

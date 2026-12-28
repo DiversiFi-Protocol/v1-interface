@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 import InfoTip from '@/design/InfoTip';
 import { type Address, formatUnits, parseUnits } from 'viem';
-import { useAccount, usePublicClient, useWalletClient } from 'wagmi';
+import { useAccount, usePublicClient } from 'wagmi';
 
 import { chain } from '@/constants/chain';
 import type { VaultEntry } from '@/constants/vaults';
@@ -89,7 +89,6 @@ function VaultActionButton({
   flowKey: string | undefined;
   steps: VaultStep[];
 }) {
-  const signer = useWalletClient();
   const network = useWalletNetwork();
   const flow = useVaultFlow({ flowKey, actionLabel: label });
   const busy = flow.isRunning;
@@ -100,11 +99,9 @@ function VaultActionButton({
         type="button"
         className={`btn btn-secondary ${s.smallButton}`}
         onClick={
-          offersNetworkSwitch
-            ? network.switchToAppChain
-            : () => signer.data != null && void flow.start(steps, signer.data, undefined)
+          offersNetworkSwitch ? network.switchToAppChain : () => void flow.start(steps, undefined)
         }
-        disabled={offersNetworkSwitch ? network.isSwitching : busy || signer.data == null}
+        disabled={offersNetworkSwitch ? network.isSwitching : busy || !flow.isWalletReady}
         aria-label={busy ? `${label} pending` : undefined}
         data-testid={testId}
       >
@@ -252,7 +249,6 @@ function UsdPrimeRequestForm({
   const [maxFeeEdited, setMaxFeeEdited] = useState(false);
   const [maxFeeOpen, setMaxFeeOpen] = useState(false);
   const { address } = useAccount();
-  const signer = useWalletClient();
   const network = useWalletNetwork();
 
   // Its refusals are worded for one token ("USDC has 6 decimal places"), which "shares" cannot stand in for.
@@ -482,12 +478,12 @@ function UsdPrimeRequestForm({
     split,
   });
   const run = async () => {
-    if (signer.data == null || steps.length === 0) return;
-    await flow.start(steps, signer.data, inputsWith(undefined));
+    if (steps.length === 0) return;
+    await flow.start(steps, inputsWith(undefined));
   };
   const runSplit = async () => {
-    if (signer.data == null || splitSteps.length === 0 || offeredSplit == null) return;
-    await flow.start(splitSteps, signer.data, inputsWith(offeredSplit));
+    if (splitSteps.length === 0 || offeredSplit == null) return;
+    await flow.start(splitSteps, inputsWith(offeredSplit));
   };
 
   return (
@@ -718,7 +714,7 @@ function UsdPrimeRequestForm({
           disabled={
             offersNetworkSwitch
               ? network.isSwitching
-              : busy || splitSteps.length === 0 || signer.data == null
+              : busy || splitSteps.length === 0 || !flow.isWalletReady
           }
           aria-label={busy && sendingSplit != null ? 'Split pending' : undefined}
           data-testid={`${testId}-split`}
@@ -738,7 +734,7 @@ function UsdPrimeRequestForm({
           disabled={
             offersNetworkSwitch
               ? network.isSwitching
-              : busy || steps.length === 0 || signer.data == null
+              : busy || steps.length === 0 || !flow.isWalletReady
           }
           aria-label={busy && sendingSplit == null ? `${actionLabel} pending` : undefined}
           data-testid={`${testId}-submit`}

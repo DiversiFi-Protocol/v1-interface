@@ -9,7 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useModal } from 'connectkit';
 import { toast } from 'sonner';
 import { type WalletClient } from 'viem';
-import { useAccount, useDisconnect, useSwitchChain, useWalletClient } from 'wagmi';
+import { useAccount, useDisconnect, useSwitchChain } from 'wagmi';
 
 import {
   chainId as APP_CHAIN_ID,
@@ -44,6 +44,7 @@ import {
 } from '@/hooks/ReserveManager/routerHooks';
 import { useAssetBalances } from '@/hooks/useAssetBalances';
 import { useDebounce } from '@/hooks/useDebounce';
+import { useTransactingWallet } from '@/hooks/useTransactingWallet';
 
 import { MustBigNumber } from '@/lib/numbers';
 import { objectFromEntries } from '@/lib/objectHelpers';
@@ -143,23 +144,53 @@ function isRejection(e: unknown) {
  * Runs a job's approve and sign steps: a one-step job runs once directly; a multi-step job is handed to the
  * auto-runner, which runs each step after the previous one succeeds; an error stops and offers a retry of the same
  * step. A step never starts while another still waits for the wallet, so the wallet is never asked twice, and a retried
- * final step counts as done, so the confirmation screen shows.
+ * final step counts as done, so the confirmation screen shows. Each press requests the wallet, and without one the
+ * screen stays as it was before the press.
  */
-function useStepRunner(signer: WalletClient | undefined, onComplete: () => void) {
+function useStepRunner(
+  requestWallet: () => Promise<WalletClient | undefined>,
+  onComplete: () => void
+) {
   const [steps, setSteps] = useState<Step[]>(); // multi-step jobs only
   const [single, setSingle] = useState<Step[]>(); // a one-step job, kept for retry; never auto-run
   const [idx, setIdx] = useState(0);
   const [error, setError] = useState<unknown>();
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
+  const wallet = useRef<WalletClient | undefined>(undefined);
   const done = useRef(onComplete);
   done.current = onComplete;
 
-  const run = async (step: Step, wallet: WalletClient) => {
-    if (running.current) return null;
+  // Counts the presses, and the screen being left, so a wallet that is granted after either sends nothing.
+  const press = useRef(0);
+  useEffect(
+    () => () => {
+      press.current += 1;
+    },
+    []
+  );
+
+  /** Locks the screen, requests the wallet and says whether this press may go on with it. */
+  const takeWallet = async () => {
+    const thisPress = ++press.current;
+    setBusy(true);
+    setError(undefined);
+    const granted = await requestWallet();
+    if (thisPress !== press.current) return false;
+    if (granted == null) {
+      setBusy(busy);
+      setError(error);
+      return false;
+    }
+    wallet.current = granted;
+    return true;
+  };
+
+  const run = async (step: Step) => {
+    if (running.current || wallet.current == null) return null;
     running.current = true;
     try {
-      return await step.execute(wallet);
+      return await step.execute(wallet.current);
     } finally {
       running.current = false;
     }
@@ -167,30 +198,28 @@ function useStepRunner(signer: WalletClient | undefined, onComplete: () => void)
 
   useEffect(() => {
     async function autoPromptSteps() {
-      if (steps == null || steps.length === 0 || steps[idx] == null || signer == null) return;
-      const res = await run(steps[idx], signer);
+      if (steps == null || steps.length === 0 || steps[idx] == null) return;
+      const res = await run(steps[idx]);
       if (!res) return;
       if (res.success && idx < steps.length - 1) setIdx((prev) => prev + 1);
       else if (res.success) done.current();
       if (!res.success && res.error) setError(res.error);
     }
     autoPromptSteps();
-  }, [steps, idx, signer]);
+  }, [steps, idx]);
 
   const start = async (all: Step[] | undefined) => {
     const first = all?.at(0);
-    if (all == null || all.length === 0 || !signer || !first) {
+    if (all == null || all.length === 0 || !first) {
       toast.error('Something went wrong');
       return;
     }
-    if (running.current) return;
-    setError(undefined);
-    setBusy(true);
+    if (running.current || !(await takeWallet())) return;
     setIdx(0);
     if (all.length === 1) {
       setSteps(undefined);
       setSingle(all);
-      const res = await run(first, signer);
+      const res = await run(first);
       if (!res) return;
       if (res.success) done.current();
       else {
@@ -206,9 +235,8 @@ function useStepRunner(signer: WalletClient | undefined, onComplete: () => void)
   const retry = async () => {
     if (single) return start(single);
     const step = steps?.[idx];
-    if (step == null || signer == null) return;
-    setError(undefined);
-    const res = await run(step, signer);
+    if (step == null || running.current || !(await takeWallet())) return;
+    const res = await run(step);
     if (!res) return;
     if (res.success && idx < steps!.length - 1) setIdx((prev) => prev + 1);
     else if (res.success) done.current();
@@ -216,6 +244,7 @@ function useStepRunner(signer: WalletClient | undefined, onComplete: () => void)
   };
 
   const reset = useCallback(() => {
+    press.current += 1;
     setSteps(undefined);
     setSingle(undefined);
     setIdx(0);
@@ -317,7 +346,7 @@ export default function AppScreen() {
   const { disconnect } = useDisconnect();
   const { switchChain } = useSwitchChain();
   const { setOpen: openConnectKit } = useModal();
-  const signer = useWalletClient();
+  const { isWalletReady, requestWallet } = useTransactingWallet();
 
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
@@ -515,7 +544,7 @@ export default function AppScreen() {
     setDone(null);
     runner.reset();
   };
-  const runner = useStepRunner(signer.data ?? undefined, () => {
+  const runner = useStepRunner(requestWallet, () => {
     setDone({
       at: Date.now(),
       title: isSwap ? 'swap confirmed.' : isMint ? 'mint confirmed.' : 'redemption confirmed.',
@@ -1085,7 +1114,10 @@ export default function AppScreen() {
                   type="button"
                   className={`btn btn-primary ${s.b52}`}
                   style={{ flex: 2 }}
-                  disabled={runner.error == null && (runner.busy || !activeSteps?.length)}
+                  disabled={
+                    !isWalletReady ||
+                    (runner.error == null && (runner.busy || !activeSteps?.length))
+                  }
                   onClick={runner.error != null ? runner.retry : confirm}
                 >
                   {runner.busy && runner.error == null

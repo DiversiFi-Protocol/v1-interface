@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 import { toast } from 'sonner';
-import type { WalletClient } from 'viem';
+
+import { useTransactingWallet } from '@/hooks/useTransactingWallet';
 
 import { mayHaveBeenSent, type VaultStep, vaultFailureMessage } from '@/lib/vaults/steps';
 import {
@@ -35,6 +36,7 @@ export function useVaultFlow<Inputs = undefined>({
 }) {
   const snapshot = useCallback(() => getVaultFlow<Inputs>(flowKey), [flowKey]);
   const flow = useSyncExternalStore(subscribeToVaultFlows, snapshot, snapshot);
+  const { isWalletReady, requestWallet } = useTransactingWallet();
 
   const succeededCallback = useRef(onSucceeded);
   succeededCallback.current = onSucceeded;
@@ -54,9 +56,9 @@ export function useVaultFlow<Inputs = undefined>({
   useEffect(() => (flowKey == null ? undefined : showVaultFlowFailure(flowKey)), [flowKey]);
 
   const start = useCallback(
-    async (steps: readonly VaultStep[], signer: WalletClient, inputs: Inputs) => {
+    async (steps: readonly VaultStep[], inputs: Inputs) => {
       if (flowKey == null) return;
-      const finished = await startVaultFlow({ key: flowKey, steps, signer, inputs });
+      const finished = await startVaultFlow({ key: flowKey, steps, requestWallet, inputs });
       if (finished?.status === 'failed' && !isVaultFlowFailureShown(flowKey)) {
         const title = mayHaveBeenSent(finished.error)
           ? `${actionLabel} was not confirmed`
@@ -66,7 +68,7 @@ export function useVaultFlow<Inputs = undefined>({
         });
       }
     },
-    [flowKey, actionLabel]
+    [flowKey, actionLabel, requestWallet]
   );
 
   return {
@@ -80,6 +82,9 @@ export function useVaultFlow<Inputs = undefined>({
     /** Which step of the failed flow failed, by its index, and how many steps it had. */
     failedStep:
       flow?.status === 'failed' ? { index: flow.stepIndex, of: flow.steps.length } : undefined,
+    /** Whether a wallet is connected that may be asked to send. */
+    isWalletReady,
+    /** Runs the steps, once the account may transact (`useTransactingWallet`). */
     start,
     clearSucceeded: useCallback(() => setSucceededSinceCleared(false), []),
     dismissFailure: useCallback(() => {

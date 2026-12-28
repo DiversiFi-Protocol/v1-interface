@@ -1,7 +1,7 @@
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 
 import { formatUnits, maxUint256, parseUnits } from 'viem';
-import { useAccount, useWalletClient } from 'wagmi';
+import { useAccount } from 'wagmi';
 
 import type { VaultEntry } from '@/constants/vaults';
 
@@ -99,7 +99,6 @@ export default function VaultActionForm({
 }) {
   const [amount, setAmount] = useState('');
   const { address } = useAccount();
-  const signer = useWalletClient();
   const network = useWalletNetwork();
 
   const typed = parseAmountInput(amount, tokenDecimals, tokenSymbol);
@@ -174,9 +173,9 @@ export default function VaultActionForm({
     flow.clearSucceeded();
   };
   const run = async () => {
-    if (signer.data == null || steps.length === 0) return;
+    if (steps.length === 0) return;
     // A failed flow restarts from the steps as they stand now: an approval that went through has left the list.
-    await flow.start(steps, signer.data, { amount });
+    await flow.start(steps, { amount });
   };
 
   return (
@@ -277,7 +276,7 @@ export default function VaultActionForm({
         disabled={
           offersNetworkSwitch
             ? network.isSwitching
-            : busy || steps.length === 0 || signer.data == null
+            : busy || steps.length === 0 || !flow.isWalletReady
         }
         aria-label={busy ? `${actionLabel} pending` : undefined}
         data-testid={`${testId}-submit`}
@@ -300,7 +299,6 @@ export function VaultClaimButton({
   flowKey: string | undefined;
   steps: VaultStep[];
 }) {
-  const signer = useWalletClient();
   const network = useWalletNetwork();
   const flow = useVaultFlow({ flowKey, actionLabel: label });
   const busy = flow.isRunning;
@@ -311,11 +309,9 @@ export function VaultClaimButton({
         type="button"
         className={`btn btn-secondary ${s.smallButton}`}
         onClick={
-          offersNetworkSwitch
-            ? network.switchToAppChain
-            : () => signer.data != null && void flow.start(steps, signer.data, undefined)
+          offersNetworkSwitch ? network.switchToAppChain : () => void flow.start(steps, undefined)
         }
-        disabled={offersNetworkSwitch ? network.isSwitching : busy || signer.data == null}
+        disabled={offersNetworkSwitch ? network.isSwitching : busy || !flow.isWalletReady}
         aria-label={busy ? `${label} pending` : undefined}
         data-testid={testId}
       >
