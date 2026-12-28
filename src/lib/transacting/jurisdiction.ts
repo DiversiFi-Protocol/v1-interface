@@ -37,13 +37,20 @@ export const subscribeToJurisdiction = (listener: () => void) => {
 
 const ANSWER_WITHIN_MS = 10_000;
 
+/** Any path would do, since the Worker puts its answer on every one. This one is never kept by a cache. */
+const ASKED_PATH = '/terms-version.json';
+
 /** The Worker's answer for where the visitor is now, or null when none came. */
 const askTheSite = async () => {
   // Not `AbortSignal.timeout`, which iPhones have only from iOS 16.
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), ANSWER_WITHIN_MS);
   try {
-    const answer = await fetch('/', { method: 'HEAD', cache: 'no-store', signal: abort.signal });
+    const answer = await fetch(ASKED_PATH, {
+      method: 'HEAD',
+      cache: 'no-store',
+      signal: abort.signal,
+    });
     return answer.headers.get('X-DFI-Transacting');
   } catch {
     return null;

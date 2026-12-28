@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import InfoTip from '@/design/InfoTip';
+import PlaceRefusedButton from '@/design/PlaceRefusedButton';
 import { type Address, formatUnits, parseUnits } from 'viem';
 import { useAccount, usePublicClient } from 'wagmi';
 
@@ -92,7 +93,7 @@ function VaultActionButton({
   const network = useWalletNetwork();
   const flow = useVaultFlow({ flowKey, actionLabel: label });
   const busy = flow.isRunning;
-  const offersNetworkSwitch = network.isWrongNetwork && !busy;
+  const offersNetworkSwitch = network.isWrongNetwork && !busy && flow.placeRefusal == null;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
       <button
@@ -413,8 +414,9 @@ function UsdPrimeRequestForm({
       : maxFeeEdited
         ? maxFee
         : defaultMaxFee(partQuote.total, vault.assetDecimals);
+  const { placeRefusal } = flow;
   const offeredSplit = ((): WithdrawalSplit | undefined => {
-    if (splitParts == null || blocker != null) return undefined;
+    if (splitParts == null || blocker != null || placeRefusal != null) return undefined;
     const first = firstQuote.quote;
     const second = secondQuote.quote;
     const firstMaxFee = partMaxFee(first);
@@ -463,7 +465,7 @@ function UsdPrimeRequestForm({
       : needsApproval
         ? `Approve and ${actionLabel.toLowerCase()}`
         : actionLabel;
-  const offersNetworkSwitch = network.isWrongNetwork && !busy;
+  const offersNetworkSwitch = network.isWrongNetwork && !busy && placeRefusal == null;
   const failure = flow.failure == null ? null : vaultFailureMessage(flow.failure);
   const inAsset = (value: bigint | undefined) =>
     formatUnitsWithSymbol(value, vault.assetDecimals, vault.assetSymbol);
@@ -667,25 +669,25 @@ function UsdPrimeRequestForm({
           isOver={isOverAvailable}
         />
       )}
-      {network.isWrongNetwork && (
+      {network.isWrongNetwork && placeRefusal == null && (
         <p className={s.small}>
           Your wallet is on another network. Switch it to {network.appChainName} to{' '}
           {actionLabel.toLowerCase()}.
         </p>
       )}
-      {blocker != null && (
+      {blocker != null && placeRefusal == null && (
         <p className={s.small} data-testid={`${testId}-blocker`}>
           {blocker}
         </p>
       )}
-      {isOverAvailable && blocker == null && (
+      {isOverAvailable && blocker == null && placeRefusal == null && (
         <p className={s.small} data-testid={`${testId}-over-available`}>
           {cash?.isFloor
             ? 'May be more than is available now. Whole, it would then wait until the vault has the cash.'
             : 'More than is available now. Whole, it waits until the vault has the cash.'}
         </p>
       )}
-      {needsApproval && blocker == null && units != null && (
+      {needsApproval && blocker == null && units != null && placeRefusal == null && (
         <p className={s.small} data-testid={`${testId}-approval`}>
           Your wallet first approves exactly{' '}
           {formatUnitsWithSymbol(units, tokenDecimals, tokenSymbol)} for{' '}
@@ -726,7 +728,10 @@ function UsdPrimeRequestForm({
               : `Split: ${wholeUnits(shownSplit.firstReceived, vault.assetDecimals)} now, ${wholeUnits(shownSplit.secondReceived, vault.assetDecimals)} later`}
         </button>
       )}
-      {!(shownSplit != null && offersNetworkSwitch) && (
+      {placeRefusal != null && (
+        <PlaceRefusedButton refusal={placeRefusal} testId={`${testId}-submit`} />
+      )}
+      {placeRefusal == null && !(shownSplit != null && offersNetworkSwitch) && (
         <button
           type="button"
           className={`btn ${shownSplit != null ? 'btn-secondary' : 'btn-primary'} ${s.actionButton}`}

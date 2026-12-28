@@ -1,15 +1,39 @@
 import { type Address, BaseError } from 'viem';
 
 import { isHighRiskAccount } from './highRiskAccounts';
+import {
+  askJurisdictionAgain,
+  type JurisdictionStanding,
+  jurisdictionStanding,
+} from './jurisdiction';
+
+/** A refusal for where the visitor is, whatever account they connect. */
+export type PlaceRefusal = { reason: 'unauthorized-jurisdiction' | 'unchecked-location' };
 
 /** Why an account may not transact in the app. */
-export type TransactingRefusal = { reason: 'high-risk-wallet' };
+export type TransactingRefusal = { reason: 'high-risk-wallet' } | PlaceRefusal;
+
+/** The place part of a refusal, which is said on the buttons themselves. */
+export const placeRefusalIn = (
+  refusal: TransactingRefusal | undefined
+): PlaceRefusal | undefined =>
+  refusal?.reason === 'unauthorized-jurisdiction' || refusal?.reason === 'unchecked-location'
+    ? { reason: refusal.reason }
+    : undefined;
 
 type TransactingRule = {
-  /** The refusal as the page knows it, asking nobody, so a button can show it before it is pressed. */
-  atRest?: (account: Address) => TransactingRefusal | undefined;
+  /**
+   * The refusal as the page knows it, asking nobody, so a button can show it before it is pressed, and before an
+   * account is connected.
+   */
+  atRest?: (account: Address | undefined) => TransactingRefusal | undefined;
   /** The refusal asked for again before every send; `atRest` when it is left out. */
   beforeSend?: (account: Address) => Promise<TransactingRefusal | undefined>;
+};
+
+const refusalForStanding = (standing: JurisdictionStanding): PlaceRefusal | undefined => {
+  if (standing === 'allowed') return undefined;
+  return { reason: standing === 'blocked' ? 'unauthorized-jurisdiction' : 'unchecked-location' };
 };
 
 /**
@@ -18,11 +42,16 @@ type TransactingRule = {
  */
 const TRANSACTING_RULES: readonly TransactingRule[] = [
   {
-    atRest: (account) => (isHighRiskAccount(account) ? { reason: 'high-risk-wallet' } : undefined),
+    atRest: (account) =>
+      account != null && isHighRiskAccount(account) ? { reason: 'high-risk-wallet' } : undefined,
+  },
+  {
+    atRest: () => refusalForStanding(jurisdictionStanding()),
+    beforeSend: async () => refusalForStanding(await askJurisdictionAgain()),
   },
 ];
 
-export const refusalAtRest = (account: Address) => {
+export const refusalAtRest = (account: Address | undefined) => {
   for (const { atRest } of TRANSACTING_RULES) {
     const refusal = atRest?.(account);
     if (refusal != null) return refusal;
@@ -40,6 +69,9 @@ export const refusalBeforeSend = async (account: Address) => {
 
 const REFUSAL_SENTENCE: Record<TransactingRefusal['reason'], string> = {
   'high-risk-wallet': 'Your address is restricted, so this wasn’t sent.',
+  'unauthorized-jurisdiction':
+    'Transactions are unavailable in your jurisdiction, so this wasn’t sent.',
+  'unchecked-location': 'We could not check your location, so this wasn’t sent.',
 };
 
 /** A request the app refused to pass on to the wallet. The wallet never saw it, so nothing was sent. */

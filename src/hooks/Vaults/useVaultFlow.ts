@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 
 import { useTransactingWallet } from '@/hooks/useTransactingWallet';
 
+import { placeRefusalIn } from '@/lib/transacting/refusals';
 import { mayHaveBeenSent, type VaultStep, vaultFailureMessage } from '@/lib/vaults/steps';
 import {
   dismissVaultFlow,
@@ -36,7 +37,7 @@ export function useVaultFlow<Inputs = undefined>({
 }) {
   const snapshot = useCallback(() => getVaultFlow<Inputs>(flowKey), [flowKey]);
   const flow = useSyncExternalStore(subscribeToVaultFlows, snapshot, snapshot);
-  const { isWalletReady, requestWallet } = useTransactingWallet();
+  const { isWalletReady, refusal, requestWallet } = useTransactingWallet();
 
   const succeededCallback = useRef(onSucceeded);
   succeededCallback.current = onSucceeded;
@@ -71,12 +72,14 @@ export function useVaultFlow<Inputs = undefined>({
     [flowKey, actionLabel, requestWallet]
   );
 
+  const isRunning = flow?.status === 'running' || flow?.status === 'succeeded';
+
   return {
     /** What the form held when the running or failed flow started. */
     inputs: flow?.status === 'succeeded' ? undefined : flow?.inputs,
     /** True while the flow runs, and in a render that sees it succeed before `onSucceeded` has run: the form still
      *  holds what was just sent, so nothing can be sent again from it. */
-    isRunning: flow?.status === 'running' || flow?.status === 'succeeded',
+    isRunning,
     hasSucceeded: flow?.status === 'succeeded' || succeededSinceCleared,
     failure: flow?.status === 'failed' ? flow.error : undefined,
     /** Which step of the failed flow failed, by its index, and how many steps it had. */
@@ -84,6 +87,8 @@ export function useVaultFlow<Inputs = undefined>({
       flow?.status === 'failed' ? { index: flow.stepIndex, of: flow.steps.length } : undefined,
     /** Whether a wallet is connected that may be asked to send. */
     isWalletReady,
+    /** Why nobody may start this from where the visitor is. Left out while it runs, so the form goes on saying it does. */
+    placeRefusal: isRunning ? undefined : placeRefusalIn(refusal),
     /** Runs the steps, once the account may transact (`useTransactingWallet`). */
     start,
     clearSucceeded: useCallback(() => setSucceededSinceCleared(false), []),

@@ -48,10 +48,12 @@ import { useTransactingWallet } from '@/hooks/useTransactingWallet';
 
 import { MustBigNumber } from '@/lib/numbers';
 import { objectFromEntries } from '@/lib/objectHelpers';
+import { placeRefusalIn, transactingRefusalIn } from '@/lib/transacting/refusals';
 import { formatUnitsWithSymbol } from '@/lib/vaults/amounts';
 
 import DfiusdV1Notice from './DfiusdV1Notice';
 import InfoTip from './InfoTip';
+import PlaceRefusedButton from './PlaceRefusedButton';
 import { ReserveBar } from './ReserveBar';
 import s from './app.module.css';
 import { type Coin, RESERVE_PAGE_URL, f2, hhmm } from './coinData';
@@ -346,7 +348,8 @@ export default function AppScreen() {
   const { disconnect } = useDisconnect();
   const { switchChain } = useSwitchChain();
   const { setOpen: openConnectKit } = useModal();
-  const { isWalletReady, requestWallet } = useTransactingWallet();
+  const { isWalletReady, refusal, requestWallet } = useTransactingWallet();
+  const placeRefusal = placeRefusalIn(refusal);
 
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
@@ -570,6 +573,7 @@ export default function AppScreen() {
   const statedLeast = reviewedSteps?.find((x) => x.type === 'swap')?.minAmountOut;
   const rejected = runner.error != null && isRejection(runner.error);
   const failed = runner.error != null && !rejected;
+  const isSending = runner.busy && runner.error == null;
 
   /* ---------- amount input ---------- */
   const onAmount = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -714,7 +718,9 @@ export default function AppScreen() {
             <div className={s.connect}>
               <Mark size={72} />
               <p className="h3" style={{ maxWidth: '18em' }}>
-                connect a wallet to swap, mint or redeem DFiUSD.
+                {placeRefusal == null
+                  ? 'connect a wallet to swap, mint or redeem DFiUSD.'
+                  : 'connect a wallet to see your balance.'}
               </p>
               <button
                 type="button"
@@ -913,19 +919,23 @@ export default function AppScreen() {
                   </dl>
 
                   {deprecationLine}
-                  <button
-                    type="button"
-                    className={`btn btn-primary ${s.b52}`}
-                    disabled={!swapValid}
-                    onClick={() => {
-                      if (swapValid) {
-                        setSwapIdx(sIdx);
-                        setStep('review');
-                      }
-                    }}
-                  >
-                    review swap
-                  </button>
+                  {placeRefusal != null ? (
+                    <PlaceRefusedButton refusal={placeRefusal} isLowercase testId="dfiusd-submit" />
+                  ) : (
+                    <button
+                      type="button"
+                      className={`btn btn-primary ${s.b52}`}
+                      disabled={!swapValid}
+                      onClick={() => {
+                        if (swapValid) {
+                          setSwapIdx(sIdx);
+                          setStep('review');
+                        }
+                      }}
+                    >
+                      review swap
+                    </button>
+                  )}
                   <div className={s.alts}>
                     <button type="button" className={s.advLink} onClick={() => goTab('contribute')}>
                       or mint &amp; redeem with the reserve directly →
@@ -1002,14 +1012,18 @@ export default function AppScreen() {
                     )}
                   </dl>
                   {deprecationLine}
-                  <button
-                    type="button"
-                    className={`btn btn-primary ${s.b52}`}
-                    disabled={!valid}
-                    onClick={() => valid && setStep('review')}
-                  >
-                    review {isMint ? 'mint' : 'redeem'}
-                  </button>
+                  {placeRefusal != null ? (
+                    <PlaceRefusedButton refusal={placeRefusal} isLowercase testId="dfiusd-submit" />
+                  ) : (
+                    <button
+                      type="button"
+                      className={`btn btn-primary ${s.b52}`}
+                      disabled={!valid}
+                      onClick={() => valid && setStep('review')}
+                    >
+                      review {isMint ? 'mint' : 'redeem'}
+                    </button>
+                  )}
                 </>
               )}
             </div>
@@ -1094,7 +1108,8 @@ export default function AppScreen() {
               )}
               {failed && (
                 <p role="alert" className="small" style={{ color: 'var(--crit)' }}>
-                  that step didn’t go through. you can try it again.
+                  {transactingRefusalIn(runner.error)?.shortMessage.toLowerCase() ??
+                    'that step didn’t go through. you can try it again.'}
                 </p>
               )}
               <div className={s.btnRow}>
@@ -1102,7 +1117,7 @@ export default function AppScreen() {
                   type="button"
                   className={`btn btn-secondary ${s.b52}`}
                   style={{ flex: 1 }}
-                  disabled={runner.busy && runner.error == null}
+                  disabled={isSending}
                   onClick={() => {
                     setStep('amount');
                     runner.reset();
@@ -1110,22 +1125,23 @@ export default function AppScreen() {
                 >
                   back
                 </button>
-                <button
-                  type="button"
-                  className={`btn btn-primary ${s.b52}`}
-                  style={{ flex: 2 }}
-                  disabled={
-                    !isWalletReady ||
-                    (runner.error == null && (runner.busy || !activeSteps?.length))
-                  }
-                  onClick={runner.error != null ? runner.retry : confirm}
-                >
-                  {runner.busy && runner.error == null
-                    ? 'waiting…'
-                    : runner.error != null
-                      ? 'try again'
-                      : 'confirm'}
-                </button>
+                {placeRefusal != null && !isSending ? (
+                  <div style={{ flex: 2 }}>
+                    <PlaceRefusedButton refusal={placeRefusal} isLowercase testId="dfiusd-submit" />
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    className={`btn btn-primary ${s.b52}`}
+                    style={{ flex: 2 }}
+                    disabled={
+                      !isWalletReady || isSending || (runner.error == null && !activeSteps?.length)
+                    }
+                    onClick={runner.error != null ? runner.retry : confirm}
+                  >
+                    {isSending ? 'waiting…' : runner.error != null ? 'try again' : 'confirm'}
+                  </button>
+                )}
               </div>
             </div>
           )}
