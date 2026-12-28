@@ -9,15 +9,19 @@ export default function JurisdictionBanner() {
   return (
     // Search engines visit from the United States, and their results would quote the strip.
     <div className={s.banner} data-nosnippet data-testid="jurisdiction-banner">
-      <p role="alert">you are accessing this app from an unauthorized jurisdiction</p>
-      <InfoTip
-        label="about this banner"
-        testId="jurisdiction-banner-info"
-        textClassName={s.explanation}
-      >
-        you can look around. nothing here is offered in your jurisdiction, and no transaction can be
-        sent from it.
-      </InfoTip>
+      <p>
+        <span role="alert">you are accessing this app from an unauthorized jurisdiction</span>
+        {/* Keeps the icon on the line of the last word. */}
+        {'\u00a0'}
+        <InfoTip
+          label="about this banner"
+          testId="jurisdiction-banner-info"
+          textClassName={s.explanation}
+        >
+          you can look around. nothing here is offered in your jurisdiction, and no transaction can
+          be sent from it.
+        </InfoTip>
+      </p>
     </div>
   );
 }

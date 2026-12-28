@@ -51,6 +51,15 @@ const expectBannerOnTop = async (page: Page, viewport: { width: number }) => {
   return strip.height;
 };
 
+/** The line the sentence ends on, since on a phone it takes two. */
+const lastLineOfSentence = (page: Page) =>
+  banner(page)
+    .getByText(SENTENCE, { exact: true })
+    .evaluate((sentence) => {
+      const { right, top, bottom } = [...sentence.getClientRects()].at(-1)!;
+      return { right, top, bottom };
+    });
+
 const scrollToTheEnd = (page: Page) =>
   page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
 
@@ -82,14 +91,22 @@ for (const [device, viewport] of Object.entries(VIEWPORTS)) {
       }
     });
 
-    test('its info icon says what the visitor can and cannot do, inside the window', async ({
+    test('its info icon follows the last word and says what the visitor can and cannot do, inside the window', async ({
       page,
       baseURL,
     }) => {
       await visitFrom(page, baseURL!, { country: 'IR' });
       await page.goto('/');
       await expectBannerOnTop(page, viewport);
-      await page.getByRole('button', { name: 'about this banner' }).click();
+      const icon = page.getByRole('button', { name: 'about this banner' });
+      // The approved drawing has the icon right after the last word, on its line, however many lines there are.
+      const lastLine = await lastLineOfSentence(page);
+      const { x, y, height } = await boxOf(icon);
+      expect(x - lastLine.right).toBeGreaterThanOrEqual(0);
+      expect(x - lastLine.right).toBeLessThanOrEqual(8);
+      expect(y + height / 2).toBeGreaterThan(lastLine.top);
+      expect(y + height / 2).toBeLessThan(lastLine.bottom);
+      await icon.click();
       const explanation = page.getByTestId('jurisdiction-banner-info-text');
       await expect(explanation).toHaveText(
         'you can look around. nothing here is offered in your jurisdiction, and no transaction can be sent from it.'
