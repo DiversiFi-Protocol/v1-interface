@@ -76,7 +76,12 @@ for (const [device, viewport] of Object.entries(VIEWPORTS)) {
         await page.goto(address);
         const bannerHeight = await expectBannerOnTop(page, viewport);
         const topBar = page.getByRole('banner');
-        expect((await boxOf(topBar)).y).toBe(bannerHeight);
+        const topBarBox = await boxOf(topBar);
+        expect(topBarBox.y).toBe(bannerHeight);
+        // With no room made for the banner, the top bar still sits below it, and covers the page instead.
+        expect((await boxOf(page.getByRole('main'))).y).toBeGreaterThanOrEqual(
+          topBarBox.y + topBarBox.height
+        );
         await scrollToTheEnd(page);
         await expectBannerOnTop(page, viewport);
         expect((await boxOf(topBar)).y).toBe(bannerHeight);
@@ -84,8 +89,7 @@ for (const [device, viewport] of Object.entries(VIEWPORTS)) {
       for (const address of TERMS_PAGES) {
         await page.goto(address);
         const bannerHeight = await expectBannerOnTop(page, viewport);
-        const title = await boxOf(page.getByRole('heading').first());
-        expect(title.y).toBeGreaterThanOrEqual(bannerHeight);
+        expect((await boxOf(page.getByRole('main'))).y).toBe(bannerHeight);
         await scrollToTheEnd(page);
         await expectBannerOnTop(page, viewport);
       }
