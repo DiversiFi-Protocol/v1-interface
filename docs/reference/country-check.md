@@ -47,7 +47,7 @@ Decided in: `docs/decisions/2026-12-27-unauthorized-jurisdictions-view-under-a-b
   `--banner-height`, set from the mark, moves the page and everything the shell keeps in view below it: 44px, and 60px where the window is too narrow for one line.
   `data-nosnippet` keeps it out of search results.
 - **The buttons.**
-  A form's main button is off and says "Unavailable in your jurisdiction", or "We could not check your location" beside a Reload button (`src/design/PlaceRefusedButton.tsx`), and the form leaves out its other reasons a button is off and its offer to switch the network.
+  A form's main button is off and says "Unavailable in your jurisdiction", or "We could not check your location" with a Reload button (`src/design/PlaceRefusedButton.tsx`), and the form leaves out its other reasons a button is off and its offer to switch the network.
   Small buttons in a row, such as Claim and Cancel, keep their label and are off.
   The DFiUSD screen without a wallet says "connect a wallet to see your balance."
 - An answer that changes between two steps stops the second: the form says it was not sent, and what was already sent, such as an approval, stands.
