@@ -153,14 +153,15 @@ export class MainnetRecording {
     });
   }
 
-  private async codeAt(address: Address) {
+  /** The code at `address`. */
+  async codeAt(address: Address) {
     const { block, code } = this.recording;
     const key = address.toLowerCase();
     if (code[key] == null && RECORD_FROM != null) {
       code[key] = (await askNetwork('eth_getCode', [address, block.number])) as Hex;
       this.save();
     }
-    if (code[key] == null) throw new Error(`The page read the code at ${address}, not recorded.`);
+    if (code[key] == null) throw new Error(`The code at ${address} is not recorded.`);
     return code[key];
   }
 

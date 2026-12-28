@@ -110,6 +110,7 @@ export const world = () => {
     instantVault: getAddress(deployment.underlyingVaults.daiSync),
     timelock: getAddress(deployment.contracts.timelock),
     mintBurnRouter: getAddress(deployment.contracts.mintBurnRouter),
+    savingsVault: getAddress(deployment.contracts.savingsVault),
     holder: getAddress(deployment.accounts.userA),
     secondHolder: getAddress(deployment.accounts.userB),
     admin: getAddress(deployment.accounts.admin),

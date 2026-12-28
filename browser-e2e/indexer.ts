@@ -1,7 +1,6 @@
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import {
   closeSync,
-  existsSync,
   mkdirSync,
   openSync,
   readFileSync,
@@ -10,9 +9,9 @@ import {
   writeFileSync,
 } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { publicClient, RPC_URL, wiring } from './chain';
+import { checkout, startPostgres, STATE } from './postgres';
 import { INDEXER_PORT } from './servers';
 
 /**
@@ -26,19 +25,9 @@ import { INDEXER_PORT } from './servers';
  *
  * Plain version: this starts the real history service on the test chain, and stops it again.
  */
-const REPO_ROOT = fileURLToPath(new URL('..', import.meta.url));
-const STATE = path.join(REPO_ROOT, '.e2e');
 const COPY = path.join(STATE, 'indexer');
 const LOG = path.join(STATE, 'indexer.log');
 const POINTS_SCHEDULE = path.join(STATE, 'points-schedule.json');
-
-const checkout = (variable: string, sibling: string, proof: string) => {
-  const directory = path.resolve(process.env[variable] ?? path.join(REPO_ROOT, '..', sibling));
-  if (!existsSync(path.join(directory, proof))) {
-    throw new Error(`No ${proof} in ${directory}; set ${variable} to a ${sibling} checkout.`);
-  }
-  return directory;
-};
 
 /** The parts read of the indexer's `/v1/status`, which says which block its answers run through. */
 type IndexerStatus = { ready: boolean; indexedThrough: { blockNumber: number | string } | null };
@@ -67,15 +56,6 @@ export const startIndexer = async ({
   pointsSchedule,
 }: { pointsSchedule?: PointsSchedule } = {}) => {
   const indexer = checkout('DFI_INDEXER_DIR', 'dfi-indexer', 'node_modules/.bin/ponder');
-  const botStatus = checkout('DFI_BOT_STATUS_DIR', 'dfi-bot-status', 'scripts/transactions-db.sh');
-  const database = (command: string) =>
-    execFileSync('bash', [path.join(botStatus, 'scripts/transactions-db.sh'), command], {
-      env: { ...process.env, BOT_TRANSACTIONS_DB_DIR: path.join(STATE, 'postgres') },
-      encoding: 'utf8',
-      // The server it starts outlives the script, and would hold a captured stderr open.
-      stdio: ['ignore', 'pipe', 'inherit'],
-    });
-
   mkdirSync(COPY, { recursive: true });
   execFileSync('rsync', [
     '-a',
@@ -89,6 +69,7 @@ export const startIndexer = async ({
   rmSync(path.join(COPY, '.ponder'), { recursive: true, force: true });
   if (pointsSchedule != null) writeFileSync(POINTS_SCHEDULE, JSON.stringify(pointsSchedule));
 
+  const postgres = startPostgres();
   let ponder: ChildProcess | undefined;
   const stop = () => {
     try {
@@ -97,23 +78,21 @@ export const startIndexer = async ({
       // No process is left in the group to stop.
       if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error;
     } finally {
-      database('stop');
+      postgres.stop();
     }
   };
 
   // Whatever fails from here on, the database and the indexer are stopped again.
   try {
-    database('start');
-    const socket = /host=(\S+)/.exec(database('writer-url'))?.[1];
-    if (socket == null) throw new Error('PostgreSQL gave no socket to connect to.');
-    const connection = (role: string, name: string) =>
-      `postgresql://${role}@localhost/${name}?host=${socket}&port=5432`;
     execFileSync(
       path.join(COPY, 'node_modules/.bin/tsx'),
       ['scripts/ensure-database.ts', '--fresh'],
       {
         cwd: COPY,
-        env: { ...process.env, DFI_DATABASE_ADMIN_URL: connection('bots_admin', 'postgres') },
+        env: {
+          ...process.env,
+          DFI_DATABASE_ADMIN_URL: postgres.connection('bots_admin', 'postgres'),
+        },
       }
     );
 
@@ -133,7 +112,7 @@ export const startIndexer = async ({
             DFI_MISC_VAULTS_FILE: path.join(STATE, 'vaults.json'),
             DFI_RPC_URL: RPC_URL,
             DFI_START_BLOCK: wiring.E2E_USD_PRIME_START_BLOCK,
-            DATABASE_URL: connection('dfi_indexer', 'dfi_indexer'),
+            DATABASE_URL: postgres.connection('dfi_indexer', 'dfi_indexer'),
             DATABASE_SCHEMA: 'e2e',
             // An unset value is left out of the child's environment, so a schedule the shell names is not read.
             DFI_POINTS_SCHEDULE_FILE: pointsSchedule == null ? undefined : POINTS_SCHEDULE,

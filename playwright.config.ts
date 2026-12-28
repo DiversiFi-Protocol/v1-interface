@@ -9,6 +9,7 @@ import {
   PLAIN_HTTP_HOST,
   serveThroughWorker,
   SITE_CHAIN_RPC_PATH,
+  TERMS_SERVICE_PORT,
   TESTNET_BUILD_DIR,
 } from './browser-e2e/servers';
 
@@ -17,7 +18,7 @@ import {
  * driven the way a person drives it - typing into fields, reading what the page says, pressing buttons.
  *
  * They need `pnpm e2e:chain` first, which deploys that chain and writes the app's wiring to `.env.e2e.local`; the dev
- * servers below serve the app in the matching Vite mode. Nine servers: the app with the chain's vault list; the same
+ * servers below serve the app in the matching Vite mode. Ten servers: the app with the chain's vault list; the same
  * app given the chain's DiversiFi deployment records too, for the specs of the DFiUSD section (`*.dfiusd.spec.ts`);
  * the same
  * app built with an empty list, for the spec that checks the Vaults section is hidden then (`*.emptyList.spec.ts`);
@@ -27,9 +28,11 @@ import {
  * Prime, for the measured rate (`*.noLens.spec.ts`). The seventh is the app told where an indexer is, which its
  * specs start themselves (`*.indexer.spec.ts`, `./browser-e2e/indexer.ts`). The eighth is a testnet build, for the specs
  * that check it names Sepolia and links to its pages (`*.testnetBuild.spec.ts`). The ninth is a build for the test chain
- * served by the site's own Worker, which says where the visitor is, for the specs of who may transact
- * (`*.jurisdiction.spec.ts`). The specs of the Worker itself need no chain and have a config of their own,
- * `playwright.worker.config.ts`.
+ * served by the site's own Worker, which says where the visitor is, for the specs of who may transact (`*.jurisdiction.spec.ts`). The tenth
+ * is the app told where the terms service is, which its specs start themselves (`*.terms.spec.ts`,
+ * `./browser-e2e/termsService.ts`), with the DiversiFi records and DiversiFi's savings vault in its list, so the specs
+ * reach every kind of transaction this chain has. The specs of the Worker itself need no chain and have a config of
+ * their own, `playwright.worker.config.ts`.
  *
  * One worker: the tests share one chain, and each one that changes it takes a snapshot and reverts to it, which would
  * undo another test's work if two ran at once.
@@ -53,6 +56,8 @@ const testnetBuildAppPort = appPort + 7;
 const TESTNET_BUILD_SPECS = '**/*.testnetBuild.spec.ts';
 const jurisdictionAppPort = appPort + 8;
 const JURISDICTION_SPECS = '**/*.jurisdiction.spec.ts';
+const termsAppPort = appPort + 9;
+const TERMS_SPECS = '**/*.terms.spec.ts';
 const WORKER_SPECS = '**/*.worker.spec.ts';
 
 /** One line of the chain script's wiring, or nothing before the chain is up, so listing the tests still works. */
@@ -72,6 +77,19 @@ const vaultListWithoutLens = () => {
   return list === ''
     ? ''
     : JSON.stringify(JSON.parse(list), (key, value) => (key === 'lens' ? undefined : value));
+};
+
+/** The chain's vault list and DiversiFi's savings vault, whose forms take and give shares at once. */
+const vaultListWithSavingsVault = () => {
+  const list = wired('VITE_LOCAL_VAULTS');
+  const deployment = wired('E2E_DIVERSIFI_DEPLOYMENT');
+  if (list === '' || deployment === '') return '';
+  const { vaults } = JSON.parse(list) as { vaults: object[] };
+  const { savingsVault } = (JSON.parse(deployment) as { contracts: { savingsVault: string } })
+    .contracts;
+  return JSON.stringify({
+    vaults: [...vaults, { address: savingsVault, kind: 'erc4626', description: 'Saves DFiUSD.' }],
+  });
 };
 
 /** The chain's vault list and a vault whose forms give shares, and pay them out, at once. */
@@ -120,8 +138,14 @@ export default defineConfig({
         INDEXER_SPECS,
         TESTNET_BUILD_SPECS,
         JURISDICTION_SPECS,
+        TERMS_SPECS,
         WORKER_SPECS,
       ],
+    },
+    {
+      name: 'terms',
+      testMatch: TERMS_SPECS,
+      use: { baseURL: `http://127.0.0.1:${termsAppPort}` },
     },
     {
       name: 'no-lens',
@@ -171,6 +195,19 @@ export default defineConfig({
     },
   ],
   webServer: [
+    {
+      command: `pnpm exec vite --mode e2e --port ${termsAppPort} --strictPort --host 127.0.0.1`,
+      url: `http://127.0.0.1:${termsAppPort}`,
+      reuseExistingServer: false,
+      timeout: 120_000,
+      env: {
+        VITE_TERMS_SERVICE_URL: `http://127.0.0.1:${TERMS_SERVICE_PORT}`,
+        VITE_LOCAL_VAULTS: vaultListWithSavingsVault(),
+        VITE_LOCAL_DEPLOYMENT: wired('E2E_DIVERSIFI_DEPLOYMENT'),
+        VITE_LOCAL_EXTRA_FUND_RECORDS: wired('E2E_DIVERSIFI_EXTRA_FUNDS'),
+        DEV_SERVER_CACHE_DIR: viteCacheFor(termsAppPort),
+      },
+    },
     {
       command: `pnpm exec vite --mode e2e --port ${indexerAppPort} --strictPort --host 127.0.0.1`,
       url: `http://127.0.0.1:${indexerAppPort}`,

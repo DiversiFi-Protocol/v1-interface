@@ -3,6 +3,9 @@ import type { Address, Hex } from 'viem';
 
 import { RPC_URL } from './chain';
 
+export type WalletRequest = { method: string; params: unknown[] };
+export type WalletAnswer = { result: unknown } | { error: { code: number; message: string } };
+
 /**
  * An injected test wallet for the page: an EIP-6963 provider that answers the account and the chain itself and
  * forwards everything else, transactions included, to anvil, which holds the devnet accounts unlocked. No key is ever
@@ -13,7 +16,8 @@ import { RPC_URL } from './chain';
 function installTestWallet({ rpcUrl, account }: { rpcUrl: string; account: string }) {
   const listeners: Record<string, ((payload: unknown) => void)[]> = {};
   let chainIdHex = '0x7a69';
-  let connected = false;
+  // Kept over reloads, as a wallet keeps the sites it was connected to.
+  const CONNECTED = '__testWalletConnected';
   let requestId = 1;
   const emit = (event: string, payload: unknown) =>
     (listeners[event] ?? []).forEach((listener) => listener(payload));
@@ -30,16 +34,22 @@ function installTestWallet({ rpcUrl, account }: { rpcUrl: string; account: strin
   let selected = account;
   const flags = window as unknown as {
     __testWalletFault?: { sendsFirst: number; fault: 'decline' | 'lose-answer' };
+    __askWatchedWallet?: (request: WalletRequest) => Promise<WalletAnswer | null>;
   };
   const provider = {
     async request({ method, params }: { method: string; params?: unknown[] }) {
+      const answer = await flags.__askWatchedWallet?.({ method, params: params ?? [] });
+      if (answer != null) {
+        if ('error' in answer) throw Object.assign(new Error(answer.error.message), answer.error);
+        return answer.result;
+      }
       switch (method) {
         case 'eth_requestAccounts':
-          connected = true;
+          sessionStorage.setItem(CONNECTED, 'true');
           emit('connect', { chainId: chainIdHex });
           return [selected];
         case 'eth_accounts':
-          return connected ? [selected] : [];
+          return sessionStorage.getItem(CONNECTED) == null ? [] : [selected];
         case 'eth_chainId':
           return chainIdHex;
         case 'wallet_switchEthereumChain':
@@ -47,13 +57,13 @@ function installTestWallet({ rpcUrl, account }: { rpcUrl: string; account: strin
           emit('chainChanged', chainIdHex);
           return null;
         case 'wallet_revokePermissions':
-          connected = false;
+          sessionStorage.removeItem(CONNECTED);
           return null;
         // Not a wallet's own method: `moveWalletToAccount` and `pickAccountInWallet` ask for it. A wallet tells only
         // the sites it is connected to; the app connects by itself to an account it is told of.
         case 'test_selectAccount':
           selected = params?.[0] as string;
-          if (connected) emit('accountsChanged', [selected]);
+          if (sessionStorage.getItem(CONNECTED) != null) emit('accountsChanged', [selected]);
           return null;
         case 'wallet_addEthereumChain':
           return null;
@@ -107,6 +117,31 @@ function installTestWallet({ rpcUrl, account }: { rpcUrl: string; account: strin
   window.addEventListener('eip6963:requestProvider', announce);
   announce();
 }
+
+/**
+ * Keeps a list of what the page asks the test wallet, over reloads too, and lets a test answer in the wallet's place:
+ * what `answer` gives nothing for, the wallet answers as it always does. Call it before `openConnected`.
+ */
+export const watchWallet = async (page: Page) => {
+  const requests: WalletRequest[] = [];
+  const watched = {
+    answer: undefined as
+      | ((request: WalletRequest) => Promise<WalletAnswer | undefined>)
+      | undefined,
+    /** What the page asked with `method` so far. */
+    asked: (method: string) => requests.filter((request) => request.method === method),
+  };
+  await page.exposeFunction('__askWatchedWallet', async (request: WalletRequest) => {
+    requests.push(request);
+    return (await watched.answer?.(request)) ?? null;
+  });
+  return watched;
+};
+
+/** What a wallet answers when the person presses Reject. */
+export const DECLINED: WalletAnswer = {
+  error: { code: 4001, message: 'User rejected the request.' },
+};
 
 /**
  * Has the test wallet send the next `sends` transactions it is asked to send, then fail the one after: `decline` it as
