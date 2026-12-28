@@ -79,7 +79,7 @@ const vaultListWithoutLens = () => {
     : JSON.stringify(JSON.parse(list), (key, value) => (key === 'lens' ? undefined : value));
 };
 
-/** The chain's vault list and DiversiFi's savings vault, whose forms take and give shares at once. */
+/** The chain's vault list and DiversiFi's savings vault, whose deposits give shares at once. */
 const vaultListWithSavingsVault = () => {
   const list = wired('VITE_LOCAL_VAULTS');
   const deployment = wired('E2E_DIVERSIFI_DEPLOYMENT');

@@ -3,7 +3,9 @@ import { type Address, createWalletClient, erc20Abi, hexToString, http } from 'v
 import { hardhat } from 'viem/chains';
 
 import { ACCOUNTS, balanceOf, onSnapshot, RPC_URL, sendAs, USD_PRIME } from './chain';
+import { MainnetRecording } from './mainnetRecording';
 import { makeSafe, SafeWallet } from './safe';
+import { serveWithScreening } from './screening';
 import { TERMS_SERVICE_PORT } from './servers';
 import { startTermsService, type TermsService } from './termsService';
 import { publishedTerms, publishTerms, termsMessageFor, termsWindow } from './termsWindow';
@@ -276,6 +278,33 @@ test('terms that change between an approval and its deposit stop the deposit, wh
   });
 });
 
+test('a wallet found to be high risk while its approval is on its way is not asked to send the deposit', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await signElsewhere(page, account);
+    const screening = await serveWithScreening(
+      page,
+      await MainnetRecording.open('screenedDepositor'),
+      account
+    );
+    const wallet = await watchWallet(page);
+    wallet.answer = async ({ method }) => {
+      if (method === 'eth_sendTransaction') await screening.flag();
+      return undefined;
+    };
+    await openConnected(page, vaultPath, account);
+    const before = await balanceOf(USD_PRIME.usdc, account);
+
+    await pressDeposit(page);
+    await expect(page.getByText('Your address is restricted, so this wasn’t sent.')).toBeVisible({
+      timeout: 60_000,
+    });
+    expect(wallet.asked('eth_sendTransaction')).toHaveLength(1);
+    expect(await balanceOf(USD_PRIME.usdc, account)).toBe(before);
+  });
+});
+
 test('while the terms service is down an unknown account is stopped and told so, and a remembered one carries on', async ({
   page,
 }) => {
@@ -342,6 +371,21 @@ test('an account that signed in another browser is not asked here, on its first 
       await depositGoesThrough(page, account);
     }
     expect(wallet.asked('personal_sign')).toEqual([]);
+  });
+});
+
+// Intent: iPhones from iOS 15.6 are kept working (docs/reference/dependencies.md), and iOS 15 lacks `AbortSignal.timeout`.
+test('an account that signed can deposit from a browser without AbortSignal.timeout', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await signElsewhere(page, account);
+    await page.addInitScript(() => {
+      delete (AbortSignal as { timeout?: unknown }).timeout;
+    });
+    await openConnected(page, vaultPath, account);
+    await depositForm(page).amount.fill('300');
+    await depositGoesThrough(page, account);
   });
 });
 

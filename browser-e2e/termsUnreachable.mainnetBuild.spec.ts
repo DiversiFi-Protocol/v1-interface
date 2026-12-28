@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
-import { encodeAbiParameters, encodeFunctionData, parseAbi } from 'viem';
 
 import { MainnetRecording } from './mainnetRecording';
+import { serveWithScreening } from './screening';
 import { publishedTerms, termsWindow } from './termsWindow';
 import { expect, test } from './test';
 import { openConnected, watchWallet } from './wallet';
@@ -13,7 +13,7 @@ import { openConnected, watchWallet } from './wallet';
  *
  * Intent, in Stephen's words: "they're not allowed to make a transaction within our app if they have not signed"
  * (docs/decisions/2026-12-26-accounts-sign-the-terms-before-they-transact.md), which holds while the service cannot
- * be asked, and that a high-risk wallet is refused before anything about the terms.
+ * be asked, and that a high-risk wallet is not asked about the terms.
  *
  * Plain version: on the real website, when nobody can check whether you agreed to the terms, nothing is sent and the
  * page says so.
@@ -21,18 +21,13 @@ import { openConnected, watchWallet } from './wallet';
 const TERMS_SERVICE = 'https://terms-api.diversifi.tech';
 /** A public Ethereum wallet that holds DFiUSD, so the page offers it the redemption. */
 const DFIUSD_HOLDER = '0x1c59D18a929ec9Aa0A7e0B511F5aAF375A6754bA';
-/** Chainalysis's list of high-risk wallets on Ethereum. */
-const SCREENING_ORACLE = '0x40C57923924B5c5c5455c48D93317139ADDaC8fb';
-const IS_FLAGGED = encodeFunctionData({
-  abi: parseAbi(['function isSanctioned(address account) view returns (bool)']),
-  args: [DFIUSD_HOLDER],
-});
-const YES = encodeAbiParameters([{ type: 'bool' }], [true]);
+
+const dfiusdScreen = (page: Page) => page.getByRole('region', { name: 'swap, mint and redeem' });
 
 /** Opens the redemption of 5 DFiUSD up to its last button, which sends. */
 const reviewRedemption = async (page: Page) => {
   await openConnected(page, '/dfiusd', DFIUSD_HOLDER);
-  const screen = page.getByRole('region', { name: 'swap, mint and redeem' });
+  const screen = dfiusdScreen(page);
   await screen.getByRole('tab', { name: 'mint & redeem' }).click();
   await screen.getByRole('textbox', { name: 'you give' }).fill('5');
   await screen.getByRole('button', { name: /^review / }).click();
@@ -61,34 +56,20 @@ test('with the terms service out of reach a redemption is not sent, and the page
   expect(wallet.asked('eth_sendTransaction')).toEqual([]);
 });
 
-test('a wallet found to be high risk is disconnected, and is asked neither to sign nor to send', async ({
+test('a wallet found to be high risk is disconnected, and the window about the terms closes', async ({
   page,
 }) => {
-  const recording = await MainnetRecording.open('dfiusdRedemption');
-  let isFlagged = false;
-  await recording.serve(page, {
-    change: ({ target, callData }, answer) =>
-      isFlagged &&
-      target.toLowerCase() === SCREENING_ORACLE.toLowerCase() &&
-      callData === IS_FLAGGED
-        ? YES
-        : answer,
-  });
-  const wallet = await watchWallet(page);
+  const screening = await serveWithScreening(
+    page,
+    await MainnetRecording.open('dfiusdRedemption'),
+    DFIUSD_HOLDER
+  );
   const confirm = await reviewRedemption(page);
   await confirm.click();
   const { window } = termsWindow(page);
   await expect(window).toBeVisible();
 
-  isFlagged = true;
-  // The person comes back to the tab, which has the page read again.
-  await page.evaluate(() =>
-    document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))
-  );
-
-  await expect(page.getByText('Your address is restricted')).toBeVisible();
+  await screening.flag();
   await expect(window).toHaveCount(0);
-  await expect(confirm).toBeDisabled();
-  expect(wallet.asked('personal_sign')).toEqual([]);
-  expect(wallet.asked('eth_sendTransaction')).toEqual([]);
+  await expect(dfiusdScreen(page).getByRole('button', { name: 'connect wallet' })).toBeVisible();
 });

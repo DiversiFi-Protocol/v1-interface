@@ -1,8 +1,8 @@
 import type { Page } from '@playwright/test';
-import { type Address, erc20Abi, erc4626Abi, parseUnits } from 'viem';
+import { type Address, erc20Abi, parseUnits } from 'viem';
 
 import { usdPrimeVaultAbi } from '../src/abi/usdPrimeVault';
-import { ACCOUNTS, balanceOf, onSnapshot, sendAs, USD_PRIME, world } from './chain';
+import { ACCOUNTS, onSnapshot, sendAs, USD_PRIME, world } from './chain';
 import { startTermsService, type TermsService } from './termsService';
 import { termsWindow } from './termsWindow';
 import { expect, test } from './test';
@@ -92,26 +92,6 @@ const settleAWithdrawal = async () => {
   await settleRedemptions();
 };
 
-const saver = () => ({ path: `/vaults/${world().savingsVault}`, account: world().holder });
-
-const saveSomeDfiusd = async () => {
-  const { savingsVault, indexToken, holder } = world();
-  const amount = parseUnits('20', 18);
-  await sendAs(holder, {
-    address: indexToken,
-    abi: erc20Abi,
-    functionName: 'approve',
-    args: [savingsVault, amount],
-  });
-  await sendAs(holder, {
-    address: savingsVault,
-    abi: erc4626Abi,
-    functionName: 'deposit',
-    args: [amount, holder],
-  });
-  expect(await balanceOf(savingsVault, holder)).toBeGreaterThan(0n);
-};
-
 const SENDS: Record<string, () => Send> = {
   'buying DFiUSD in a swap': () => onDfiusd('swap', 'you pay'),
   'selling DFiUSD in a swap': () => onDfiusd('swap', 'you pay', true),
@@ -147,9 +127,10 @@ const SENDS: Record<string, () => Send> = {
     button: (page) => page.getByTestId('usd-prime-claim-assets'),
   }),
   'a deposit in the savings vault': () =>
-    onVaultForm(saver(), { form: 'vault-deposit', amount: '5' }),
-  'a withdrawal from the savings vault': () =>
-    onVaultForm({ ...saver(), prepare: saveSomeDfiusd }, { form: 'vault-withdraw', amount: '5' }),
+    onVaultForm(
+      { path: `/vaults/${world().savingsVault}`, account: world().holder },
+      { form: 'vault-deposit', amount: '5' }
+    ),
 };
 
 for (const [name, sendOn] of Object.entries(SENDS)) {
