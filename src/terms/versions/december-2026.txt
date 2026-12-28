@@ -1,0 +1,816 @@
+https://app.diversifi.tech/terms/GeneralTerms
+
+General Terms and Conditions
+
+DiversiFi
+
+Last updated: December 2026
+
+These Terms of Service (these “Terms”) explain the terms and conditions by which you may access and use our website, https://diversifi.tech (the “Website”), operated by or on behalf of Diversifi Stables, Inc., inclusive with its affiliates, (the “Company”, “we” or “us”), our App (as defined below), and any other Services provided by the Company, including any related content, tools, documentation, features and functionality collectively the “Services”.
+
+These Terms govern your access to and use of the Services. Please read these Terms carefully, as they include important information about your legal rights. By accessing and/or using the Services, you are agreeing to these Terms. If you do not understand or agree to these Terms, please do not use the Services.
+
+For purposes of these Terms, “you” and “your” means you as the user of the Services. If you use the Services on behalf of a company or other entity then “you” includes you and that entity, and you represent and warrant that (a) you are an authorized representative of the entity with the authority to bind the entity to these Terms, and (b) you agree to these Terms on the entity’s behalf.
+
+Product Terms
+
+The following terms supplement these General Terms only for the product to which they relate.
+
+For terms applicable to DFiUSD, please refer to the DFiUSD Terms and Conditions [/terms/DFiUSDTerms] and, for Mint Users, the DFiUSD Mint User Agreement [/terms/DFiUSDMintUserTerms]. Their respective provisions governing which agreement applies remain unchanged.
+
+For terms applicable to the USD Prime Vault, please refer to the USD Prime Vault Terms and Conditions [/terms/USDPrimeTerms], including the schedule. They form part of these Terms for USD Prime. In the event of a conflict with the USD Prime terms or schedule, these General Terms control.
+
+1. The Services
+
+The Services provide an interface (the “App”) that displays data for the purpose of enabling users to interface, via a third-party wallet application (e.g., Metamask), with certain components of a set of open-sourced smart contracts deployed on decentralized blockchains, namely the DiversiFi Protocol. The set of smart contracts maintained and operated by the Company and the Diversifi Foundation (the “Foundation”) and its affiliates, collectively with off-chain infrastructure (e.g., off-exchange custody solutions and exchange relationships) maintained and operated by the Company and its affiliates, are referred to herein as the “Protocol”. In addition, the App displays data for the purpose of enabling users to interface, via a third-party wallet application, with certain components of open-sourced smart contract systems deployed on decentralized blockchains (the “Third-Party Protocols”).
+
+Documentation relevant to the Services, the App, and the Protocol are available at docs.diversifi.tech [https://docs.diversifi.tech] (the “Documentation”). The Protocol itself is not part of the Services, and your use of the Protocol is entirely at your own risk. Additionally, the third party technologies required to be used or interacted with in order to interact with the Protocol, including but not limited to a Wallet (as defined below, and collectively the “Third-Party Tools”), are not part of the Services, and your use of such Third-Party Tools are entirely at your own risk. The App is separate and distinct from the Protocol and any Third-Party Tools and is not essential for the purpose of accessing or otherwise interacting with the Protocol. The App merely displays blockchain data and provides a web application that reduces the complexity of using the Third-Party Tools to otherwise interact with the Protocol. Activity on the Protocol is conducted via permissionless smart contracts as well as certain aspects of off-chain infrastructure detailed in the Documentation and maintained by the Foundation and its affiliates, and users or other developers are free to create their own interfaces to interact with the Protocol.
+
+When you utilize any data inputs provided by the App to execute transactions, you are interacting with public blockchains, which provide transparency into your transactions. The Company does not control and is not responsible for any information you make public on any public blockchain by taking actions utilizing data provided by the App or the Services.
+
+The software for the USD Prime Vault will be open source at its launch. Use of that software is governed by the license accompanying it. These Terms do not change any software license.
+
+The description of permissionless activity above does not apply to the USD Prime Vault’s access, screening and settlement procedures. The Services also include the screening, administration and operational services specified in the applicable product terms. Access to the App does not by itself entitle you to use a product.
+
+2. Wallets
+
+To use certain of the Services it may be necessary to connect a third-party digital wallet (“Wallet”) to the App. In such cases, by using a Wallet in connection with the Services, you agree that you are using the Wallet under the terms and conditions of the applicable third-party provider of such Wallet. Wallets are not associated with, maintained by, supported by or affiliated with the Company. You acknowledge and agree that, except as described in the USD Prime terms, we are not party to any transactions concluded while or after accessing our App, and we do not have possession, custody or control over any digital assets appearing on the App. When you interact with the App, you retain control over your digital assets at all times, subject to the controls, delays and freezes described in the applicable product terms. The Company accepts no responsibility or liability to you in connection with your use of a Wallet or data provided by the App in consummating transactions using a Wallet, and makes no representations and warranties regarding how the Services will interact with any specific Wallet. The private keys and/or seed phrases necessary to access the assets held in a Wallet are not held by or known to the Company. The Company has no ability to help you access or recover your private keys and/or seed phrases for your Wallet, so please keep them in a safe place.
+
+3. Updates; Monitoring
+
+We may make any improvements, modifications or updates to the Services, including but not limited to changes and updates to the underlying software, infrastructure, security protocols, documentation, technical configurations or service features (the “Updates”) from time to time. Your continued access to and use of the Services are subject to such Updates and you shall accept any patches, system upgrades, bug fixes, feature modifications, or other maintenance work that arise out of such Updates. We are not liable for any failure by you to accept and use such Updates in the manner specified or required by us. Although the Company is not obligated to monitor access to or participation in the Services, it has the right to do so for the purpose of operating the Services, to ensure compliance with the Terms and to comply with applicable law or other legal requirements.
+
+4. Fees
+
+While the Company does not presently charge any fees for the Services or the App, except as specified in the applicable product terms, transactions executed by you utilizing data provided by the App and your use of the Services may cause you to incur fees such as blockchain gas or similar network fees, as well as fees charged by the Protocol, if any, and Third Party Protocols. All such fees displayed within your Wallet utilizing data inputs provided by the App are merely estimates and may not reflect actual costs incurred in broadcasting a transaction for execution according to the applicable consensus mechanism. Additionally, your external Wallet provider may impose a fee. We are not responsible for any fees charged by a third party. Due to the nature of distributed, public blockchains, transactions executed by you utilizing data provided by the App and the Services are non-refundable and the Company is not able to alter or mitigate any such fees. This does not prevent the cancellation, return or credit of a request as described in the applicable product terms. You will be responsible for paying any and all taxes, duties and assessments now or hereafter claimed or imposed by any governmental authority associated with your use of the Services, the App, the Protocol, and Third-Party Protocols. In certain cases, your transactions may not be successful due to an error with the blockchain or the Wallet, or due to changes in the distributed blockchain environment (e.g., during a spike in demand for block space and/or activity on the relevant network). We accept no responsibility or liability to you for any such failed transactions, or any transaction or gas fees that may be incurred by you in connection with such failed transactions.
+
+5. Eligibility
+
+You must be 18 years of age or older and not be a Prohibited Person to use the Services. A “Prohibited Person” is any person or entity that is:
+
+listed on (i) any U.S. Government list of prohibited or restricted parties, including the U.S. Treasury Department’s list of Specially Designated Nationals or the U.S. Department of Commerce Denied Persons List or Entity List; (ii) the EU consolidated list of persons, groups and entities subject to financial sanctions; (iii) the UK Consolidated List of Financial Sanctions Targets; or (iv) any of Switzerland’s respective sanctions lists,
+
+located or organized in any U.S. embargoed countries or any country that has been designated by the U.S. Government as “terrorist supporting”,
+
+a citizen, resident, or organized in, the following jurisdictions (the “Prohibited Jurisdictions”): Abkhazia, Afghanistan, Angola, Belarus, Burundi, Central African Republic, Congo, Cuba, Crimea, Ethiopia, Guinea-Bissau, Iran, Ivory Coast (Cote DʼIvoire), Lebanon, Liberia, Libya, Mali, Burma (Myanmar), Nicaragua, North Korea, Northern Cyprus, Russia, Somalia, Somaliland, South Ossetia, South Sudan, Sudan, Syria, Ukraine (Donetsk and Luhansk regions), United States, Venezuela, Yemen, Zimbabwe;
+
+otherwise a party with which the Company is prohibited to deal under the laws of the U.S., the EU (or any of its Member States), the UK, or any applicable foreign jurisdiction; or
+
+owned or controlled by such persons or entities listed above.
+
+The Company may utilize certain tools, such as IP-based geofencing, to enforce the above restrictions. By using the Services and/or the App, you represent that you are not a Prohibited Person.
+
+You acknowledge and agree that you are solely responsible for complying with all applicable laws of the jurisdiction you are located or accessing the Services from in connection with your use of the Services. By using the Services, you represent and warrant that you meet these requirements and will not be using the Services for any illegal activity or to engage in the prohibited activities in Section 5.3. We may require you to provide additional information and documents regarding your use of the Services, including in case of application of any applicable law or regulation, including laws related to anti-money laundering or for countering the financing of terrorism, or the request of any competent authority. We may also require you to provide additional information or documents in cases where we have reason to believe: (i) that your Wallet is being used for illegal money laundering or for any other illegal activity; or (ii) you have concealed or reported false identification information or other details.
+
+6. Rights; Restriction
+
+We hereby permit you to use the Services for your personal non-commercial use only, provided that you comply with these Terms in connection with all such use. If any software, content or other materials owned or controlled by us are distributed to you as part of your use of the Services, we hereby grant you, a personal, non-assignable, non-sublicensable, non- transferrable, and non-exclusive right and license to access and display such software, content, and materials provided to you as part of the Services, in each case for the sole purpose of enabling you to use the Services as permitted by these Terms. Your access and use of the Services may be interrupted from time to time for any of several reasons, including, without limitation, the malfunction of equipment, periodic updating, maintenance or repair of the Service or other actions that Company, in its sole discretion, may elect to take.
+
+For USD Prime only, the Company may give an eligible professional or institutional user written permission to use the Services for its own account, including through its authorized representatives. Such use is permitted notwithstanding the personal non-commercial use restriction above and the commercial purpose restriction below. No other use is authorized by that permission.
+
+You may not do any of the following in connection with your use of the Services, unless applicable laws or regulations prohibit these restrictions or you have our written permission to do so:
+
+download, modify, copy, distribute, transmit, display, perform, reproduce, duplicate, publish, license, create derivative works from, or offer for sale any information contained on, or obtained from or through, the Services, except for temporary files that are automatically cached by your web browser for display purposes, or as otherwise expressly permitted in these Terms;
+
+duplicate, decompile, reverse engineer, disassemble or decode the Services (including any underlying idea or algorithm), or attempt to do any of the same;
+
+use, reproduce or remove any copyright, trademark, service mark, trade name, slogan, logo, image, or other proprietary notation displayed on or through the Services;
+
+use automation software (bots), hacks, modifications (mods) or any other unauthorized third-party software designed to modify the Services;
+
+exploit the Services for any commercial purpose, including without limitation communicating or facilitating any commercial advertisement or solicitation;
+
+access or use the Services in any manner that could disable, overburden, damage, disrupt or impair the Services or interfere with any other party’s access to or use of the Services or use any device, software or routine that causes the same;
+
+attempt to gain unauthorized access to, interfere with, damage or disrupt the Services or the computer systems, wallets, accounts, protocols or networks connected to the Services;
+
+circumvent, remove, alter, deactivate, degrade or thwart any technological measure or content protections of the Services or the computer systems, wallets, accounts, protocols or networks connected to the Services;
+
+use any robot, spider, crawler or other automatic device, process, software or query that intercepts, “mines,” scrapes, or otherwise accesses the Services to monitor, extract, copy, or collect information or data from or through the Services, or engage in any manual process to do the same;
+
+introduce any viruses, trojan horses, worms, logic bombs or other materials that are malicious or technologically harmful into our systems;
+
+submit, transmit, display, perform, post or store any content that is inaccurate, unlawful, defamatory, obscene, lewd, lascivious, filthy, excessively violent, pornographic, invasive of privacy or publicity rights, harassing, threatening, abusive, inflammatory, harmful, hateful, cruel or insensitive, deceptive, or otherwise objectionable, use the Services for illegal, harassing, bullying, unethical or disruptive purposes, or otherwise use the Services in a manner that is obscene, lewd, lascivious, filthy, excessively violent, harassing, harmful, hateful, cruel or insensitive, deceptive, threatening, abusive, inflammatory, pornographic, inciting, organizing, promoting or facilitating violence or criminal or harmful activities, defamatory, obscene or otherwise objectionable;
+
+violate any applicable law or regulation in connection with your access to or use of the Services;
+
+access or use the Services in any way not expressly permitted by these Terms.
+
+You are responsible for your interactions with other users on or through the Services. While we reserve the right to monitor interactions between users, we are not obligated to do so, and we cannot be held liable for your interactions with other users, or for any user’s actions or inactions. If you have a dispute with one or more users, you release us (and our affiliates and subsidiaries, and our and their respective officers, directors, employees and agents) from claims, demands and damages (actual and consequential) of every kind and nature, known and unknown, arising out of or in any way connected with such disputes. In entering into this release you expressly waive any protections (whether statutory or otherwise) that would otherwise limit the coverage of this release to include only those claims which you may know or suspect to exist in your favor at the time of agreeing to this release.
+
+7. Ownership and Content
+
+The Services, including their “look and feel” (e.g., text, graphics, images, logos), proprietary content, information and other materials, are protected under copyright, trademark and other intellectual property laws. You agree that the Company and/or its licensors own all right, title and interest in and to the Services (including any and all intellectual property rights therein) and you agree not to take any action(s) inconsistent with such ownership interests. We and our licensors reserve all rights in connection with the Services and its content, including, without limitation, the exclusive right to create derivative works.
+
+The Company’s name, trademarks and logos and all related names, logos, product and service names, designs and slogans are trademarks of the Company or its affiliates or licensors. Other names, logos, product and service names, designs and slogans that appear on the Services are the property of their respective owners, who may or may not be affiliated with, connected to, or sponsored by us.
+
+We welcome feedback, bug reports, comments and suggestions for improvements to the Services (“Feedback”). You acknowledge and expressly agree that any contribution of Feedback does not and will not give or grant you any right, title or interest in the Services or in any such Feedback. All Feedback becomes the sole and exclusive property of the Company, and the Company may use and disclose Feedback in any manner and for any purpose whatsoever without further notice or compensation to you and without retention by you of any proprietary or other right or claim. You hereby assign to the Company any and all right, title and interest (including, but not limited to, any patent, copyright, trade secret, trademark, show-how, know-how, moral rights and any and all other intellectual property right) that you may have in and to any and all Feedback.
+
+The Services, through the App, may provide data relevant to the operation of one or more Third-Party Protocols. The Services may display, include or make available content, data, information, applications or materials from third parties (“Third-Party Materials”) or provide links to certain third party websites. The Company does not endorse any Third-Party Materials or the use of any provider of any Third-Party Protocols. You agree that your access and use of such Third-Party Protocols and Third-Party Materials (e.g., services like Telegram or protocols like The Open Network (TON)) is governed solely by the terms and conditions of such Third-Party Protocols and Third-Party Materials, as applicable. The Company is not responsible or liable for, and make no representations as to any aspect of such Third-Party Materials and Third-Party Protocols, including, without limitation, their content, operation, or the manner in which they handle, protect, manage or process data or any interaction between you and the provider of such Third-Party Protocols. The Company is not responsible for examining or evaluating the content, accuracy, completeness, availability, timeliness, validity, copyright compliance, legality, decency, quality, risk, functionality, safety, or any other aspect of such Third Party Protocols or Third Party Materials or websites. You irrevocably waive any claim against the Company with respect to such Third-Party Protocols and Third-Party Materials. We are not liable for any damage or loss caused or alleged to be caused by or in connection with your enablement, access or use of any such Third-Party Protocols or Third-Party Materials, or your reliance on the privacy practices, data security processes or other policies of such Third-Party Protocols. Third-Party Protocols, Third-Party Materials and links to other websites are provided solely as a convenience to you.
+
+8. Disclaimers, Limitations of Liability and Indemnification
+
+Your access to and use of the Services and the Protocol are at your own risk. You understand and agree that the Services are provided to you on an “AS IS” and “AS AVAILABLE” basis. Without limiting the foregoing, to the maximum extent permitted under applicable law, the Company, its parents, affiliates, related companies, officers, directors, employees, agents, representatives, partners and licensors (the “Company Entities”), and Multisig Members (as defined below) DISCLAIM ALL WARRANTIES AND CONDITIONS, WHETHER EXPRESS, IMPLIED OR STATUTORY, INCLUDING WITHOUT LIMITATION ANY WARRANTIES RELATING TO TITLE, MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, NON-INFRINGEMENT, USAGE, QUALITY, PERFORMANCE, SUITABILITY OR FITNESS OF THE SERVICES AND THE PROTOCOL FOR ANY PARTICULAR PURPOSE, OR AS TO THE ACCURACY, QUALITY, SEQUENCE, RELIABILITY, WORKMANSHIP OR TECHNICAL CODING THEREOF, OR THE ABSENCE OF ANY DEFECTS THEREIN WHETHER LATENT OR PATENT. The Company Entities and MultiSig Members make no warranty or representation and disclaim all responsibility and liability for: (a) the completeness, accuracy, availability, timeliness, security or reliability of the Services and the Protocol; (b) any harm to your computer system, loss of data, or other harm that results from your access to or use of the Services or the Protocol; (c) the operation or compatibility with any other application or any particular system or device, including any Wallets; and (d) whether the Services or the Protocol will meet your requirements or be available on an uninterrupted, secure or error-free basis.
+
+The Company and its affiliates are not registered in any capacity with any other regulatory body in any jurisdiction. You understand and acknowledge that we do not broker trading orders on your behalf, match orders for buyers and sellers of securities or any other assets, or offer any products, financial or otherwise, for sale or distribution. We also do not, except as described in the USD Prime terms, facilitate the execution or settlement of your transactions, which occur entirely on public distributed blockchains. The App is strictly a means by which users may construct transaction data to be utilized by the individual user by executing transactions utilizing Wallets.
+
+No advice or information, whether oral or written, obtained from the Company Entities or through the Services, will create any warranty or representation not expressly made herein. You agree and understand that all transfers, staking, or other actions you perform utilizing transaction data provided by the App are considered unsolicited, which means that you have not received any investment advice from us in connection with any such action, we have not actively solicited your use of the Services, and that we do not conduct a suitability review of any such action.
+
+All information provided by the App and our Services is for informational purposes only and should not be construed as investment advice. You should not take, or refrain from taking, any action based on any information contained in the App or obtained via the Services. We do not make any investment recommendations to you or opine on the merits of any investment transaction or opportunity. You alone are responsible for determining whether any investment, investment strategy or related transaction is appropriate for you based on your personal investment objectives, financial circumstances, and risk tolerance.
+
+TO THE EXTENT NOT PROHIBITED BY LAW, YOU AGREE THAT IN NO EVENT WILL THE COMPANY ENTITIES OR MULTISIG MEMBERS BE LIABLE (A) FOR DAMAGES OF ANY KIND, INCLUDING DIRECT, INDIRECT, SPECIAL, EXEMPLARY, INCIDENTAL, CONSEQUENTIAL OR PUNITIVE DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES, LOSS OF USE, DATA OR PROFITS, BUSINESS INTERRUPTION OR ANY OTHER DAMAGES OR LOSSES, ARISING OUT OF OR RELATED TO YOUR USE OR INABILITY TO USE THE SERVICES), HOWEVER CAUSED AND UNDER ANY THEORY OF LIABILITY, WHETHER UNDER THESE TERMS OR OTHERWISE ARISING IN ANY WAY IN CONNECTION WITH THE SERVICES OR THESE TERMS AND WHETHER IN CONTRACT, STRICT LIABILITY OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) EVEN IF THE COMPANY ENTITIES HAVE BEEN ADVISED OF THE POSSIBILITY OF SUCH DAMAGE, OR (B) FOR ANY OTHER CLAIM, DEMAND OR DAMAGES WHATSOEVER RESULTING FROM OR ARISING OUT OF OR IN CONNECTION WITH THESE TERMS OR THE DELIVERY, USE OR PERFORMANCE OF THE SERVICES. THE COMPANY ENTITIES’ TOTAL LIABILITY TO YOU FOR ANY DAMAGES FINALLY AWARDED SHALL NOT EXCEED ONE HUNDRED DOLLARS ($100.00). SOME JURISDICTIONS DO NOT ALLOW THE EXCLUSION OR LIMITATION OF INCIDENTAL OR CONSEQUENTIAL DAMAGES, SO THE ABOVE EXCLUSION OR LIMITATION MAY NOT APPLY TO YOU.
+
+By using the Services, you represent that you have sufficient knowledge and experience in business and financial matters, including a sufficient understanding of blockchain technologies, cryptocurrencies and other digital assets, storage mechanisms (such as Wallets), and blockchain-based software systems to be able to assess and evaluate the risks and benefits of the Services contemplated hereunder, and will bear the risks thereof, including loss of all amounts paid, and the risk that the cryptocurrencies and other digital assets may have little or no value. You acknowledge and agree that there are risks associated with purchasing and holding cryptocurrency, using blockchain technology and staking cryptocurrency. These include, but are not limited to, risk of losing access to cryptocurrency due to slashing, loss of private key(s), custodial error or purchaser error, risk of mining or blockchain attacks, risk of hacking and security weaknesses, risk of unfavorable regulatory intervention in one or more jurisdictions, risk related to token taxation, risk of personal information disclosure, risk of uninsured losses, volatility risks, and unanticipated risks. You acknowledge that cryptocurrencies and other similar digital assets are neither (i) deposits of or guaranteed by a bank nor (ii) insured by the FDIC or by any other governmental agency.
+
+There are certain multi-signature crypto wallets (the “MultiSigs”, and the signatories to such MultiSigs, the “MultiSig Members”) that have certain controls related to the Protocol, that may include, but are not limited to, the ability to pause certain functionality of the Protocol, implement, or influence upgrades to the Protocol (or any aspect thereof) and certain other controls of the functionality of the Protocol as described in the Documentation or in public communications. While the MultiSigs may have MultiSig Members that are employed or engaged by the Company, they may be controlled partially or entirely by MultiSig Members that are unaffiliated third parties over which we have no or limited control. We will not be able to control the actions of such MultiSig Members if they are not employed or engaged by us and thus certain MultiSigs will be outside of our control. The Company therefore cannot be held liable for any action, or inaction, relating to such a MultiSig.
+
+The regulatory regimes governing blockchain technologies, cryptocurrencies and other digital assets are uncertain, and new regulations or policies may materially adversely affect the potential utility or value of the Services, the Protocol, Third-Party Protocols, cryptocurrencies and other digital assets, or the ability of the Company to continue to provide or support such Services and/or the App. Additionally, taxation of activities and transactions in cryptocurrencies and other digital assets is uncertain in certain cases in certain jurisdictions. You are encouraged to consult with your own tax advisor with respect to potential tax implications associated with utilizing the Services, the App, and the Protocol.
+
+We cannot control or influence market sentiment or liquidity or how third-party services or platforms support, quote, restrict or provide access to, or value cryptocurrencies and other digital assets and we expressly deny and disclaim any liability to you and deny any obligations to indemnify or hold you harmless for any losses you may incur as a result of fluctuations in the value of cryptocurrencies or other digital assets.
+
+Smart contracts execute automatically when certain conditions are met. Transactions on blockchains or using smart contracts often cannot be stopped or reversed, so vulnerabilities in the programming, design, or implementation of a blockchain, the Protocol, any deployed smart contracts, or a Third-Party Protocol may arise due to hacking or other security incidents and could result in significant adverse effects, including but not limited to, significant volatility or loss of any digital assets elected into the Protocol.
+
+The Documentation describes certain risks associated with the Protocol in detail. Please review the Documentation for additional risks associated with utilizing the Services or the App in conjunction with your use of, and access to, the Protocol. The Company hereby disclaims any and all liability associated with risks disclosed in the Documentation to the fullest extent provided by applicable law.
+
+By entering into these Terms and accessing or using the Services, you agree that you shall defend, indemnify and hold the Company Entities and MultiSig Members harmless from and against any and all claims, costs, damages, losses, liabilities and expenses (including attorneys’ fees and costs) incurred by the Company Entities arising out of or in connection with: (a) your violation or breach of any term of these Terms or any applicable law or regulation; (b) your violation of any rights of any third party; (c) your misuse of the Services; or (d) your negligence or willful misconduct. If you are obligated to indemnify any Company Entity hereunder, then you agree that Company (or, at its discretion, the applicable Company Entity) will have the right, in its sole discretion, to control any action or proceeding and to determine whether Company wishes to settle, and if so, on what terms, and you agree to fully cooperate with Company in the defense or settlement of such claim.
+
+You and the Company acknowledge and agree that the Company Entities (other than the Company) and the MultiSig Members are third party beneficiaries of these Terms.
+
+9. Arbitration; Class Action Waiver
+
+PLEASE READ THIS SECTION CAREFULLY – IT MAY SIGNIFICANTLY AFFECT YOUR LEGAL RIGHTS, INCLUDING YOUR RIGHT TO FILE A LAWSUIT IN COURT AND TO HAVE A JURY HEAR YOUR CLAIMS. IT CONTAINS PROCEDURES FOR MANDATORY BINDING ARBITRATION AND A CLASS ACTION WAIVER.
+
+You and the Company agree that in the event of any dispute between you and the Company Entities or the MultiSig Members, either party will first contact the other party and make a good faith sustained effort to resolve the dispute before resorting to more formal means of resolution, including without limitation, any court action, after first allowing the receiving party 30 days in which to respond. Both you and the Company agree that this dispute resolution procedure is a condition precedent which must be satisfied before initiating any arbitration against you, any Company Entity or any MultiSig Members, as applicable.
+
+After the informal dispute resolution process, any remaining dispute, controversy, or claim (collectively, “Claim”) relating in any way to the Services, including the App, any use or access or lack of access thereto, and any other usage of the Protocol even if interacted with outside of the Services or App, will be resolved by arbitration, including threshold questions of arbitrability of the Claim. You and the Company agree that any Claim including those not of a contractual nature - arising out of, related or connected to the Services, the App, or otherwise, shall be settled by arbitration under the BVI IAC Arbitration Rules (the Rules), by three arbitrators, appointed in accordance with the Rules, which are deemed to be incorporated by reference into this clause. The language of arbitration will be English. Any arbitration under these Terms will take place on an individual basis – class arbitrations and class actions are not permitted. You understand that by agreeing to these Terms, you and the Company are each waiving the right to trial by jury or to participate in a class action or class arbitration.
+
+Notwithstanding the foregoing, you and the Company agree that the following types of disputes will be resolved in a court of proper jurisdiction: (i) disputes or claims within the jurisdiction of a small claims court consistent with the jurisdictional and dollar limits that may apply, as long as it is brought and maintained as an individual dispute and not as a class, representative, or consolidated action or proceeding; (ii) disputes or claims where the sole form of relief sought is injunctive relief (including public injunctive relief); or (iii) intellectual property disputes.
+
+Payment of all filing, administration, and arbitrator costs and expenses will be governed by the Rules, except that if you demonstrate that any such costs and expenses owed by you under those rules would be prohibitively more expensive than a court proceeding, the Company will pay the amount of any such costs and expenses that the arbitrator determines are necessary to prevent the arbitration from being prohibitively more expensive than a court proceeding (subject to possible reimbursement as set forth below). Fees and costs may be awarded as provided pursuant to applicable law. If the arbitrator finds that either the substance of your claim or the relief sought in the Claim is frivolous, then the payment of all fees will be governed by the Rules. In that case, you agree to reimburse the Company for all monies previously disbursed by it that are otherwise your obligation to pay under the applicable rules.
+
+You have the right to opt-out and not be bound by the arbitration provisions set forth in these Terms by sending written notice of your decision to opt-out to legal@bravolabs.xyz [mailto:legal@bravolabs.xyz]. The notice must be sent to the Company within thirty (30) days of your first accessing the Services or agreeing to these Terms; otherwise you shall be bound to arbitrate disputes on a non-class basis in accordance with these Terms. If you opt out of only the arbitration provisions, and not also the class action waiver, the class action waiver still applies. You may not opt out of only the class action waiver and not also the arbitration provisions. If you opt-out of these arbitration provisions, the Company also will not be bound by them.
+
+WAIVER OF RIGHT TO BRING CLASS ACTION AND REPRESENTATIVE CLAIMS. TO THE FULLEST EXTENT PERMITTED BY APPLICABLE LAW, YOU AND THE COMPANY EACH AGREE THAT ANY PROCEEDING TO RESOLVE ANY DISPUTE, CLAIM OR CONTROVERSY WILL BE BROUGHT AND CONDUCTED ONLY IN THE RESPECTIVE PARTY’S INDIVIDUAL CAPACITY AND NOT AS PART OF ANY CLASS (OR PURPORTED CLASS), CONSOLIDATED, MULTIPLE-PLAINTIFF, OR REPRESENTATIVE ACTION OR PROCEEDING (“CLASS ACTION”). YOU AND THE COMPANY AGREE TO WAIVE THE RIGHT TO PARTICIPATE AS A PLAINTIFF OR CLASS MEMBER IN ANY CLASS ACTION. YOU AND THE COMPANY EXPRESSLY WAIVE ANY ABILITY TO MAINTAIN A CLASS ACTION IN ANY FORUM. IF THE DISPUTE IS SUBJECT TO ARBITRATION, THE ARBITRATOR WILL NOT HAVE THE AUTHORITY TO COMBINE OR AGGREGATE CLAIMS, CONDUCT A CLASS ACTION, OR MAKE AN AWARD TO ANY PERSON OR ENTITY NOT A PARTY TO THE ARBITRATION. FURTHER, YOU AND THE COMPANY AGREE THAT THE ARBITRATOR MAY NOT CONSOLIDATE PROCEEDINGS FOR MORE THAN ONE PERSON’S CLAIMS, AND IT MAY NOT OTHERWISE PRESIDE OVER ANY FORM OF A CLASS ACTION. FOR THE AVOIDANCE OF DOUBT, HOWEVER, YOU CAN SEEK PUBLIC INJUNCTIVE RELIEF TO THE EXTENT AUTHORIZED BY LAW AND CONSISTENT WITH THE EXCEPTIONS CLAUSE ABOVE. IF THIS CLASS ACTION WAIVER IS LIMITED, VOIDED, OR FOUND UNENFORCEABLE, THEN, UNLESS THE PARTIES MUTUALLY AGREE OTHERWISE, THE PARTIES’ AGREEMENT TO ARBITRATE SHALL BE NULL AND VOID WITH RESPECT TO SUCH PROCEEDING SO LONG AS THE PROCEEDING IS PERMITTED TO PROCEED AS A CLASS ACTION. IF A COURT DECIDES THAT THE LIMITATIONS OF THIS PARAGRAPH ARE DEEMED INVALID OR UNENFORCEABLE, ANY PUTATIVE CLASS, PRIVATE ATTORNEY GENERAL OR CONSOLIDATED OR REPRESENTATIVE ACTION MUST BE BROUGHT IN A COURT OF PROPER JURISDICTION AND NOT IN ARBITRATION.
+
+10. Additional Provisions
+
+We may modify these Terms from time to time in which case we will update the “Last Revised” date at the top of these Terms. If we make changes that are material, we will use reasonable efforts to attempt to notify you, such as by e-mail and/or by placing a prominent notice on the first page of the Website. However, it is your sole responsibility to review these Terms from time to time to view any such changes. The updated Terms will be effective as of the time of posting, or such later date as may be specified in the updated Terms. Your continued access or use of the Services after the modifications have become effective will be deemed your acceptance of the modified Terms. No amendment shall apply to a dispute for which an arbitration has been initiated prior to the change in Terms.
+
+If you breach any of the provisions of these Terms, all licenses granted by the Company will terminate automatically. Additionally, the Company may, in its sole discretion, suspend or terminate your access to or use of any of the Services, with or without notice, for any or no reason, including, without limitation, (i) if we believe, in our sole discretion, you have engaged in any of the prohibited activities set forth in these Terms; (ii) if you provide any incomplete, incorrect or false information to us; (iii) if you have breached any portion of these Terms; (iv) if you are a Prohibited Person and/or reside in a Prohibited Jurisdiction; and/or (v) if we determine such action is necessary to comply with these Terms, any of our policies, procedures or practices, or any law rule or regulation. All sections which by their nature should survive the termination of these Terms shall continue in full force and effect subsequent to and notwithstanding any termination of this Agreement by the Company or you. Termination will not limit any of the Company’s other rights or remedies at law or in equity.
+
+You agree that a breach of these Terms will cause irreparable injury to the Company for which monetary damages would not be an adequate remedy and the Company shall be entitled to equitable relief in addition to any remedies it may have hereunder or at law without a bond, other security or proof of damages.
+
+Force Majeure. We will not be liable or responsible to you, nor be deemed to have defaulted under or breached these Terms, for any failure or delay in fulfilling or performing any of our obligations under these Terms or in providing the Services, when and to the extent such failure or delay is caused by or results from any events beyond our ability to control, including acts of God; flood, fire, earthquake, epidemics, pandemics, tsunami, explosion, war, invasion, hostilities (whether war is declared or not), terrorist threats or acts, riot or other civil unrest, government order, law, or action, embargoes or blockades, strikes, labor stoppages or slowdowns or other industrial disturbances, shortage of adequate or suitable Internet connectivity, telecommunication breakdown or shortage of adequate power or electricity, and other similar events beyond our control.
+
+If any provision of these Terms shall be unlawful, void or for any reason unenforceable, then that provision shall be deemed severable from these Terms and shall not affect the validity and enforceability of any remaining provisions. These Terms and the licenses granted hereunder may be assigned by the Company but may not be assigned by you without the prior express written consent of the Company. No waiver by either party of any breach or default hereunder shall be deemed to be a waiver of any preceding or subsequent breach or default. The section headings used herein are for reference only and shall not be read to have any legal effect. These Terms are governed by the laws of the British Virgin Islands, without regard to conflict of laws rules, and the proper venue for any disputes arising out of or relating to any of the same will be the courts in the British Virgin Islands.
+
+11. How to Contact Us
+
+You may contact us regarding the Services or these Terms by e-mail at support@bravolabs.xyz [mailto:support@bravolabs.xyz].
+
+
+https://app.diversifi.tech/terms/USDPrimeTerms
+
+USD Prime Vault Terms and Conditions
+
+DiversiFi
+
+Last updated: December 2026
+
+You can lose everything you deposit. You may be unable to withdraw indefinitely. USD Prime lends USDC to borrowers who may not repay. People decide when to process withdrawals and when to recognize losses. A request to leave does not protect you from a loss before settlement. Neither the name “USD Prime” nor a displayed balance means that you hold insured dollars or can redeem at a fixed price.
+
+1. Parties, scope and acceptance
+
+These USD Prime Vault Terms and Conditions, including the schedule below, supplement the General Terms of Service [/terms/GeneralTerms] (the “General Terms”) solely for the USD Prime Vault (“Vault”). The General Terms define “Company”, “we”, “us” and “you” and control in the event of a conflict. The Company providing the USD Prime services is identified in the schedule. The services are our interface, screening, administration and operational services for the specified Vault. The Vault consists of software, not a separate contracting party.
+
+By accessing and/or using the USD Prime services, you are agreeing to the General Terms and these product terms. If you do not agree, do not use the services. Access to the App is not approval to invest. Receipt of shares, a wallet connection or an independent blockchain transfer alone does not demonstrate acceptance of a particular version of the terms and schedule.
+
+Neither holding DFiUSD nor being a Mint User qualifies you to invest in the Vault. The DFiUSD Terms and Conditions and the DFiUSD Mint User Agreement do not govern USD Prime. These terms do not amend any loan agreement, make a holder a party to one, or grant a holder a right to direct collections or enforce a loan.
+
+2. Who may use the services
+
+In addition to the requirements of Sections 5 and 6 of the General Terms, you must meet the schedule’s eligibility requirements when you apply to invest and whenever you initiate a new investment. You represent that you have legal capacity, may lawfully use the services and can bear a total loss and an indefinite wait. You act for your own account, through an authorized representative where we have approved that arrangement in writing. You have authority over the wallets and assets you use and will provide accurate, current information about identity, control, ownership and sources of funds when required.
+
+Before granting or continuing direct deposit access and before approving each screened deposit, we require evidence of eligibility, wallet control and acceptance of the applicable General Terms, product terms and schedule. We require a dated record of the exact versions accepted, your identity and wallet and, where applicable, your representative’s authority. Neither deposit route proves these matters. A screening contract can take funds before approval and charge a fee on rejection, even for a request made outside the App.
+
+Neither you nor anyone you represent may be subject to sanctions that prohibit the activity, act for a prohibited person or use the services from a prohibited location. Do not launder money, evade sanctions or screening, disguise your location or ownership, manipulate pricing, interfere with operations, exploit errors or access assets without authority. Do not market or transfer shares in breach of applicable restrictions or help others bypass them. If you cease to qualify, stop initiating new investments and contact us about lawful handling of your existing position.
+
+We may require further checks, decline screened requests or restrict access for legal, security, eligibility or operational reasons, subject to applicable law. A successful transaction or approved wallet does not certify legal eligibility. Share transfers between unfrozen wallets do not require inclusion on the Vault’s direct access list. Receiving shares does not assure access to redemption or other services. Removal from the direct access list can change your withdrawal route without cancelling a pending deposit.
+
+3. What you own and what can go wrong
+
+A settled deposit buys transferable Vault shares (DFiPRIMEUSD), not a bank account, a fixed amount of USDC or a particular borrower’s debt. You have no guarantee from us of principal, interest, liquidity, insurance coverage or recovery. No deposit insurance or government protection is provided by us. USDC may lose its dollar value, become nontransferable or be frozen by its issuer. You may have no right to redeem USDC directly with its issuer.
+
+The pool can lend heavily to a small number of real-world borrowers under separate agreements. Do not assume loans have collateral, guarantees or priority over other creditors. Borrowers can default, become insolvent or dispute payment. Collection may be expensive, delayed, unsuccessful or legally barred across borders. A withdrawal request does not itself require any borrower to pay. The Vault operator can record and cancel repayment demands. Loan agreements may limit how much can be called and when.
+
+Assets may also be placed with a third-party lending venue such as Aave v3. Venue failures, unavailable cash, incorrect balance reports, changes to protocol rules or replacement of the venue can cause delay or permanent loss. Replacing a venue can write off amounts the old venue does not return. Wallets, contracts, networks, service providers and administrative keys can fail or be compromised. Software defects, network congestion, malicious transactions and changes in law can make losses irreversible. Do not assume the software has received an independent external audit.
+
+The administrator can replace the Vault’s software without changing the Vault’s address. The minimum delay can be zero. Changes can take effect immediately. A later increase in the delay does not postpone previously scheduled changes. You may not have time to withdraw. New software can change any rule the Vault applies, including fees and their limits, queue order, freezes and how payouts are made, can change the balances and requests the Vault records, and can itself contain defects.
+
+4. Requests, settlement and claims
+
+Requesting is not settling. Settling is not claiming.
+
+Request. The applicable contract takes your USDC for a deposit or your shares for a redemption when the request succeeds. Check the network, contract, asset, amount, fee limit, approvals and addresses before signing. Minimums apply and small balances may be too small to redeem on their own. Sending USDC directly to the Vault address does not create a deposit request or issue shares.
+
+Screening. Listed callers and owners may use the core Vault directly, subject to authorization. Other users must first submit to the appropriate screening contract. The operator approves or rejects requests in queue order, subject to freezes and cancellations. Approval puts the net request in the relevant core queue; it does not reserve an earlier place or guarantee settlement.
+
+Cancellation. Subject to freezes, only the owner may cancel a queued screened request before screening, even if a delegate submitted it. Once approval forwards it, the owner cannot cancel it. For direct requests, the owner or its authorized Vault delegate may cancel while queued before settlement. A spending allowance alone does not authorize cancellation. Successful cancellation returns the submitted assets or shares to the owner without a request fee. If either contract cannot send USDC back during deposit cancellation, the cancellation fails, the request stays queued and no refund credit is created. A cancellation transaction can arrive too late.
+
+Settlement. Only the Vault operator settles the separate core queues. It chooses timing and batch size, not a preferred order within a queue. Each batch uses one settlement price, not the displayed price when you requested. Queued deposits do not participate in pool results before settlement; queued redemption shares continue to gain or lose value until settled. If the next payable redemption cannot be funded in full, it and subsequent requests in that queue must wait. An unreadable venue balance can halt settlement. There is no assured completion date or emergency exit.
+
+Claim. Settlement allocates shares or reserves a net USDC payout for the designated controller, the address entitled to claim. A separate claim at the core Vault is necessary to receive it. The controller or its authorized Vault delegate chooses the receiving address. Settled deposit shares participate in pool results even before collection. Settled redemption proceeds no longer share in pool returns. A returned core request goes to the controller, which can differ from the original owner. For screened requests the controller must be the owner at submission to the screener. A recorded balance does not establish insurance, legal segregation or priority over creditors.
+
+Automatic USDC returns. If an automatic refund fails during screening or settlement, claim the credit from the contract that tried to pay it. If the deposit screener cannot send a refund after rejecting or returning a request, the owner uses claimRefund on that screener. If the core Vault cannot return a deposit during settlement, the controller uses claimReturnedAssets on the core Vault, even if the deposit originally came through screening.
+
+5. Price, losses and fees
+
+The share price uses accounted pool USDC, venue value and the amount the Vault counts for each borrower, less the performance fee earned and not yet paid, adjusted for share supply and rounding. What a borrower owes, what counts in the price and what is actually collectible can all differ. Unpaid interest may enter the price before collection. Late amounts and penalties may not be reflected in it. A quoted price or yield is an estimate, not a promise or a cash balance.
+
+The administrator can reduce a loan’s counted value, forgive debt or close a borrower position. These are distinct actions; reducing the counted value need not release the debt. A loss can be recognized after a delay, and earlier settlements are not automatically repriced. For example, if you request redemption today and a loan is written down before your batch settles, all else equal, you receive the lower settlement value, less fees, if the redemption settles.
+
+No right to later recoveries on redeemed shares. To the fullest extent permitted by law, once your redemption settles, you forfeit any right based on those redeemed shares to funds later recovered by the Vault, including amounts previously written down in whole or in part. A recovery credited to the pool after settlement does not increase your settled payout or entitle you to a separate payment, even if you have not yet claimed the payout. This rule does not apply to shares you retain or shares still awaiting redemption settlement, or reduce your right to the settled amount or any nonwaivable remedy. In plain terms, if you exit at a lower price after a write-down and the borrower pays later, you get no extra payment for the shares you redeemed.
+
+Repayment first replaces loan value already counted in the price. Only the excess is a gain. The Vault cannot accept further repayments on a closed borrower position. Collections outside the Vault are not automatically credited to the pool. New deposits can settle into a pool that has already suffered severe losses.
+
+Fees can apply even if you receive no shares or USDC. Check the current schedule and contract settings before each request.
+
+Screening normally costs a flat fee whether approved or rejected, in USDC on deposits and shares rounded up on withdrawals. Rejection returns only the remainder; the charge can consume the entire request if its value falls or fees rise within the authorized limit. The screener returns the request whole if its fee exceeds the request limit, or on approval if the amount left fails its minimum check. A fee already spent on screening is not refunded if the core Vault later returns the request.
+
+Core deposit and redemption fees can include a flat amount and a percentage rounded up, deducted at settlement. The core returns the request instead of completing it if its fee exceeds the remaining limit or consumes the gross amount. A deposit may also be returned if the resulting shares are zero or too large to record. Use an explicit USDC fee limit: some direct calls default to the entire deposit or effectively no redemption fee ceiling.
+
+A performance fee can dilute holders through new shares on gains above a reference price called the high-water mark. The administrator can reset that mark after losses, so fees may apply during recovery before you break even. Unpaid interest can affect that price. Conversions and partial claims can round against you. The request fee limit does not protect against price changes, share dilution, rounding or network charges, including on failed transactions.
+
+The smallest deposit may be too small to redeem on its own. At the planned fees in the schedule and a settlement price of 1 USDC per share, a direct deposit of 100 USDC or a screened deposit of 101 USDC buys 99 shares. The core minimum is 100 shares. A screened withdrawal must meet that minimum after the screening fee. Prices and settings can change.
+
+6. Discretion, conflicts and freezes
+
+You rely on people exercising substantial powers. The operator can stop new deposit requests without cancelling pending ones, delay settlements, manage the access list, decide borrower draws, lower credit limits and move pool cash to or from the venue. The operator’s role is distinct from that of a delegate you authorize for your wallet. The administrator can change borrowers, fees, minimums, recipients, venue and privileged roles, and replace the Vault’s software, through the configured time delay. That delay is not a right to vote, receive personal notice or exit before a change. The administrator can appoint a new administrator or replace a borrower’s authorized drawing key. Proposed loan terms require acceptance by the designated key, but the operator can lower a credit limit without that acceptance. Fees, borrower relationships and discretion over timing or valuations can create competing interests, including incentives to grow deposits or defer recognition of losses. Mandatory duties and disclosure obligations remain in force.
+
+The operator can freeze addresses, including to comply with law, address suspected financial crime or respond to a report of compromised keys. A freeze may block transfers, requests, cancellations and claims indefinitely, including a settled payout to a frozen controller. Anyone can set an affected pending request aside. After unfreezing, anyone can return it to the back of its queue; this does not happen automatically. Frozen redemption shares remain exposed to losses. Freezing does not itself transfer ownership or give us a general seizure or reversal power. An issuer or public authority may impose separate restrictions.
+
+7. Your decisions, security and information
+
+You decide whether to participate and are responsible for your own tax, reporting and professional advice. We do not undertake to provide personalized investment, legal or tax advice or act as your agent or fiduciary merely through these terms. No label in these terms removes a duty or regulatory status imposed by law.
+
+Protect your keys and check every permission. A delegate, allowance holder or different controller may be able to move assets or direct proceeds to another address. Notify us promptly of suspected compromise; we cannot promise to stop or reverse a transaction, replace lost keys or recover mistaken transfers. Blockchain activity is public, can be linked to your identity and may be permanent. Do not put private documents or secrets on-chain. We handle off-chain personal information as described in the applicable privacy notice and may disclose information as law requires.
+
+8. Application of the General Terms
+
+Read Sections 8, 9 and 10 of the General Terms carefully. They limit what you can recover and include binding arbitration and a class action waiver. The General Terms govern disclaimers, limitations of liability, indemnification, disputes, governing law and changes to these terms and the schedule. You knowingly accept the risks described above, including total loss and indefinite illiquidity. We do not promise to make up a pool shortfall.
+
+The General Terms provide for a limit of $100 on the Company Entities’ total liability for damages finally awarded, to the extent permitted by law. The cap limits damages; it does not authorize retention of assets or cancel a valid Vault claim.
+
+Section 9 of the General Terms requires an initial effort to resolve disputes, allowing 30 days for a response. It provides for individual arbitration under the BVI IAC Arbitration Rules by three arbitrators and sets out the exceptions and the 30-day opt-out procedure. Section 10 provides for the laws and courts of the British Virgin Islands.
+
+Section 10 of the General Terms governs amendments, suspension and termination. You may stop using the services at any time. Suspension, termination or discontinuing use does not unwind a transaction, automatically cancel a request, guarantee liquidity or extinguish an existing entitlement. Contract settings and the Vault’s software may change under the powers already described without amending these terms.
+
+If you decline revised terms, do not initiate new investments. For assistance with existing positions, refunds or claims, including as a transferee, use the position support contact in the schedule. Evidence required for new investment is not a condition of a valid existing claim. Applicable law, required checks and freezes may still limit or prevent payment. Never send a private key or recovery phrase.
+
+The actual smart contracts determine whether and how a blockchain transaction executes; this does not make a software error lawful or override mandatory remedies. Nothing waives mandatory consumer, investor or other statutory rights, restricts lawful reporting to authorities or prevents you from seeking remedies that cannot be waived.
+
+Schedule
+
+Settings verified on December 22, 2026 against the deployed contracts.
+
+Provider: Diversifi Stables, Inc. (Panama): registered name Diversifi Stables Inc., a corporation (sociedad anónima) registered in the Public Registry of Panama, Commercial Section, Folio No. 155771076, since August 4, 2025, with its registered office at Office 317, PH The Century Tower, Vía Ricardo J. Alfaro, Betania, Panama City, Republic of Panama. Its President is its legal representative. It provides the services and is the lender. Bravo Labs operates the Vault as its service provider.
+
+Legal notices and position support: Office 317, PH The Century Tower, Vía Ricardo J. Alfaro, Betania, Panama City, Republic of Panama; legal@bravolabs.xyz [mailto:legal@bravolabs.xyz] for notices and complaints; support@bravolabs.xyz [mailto:support@bravolabs.xyz] for position support. Section 9 of the General Terms governs arbitration opt-outs.
+
+Version, effective date and permanent copy: The General Terms, these product terms and this schedule, version of December 2026, effective when published at app.diversifi.tech/terms. Earlier versions are available from the legal notices contact.
+
+Covered network, USDC, Vault, screening contracts and official interface: Ethereum mainnet. USDC 0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48. Vault and its shares (DFiPRIMEUSD) 0xDF1114D093e5998EA4141ff755f8eF237aC4A48c. Deposit screener 0xF808f463aa0F7c0C13A2eccA6AC8E1448C62f1e8. Withdrawal screener 0xE6a2aF45d10cD7a24F128F065bDD290125D7a781. Official interface app.diversifi.tech.
+
+Vault software and administrator: Implementation 0xCECF66f0936a21C14ae701D96323cc2d8b1bF206. Administrator: the timelock 0x50f81a4a7Ad3189FE773d3966B5567cB5D725d33, whose only proposer and executor is the 2-of-3 Safe 0xF456485775AeD3f3A4Bbc86d2d461028c2AB3281. Operator: the 1-of-2 Safe 0x8a8Ad0c732A33eeB9Ac4c2f9638e5856c857154B. Minimum delay: 0 seconds. Pending changes appear as scheduled calls on the timelock. Verified on December 22, 2026 at Ethereum block 26,690,929; check each on etherscan.io at these addresses.
+
+Eligible users: verified professional or institutional users only, meeting the definition of an accredited investor, in any country outside the Prohibited Jurisdictions, excluding Prohibited Persons under the General Terms. No additional restricted persons or territories. Section 2 governs transfers and permitted representatives. No market is approved by silence.
+
+Fees, recipients, fee valuation method, minimums, material conflicts and current parameter source: Core deposit fee 1 USDC plus 0%. Core redemption fee 1 USDC plus 0.5% of gross proceeds. Screening fee 1 USDC per request on each screener. Performance fee 5% of gains above the high-water mark, paid in new shares. All fees go to 0xFE5d848B4969692499899f024a1Fb55816eA6Ef5, the DiversiFi Protocol Treasury, which collects for its own account. Current values: feeConfig() on the Vault and screeningFee() on each screener. One borrower, Genesis Block, is listed; it has a development partnership with DiversiFi, and Genesis Block or its team holds DiversiFi tokens.
+
+Privacy notice: the DiversiFi Privacy Notice [/terms/PrivacyNotice], published beside these terms at app.diversifi.tech/terms.
+
+Fees and minimums on the verification date, not a quote. The core deposit minimum is 100 USDC and the redemption minimum is 100 shares. The core charges 1 USDC plus 0% on deposits and 1 USDC plus 0.5% of gross redemption proceeds. Screening costs an additional 1 USDC per request, paid in USDC on deposit or in shares rounded up on withdrawal. The performance fee is 5% of gains above the resettable high-water mark, paid in new shares.
+
+
+https://app.diversifi.tech/terms/DFiUSDTerms
+
+DFIUSD Terms and Conditions
+
+DiversiFi
+
+Last updated: September 2025
+
+1. Overview
+
+Users who have completed onboarding procedures, and are whitelisted with Diversifi Stables Inc. (“DSI”) are referred to herein as a “Mint User.” To the extent you have not completed the aforementioned checks or been whitelisted but hold DFIUSD, these Terms still apply to your holding and use of DFIUSD (hereinafter referred to as a “Holding User”). For the avoidance of doubt, Holding Users are not customers of DSI.
+
+By obtaining and using DFIUSD, you understand and expressly agree to these Terms, regardless of whether or not you are a customer of DSI, and you acknowledge that you have reviewed and understand each of the disclosures made in this section. Any provisions of these Terms that only apply to Mint Users or Holding Users will be specifically noted herein. Unless so noted, each Section of these Terms apply to both Mint Users and Holding Users, and any use of “you” or “your” refers to both Mint Users and Holding Users. The terms herein applicable to Mint Users are supplemental to the terms in the DFIUSD Mint User Agreement.
+
+By holding or using DFIUSD, or using any of the DFIUSD Services, you agree that you have read, understood and accept all of the terms and conditions contained in these Terms, as well as our Privacy Policy and Cookie Policy, and you acknowledge and agree that you will be bound by these terms and policies.
+
+Section 12 of these Terms governs how these Terms may be changed over time; the date of the last update is set forth at the top of these Terms.
+
+2. About DFIUS
+
+DFIUSD is a digital token issued by DSI. DFIUSD issued by DSI is a form of stored value or prepaid access and does not represent a claim, participation interest, economic right, voting right, or other similar right associated with DSI or any of its affiliates. DFIUSD is backed by certain digital assets (the “DFIUSD Reserves”). Various third parties, including the DiversiFi Foundation (the “Foundation”), may provide input on certain parameters associated with the DFIUSD Reserves. The Foundation does not have any members, ultimate beneficial owners, or beneficiaries, and exists with the principal objects of supporting DFIUSD and its architecture. No shareholders, employees, contractors, ultimate beneficial owners, or other party affiliated with DSI or its affiliates holds a position of ownership or control with respect to the Foundation. DFIUSD is not designed to intrinsically create returns for holders, increase in value, or otherwise accrue financial benefit to the DFIUSD holder.
+
+3. Scope of DFIUSD and Key Terms
+
+The following only applies to Mint Users: As you have agreed to, and are subject to, the DFIUSD Mint User Agreement, DSI makes available the following DFIUSD-related Services: (i) create DFIUSD in exchange for accepted tokens from DSI, and (ii) redeem DFIUSD for supported assets from DSI (collectively, the “DFIUSD Services”). Your use of the DFIUSD Services is subject to these Terms. Any of the DFIUSD Services can be discontinued at any time. You understand and agree that you may only utilize accepted assets to create DFIUSD and redeem DFIUSD directly with DSI to the extent that you are a Mint User.
+
+The following only applies to Holding Users: You may not redeem DFIUSD with DSI unless and until you are a Mint User who has cleared KYC/AML and other checks and have onboarded as a whitelisted customer with DSI. Eligibility for and requirements related to such process are set forth in the DFIUSD Mint User Agreement.
+
+The following applies to both Mint Users and Holding Users: Your use of DFIUSD and DFIUSD Services (as applicable), is subject to these Terms and DSIʼs obligations hereunder are conditional on you complying with its provisions. You understand that any violation of these Terms may result in potential consequences, including the possible loss or forfeiture of assets tokenized for DFIUSD.
+
+You understand and agree that sending DFIUSD to another address automatically transfers and assigns to the owner of that address, and any subsequent owner all rights and obligations of a Holding User to redeem DFIUSD for approved assets so long as the Holder is or becomes a Mint User. For the avoidance of doubt, if a Holder is not a Mint User, not eligible to become a Mint User, or fails to do so, such Holding User is not entitled to redeem DFIUSD with DSI.
+
+DSI (or an affiliate designated by DSI) commits to redeem 1 DFIUSD for the notional value relating to its pro rata portion of the DFIUSD Reserves in supported digital assets, subject to these Terms, applicable law, and any fees where applicable. While DSI may hold the DFIUSD Reserves in interest-bearing accounts or other yield-generating instruments, you acknowledge that you are not entitled to any interest or other returns earned on such funds as either a Holding User or Mint User. DFIUSD does not itself generate any interest or return for holders of DFIUSD and only represents your right to redeem DFIUSD as a Mint User, if you are one. If you are a Holding User, you do not have a right to redeem DFIUSD with DSI.
+
+4. Applicable Laws and Regulations; AML and CTF
+
+Your holding and use of DFIUSD, and any use of the DFIUSD Services, is subject to the laws, regulations, and rules of any applicable governmental or regulatory authority, including, without limitation, all applicable tax, anti-money laundering (“AML”) and counter-terrorist financing (“CTF”) provisions and sanctions. You agree to act in compliance with and be legally bound by these Terms and all applicable laws and regulations. These Terms are conditional on your continued compliance at all times with these Terms and all applicable laws and regulations.
+
+DSI is committed to complying with all applicable AML and CTF laws and regulations. These standards are designed to prevent the use of the DFIUSD Services for money laundering, terrorist financing, fraudulent transactions, and any other illegal activities. DSI takes compliance very seriously and actively engages in measures to: (i) prohibit fraudulent transactions; (ii) report suspicious activities; and (iii) prevent money laundering, terrorist financing, and any related acts that facilitate financial crimes.
+
+Applicable laws require us to prevent Restricted Persons from holding DFIUSD or using DFIUSD Services. A Restricted Person means any person that is the subject or target of any sanctions, including a person that is named in any Sanctions-related list maintained by the U.S. Department of State; the U.S. Department of Commerce, including the Bureau of Industry and Securityʼs Entity List and Denied Persons List; or the U.S. Department of the Treasury, including the OFAC Specially Designated Nationals and Blocked Persons List, the Sectoral Sanctions Identifications List, and the Foreign Sanctions Evaders List; or any similar list maintained by any other relevant governmental authority; located, organized or resident in a country, territory or geographical region which is itself the subject or target of any territory-wide Sanctions (a “Restricted Territory”) (currently, Cuba, Iran, Syria, North Korea, and the Ukraine regions of Crimea, Donetsk, and Luhansk); or owned or controlled by any such person or persons listed above.
+
+5. Eligibility; Limitation
+
+The following applies to both Mint Users and Holding Users: DFIUSD Services and support for DFIUSD are currently only available to individuals and institutions (as applicable) located in supported jurisdictions. By holding or using DFIUSD, or accessing or using the DFIUSD Services, you further represent and warrant that:
+
+you are at least 18 years old, are not a Restricted Person, and are not holding DFIUSD on behalf of a Restricted Person.
+
+you will not be using DFIUSD or the DFIUSD Services (as applicable) for any illegal activity, including, but not limited to, illegal gambling, money laundering, fraud, blackmail, extortion, ransoming data, terrorism financing, other violent activities or any prohibited market practices, including, but not limited to, those listed under Section 9.
+
+Additionally, users in the United States are not eligible to become a Mint User. This restriction may be revisited from time to time taking into account relevant changes in law.
+
+You also understand that there are additional representations and warranties made by you elsewhere in (or by reference in) these Terms and that any misrepresentation by you is a violation of these Terms.
+
+If DSI suspects or determines that you or any of your authorized users or customers, as applicable, have violated these Terms, including, but not limited to, attempting to transact or transacting with Blocked Addresses (as defined in Section 9) or attempting to engage or engaging in Restricted Activities (as defined in Section 9) or Prohibited Transactions (as defined in Section 9), then DSI may be forced to terminate your status as a Mint User and you may forfeit any assets otherwise eligible for redemption.
+
+Notwithstanding the foregoing, DSI may determine not to make DFIUSD or the DFIUSD Services, in whole or in part, available in every market, either in its sole discretion or due to legal or regulatory requirements, depending on your location. We may also, without liability to you or any third party, refuse to let you register as a Mint User.
+
+The following only applies to Mint Users: Use of certain DFIUSD Services may have further eligibility requirements that will need to be verified prior to you using such DFIUSD Services, or from time to time in order to continue your use of the DFIUSD Services, and may be subject to additional terms and conditions.
+
+6. Copies, Wrappers and Forks Not Supported; Supported Blockchain
+
+The following applies to both Mint Users and Holding Users: As a result of the decentralized and open source nature of DFIUSD it is possible that a party unaffiliated with DSI could create an alternative, equivalent version of DFIUSD either on one of the DFIUSD supported blockchains or on an unsupported blockchain (a “copy”) that operate independently from DFIUSD. Similarly, it is possible that a party unaffiliated with DSI may create an asset and purport that such asset is collateralized by or otherwise incorporates DFIUSD into its design (a “wrapper”). DSI supports only DFIUSD and is under no obligation to support any copies of DFIUSD or wrappers and assumes no responsibility for any value that might be lost as a result of this lack of support of copies of DFIUSD. No such copy or wrapper should be considered approved, sold, distributed, or promoted by DSI unless explicitly stated.
+
+As a result of the decentralized and open source nature of the blockchains on which DFIUSD is supported, it is possible that a party unaffiliated with DSI could create an alternative version of the blockchain (a “fork”). Note that in the event of a fork of one of the DFIUSD supported blockchains, DSI may be forced to suspend all activities relating to DFIUSD (including tokenizing assets for DFIUSD, redeeming DFIUSD for supported assets, or sending and receiving DFIUSD) for an extended period of time until DSI has determined in its sole discretion that such functionality can be restored (“Downtime”). This Downtime will likely occur immediately upon a “fork”, potentially with little to no warning, and during this period of Downtime you will not be able to conduct various activities involving DFIUSD. In the event of a fork of one of the DFIUSD supported blockchains, DSI shall, in its sole discretion, determine which fork it will support, if any.
+
+DFIUSD operates on DFIUSD supported blockchains. DSI does not have any ability or obligation to prevent or mitigate attacks or resolve any other issues that might arise with any DFIUSD supported blockchain. Any such attacks or delays on any DFIUSD supported blockchain might materially delay or prevent you from sending or receiving DFIUSD, and DSI shall bear no responsibility for any losses that result from such issues.
+
+Note that in certain circumstances, including, but not limited to, a copy or fork of a DFIUSD supported blockchain or the identification of a security issue with a DFIUSD supported blockchain, DSI may be forced to suspend all activities relating to DFIUSD (including tokenizing assets for DFIUSD, redeeming DFIUSD for assets, or sending and receiving DFIUSD) for an extended period of time until such Downtime is over and DFIUSD Services can be restored. This Downtime will likely occur immediately upon a copy or fork of any DFIUSD supported blockchain, potentially with little to no warning, and during this period of Downtime you will not be able to conduct various activities involving DFIUSD.
+
+DSI reserves the right to migrate DFIUSD to another blockchain or protocol in the future in its reasonable discretion. Upon DSIʼs request, you agree to take any and all actions reasonably necessary to effectuate the migration of your DFIUSD to another blockchain or protocol identified by DSI. DSI will not be responsible or liable for any damages, losses, costs, fines, penalties or expenses of whatever nature, whether or not reasonably foreseeable by the parties, which you may suffer, sustain or incur, arising out of or relating to your failure to effectuate such migration of your DFIUSD to another blockchain or protocol identified by DSI.
+
+7. Privacy; Communications
+
+We are committed to protecting your personal information and helping you understand exactly how your personal information is being used. You should carefully read the DSI Privacy Policy, as it provides details on how your personal information is collected, stored, protected, and used.
+
+By entering into these Terms, you agree to receive electronic communications and notifications.
+
+These Terms are provided to you and communicated in English. We will also communicate with you in English for all matters related to DFIUSD and your use of DFIUSD Services. Where we have provided you with a translation of the English language version of these Terms, you agree that such translation is provided for your convenience only and that the English language version of these Terms govern your holding and use of DFIUSD, and the DFIUSD Services, as applicable.
+
+8. Limited License, Intellectual Property Rights
+
+The following only applies to Mint Users: We grant you a limited, non-exclusive, non-sublicensable, and non-transferable license, subject to the terms and conditions of these Terms, to access and use the DFIUSD Services solely for approved purposes as determined by DSI. Any other use of the DFIUSD Services is expressly prohibited. DSI and its licensors reserve all rights in the DFIUSD Services and you agree that these Terms does not grant you any rights in or licenses to the DFIUSD Services except for the limited license set forth above.
+
+Except as expressly authorized by DSI, you agree not to modify, reverse engineer, copy, frame, scrape, rent, lease, loan, sell, distribute, or create derivative works based on the DFIUSD Services, in whole or in part. If you violate any portion of these Terms, your permission to access and use the DFIUSD Services may be terminated pursuant to these Terms.
+
+All logos related to the DFIUSD Services are either copyrights, trademarks, or registered marks of DSI or its licensors. Whether or not you are a Mint User, you may not copy, imitate, or use them without DSI’s prior written consent. All right, title, and interest in and to the DSI website, any content thereon, the DFIUSD Services, and all technology and any content created or derived from any of the foregoing is the exclusive property of DSI and its licensors.
+
+9. Risks Factors and Disclosure
+
+The following list of risks associated with DFIUSD and the DFIUSD Services is not exhaustive
+
+No guarantee of price stability on Third Party Platforms
+
+DSI does not guarantee that the value of one (1) DFIUSD will always or ever equal 1 USD ($1) on any platform. Due to a variety of factors, the value of DFIUSD on third-party platforms such as cryptocurrency exchange platforms could fluctuate above or below 1 USD ($1), and the risk factors highlighted at docs.ethena.fi (as well as presently unknown risk factors) may result in the DFIUSD Reserves falling to less than 1 USD ($1) of notional value per DFIUSD in circulation. DSI cannot control how third parties quote or value DFIUSD, and DSI is not responsible for any losses or other issues that may result from fluctuations in the value of DFIUSD.
+
+Third-parties
+
+DSI does not control or endorse any products, services, or platforms offered by third parties using the DFIUSD Services or supporting DFIUSD. Third parties may elect to support DFIUSD on their platforms without any authorization or approval by DSI. The availability of DFIUSD on any third-party platform does not imply that such services are valid, legal, stable, or otherwise appropriate.
+
+DSI is not liable for any losses, issues, or consequences that may arise from third-party transactions or the use of DFIUSD on third-party platforms, including, but not limited to, (i) Failure to comply with applicable laws and regulations, including illegal transactions;(ii) The quality, delivery, or satisfaction of products and services facilitated by DFIUSD Services; (iii) Technical errors, loss of access, or inability to recover DFIUSD resulting from the use of third-party platforms.
+
+You accept all consequences of sending DFIUSD to third-party platforms or addresses, including the risk of loss or failure to recover your DFIUSD. For the avoidance of doubt, DSI has no obligation to track, verify, or determine the provenance of DFIUSD balances or transactions involving third-party platforms. You accept all consequences of sending DFIUSD
+
+DFISUD transactions are not reversible
+
+DFISUD transactions are not reversible. Once you send DFIUSD to an address, you accept the risk that you may lose access to, and any claim on, that DFIUSD indefinitely or permanently. For example, (i) an address may have been entered incorrectly and the true owner of the address may never be discovered, (ii) you may not have (or subsequently lose) the private key associated with such address, (iii) an address may belong to an entity that will not return the DFIUSD, or (iv) an address belongs to an entity that may return the DFIUSD but first requires action on your part, such as verification of your identity. For the avoidance of doubt, nothing in these Terms is intended to obligate DSI to track, verify or determine the provenance of DFIUSD balances for Users, including any form of security interests claimed thereon.
+
+Blocked Addresses & Forfeited Funds
+
+DSI reserves the right to “block” certain DFIUSD addresses of Mint Users that it determines, in its sole discretion, may be associated with illegal activity or activity that otherwise violates these Terms (“Blocked Addresses”). In certain circumstances, DSI may deem it necessary to report such suspected illegal activity to applicable law enforcement agencies and you may forfeit any rights associated with your DFIUSD, including the ability to redeem DFIUSD for any permitted assets. DSI may also be required to surrender associated assets held in the DFIUSD Reserve in the event it receives a legal order from a valid government authority requiring it to do so.
+
+Software Protocols and Operational Challenges
+
+You are aware of and accept the risk of operational challenges. DSI may experience sophisticated cyber-attacks, unexpected surges in activity or other operational or technical difficulties that may cause interruptions to the DFIUSD Services. You understand that the DFIUSD Services may experience operational issues that lead to delays, including delays in redeeming DFIUSD. You agree to accept the risk of transaction failure resulting from unanticipated or heightened technical difficulties, including those resulting from sophisticated attacks. You agree not to hold DSI accountable for any related losses.
+
+Compliance
+
+You are responsible for complying with applicable law. You agree that DSI is not responsible for determining whether or which laws may apply to your transactions, including tax laws. You are solely responsible for reporting and paying any taxes arising from your use of DFIUSD or the DFIUSD Services, including any accurate reporting of the tax or legal status of DFIUSD in your jurisdiction.
+
+Legal Treatment of DFIUSD Transfers
+
+The regulatory status of DFIUSD and blockchain technology is unclear or unsettled in many jurisdictions. It is difficult to predict how or whether regulatory agencies may apply existing regulation with respect to DFIUSD, blockchain technology and its applications. Accordingly, it is not possible to determine whether a DFIUSD transfer would be recognized under applicable law by a court or regulator.
+
+Legislative and regulatory changes
+
+Legislative and regulatory changes or actions at the international level may adversely affect the tokenization of assets into DFIUSD, and the use, transfer, redemption and/or value of DFIUSD.
+
+No deposit insurance
+
+DFIUSD held in your wallet is not subject to deposit insurance protection, including, but not limited to, (i) where your country of residence is the United States, the Federal Deposit Insurance Corporation (FDIC) insurance or Securities Investor Protection Corporation protections (SIPC); or (ii) where your country of residence is outside of the United States, the United Kingdom Financial Services Compensation Scheme (FSCS) or equivalent scheme in your country of residence.
+
+Claim on funds
+
+Only Mint Users can redeem DFIUSD directly with DSI. For Mint Users, your ability to redeem with us for each DFIUSD is conditional on (i) your possession of a corresponding amount of DFIUSD associated with a Mint User, (ii) no violation of these Terms or your DFIUSD Mint User Agreement, and (iii) no action, pending or otherwise, by a regulator, law enforcement or a court of competent jurisdiction that would restrict redemption. Sending DFIUSD to another address automatically transfers and assigns to that Holding User, and any subsequent Holding User, the right to redeem DFIUSD with us so long as the Holding User is eligible to, and does, register as a Mint User (and thereby becomes a Mint User).
+
+Encumbrances
+
+Depending on the actions of the owners of DFIUSD addresses before your receipt of DFIUSD from another DFIUSD address, it is possible that the transfer of DFIUSD between DFIUSD addresses could result in the DFIUSD in your whitelisted wallet becoming subject to a lien or other form of security interest before redemption.
+
+On-chain transactions irreversible
+
+When DFIUSD is sent to a third-party DFIUSD address, such transaction is completed on DFIUSD supported blockchains. This means that such a transaction is irreversible and DSI does not have the ability to reverse or recall any transaction once initiated. You bear all responsibility for any losses that might be incurred as a result of sending DFIUSD to an incorrect or unintended DFIUSD address.
+
+Affiliate Activities
+
+You understand and agree that individuals or entities affiliated with DSI may hold, purchase, sell, or otherwise engage in transactions using or involving DFIUSD. You further understand and agree that such persons may engage in this activity for any reason, including but not limited to engaging in commercial transactions, promoting transaction activity that utilizes DFIUSD, or otherwise supporting the use or adoption of DFIUSD. This activity may involve selling DFIUSD to other entities for provision to their end users. You understand and agree that no individual or entity, whether affiliated with DSI or otherwise, is under any obligation to engage in these activities, and they may be discontinued at any time.
+
+10. Fees; Authorization
+
+The following only applies to Mint Users: Except as disclosed to you prior to completing a transaction as a Mint User, DSI will not charge you any fees for tokenizing assets for DFIUSD, or receiving DFIUSD. Any cost of executing a mint or redemption transaction is a cost reimbursement to cover friction such as blockchain gas fees or execution fees paid by DSI.
+
+11. Currency Conversion
+
+The following only applies to Mint Users: All tokenizations of assets will be credited in DFIUSD to your whitelisted wallet(s) based on a rate of one (1) DFIUSD per 1 USD ($1) of notional value (measured in stablecoin value, i.e., 1 USDC, 1 USDT, or 1 USDtb, as the case may be, depending on the asset exchanged to mint DFIUSD), less applicable fees and transaction costs associated with the transaction, including, for the avoidance of doubt, fees paid associated with the applicable blockchain consensus mechanism. Such value shall be calculated by DSI based on the asset in its sole discretion, with any transaction fees associated with the blockchain consensus mechanism determined by requirements of the underlying blockchain at the time the transaction is submitted by the Mint User.
+
+12. Right to Change/Remove Features or Suspend/Delay Transactions
+
+The following only applies to Mint Users: We reserve the right to (i) change, suspend, or discontinue any aspect of the DFIUSD Services at any time, including hours of operation or availability of any feature, without notice and without liability and (ii) decline to process any issuance or redemption without prior notice and may limit or suspend your use of one or more DFIUSD Services at any time, in our sole discretion. Our rights under this paragraph are subject to our obligations under applicable law and licenses, including but not limited to our reasonable suspicion of inappropriate or illegal conduct. Suspension of your use of any of the DFIUSD Services will not affect your rights and obligations pursuant to these Terms. We may, in our sole discretion, delay issuances or redemptions if we reasonably believe the transaction is suspicious, may involve fraud or misconduct, violates applicable laws, or violates the terms of these Terms.
+
+13. Transactions Irreversible
+
+The following only applies to Mint Users: Once a transaction has been initiated, it cannot be reversed, as further described hereinin Section 11 above and pursuant to the underlying blockchain consensus mechanism. Except as set forth in these Terms, all transactions processed through the DFIUSD Services are nonrefundable.
+
+14. Restricted Activities
+
+In connection with your holding or use of DFIUSD, or the DFIUSD Services (as applicable), you hereby agree that you will not:
+
+violate (or assist any other party in violating) any applicable law, statute, ordinance, or regulation
+
+intentionally try to defraud (or assist in the defrauding of) DSI or other Mint Users or Holding Users;
+
+provide false, inaccurate, or misleading information;
+
+take any action that interferes with, intercepts, or expropriates any system, data, or information;
+
+partake in any transaction involving the proceeds of illegal activity;
+
+transmit or upload any virus, worm, or other malicious software or program;
+
+attempt to gain unauthorized access to the DSI website, or any related networks or systems;
+
+use the DFIUSD Services on behalf of any third party or otherwise act as an intermediary between DSI and any third parties;
+
+collect any information from other Mint Users or Holding Users, including, without limitation, email addresses;
+
+defame, harass, or violate the privacy or intellectual property rights of DSI or any Holding Users or Mint Users; or
+
+upload, display or transmit any messages, photos, videos or other media that contain illegal goods, violent, obscene or copyrighted images or materials (such activities, “Restricted Activities”).
+
+Using DFIUSD or the DFIUSD Services for transactions related to the following is prohibited, and DSI reserves the right to monitor and, if appropriate, block or otherwise prevent transactions that relate to:
+
+any Restricted Persons;
+
+weapons of any kind, including but not limited to firearms, ammunition, knives, explosives, or related accessories;
+
+controlled substances, including but not limited to narcotics, prescription drugs, steroids, or related paraphernalia or accessories, unless licensed and authorized by the jurisdiction in which the User is based as well as by the jurisdiction in which the transaction takes place;
+
+gambling activities including but not limited to sports betting, casino games, horse racing, dog racing, games that may be classified as gambling (i.e. poker), or other activities that facilitate any of the foregoing, unless licensed and authorized by the jurisdiction in which the User is based as well as by the jurisdiction in which the transaction takes place;
+
+money-laundering or terrorist financing;
+
+any sort of Ponzi scheme, pyramid scheme, or multi-level marketing program;
+
+goods or services that infringe or violate any copyright, trademark, or proprietary rights under the laws of any jurisdiction;
+
+credit repair services, or other services that may present consumer protection risks;
+
+court ordered payments, structured settlements, tax payments, or tax settlements;
+
+any unlicensed money transmitter activity;
+
+layaway systems, or annuities;
+
+counterfeit goods, including but not limited to fake or “novelty” IDs;
+
+wash trading, front-running, insider trading, market manipulation or other forms of market-based fraud or deceit;
+
+purchasing goods of any type from “Darknet” markets, or any other service or website that acts as a marketplace for illegal goods (even though such marketplace might also sell legal goods); or
+
+any other matters, goods, or services that from time to time we communicate to you that are unacceptable and which, for example, may be restricted by our and your bank or payment partners (such transactions, “Prohibited Transactions”).
+
+In the event that DSI learns you are making any such Prohibited Transactions, DSI will consider you to be a violation of these Terms and may also suspend or terminate your status as a Mint User
+
+15. Taxes
+
+The following only applies to Mint Users: DSI will maintain a record of your transaction history pursuant to the terms of the DFIUSD Mint User Agreement. This transaction history will include all transactions you complete with DSI including tokenizing assets for DFIUSD and redeeming DFIUSD for assets.
+
+16. Indemnification; Release
+
+The following only applies to Mint Users: Section 8 (Indemnification; Release) of the DFIUSD Mint User Agreement is hereby incorporated into these Terms by reference and shall apply in all respects to these Terms and your use of DFIUSD Services and our products and services as contemplated herein.
+
+The following only applies to Holding Users: You agree to indemnify and hold DSI, its affiliates, and service providers, and each of their officers, directors, agents, joint venturers, employees, and representatives harmless from any claim or demand (including attorneysʼ fees and any losses, fines, fees or penalties imposed by any regulatory authority) arising out of your breach of these Terms, your violation of any law or regulation or your holding or use of DFIUSD.
+
+For the purpose of this Section 11, the term “losses” means all net costs reasonably incurred by us or the other persons referred to in this Section which are the result of the matters set out in this Section 11and which may relate to any claims, demands, causes of action, debt, cost, expense or other liability, including reasonable legal fees (without duplication).
+
+If you have a dispute with one or more Mint Users, Holding Users or third parties, you release DSI (and its affiliates and service providers, and each of their officers, directors, agents, joint ventures, employees and representatives) from all claims, demands, and damages (actual and consequential) of every kind and nature arising out of or in any way connected with such disputes.
+
+The following only applies to Mint Users: Section 10 of the DFIUSD Mint User Agreement is hereby incorporated into these Terms by reference and shall apply in all respects to these Terms and your use of DFIUSD Services and our products and services as contemplated herein.
+
+The following only applies to Holding Users: YOU EXPRESSLY UNDERSTAND AND AGREE THAT DSI AND OUR AFFILIATES AND SERVICE PROVIDERS, AND THEIR RESPECTIVE OFFICERS, DIRECTORS, AGENTS, JOINT VENTURERS, EMPLOYEES, AND REPRESENTATIVES WILL NOT BE LIABLE FOR ANY INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, EXEMPLARY DAMAGES, OR DAMAGES FOR LOSS OF PROFITS INCLUDING BUT NOT LIMITED TO, DAMAGES FOR LOSS OF GOODWILL, USE, DATA, OR OTHER INTANGIBLE LOSSES (EVEN IF DSI HAS BEEN ADVISED OF THE POSSIBILITY OF SUCH DAMAGES), WHETHER BASED ON CONTRACT, TORT, NEGLIGENCE, STRICT LIABILITY, OR OTHERWISE, RESULTING FROM: (I) THE USE OR THE INABILITY TO HOLD OR USE DFIUSD; (II) THE COST OF PROCUREMENT OF SUBSTITUTE GOODS AND SERVICES RESULTING FROM ANY GOODS, DATA, INFORMATION, OR SERVICES PURCHASED OR OBTAINED OR MESSAGES RECEIVED OR TRANSACTIONS ENTERED INTO INVOLVING DFIUSD; (III) UNAUTHORIZED ACCESS TO OR ALTERATION OF YOUR TRANSMISSIONS OR DATA; OR (IV) ANY OTHER MATTER INVOLVING DFIUSD.
+
+SOME JURISDICTIONS DO NOT ALLOW THE EXCLUSION OF CERTAIN WARRANTIES OR THE LIMITATION OR EXCLUSION OF LIABILITY FOR INCIDENTAL OR CONSEQUENTIAL DAMAGES. ACCORDINGLY, SOME OF THE LIMITATIONS SET FORTH ABOVE MAY NOT APPLY TO YOU. IF YOU ARE DISSATISFIED WITH DFIUSD, YOUR SOLE AND EXCLUSIVE REMEDY IS TO DISCONTINUE HOLDING AND USE OF DFIUSD.
+
+DFIUSD IS PROVIDED “AS IS” AND WITHOUT ANY REPRESENTATION OR WARRANTY, WHETHER EXPRESS, IMPLIED OR STATUTORY. DSI, OUR AFFILIATES, AND OUR RESPECTIVE OFFICERS, DIRECTORS, AGENTS, JOINT VENTURERS,EMPLOYEES, AND SUPPLIERS SPECIFICALLY DISCLAIM ANY IMPLIED WARRANTIES OF TITLE, MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE OR NON-INFRINGEMENT. DSI MAKES NO WARRANTY THAT (I) DFIUSD WILL MEET YOUR REQUIREMENTS, (II) DFIUSD WILL BE UNINTERRUPTED, TIMELY, SECURE, OR ERROR-FREE, OR (III) THE QUALITY OF ANY PRODUCTS, SERVICES, INFORMATION, OR OTHER MATERIAL PURCHASED OR OBTAINED BY YOU WILL MEET YOUR EXPECTATIONS.
+
+DSI shall have no liability for any failure or delay resulting from any condition beyond our reasonable control, including but not limited to governmental action or acts of terrorism, earthquake, fire, flood, or other acts of God, labor conditions, power failures, equipment failures, and Internet disturbances.
+
+17. Amendments; Assignment; Survival
+
+Amendments
+
+DSI may amend any portion of these Terms at any time by posting the revised version of these Terms with an updated revision date. The changes will become effective, and shall be deemed accepted by you, the first losses suffered by any modification or amendment of these Terms.
+
+revised Terms include a material change, we will provide you with prior notice via our website and/or email before the material change becomes effective. For this purpose a “material change” means a significant change other than changes that (i) are to your benefit, (ii) are required to be made to comply with applicable laws and/or regulations or as otherwise required by one of our regulators, (iii) relates to a new product or service made available to you, or (iv) otherwise clarifies an existing term.
+
+Assignment and Third-Party Holders
+
+You may not transfer or assign these Terms or any rights or obligations hereunder, by operation of law or otherwise and any such attempted assignment shall be void, subject to the following exception. Sending DFIUSD to an address will automatically transfer and assign to that Holder, and any subsequent Holder, the right to redeem DFIUSD for USD so long as the Holder is eligible to, and does, register as a Mint User.
+
+Each Holding User is subject to all terms of these Terms as if a user including, but not limited to, the requirements to not transact with Blocked Addresses and not engage in Restricted Activities or Prohibited Transactions.
+
+We reserve the right to freely assign these Terms and the rights and obligations of these Terms to any third party at any time without notice or consent. If you object to such transfer or assignment, you may stop holding and using DFIUSD; further if you are a Mint User, you may also stop using our DFIUSD Services, and terminate these Terms by contacting Support and asking us to terminate your status as a Mint User.
+
+Survival
+
+Upon termination of these Terms (and termination of your status as a Mint User, if you are a Mint User), all rights and obligations of the parties that by their nature are continuing will survive such termination.
+
+18. Website; Third-Party Content
+
+DSI strives to provide accurate and reliable information and content on the DSI website, but such information may not always be correct, complete, or up to date. DSI will update the information on the DSI website as necessary to provide you with the most up to date information, but you should always independently verify such information. The DSI website may also contain links to third-party websites, applications, events or other materials (“Third Party Content”). Such information is provided for your convenience and links or references to Third Party Content do not constitute an endorsement by DSI of any products or services. DSI shall have no liability for any losses incurred as a result of actions taken in reliance on the information contained on the DSI website or in any Third Party Content.
+
+19. Governing Law; Venue; Entire Agreement
+
+The laws of the British Virgin Islands shall govern these Terms. The courts of the British Virgin Islands shall have exclusive jurisdiction to settle any dispute arising out of, or connected with, these Terms.
+
+The following applies to both Mint Users and Holding Users: The failure of DSI to exercise or enforce any right or provision of these Terms shall not constitute a waiver of such right or provision. If any provision of these Terms shall be adjudged by any court of competent jurisdiction to be unenforceable or invalid, that provision shall be limited or eliminated to the minimum extent necessary so that these Terms shall otherwise remain in full force and effect and remain enforceable between the parties, except as specified in this Section 14. Furthermore, if any portion of these Terms, whether in whole, or in part, shall be adjudged by any court of competent jurisdiction to be unenforceable or invalid against certain persons or categories of persons that are purportedly bound by these Terms, such portion of these Terms shall otherwise remain in full force and effect and remain enforceable as to any other persons bound by these terms. The headings and explanatory text are for reference purposes only and in no way define, limit, construe, or describe the scope or extent of such section. These Terms, the DFIUSD Mint User Agreement, the General Terms of Service, and DSIʼs policies governing the holding or use of DFIUSD, the use of the DFIUSD Services referenced herein, and the Privacy Policy t constitute the entire agreement between you and DSI with respect to the holding or use of DFIUSD, and the use of the DFIUSD Services. These Terms are not intended and shall not be construed to create any rights or remedies in any parties other than you and DSI and other DSI affiliates which each shall be a third-party beneficiary of these Terms, and no other person shall assert any rights as a third-party beneficiary hereunder.
+
+The following only applies to Mint Users: Notwithstanding anything to the contrary set forth in these Terms or otherwise, in the event of a conflict between any term set forth herein and any term set forth in the DFIUSD Mint User Agreement (i) in connection with any DFIUSD transaction, the terms of these Terms shall control, and (ii) in respect of any other Digital Currency transaction, the terms of the DFIUSD Mint User Agreement shall control.
+
+20. Miscellaneous
+
+Please be aware that your consent to the electronic delivery of disclosures is required to use any of the Services (as defined in the DFIUSD Mint User Agreement). If you are unable or unwilling to provide such consent, you will not be able to become a Mint User. Once you are a Mint User you can rescind your consent to electronic delivery of disclosures at any time and receive paper communications as set forth below.
+
+This E-Sign Consent applies to any and all communications and/or disclosures that DSI is legally required to provide to you in writing in connection with your status as a Mint User and any related products and services (“Communications”). This E-Sign Consent supplements and is to be construed in accordance with the terms and conditions contained in the DFIUSD Mint User Agreement.
+
+When you use the Services, you agree that we may provide you with any Communications in electronic format, and that we may discontinue sending paper Communications to you, unless and until you withdraw your consent as described below. Your consent to receive electronic communications and transactions includes, but is not limited to:
+
+Legal and regulatory disclosures and communications associated with your registration or the Services;
+
+Notices or amendments relating to the DFIUSD Mint, User Agreement, the Privacy Policy, the Cookie Policy or this E-Sign Consent;
+
+Communications regarding any transactions; and
+
+Responses to claims filed in connection with your relationships with DSI as a Mint User.
+
+21. Methods of Communication
+
+All Communications that we provide to you in electronic form will be provided by e-mail, by posting to the DSI website, or through other electronic communication such as mobile push notification or text message.
+
+22. Hardware Requirements
+
+In order to access, view, and retain electronic Communications that we make available to you, you must have the following software and hardware:
+
+A valid e-mail address.
+
+A computer or other device capable of accessing the internet with a current web browser that supports at least 128 bit encryption, such as Google Chrome, Apple® Safari, Microsoft® Internet Explorer, or Mozilla Firefox®. The browser must have cookies enabled.
+
+The computer must also have a printer or disk drive to print or retain copies of this E-Sign Consent and any Communications.
+
+23. Updating your Information
+
+It is your responsibility to provide us with a true, accurate and complete e-mail address, your contact information, and other information related to this E-Sign Consent and your registration, keep such information up to date.
+
+24. Withdrawing Consent
+
+You may withdraw your consent to receive electronic Communications at any time by sending us a written request by email. You understand that any withdrawal of your consent to receive electronic Communications will be effective only after DSI has had a reasonable period of time to process your withdrawal. You understand that withdrawing your consent to electronic Communications will likely result in the termination of your status as a Mint User.
+
+25. Communications in Writing
+
+All electronic Communications from us to you will be considered “in writing” and shall have the same meaning and effect as a paper Communication. You should print or download for your records a copy of this E-Sign Consent and any other Communication that is important to you. You acknowledge and agree that Communications are considered received by you within 24 hours of the time posted to the DSI website (DFIUSD.money), or within 24 hours of the time emailed to you unless DSI receives notice that the email was not delivered.
+
+General reserves the right, in our sole discretion, to cancel this electronic Communication service, or to terminate or change the terms and conditions on which DSI provides electronic Communications. DSI will provide you with notice of any such termination or change as required by law.
+
+26. Support
+
+Please contact Support to report any violations of these Terms or to ask any questions regarding these Terms or the DFIUSD Services, as applicable.
+
+
+https://app.diversifi.tech/terms/DFiUSDMintUserTerms
+
+DFIUSD Mint User Agreement
+
+DiversiFi
+
+Last updated: September 2025
+
+This DFIUSD Mint User Agreement (this “Agreement”) is a contract between you (“you” or a “Mint User”) and Diversifi Stables, Inc. (referred to as the “Company,” and “DSI”, “we,” or “us”). This Agreement applies to your use of DSI--related products and services (the “Services”) on the Company platform (the “Platform” or “Company”). The DFIUSD Terms apply to your DFIUSD and your status as a Mint User, as applicable, as defined in the DFIUSD Terms. From and after the date set forth above, this Agreement shall govern your use of any Company products or Services. For the avoidance of doubt, your access to the Services is contingent on your status as a Mint User, as defined herein.
+
+By registering as a Mint User or using any of the Services, you agree that you have read, understood and accept all of the terms and conditions contained in this Agreement, and you acknowledge and agree that you will be bound by these agreements and policies.
+
+Note that this Agreement uses the term “Digital Currency” to refer to DFIUSD or any other digital currencies, cryptocurrencies, virtual currencies, or digital assets. For the avoidance of doubt, where used herein, the term “funds” includes Digital Currency.
+
+Please note that this Agreement contains an arbitration clause and collective or class action waiver. By agreeing to this Agreement, you agree to resolve all disputes, except as otherwise set forth in this Agreement through binding individual arbitration, which means that you waive any right to have the dispute decided by a judge or jury, and you waive any right to participate in collective action, whether that be a class action, class arbitration, or representative action.
+
+Section 10 of this Agreement governs how this Agreement may be changed over time; the date of the last update is set forth at the top of this Agreement.
+
+1. Eligibility Limitations
+
+The Platform and the Services are currently only available to users located in supported jurisdictions. In registering to use the Company Services as a Mint User on behalf of an entity, you represent and warrant that (i) such legal entity is duly organized and validly existing under the applicable laws of the jurisdiction of its organization; (ii) you are duly authorized by such legal entity to act on its behalf, and (iii) such organization (and any affiliate entity) must not have been previously suspended or removed from the Services or any other service or product offered by the Company or its affiliate entities.
+
+Use of certain Services may have further eligibility requirements that will need to be verified prior to you using such Services or from time to time in order to continue your use of the Services and may be subject to additional terms and conditions.
+
+By using your status as a Mint User and the Services, you further represent and warrant that:
+
+you are at least 18 years old and are not a Restricted Person, nor are you resident of a Restricted Territory (each as defined in Section 13 27 below).
+
+you will not be using your status as a Mint User and Services for any illegal activity, including, but not limited to, illegal gambling, money laundering, fraud, blackmail, extortion, ransoming data, terrorism financing, other violent activities or any prohibited market practices, including, but not limited to, those listed in the DFIUSD Terms and Conditions.
+
+You also understand that there are additional representations and warranties made by you elsewhere in (or by reference in) this Agreement and that any misrepresentation by you is a violation of this Agreement.
+
+Users in the United States are not eligible to become a Mint User. This restriction may be revisited from time to time taking into account relevant changes in law.
+
+When you register as a Mint User, you will be required to designate an administrator for your registration and provide a wallet address to be whitelisted. The Company may, in its discretion, enable functionality utilizing your status as a Mint User and some or all of the Services to other persons at your firm (e.g. your employees) (such persons, “Additional Users”). Such access is subject to the Companyʼs review and approval, and such Additional Usersʼ agreement to all of the terms hereof. To the extent that you choose to have Additional Users have access and control over the Mint User profile and relationship, you will have to designate those Additional Users and manage their access to your Mint User whitelisted wallets. By you requesting such access, you and all Additional Users automatically agree to this Agreement.
+
+If the Company determines that you or any of your Additional Users have violated this Agreement, including, but not limited to, transacting with Blocked Addresses (as defined in the DFIUSD Terms and Conditions) or engaging in Restricted Activities or Prohibited Transactions then the Company may be forced to terminate your status as a Mint User.
+
+Notwithstanding the foregoing, the Company may determine not to make the Services, in whole or in part, available in every market, either in its sole discretion or due to legal or regulatory requirements, depending on your location. We may also, without liability to you or any third party, refuse to let you register as a Mint User in the Companyʼs sole discretion.
+
+2. Registration Process; Identity Verification
+
+When registering as a Mint User, you must provide current, complete, and accurate information for all required elements on the registration page or via any third-party service providers (e.g., KYC/KYB information collection and screening providers), including your full legal name and the legal name of your organization. You also agree to provide us, when registering as a Mint User and on an ongoing basis, any additional information we request for the purposes of identity verification and the detection of money laundering, terrorist financing, fraud, or any other financial crime. You permit us to keep a record of such information and authorize us to make the inquiries, whether directly or through third parties, that we consider necessary or desirable to verify your identity or protect you and/or us against fraud or other financial crime, and to take action we reasonably deem necessary based on the results of such inquiries. When we carry out these inquiries, you understand, acknowledge and agree that your personal information may be disclosed to credit reference and fraud prevention or financial crime agencies and that these agencies may respond to our inquiries in full.
+
+In certain circumstances, we may require you to submit additional information about yourself or your business, provide records, and complete other verification steps (such process, “Enhanced Due Diligence”).
+
+You represent and warrant that all information provided to us pursuant to this Agreement is true, accurate and not misleading in any respect. If any such information changes, it is your obligation to update such information as soon as possible.
+
+From time to time we may be required to request further information or review or update existing information regarding your registration or your transactions to comply with applicable laws and regulation, and in some cases, payment network. Failure to provide such information, if requested by the Company, in a timely fashion may result in the suspension of your ability to use the Services (until you provide such information) or the termination of your status as a Mint User.
+
+We reserve the right to maintain your registration information after you terminate your status as a Mint User for business and regulatory compliance purposes, subject to applicable laws and regulation.
+
+3. Services
+
+The Company provides DFIUSD-related services, which are described more fully in the DFIUSD Terms, which are also incorporated herein by referenceThe DFIUSD Terms are incorporated herein by reference.
+
+4. No Custody
+
+The Company does not provide custody services with respect to DFIUSD or any other assets. Additionally, for the avoidance of doubt, the Company is not a fiduciary, and the Company does not provide any trust or fiduciary services to any User in the course of such User visiting, accessing, or using the the Company website or services, including, for the avoidance of doubt, holding DFIUSD.
+
+Legal title to the reserves associated with DFIUSD are held by the Company, which administers the assets accordingly.
+
+5. No Investment Advice
+
+The Company does not provide investment, tax, or legal advice, nor does the Company broker trades on your behalf. You should consult your legal or tax professional regarding your specific situation. The Company may provide educational information about DFIUSD and other Digital Currences not supported by the Company. Information may include, but is not limited to, blog posts, articles, links to third-party content, news feeds, tutorials, and videos. The information provided on this website or any third-party sites does not constitute investment advice, financial advice, trading advice, or any other sort of advice, and you should not treat any of the website's content as such.
+
+6. Communications; Security of User Information
+
+By entering into this Agreement, you agree to receive electronic communications and notifications in accordance with our E-Sign Consent Policy, as detailed in the DFIUSD Terms.
+
+This Agreement is provided to you and communicated in English. We will also communicate with you in English for all matters related to your use of the Services. Where we have provided you with a translation of the English language version of this Agreement or any information related to your status as a Mint User, you acknowledge and agree that such translation is provided for your convenience only and that the English language version of the Agreement will govern your use of the Services.
+
+You are responsible for maintaining the confidentiality and security of all account names, User IDs, passwords, seed phrases, private keys, personal identification numbers (PINs) and other access codes that you use to access the Services. You are responsible for keeping your email address and all other access and User information up to date with us and for maintaining the confidentiality of your User information. You agree to (i) notify the Company immediately if you become aware of any unauthorized use of your registration as a Mint User, the Services, or any other breach of security regarding the Services or the Platform. We strongly advise you to enable all security features that are available to you (such as, by way of example, using hardware wallets to secure private keys); this offers you enhanced protection from possible malicious attacks. The Company will not be liable for any loss or damage arising from your failure to protect your registration information or private keys.
+
+We shall not bear any liability for any damage or interruptions caused by any computer viruses, spyware, or other malware that may affect your computer or other equipment, or any phishing, spoofing, or other attack. We recommend the regular use of a reliable virus and malware screening and prevention software. If you question the authenticity of a communication purporting to be from the Company, you should contact a representative directly.
+
+7. Suspension and Closure
+
+We may, without liability to you or any third party, suspend your status as a Mint User or terminate your status as a Mint User or suspend your use of one or more of the Services in accordance with the terms of this Agreement, as determined in our sole and absolute discretion. Such actions may be taken as a result of inactivity, failure to respond to customer support requests, failure to positively identify you, a court order, your violation of the terms of this Agreement or for other similar reasons. The Company may also temporarily suspend your status as a Mint User in the event that a technical problem causes system outages or other errors until the problem is resolved. For the avoidance of doubt, in the event your status as a Mint User is suspended or closed, you will no longer be able to access any of the Services.
+
+You may terminate this Agreement at any time by terminating your status as a Mint User in accordance with this Agreement. In order to do so, you should contact the Companyʼs “Support Team” who will assist you in terminating your status as a Mint User. You may not terminate your status as a Mint User if the Company believes, in its sole discretion, that such termination is being performed in an effort to evade a court order or legal or regulatory investigation or to avoid paying any amounts otherwise due to the Company. Upon closure or suspension of your status as a Mint User, you authorize the Company to cancel or suspend pending transactions and forfeit all proprietary rights and claims against the Company in relation to any assets otherwise eligible for redemption.
+
+In the event that you or the Company terminates this Agreement or your access to the Services, or cancels your status as a Mint User, you remain liable for all activity conducted on or with your status as a Mint User while it was active and for all amounts due hereunder.
+
+8. Fees, Etc.
+
+The Company may charge fees in connection with the Services, which will typically not represent fees for the Companyʼs own account and will constitute reimbursements for costs associated with transactions initiated by you, such as blockchain gas fees and execution fees. You agree to pay the fees shown to you, if any, or as separately agreed between you and the Company, when you enter into a transaction. Fees are generally disclosed prior to your confirmation of any transaction with the Company; we may change any of the fees that the Company charges at any time, with or without notice.
+
+The applicable Digital Currency network may charge a fee in connection with blockchain transactions. You are responsible for all such fees.
+
+9. Applicable DFIUSD Terms
+
+To the extent that you utilize your status as a Mint User for any transaction or service involving DFIUSD to which the Company is a counterparty, the DFIUSD Terms shall apply to all such transactions and such agreement. Notwithstanding anything to the contrary set forth in this Agreement or otherwise, in the event of a conflict between any term set forth herein and any term set forth in the DFIUSD Terms, (i) in connection with any DFIUSD transaction, the terms of the DFIUSD Terms shall control, and (ii) in respect of any other Digital Currency transaction, the terms of this Agreement shall control.
+
+10. Mobile Services
+
+To the extent you access the Services through a mobile device, your wireless service carrierʼs standard charges, data rates, and other fees may apply. In addition, downloading, installing, or using certain mobile applications may be prohibited or restricted by your carrier, and not all Services may work with all carriers or devices. By using mobile Services, you agree that we may communicate with you by SMS, MMS, text message, push notification, and/or other electronic means via your mobile device (“Mobile Messaging”) and that certain information about your usage of the Services may be communicated to us. In the event that you change or deactivate your mobile telephone number, you agree to promptly update your registration information to ensure that your messages are not sent to any person who might acquire your old number.
+
+You may receive messages related to the Services or your status as a Mint User via Mobile Messaging. Message and data rates may apply. Reply STOP to any such Mobile Message to Cancel and unsubscribe. For help, please contact the Support Team.
+
+You hereby confirm that with respect to any mobile phone number provided, you own the account corresponding to that mobile phone number or otherwise have the account holderʼs permissions to use this service. By registering a mobile phone number you are agreeing to the specific terms set forth in this Section 6.
+
+The Company reserves the right to change the mint, redemption, transfer, and velocity limits as we deem necessary. We may establish individual or aggregate transaction limits on the size or number of mints, redemptions, transfers or other transactions that you initiate using your status as a Mint User during any specified time period.
+
+11. Right to Change/Remove Features or Suspend/Delay Transactions
+
+Subject to the DFIUSD Terms, we reserve the right to change, suspend, or discontinue any aspect of the Services or the Platform at any time, including hours of operation or availability of any feature, without notice and without liability. We may, in our sole discretion, delay any transaction if we believe that such transaction is suspicious, may involve fraud or misconduct, violates applicable laws or payment network rules, or violates any term of this Agreement.
+
+If you have insufficient funds in your whitelisted wallet associated with your status as a Mint User to complete a transaction, such transaction will not be completed.
+
+Once a transaction has been initiated (including, but not limited to, a Digital Currency Transfer), it cannot be reversed or refunded, except as set forth in this Agreement. You may have additional refund or chargeback rights under your agreement with the recipient of such funds, your financial institution, or applicable law. You should periodically review statements from your financial institution and any other service that you use to transact Digital Currency, which should reflect all applicable transactions made using the related transaction method.
+
+12. Taxes
+
+It is your responsibility to determine what, if any, taxes apply to the payments you make or receive, and to collect, report, and remit the correct tax to the appropriate tax authority. the Company is not responsible for determining whether taxes apply to your transaction, or for collecting, reporting, or remitting any taxes arising from any transaction.
+
+13. Indemnification; Release
+
+You agree to indemnify and hold the Company, its affiliates, and service providers, and each of their officers, directors, agents, joint venturers, employees, and representatives harmless from any claim or demand (including attorneysʼ fees and any losses, fines, fees or penalties imposed by any regulatory authority) arising out of your breach of this Agreement, your violation of any law or regulation or your use of the Services.
+
+For the purpose of this Section, the term “losses” means all net costs reasonably incurred by us or the other persons referred to in this Section which are the result of the matters set out in this Section 8 and which may relate to any claims, demands, causes of action, debt, cost, expense or other liability, including reasonable legal fees (without duplication).
+
+If you have a dispute with one or more Users or third parties, you release the Company (and its affiliates and service providers, and each of their officers, directors, agents, joint ventures, employees and representatives) from all claims, demands, and damages (actual and consequential) of every kind and nature arising out of or in any way connected with such disputes.
+
+14. Limitation of Liability; No Warranty
+
+YOU EXPRESSLY UNDERSTAND AND AGREE THAT THE COMPANY AND OUR AFFILIATES AND SERVICE PROVIDERS, AND THEIR RESPECTIVE OFFICERS, DIRECTORS, AGENTS, JOINT VENTURERS, EMPLOYEES, AND REPRESENTATIVES WILLNOT BE LIABLE FOR ANY INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, EXEMPLARY DAMAGES, OR DAMAGES FOR LOSS OF PROFITS INCLUDING BUT NOT LIMITED TO, DAMAGES FOR LOSS OF GOODWILL, USE, DATA, OR OTHER INTANGIBLE LOSSES (EVEN IF THE COMPANY HAS BEEN ADVISED OF THE POSSIBILITY OF SUCH DAMAGES),WHETHER BASED ON CONTRACT, TORT, NEGLIGENCE, STRICT LIABILITY, OR OTHERWISE, RESULTING FROM: (I) THE USE OR THE INABILITY TO USE THE SERVICES; (II) THE COST OF PROCUREMENT OF SUBSTITUTE GOODS AND SERVICES RESULTING FROM ANY GOODS, DATA, INFORMATION, OR SERVICES PURCHASED OR OBTAINED OR MESSAGES RECEIVED OR TRANSACTIONS ENTERED INTO THROUGH OR FROM THE SERVICES; (III) UNAUTHORIZED ACCESS TO OR ALTERATION OF YOUR TRANSMISSIONS OR DATA; OR (IV) ANY OTHER MATTER RELATING TO THE SERVICES.
+
+SOME JURISDICTIONS DO NOT ALLOW THE EXCLUSION OF CERTAIN WARRANTIES OR THE LIMITATION OR EXCLUSION OF LIABILITY FOR INCIDENTAL OR CONSEQUENTIAL DAMAGES. ACCORDINGLY, SOME OF THE LIMITATIONS SET FORTH ABOVE MAY NOT APPLY TO YOU. IF ANY PROVISION OF THIS SECTION CANNOT BE GIVEN FULL EFFECT UNDER THE LAWS OF YOUR JURISDICTION, REVIEWING COURTS SHALL APPLY LOCAL LAW THAT MOST CLOSELY APPROXIMATES THE INTENDED ECONOMIC EFFECT OF SUCH PROVISION, INCLUDING AN ABSOLUTE WAIVER OF ALL CIVIL LIABILITY IN CONNECTION WITH THE SERVICES TO THE EXTENT PERMITTED BY LAW. IF YOU ARE DISSATISFIED WITH ANY PORTION OF THE SERVICES OR WITH THIS AGREEMENT, YOUR SOLE AND EXCLUSIVE REMEDY IS TO DISCONTINUE USE OF THE SERVICES AND TERMINATE YOUR STATUS AS A MINT USER.
+
+THE SERVICES ARE PROVIDED “AS IS” AND WITHOUT ANY REPRESENTATION OR WARRANTY, WHETHER EXPRESS, IMPLIED OR STATUTORY. THE COMPANY, OUR AFFILIATES, AND OUR RESPECTIVE OFFICERS, DIRECTORS, AGENTS, JOINT VENTURERS, EMPLOYEES, AND SUPPLIERS SPECIFICALLY DISCLAIM ANY IMPLIED WARRANTIES OF TITLE, MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE OR NON-INFRINGEMENT. THE COMPANY MAKES NO WARRANTY THAT (I) THE SERVICES WILL MEET YOUR REQUIREMENTS, (II) THE SERVICES WILL BE UNINTERRUPTED, TIMELY, SECURE, OR ERROR-FREE, OR (III) THE QUALITY OF ANY PRODUCTS, SERVICES, INFORMATION, OR OTHER MATERIAL PURCHASED OR OBTAINED BY YOU WILL MEET YOUR EXPECTATIONS.
+
+The Company will make reasonable efforts to ensure that requests for the Company transactions are processed in a timely manner, but the Company makes no representations or warranties regarding the amount of time needed to complete processing because the Services are dependent upon many factors outside of our control, such as delays in the banking system. or international mail service. Some jurisdictions do not allow the disclaimer of implied warranties, so the foregoing disclaimers may not apply to you. This Section gives you specific legal rights and you may also have other legal rights that vary from state to state.
+
+15. Right to Set Off
+
+The Company may and is authorized, without prior notice and both before and after demand, to set off the whole or any part of your liabilities or other amounts payable to the Company, including but not limited to fees, whether such amounts are present or future, actual or contingent, or liquidated or unliquidated, against any sums held by the Company and owed to you, whether under this Agreement or any other agreement between the Company and you.
+
+For the purpose of exercising its rights under this Section: (i) the Company is entitled to convert and/or exchange any Supported Digital Currency owned by you and held by the Company, and is authorized to effect any such conversions at the then prevailing exchange rate; and (ii) if your liability is contingent and/or unliquidated, then the Company may set off the amount it estimates in good faith will be the liquidated amount.
+
+16. Arbitration
+
+Except for claims for injunctive or equitable relief or claims regarding intellectual property rights (which may be brought, in an individual capacity only, and not on a class-wide or representative basis, in the courts specified in Section 14 without the posting of a bond), any dispute between you and the Company related in any way to, or arising in any way from, our Services or this Agreement (“Dispute”) shall be finally settled on an individual, non-representative basis in binding arbitration shall be settled by arbitration in accordance with the BVI IAC Arbitration Rules, as modified by this Agreement, or in accordance with rules on which we may mutually agree in writing; provided, however, that to the extent a Dispute is within the scope of a small claims courtʼs jurisdiction, either you or the Company may commence an action in small claims court, in the county of your most recent physical address, to resolve the Dispute.
+
+Any arbitration will be conducted by a single, neutral arbitrator and shall take place in Road Town, Tortola, British Virgin Islands, unless we agree otherwise. The arbitrator may award any relief that a court of competent jurisdiction could award, including attorneysʼ fees when authorized by law. The arbitral decision may be enforced in any court of competent jurisdiction. An arbitral decision is subject to very limited review by a court.
+
+17. Amendments; Assignment
+
+The Company may amend any portion of this Agreement at any time by posting the revised version of this Agreement with an updated revision date. The changes will become effective, and shall be deemed accepted by you, the first time you use the Services after the initial posting of the revised Agreement and shall apply on a going-forward basis with respect to transactions initiated after the posting date. In the event that you do not agree with any such modification, your sole and exclusive remedy is to terminate your use of the Services and terminate your status as a Mint User. You agree that we shall not be liable to you or any third party as a result of any losses suffered by any modification or amendment of this Agreement.
+
+If the revised Agreement includes a material change, we will provide you with prior notice via our website and/or email before the material change becomes effective. For this purpose a “material change” means a significant change other than changes that (i) are to your benefit, (ii) are required to be made (a) to comply with applicable laws and/or regulations, (b) to comply with a payment network , or (c) as otherwise required by one of our regulators, (iii) relates to a new product or service made available to you, or (iv) to otherwise clarify an existing term.
+
+You may not transfer or assign this Agreement or any rights or obligations hereunder, by operation of law or otherwise and any such attempted assignment shall be void. We reserve the right to freely assign this Agreement and the rights and obligations of this Agreement to any third party at any time without notice or consent. If you object to such transfer or assignment, you may stop using our Services and terminate this Agreement by contacting the Companyʼs Support Team and asking us to terminate your status as a Mint User.
+
+In the event that the Company is acquired by or merged with a third party entity, we reserve the right, in any of these circumstances, to transfer or assign the information we have collected from you as part of such merger, acquisition, sale, or other change of control.
+
+18. Survival; Force Majeure
+
+Upon termination of your status as a Mint User or this Agreement for any reason, all rights and obligations of the parties that by their nature are continuing will survive such termination.
+
+The Company shall have no liability for any failure or delay resulting from any condition beyond our reasonable control, including but not limited to governmental action or acts of terrorism, pandemics, earthquake, fire, flood, or other acts of God, labor conditions, power failures, equipment failures, and Internet disturbances.
+
+19. Website; Third-Party Content; License and IP
+
+The Company strives to provide accurate and reliable information and content on the Company website, but such information may not always be correct, complete, or up to date. The Company will update the information on the Company website as necessary to provide you with the most up to date information, but you should always independently verify such information. The Company website may also contain links to third party websites, applications, events or other materials (“Third-Party Content”). Such information is provided for your convenience and links or references to Third Party Content do not constitute an endorsement by the Company of any products or services. The Company shall have no liability for any losses incurred as a result of actions taken in reliance on the information contained on the Company website or in any Third Party Content.
+
+We grant you a limited, non-exclusive, non-sublicensable, and non-transferable license, subject to the terms and conditions of this Agreement, to access and use the Services solely for approved purposes as determined by the Company. Any other use of the Services or the Platform is expressly prohibited. the Company and its licensors reserve all rights in the Services and you agree that this Agreement does not grant you any rights in or licenses to the Services except for the limited license set forth above. Except as expressly authorized by the Company, you agree not to modify, reverse engineer, copy, frame, scrape, rent, lease, loan, sell, distribute, or create derivative works based on the Services or the Platform, in whole or in part. If you violate any portion of this Agreement, your permission to access and use the Services and your status as a Mint User may be terminated pursuant to this Agreement. “DFIUSD.money”, “the Company”, and all logos related to the Services are either trademarks, or registered marks of the Company or its licensors. You may not copy, imitate, or use them without the Company's prior written consent. All right, title, and interest in and to the Company website, any content thereon, the Services, and all technology and any content created or derived from any of the foregoing is the exclusive property of the Company and its licensors.
+
+20. Applicable Law; Legal Compliance
+
+Your use of the Services is subject to the laws, regulations, and rules of any applicable governmental or regulatory authority, including, without limitation, all applicable tax, anti-money laundering (“AML”) and counter-terrorist financing (“CTF”) provisions.
+
+You unequivocally agree and understand that by registering as a Mint User and using the Services in any capacity, you will act in compliance with and be legally bound by this Agreement and all applicable laws and regulations (including, without limitation, those stated in this Section 13, where applicable). For the avoidance of doubt, continued use of your status as a Mint User and the Companyʼs obligations to you under this Agreement are conditional on your continued compliance at all times with this Agreement and all applicable laws and regulations. The Companyʼs AML and CTF procedures are guided by all applicable laws and regulations regarding AML and CTF. These standards are designed to prevent the use of the Services for money laundering or terrorist financing activities. We take compliance very seriously and it is our policy to take all necessary steps to prohibit fraudulent transactions, report suspicious activities, and actively engage in the prevention of money laundering and any related acts that facilitate money laundering, terrorist financing or any other financial crimes.
+
+You agree, represent, and warrant that all funds transacted as a Mint User, or funds deposited by you with the Company in the future, are not the direct or indirect proceeds of any criminal or fraudulent activity.
+
+The Services are subject to economic sanctions programs administered in the countries where we conduct business, including but not limited to those administered by the U.S. Department of Treasuryʼs Office of Foreign Assets Control (“OFAC”), pursuant to which we are prohibited from providing services or entering into relationships with certain individuals and institutions. By using the Services, you represent that your actions are not in violation of such sanctions programs. Without limiting the foregoing, you may not use the Services if (i) you are a resident, national or agent of a jurisdiction subject to comprehensive sanctions by OFAC (“Restricted Territories”), (ii) you are on the Table of Denial Orders, the Entity List, or the List of Specially Designated Nationals (“Restricted Persons”), or (iii) you intend to transact with any Restricted Territories or Restricted Persons. You further represent that you are not a citizen, resident, or organized in, the following jurisdictions (the “Prohibited Jurisdictions”): Abkhazia, Afghanistan, Angola, Belarus, Burundi, Central African Republic, Congo, Cuba, Crimea, Ethiopia, Guinea- Bissau, Iran, Ivory Coast (Cote DʼIvoire), Lebanon, Liberia, Libya, Mali, Burma (Myanmar), Nicaragua, North Korea, Northern Cyprus, Russia, Somalia, Somaliland, South Ossetia, South Sudan, Sudan, Syria, Ukraine (Donetsk and Luhansk regions), United States, Venezuela, Yemen, Zimbabwe.
+
+In the event that we are required to block funds associated with your registration as a Mint User in accordance with a sanctions program, or other similar government sanctions programs, we may: (i) suspend your status as a Mint User; (ii) terminate your status as a Mint User; or (iii) return funds to the destination of their origin or to an account specified by authorities. In certain cases, taking one or more of these actions may result in a forfeiture of some or all of your assets held with the Company. We are not responsible for any losses, whether direct or indirect, that you may incur as a result of our complying with applicable law and regulations, the guidance or direction of any regulatory authority or government agency, or any writ of attachment, lien, levy, subpoena, warrant, or other legal order.
+
+21. Governing Law; Venue
+
+The laws of the British Virgin Islands shall govern this Agreement. Except for those disputes that shall be resolved in arbitration or in small claims court, each party agrees to submit to the personal and exclusive jurisdiction of the courts located in the British Virgin Islands, provided that any claims or disputes shall be subject to the arbitration provisions set forth in Section 10. You agree with us that, if you are a consumer, the courts in the permitted region where you are resident will have non- exclusive jurisdiction.
+
+22. Entire Agreement
+
+The failure of the Company to exercise or enforce any right or provision of the Agreement shall not constitute a waiver of such right or provision. If any provision of this Agreement shall be adjudged by any court of competent jurisdiction to be unenforceable or invalid, that provision shall be limited or eliminated to the minimum extent necessary so that this Agreement shall otherwise remain in full force and effect and remain enforceable between the parties, except as specified herein. The headings and explanatory text are for reference purposes only and in no way define, limit, construe, or describe the scope or extent of such section.
+
+This Agreement, including any additional agreement incorporated by reference herein; the Companyʼs policies governing the Services referenced herein (including, without limitation, those set forth in the DFIUSD Terms); the the Company Privacy Policy and the Cookie Policy constitute the entire agreement between you and the Company with respect to the use of the Services. This Agreement is not intended and shall not be construed to create any rights or remedies in any parties other than you and the Company and other the Company affiliates which each shall be a third- party beneficiary of this Agreement, and no other person shall assert any rights as a third-party beneficiary hereunder.
+
+23. User Support
+
+Please contact our Support Team (support@bravolabs.xyz [mailto:support@bravolabs.xyz]) to report any violations of this Agreement or to ask any questions regarding this Agreement or the Services.

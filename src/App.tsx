@@ -6,12 +6,9 @@ import { PageRoutes, TermsRoutes } from './constants/routes';
 import AppShell from './design/AppShell';
 import JurisdictionBanner from './design/JurisdictionBanner';
 import { LANDING_IN_A_SECTION, SHOWN_SECTIONS } from './design/sections';
-import DFiUSDMintUserTermsPage from './pages/Terms/DFiUSDMintUserTermsPage';
-import DFIUSDTermsPage from './pages/Terms/DFiUSDTermsPage';
-import GeneralTermsPage from './pages/Terms/GeneralTermsPage';
 import PrivacyNoticePage from './pages/Terms/PrivacyNoticePage';
 import TermsIndexPage from './pages/Terms/TermsIndexPage';
-import USDPrimeTermsPage from './pages/Terms/USDPrimeTermsPage';
+import { SIGNED_TERMS_DOCUMENTS } from './terms/signedDocuments';
 
 const Account = lazy(() => import('./pages/Account/Account'));
 const PoolNotOnChain = lazy(() => import('./design/PoolNotOnChain'));
@@ -43,11 +40,8 @@ function App() {
         <Route path="/blocked" element={<Navigate to={PageRoutes.Home} replace />} />
         {[
           { path: PageRoutes.Terms, Page: TermsIndexPage },
-          { path: TermsRoutes.GeneralTerms, Page: GeneralTermsPage },
-          { path: TermsRoutes.USDPrimeTerms, Page: USDPrimeTermsPage },
+          ...SIGNED_TERMS_DOCUMENTS,
           { path: TermsRoutes.PrivacyNotice, Page: PrivacyNoticePage },
-          { path: TermsRoutes.DFiUSDMintUserTerms, Page: DFiUSDMintUserTermsPage },
-          { path: TermsRoutes.DFiUSDTerms, Page: DFIUSDTermsPage },
         ].map(({ path, Page }) => (
           <Route key={path} path={path} element={<Page />} />
         ))}
