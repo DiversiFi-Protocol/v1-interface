@@ -40,7 +40,7 @@ body:has(.dfi-app) {
 }
 .dfi-app {
   width: 100%;
-  min-height: 100vh;
+  min-height: calc(100vh - var(--banner-height, 0px));
   background: var(--bg);
   color: var(--fg);
   font-family: var(--sans);

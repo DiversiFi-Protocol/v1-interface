@@ -4,7 +4,6 @@ export enum PageRoutes {
   Account = '/account',
   Vaults = '/vaults',
   VaultPage = '/vaults/:vaultAddress',
-  Blocked = '/blocked',
   NotFound = '*',
 
   Terms = '/terms',
