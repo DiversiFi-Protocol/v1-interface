@@ -11,6 +11,7 @@ import { chainId as APP_CHAIN_ID, NETWORK_LABEL } from '@/constants/chain';
 import AccountBlock from './AccountBlock';
 import s from './AppShell.module.css';
 import PageErrorBoundary from './PageErrorBoundary';
+import TermsWindow from './TermsWindow';
 import { SITE, X_PROFILE } from './coinData';
 import { Mark, Wordmark } from './coins';
 import './design.css';
@@ -261,6 +262,7 @@ export default function AppShell() {
             </div>
           </footer>
         </div>
+        <TermsWindow />
       </div>
     </WalletButtonDisconnectContext.Provider>
   );

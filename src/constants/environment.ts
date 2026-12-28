@@ -9,6 +9,7 @@ class EnvVar {
   private LOCAL_DEPLOYMENT = import.meta.env.VITE_LOCAL_DEPLOYMENT;
   private LOCAL_EXTRA_FUND_RECORDS = import.meta.env.VITE_LOCAL_EXTRA_FUND_RECORDS;
   private INDEXER_URL = import.meta.env.VITE_INDEXER_URL;
+  private TERMS_SERVICE_URL = import.meta.env.VITE_TERMS_SERVICE_URL;
 
   get walletConnectProjectId() {
     return this.WALLETCONNECT_PROJECT_ID;
@@ -72,6 +73,14 @@ class EnvVar {
   /** The history indexer's address without a trailing slash, or undefined when this build has none. */
   get indexerUrl(): string | undefined {
     return this.INDEXER_URL?.trim().replace(/\/+$/, '') || undefined;
+  }
+
+  /**
+   * The signed-terms service's address without a trailing slash, or undefined when this build has none, which only a
+   * build for the local chain may (`scripts/termsVersion.ts`).
+   */
+  get termsServiceUrl(): string | undefined {
+    return this.TERMS_SERVICE_URL?.trim().replace(/\/+$/, '') || undefined;
   }
 }
 

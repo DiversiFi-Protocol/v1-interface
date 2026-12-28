@@ -1,5 +1,7 @@
 import { type Address, BaseError } from 'viem';
 
+import { type TermsStanding, termsStandingOf } from '@/lib/terms/termsStanding';
+
 import { isHighRiskAccount } from './highRiskAccounts';
 import {
   askJurisdictionAgain,
@@ -11,7 +13,10 @@ import {
 export type PlaceRefusal = { reason: 'unauthorized-jurisdiction' | 'unchecked-location' };
 
 /** Why an account may not transact in the app. */
-export type TransactingRefusal = { reason: 'high-risk-wallet' } | PlaceRefusal;
+export type TransactingRefusal =
+  | { reason: 'high-risk-wallet' }
+  | PlaceRefusal
+  | { reason: 'terms-not-signed'; standing: Exclude<TermsStanding, 'accepted'> };
 
 /** The place part of a refusal, which is said on the buttons themselves. */
 export const placeRefusalIn = (
@@ -38,7 +43,7 @@ const refusalForStanding = (standing: JurisdictionStanding): PlaceRefusal | unde
 
 /**
  * The rules an account must pass to transact, in order: the first that refuses gives the reason, and no later one is
- * asked.
+ * asked, so a visitor who may not transact is never asked to sign the terms.
  */
 const TRANSACTING_RULES: readonly TransactingRule[] = [
   {
@@ -48,6 +53,12 @@ const TRANSACTING_RULES: readonly TransactingRule[] = [
   {
     atRest: () => refusalForStanding(jurisdictionStanding()),
     beforeSend: async () => refusalForStanding(await askJurisdictionAgain()),
+  },
+  {
+    beforeSend: async (account) => {
+      const standing = await termsStandingOf(account);
+      return standing === 'accepted' ? undefined : { reason: 'terms-not-signed', standing };
+    },
   },
 ];
 
@@ -72,6 +83,8 @@ const REFUSAL_SENTENCE: Record<TransactingRefusal['reason'], string> = {
   'unauthorized-jurisdiction':
     'Transactions are unavailable in your jurisdiction, so this wasn’t sent.',
   'unchecked-location': 'We could not check your location, so this wasn’t sent.',
+  'terms-not-signed':
+    'This account’s acceptance of the terms isn’t confirmed, so this wasn’t sent.',
 };
 
 /** A request the app refused to pass on to the wallet. The wallet never saw it, so nothing was sent. */

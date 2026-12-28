@@ -47,6 +47,11 @@ export default function PrivacyNoticePage() {
               indexer, which keeps the points ledger.
             </li>
             <li>
+              <strong>Acceptance of the terms.</strong> When you accept the terms by signing a
+              message with your wallet, we store your wallet address, the signed message, the
+              version of the terms and the time.
+            </li>
+            <li>
               <strong>Connection information.</strong> Our hosting provider, Cloudflare, receives
               your IP address and request details when your browser loads the App. We use the
               country and region derived from the IP address to show a notice to visitors from
@@ -54,10 +59,10 @@ export default function PrivacyNoticePage() {
               keep the logs needed to secure and operate the App.
             </li>
             <li>
-              <strong>Settings stored in your browser.</strong> The App keeps its display settings
-              and the address and type of the wallet you connected in your browser’s local storage.
-              It does not use advertising cookies, and we do not run third-party analytics in the
-              App.
+              <strong>Settings stored in your browser.</strong> The App keeps its display settings,
+              the address and type of the wallet you connected and which wallet addresses accepted
+              the current terms in your browser’s local storage. It does not use advertising
+              cookies, and we do not run third-party analytics in the App.
             </li>
             <li>
               <strong>Wallet connection.</strong> If you connect through WalletConnect, that service
