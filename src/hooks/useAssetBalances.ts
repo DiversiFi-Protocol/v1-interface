@@ -32,7 +32,8 @@ function getAssetBalanceContracts(
 
 /**
  * The connected wallet's balance of DFiUSD and of each basket coin: the fixed list on the v1 BackingPool, the basket
- * the reserve manager names now on v2, so a coin added to the basket gets its balance read.
+ * the reserve manager names now on v2, so a coin added to the basket gets its balance read. A coin whose read failed
+ * has '' for its balance, never '0': show it as a dash.
  */
 export function useAssetBalances() {
   const { address } = useAccount();

@@ -1,6 +1,5 @@
-// The live reserve bar from diversifi.tech (web/components/ReserveBar.tsx). Same look and behaviour, except where the
-// labels under the bar sit and their one size; the numbers come from the client's own reading (useReserveReading)
-// instead of the site's chain reads.
+// The live reserve bar from diversifi.tech (web/components/ReserveBar.tsx). Same look and behaviour; the numbers come
+// from the client's own reading (useReserveReading) instead of the site's chain reads.
 import { useEffect, useRef, useState } from 'react';
 
 import s from './ReserveBar.module.css';

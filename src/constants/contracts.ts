@@ -11,8 +11,8 @@ import type { PoolKey } from './uniswap';
  * `constants/contracts.ts`.
  *
  * Both contracts answer the reserve reads this app makes on either, with identical signatures:
- * `getAssetParams(address)`, `getSpecificReservesScaled(address)` and `getTotalReservesScaled()`, with the same
- * `(address, uint88, uint8)` asset tuple. Where they differ, the app splits on `RESERVE_MANAGER_IS_V2` below.
+ * `getSpecificReservesScaled(address)` and `getTotalReservesScaled()`. Where they differ, the app splits on
+ * `RESERVE_MANAGER_IS_V2` below.
  * The zero address on a local build without a record, where the app says DFiUSD is not on this network.
  */
 export const RESERVE_MANAGER_ADDRESS: Address = (

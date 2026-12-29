@@ -33,7 +33,6 @@ import {
   useGetSwapQuote,
   useSwapSteps,
 } from '@/hooks/BackingPool/swapHook';
-import { useGetAssetParamsForAllAssets } from '@/hooks/BackingPool/useAssets';
 import {
   useRouterBurnSteps,
   useRouterBurnWithdrawalAmounts,
@@ -42,6 +41,7 @@ import {
   useRouterSimulateBurn,
   useRouterSimulateMint,
 } from '@/hooks/ReserveManager/routerHooks';
+import { useReserveFigures } from '@/hooks/ReserveManager/useReserveFigures';
 import { useAssetBalances } from '@/hooks/useAssetBalances';
 import { useDebounce } from '@/hooks/useDebounce';
 
@@ -53,7 +53,7 @@ import DfiusdV1Notice from './DfiusdV1Notice';
 import InfoTip from './InfoTip';
 import { ReserveBar } from './ReserveBar';
 import s from './app.module.css';
-import { type Coin, RESERVE_PAGE_URL, f2, hhmm } from './coinData';
+import { type Coin, FIXED_BASKET, RESERVE_PAGE_URL, f2, hhmm } from './coinData';
 import { Mark, MiniBar, TokenIcon } from './coins';
 import ReservePage from './reserves/ReservePage';
 import { useReserveReading } from './useReserveReading';
@@ -123,6 +123,8 @@ const STEP_LABELS: Record<string, string> = {
 const short = (a?: string) => (a ? a.slice(0, 6) + '…' + a.slice(-4) : '');
 // Balances are rounded down to the cent, so the shown balance is exactly what clicking it fills in.
 const down2 = (n: number) => Math.floor(n * 100) / 100;
+/** A wallet balance, or a figure worked out from one, as shown: a dash where it is not read, so never a false zero. */
+const balanceText = (n: number | undefined) => (n === undefined ? '-' : f2(down2(n)));
 const num = (v: string | undefined) => {
   const n = Number(v);
   return Number.isFinite(n) ? n : 0;
@@ -355,8 +357,17 @@ export default function AppScreen() {
     () => objectFromEntries((balances ?? EMPTY_ARR).map((a) => [a.address.toLowerCase(), a])),
     [balances]
   );
-  const balOf = (a: SupportedAsset) => num(balBy[a.address.toLowerCase()]?.balance);
-  const ready = connected && balances != null;
+  // The exact balance, undefined until it is read and where its read failed, which useAssetBalances answers with ''.
+  const readBalance = (a: SupportedAsset) => balBy[a.address.toLowerCase()]?.balance || undefined;
+  const balOf = (a: SupportedAsset) => {
+    const balance = readBalance(a);
+    return balance === undefined ? undefined : num(balance);
+  };
+  // Whether the wallet holds an amount, compared exactly; undefined where the balance is not read.
+  const holds = (a: SupportedAsset, needed: string) => {
+    const balance = readBalance(a);
+    return balance === undefined ? undefined : MustBigNumber(balance).gte(MustBigNumber(needed));
+  };
   const dfiNum = balOf(BACKED_TOKEN);
 
   /* ---------- amount ---------- */
@@ -370,7 +381,7 @@ export default function AppScreen() {
 
   /* ---------- swap (client swapHook) ---------- */
   const richest = basketCoins.reduce(
-    (best, c, i) => (balOf(c.asset) > balOf(basketCoins[best].asset) ? i : best),
+    (best, c, i) => ((balOf(c.asset) ?? 0) > (balOf(basketCoins[best].asset) ?? 0) ? i : best),
     0
   );
   const sIdx = swapIdx != null && swapIdx < basketCoins.length ? swapIdx : richest;
@@ -390,12 +401,14 @@ export default function AppScreen() {
     amount: swapAmount,
     minAmountOut: leastAmountOut,
   });
-  const swapPayBal = balOf(assetIn);
+  // With no coin picked yet, assetIn stands in as DFiUSD, whose balance is not the paying coin's.
+  const swapPayBal = side === 'buy' && sCoin == null ? undefined : balOf(assetIn);
   const swapOut = isSwap && settled && swapQuote.data && amt > 0 ? num(amountOut) : null;
   let swapErr = '';
   if (isSwap && amt > 0 && settled && swapQuote.isError)
     swapErr = 'the pool can’t fill this amount. try a smaller one.';
-  else if (isSwap && ready && amt > swapPayBal) swapErr = 'amount is above your balance.';
+  else if (isSwap && swapPayBal !== undefined && amt > swapPayBal)
+    swapErr = 'amount is above your balance.';
   const rateText =
     swapOut !== null && amt > 0
       ? side === 'buy'
@@ -406,7 +419,7 @@ export default function AppScreen() {
   const swapValid =
     isSwap &&
     !directionOff &&
-    ready &&
+    swapPayBal !== undefined &&
     amt > 0 &&
     swapOut !== null &&
     !swapErr &&
@@ -420,24 +433,25 @@ export default function AppScreen() {
   const depositBy = new Map(
     (mintDeposits ?? []).map((d) => [d.address.toLowerCase(), num(d.depositAmount)])
   );
-  const hasTokensForMint = basketCoins.every(({ asset }) => {
+  const holdsEachDeposit = basketCoins.map(({ asset }) => {
     const d = mintDeposits?.find((a) => a.address.toLowerCase() === asset.address.toLowerCase());
-    if (d == null) return true;
-    return MustBigNumber(balBy[asset.address.toLowerCase()]?.balance).gte(d.depositAmount);
+    return d == null ? true : holds(asset, d.depositAmount);
   });
-  const basketAssets = useMemo(() => basketCoins.map((c) => c.asset), [basketCoins]);
-  const params = useGetAssetParamsForAllAssets(basketAssets);
-  // "You can mint up to": the smallest balance ÷ target share across the basket (display only).
+  // The reserve figures the backing panel draws, so the mint limit and the panel use the same target shares.
+  const { rows: reserveRows } = useReserveFigures(FIXED_BASKET);
+  // "You can mint up to": the smallest balance ÷ target share across the basket (display only), and undefined while a
+  // share or a balance it depends on is not read, since any one of them can be the smallest.
   const maxMint = useMemo(() => {
-    const caps = basketAssets
-      .map((a, i) => {
-        const t = params.data?.[i]?.targetAllocation ?? 0;
-        return t > 0 ? balOf(a) / t : Infinity;
-      })
-      .filter(Number.isFinite);
-    return caps.length ? Math.max(0, down2(Math.min(...caps)) - 0.01) : 0;
+    const caps: number[] = [];
+    for (const row of reserveRows ?? []) {
+      if (row.targetShare === 0) continue;
+      const balance = balOf(row);
+      if (row.targetShare === undefined || balance === undefined) return undefined;
+      caps.push(balance / row.targetShare);
+    }
+    return caps.length ? Math.max(0, down2(Math.min(...caps)) - 0.01) : undefined;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [basketAssets, params.data, balBy]);
+  }, [reserveRows, balBy]);
 
   /* ---------- full-basket redeem (client burnHook) ---------- */
   const burnAmount = isRedeem ? debounced : '';
@@ -447,19 +461,12 @@ export default function AppScreen() {
   const withdrawBy = new Map(
     (withdrawals ?? []).map((w) => [w.address.toLowerCase(), num(w.withdrawalAmount)])
   );
-  const hasTokensForBurn = MustBigNumber(balBy[BACKED_TOKEN.address.toLowerCase()]?.balance).gte(
-    MustBigNumber(burnAmount)
-  );
 
   const basketActive = tab === 'contribute';
+  // One balance read and too small is enough to call the amount too large; calling it covered takes every balance.
+  const heldForBasket = isMint ? holdsEachDeposit : [holds(BACKED_TOKEN, burnAmount)];
   let error = '';
-  if (
-    basketActive &&
-    ready &&
-    amt > 0 &&
-    settled &&
-    (isMint ? !hasTokensForMint : !hasTokensForBurn)
-  )
+  if (basketActive && amt > 0 && settled && heldForBasket.includes(false))
     error = 'amount is above your balance.';
   const basketQuoted = isMint
     ? !!mintDeposits && mintDeposits.length > 0
@@ -468,11 +475,10 @@ export default function AppScreen() {
   const valid =
     basketActive &&
     !directionOff &&
-    ready &&
     amt > 0 &&
     settled &&
     basketQuoted &&
-    !error &&
+    heldForBasket.every((held) => held === true) &&
     (basketSteps.data?.length ?? 0) > 0;
   const redeemNet = basketCoins.reduce(
     (t, c) => t + (withdrawBy.get(c.asset.address.toLowerCase()) ?? 0),
@@ -589,15 +595,15 @@ export default function AppScreen() {
       aria-describedby={bad ? 'amount-err' : undefined}
     />
   );
-  // Balance line: clicking the balance fills it in; an error sits right beside it.
-  const balLine = (text: string, n: number, err: string) => (
+  // Balance line: clicking the balance fills it in, once it is read; an error sits right beside it.
+  const balLine = (text: string, n: number | undefined, err: string) => (
     <div className={s.balRow}>
       <span className={s.balLeft}>
         <button
           type="button"
           className={s.balBtn}
-          onClick={() => fill(n)}
-          disabled={!ready || directionOff}
+          onClick={() => fill(n ?? 0)}
+          disabled={n === undefined || directionOff}
         >
           {text}
         </button>
@@ -610,8 +616,8 @@ export default function AppScreen() {
       <button
         type="button"
         className={s.max}
-        onClick={() => fill(n)}
-        disabled={!ready || directionOff}
+        onClick={() => fill(n ?? 0)}
+        disabled={n === undefined || directionOff}
       >
         max
       </button>
@@ -634,7 +640,7 @@ export default function AppScreen() {
       {basketCoins.map((c, i) => {
         const key = c.asset.address.toLowerCase();
         const dep = depositBy.get(key) ?? 0;
-        const low = isMint && ready && dep > balOf(c.asset);
+        const low = isMint && dep > (balOf(c.asset) ?? Infinity);
         const val = isMint ? f2(dep) : f2(withdrawBy.get(key) ?? 0);
         const quoted = amt > 0 && settled && basketQuoted;
         return (
@@ -644,7 +650,7 @@ export default function AppScreen() {
               {c.t}
               <span style={{ fontSize: 12 }} className="dim">
                 {isMint
-                  ? `balance ${ready ? f2(down2(balOf(c.asset))) : '—'}`
+                  ? `balance ${balanceText(balOf(c.asset))}`
                   : reading.mode === 'live'
                     ? reading.figures[i].current.toFixed(1) + '%'
                     : '-'}
@@ -807,7 +813,7 @@ export default function AppScreen() {
                               value: String(i),
                               label: c.t,
                               color: c.color,
-                              note: ready ? f2(down2(balOf(c.asset))) : '',
+                              note: balanceText(balOf(c.asset)),
                             }))}
                             disabled={directionOff}
                           />
@@ -815,11 +821,7 @@ export default function AppScreen() {
                           <DfiTag />
                         )}
                       </div>
-                      {balLine(
-                        `balance ${ready ? f2(down2(swapPayBal)) : '—'} ${inT}`,
-                        swapPayBal,
-                        swapErr
-                      )}
+                      {balLine(`balance ${balanceText(swapPayBal)} ${inT}`, swapPayBal, swapErr)}
                     </div>
 
                     <button
@@ -921,12 +923,8 @@ export default function AppScreen() {
                         {isMint ? <BasketTag /> : <DfiTag />}
                       </div>
                       {isMint
-                        ? balLine(`you can mint up to ${ready ? f2(maxMint) : '—'}`, maxMint, error)
-                        : balLine(
-                            `balance ${ready ? f2(down2(dfiNum)) : '—'} DFiUSD`,
-                            dfiNum,
-                            error
-                          )}
+                        ? balLine(`you can mint up to ${balanceText(maxMint)}`, maxMint, error)
+                        : balLine(`balance ${balanceText(dfiNum)} DFiUSD`, dfiNum, error)}
                       {isMint && <MixList />}
                     </div>
 

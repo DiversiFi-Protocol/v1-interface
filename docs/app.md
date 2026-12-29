@@ -50,17 +50,18 @@ The local chain reads DiversiFi's v2 contracts from the devnet's deployment reco
 Under the screen the section shows the reserve: totals, assets against their targets and composition on every network, and on the v2 reserve manager also what savings funds have drawn, surplus, a trust strip, scheduled governance changes, protocol activity and who runs DFiUSD.
 Where the page runs on the v1 BackingPool, a notice above the screen says DFiUSD v1 is winding down and offers updates on the v2 release, through a sign-up form for DiversiFi's Substack and a link to its X account, and buying and minting are off with a line saying DFiUSD v1 is being deprecated, while selling and redeeming stay open; a page on the v2 reserve manager has neither the notice nor the line, and buys and mints.
 The backing panel beside the screen says LIVE, with the time of its latest read, only while the reserve's figures have been read, and says when they could not be.
+A wallet's balance on the screen is likewise a number only once it has been read, and a dash when it could not be.
 A network with no reserve manager has no DFiUSD section.
 
 Plain version: this is the page for getting or giving back DFiUSD.
 On the test network the app learns the DFiUSD contracts from the file that recorded them and asks the contract which coins back DFiUSD.
 Below that it shows how much backs DFiUSD and who can change the rules.
-When the app cannot read what backs DFiUSD, it says so instead of showing numbers.
+When the app cannot read what backs DFiUSD, it says so instead of showing numbers, and a balance it cannot read is a dash instead of zero.
 On the real website the top of the page says the first version of DFiUSD is winding down, and lets people sign up to hear about the next one.
 There, people can no longer buy or mint DFiUSD, and can still sell or redeem it.
 Before a swap is confirmed, the page shows the smallest amount it can pay out.
 
-Detail: `docs/reference/dfiusd.md`, including "The backing panel", "Swaps", "The v1 wind-down notice", "Buying and minting off on v1" and "The reserve figures".
+Detail: `docs/reference/dfiusd.md`, including "The wallet's balances", "The backing panel", "Swaps", "The v1 wind-down notice", "Buying and minting off on v1" and "The reserve figures".
 Decided in: `docs/decisions/2026-12-10-dfiusd-section-on-the-devnet-through-the-v2-reserve-manager.md`, `docs/decisions/2026-12-18-dfiusd-page-says-v1-is-winding-down.md`, `docs/decisions/2026-12-20-no-audits-tag-on-tokens-and-vaults.md`, `docs/decisions/2026-12-26-swaps-land-up-to-0-05-percent-under-the-quote.md`.
 
 ## The Vaults section
