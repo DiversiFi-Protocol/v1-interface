@@ -328,6 +328,8 @@
   font-size: 15px;
   line-height: 1.5;
   color: var(--crit);
+  /* A contract address is one word wider than a phone. */
+  overflow-wrap: anywhere;
 }
 .small {
   font-size: 13px;
