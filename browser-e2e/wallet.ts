@@ -46,10 +46,14 @@ function installTestWallet({ rpcUrl, account }: { rpcUrl: string; account: strin
           chainIdHex = (params?.[0] as { chainId: string }).chainId;
           emit('chainChanged', chainIdHex);
           return null;
-        // Not a wallet's own method: `moveWalletToAccount` asks for it.
+        case 'wallet_revokePermissions':
+          connected = false;
+          return null;
+        // Not a wallet's own method: `moveWalletToAccount` and `pickAccountInWallet` ask for it. A wallet tells only
+        // the sites it is connected to; the app connects by itself to an account it is told of.
         case 'test_selectAccount':
           selected = params?.[0] as string;
-          emit('accountsChanged', [selected]);
+          if (connected) emit('accountsChanged', [selected]);
           return null;
         case 'wallet_addEthereumChain':
           return null;
