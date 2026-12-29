@@ -36,8 +36,8 @@ Decided in: `docs/decisions/2026-12-27-unauthorized-jurisdictions-view-under-a-b
 
 - `src/lib/transacting/jurisdiction.ts` reads the mark: `allowed`, `blocked`, or `unchecked` where there is none.
   `jurisdictionStanding` gives that answer, and components follow it with `useJurisdictionStanding`.
-  `askJurisdictionAgain` asks the site with a `HEAD` request for `/terms-version.json`, never kept by a cache, reads the header and puts the newest answer on the `html` element, so the whole app follows it.
-  No answer within 10 seconds is `unchecked`.
+  `askJurisdictionAgain` takes the header of the site's newest answer (`terms-acceptance.md`, "The wallet that can send") and puts it on the `html` element, so the whole app follows it.
+  No answer is `unchecked`.
 - **The rule.**
   It is the second of `TRANSACTING_RULES` (`src/lib/transacting/refusals.ts`), after the high-risk wallet: the mark at rest, and the site's new answer before each request to the wallet, approvals included.
   `blocked` refuses with `unauthorized-jurisdiction`, and `unchecked` with `unchecked-location`.
@@ -68,7 +68,7 @@ The page asks the website again before each request to the wallet, and if the we
 
 - `pnpm test:worker` (`playwright.worker.config.ts`) makes the mainnet build in `node_modules/.e2e-worker-build` (`WORKER_BUILD_DIR`) and serves it as app.diversifi.tech on port 5201 (`E2E_WORKER_PORT`), and as testnet.diversifi.tech on the port after it, each through the Worker a deploy uploads (`serving.md`, "The local server").
   It needs no chain and no Cloudflare sign-in.
-  - `browser-e2e/countryCheck.worker.spec.ts` covers: the mark, the header and the caching of the app's pages for every unauthorized place and for places that are not, the rest of Ukraine and Georgia included; the list against the General Terms and the Mint User Agreement; a page a browser kept, never reopened as it was; every built file byte for byte from an allowed and an unauthorized place; a font not sent twice; and testnet marking everyone allowed.
+  - `browser-e2e/countryCheck.worker.spec.ts` covers: the mark, the header and the caching of the app's pages for every unauthorized place and for places that are not, the rest of Ukraine and Georgia included; the list against the General Terms and the Mint User Agreement; a page a browser kept, never reopened as it was; every built file byte for byte from an allowed and an unauthorized place; the terms the site serves, read by another site; a font not sent twice; and testnet marking everyone allowed.
   - `browser-e2e/jurisdictionBanner.worker.spec.ts` covers the banner on a desktop and a phone: above every page and in view at its end, with nothing under it; its info icon; no banner and no gap from an allowed place; the phone's menu below it; an old `/blocked` link; and a visitor who travels between pages.
 - `browser-e2e/transacting.jurisdiction.spec.ts` (`pnpm test:browser`, the `jurisdiction` project) serves a build for the test chain (`JURISDICTION_BUILD_DIR`) through the same Worker and settings, with a connected wallet: every form and row button of the DFiUSD page, the USD Prime page and an `erc4626` vault's page, off from the United States with the wallet asked for nothing, and sending from Germany; the forms and the prompt without a wallet; a wallet on another network; a visitor who moves while the page is open, before the first press and between an approval and the transaction after it; and the site not answering.
 - `browser-e2e/uncheckedLocation.mainnetBuild.spec.ts` covers the mainnet build served with no Worker: nothing can be sent, and the button says why.

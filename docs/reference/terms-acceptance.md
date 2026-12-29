@@ -1,8 +1,8 @@
 # Accepting the terms before transacting
 
-> **This file owns:** the one way the app takes a wallet that can send (`useTransactingWallet`), the ordered rules an account must pass, the versions of the terms and how a new one is recorded, the message an account signs, how the app asks the signed-terms service and what the browser remembers, the window that asks for the signature, `/terms-version.json`, and the browser tests of all of it.
+> **This file owns:** the one way the app takes a wallet that can send (`useTransactingWallet`), the ordered rules an account must pass, the one question the app puts to its own site before each send, the versions of the terms and how a new one is recorded, the message an account signs, how the app asks the signed-terms service and what the browser remembers, the window that asks for the signature, `/terms-version.json`, and the browser tests of all of it.
 >
-> **This file does NOT own:** the signed-terms service itself, its check of a signature and its records (dfi-indexer, `docs/reference/terms.md`), what the terms pages say and where they are served (`shell.md`, "Routes"), the forms that send (`vaults.md`, `dfiusd.md`), or the reasoning, which the decision record holds.
+> **This file does NOT own:** the signed-terms service itself, its check of a signature and its records (dfi-indexer, `docs/reference/terms.md`), what the terms pages say and where they are served (`shell.md`, "Routes"), the forms that send (`vaults.md`, `dfiusd.md`), where a visitor may not transact from and what the Worker says about it (`country-check.md`), or the reasoning, which the decision record holds.
 >
 > **If you find a claim in this file's scope stated somewhere else, the other copy is the one to change.**
 
@@ -17,9 +17,11 @@ Decided in: `docs/decisions/2026-12-26-accounts-sign-the-terms-before-they-trans
 - A lint rule (`eslint.config.js`, `no-restricted-imports`) fails any other file under `src/` that imports wagmi's or viem's own ways to a wallet, a signature or a transaction.
 - A caller holds no rule and words no reason of its own.
   The vault forms call it through `useVaultFlow`, and the DFiUSD screen through its step runner; without a wallet both go back to how they stood before the press.
-- The rules are one ordered list, `TRANSACTING_RULES` (`src/lib/transacting/refusals.ts`): a high-risk wallet, then terms not signed.
-  The first rule that refuses gives the reason and no later one is asked, so an account refused for good is never asked to sign.
+- The rules are one ordered list, `TRANSACTING_RULES` (`src/lib/transacting/refusals.ts`): a high-risk wallet, then the visitor's place (`country-check.md`, "What the app does with it"), then terms not signed.
+  The first rule that refuses gives the reason and no later one is asked, so a visitor who may not transact is never asked to sign.
   A rule has `atRest`, what the page knows already, and `beforeSend`, asked again before every send.
+- The last two rules each need the site's word, and one request gives both (`askTheSite`, `src/lib/transacting/siteAnswer.ts`): `/terms-version.json`, never from a cache, whose body names the terms and whose header says whether the visitor may transact.
+  It is sent afresh for each check of the list, and gives up after 10 seconds.
 - The wallet handed out (`checkedWallet`, `src/lib/transacting/checkedWallet.ts`) asks the whole list again before each request it passes on, except naming or changing the network, so an approval and the transaction after it are each checked.
   A refusal there is a `TransactingRefusedError`: the wallet never saw the request, so the form says it was not sent and never that it may have been.
 - A wallet the screening oracle flags (`ComplianceProvider`) stays refused for the life of the page (`highRiskAccounts.ts`), so a flow that was running when it was disconnected sends nothing more.
@@ -52,11 +54,11 @@ The link in it is app.diversifi.tech's on every copy of the site.
 `termsStandingOf` (`src/lib/terms/termsStanding.ts`) answers before each send, in this order:
 
 1. A build for the local chain without a service address: accepted, nothing asked.
-2. `/terms-version.json`, read from the site and never from a cache (`siteVersion.ts`): another fingerprint than this tab's is `newer-version`.
+2. The site's word on the version it serves (`askTheSite`): another fingerprint than this tab's is `newer-version`, and no answer is `unconfirmed`.
 3. The browser's own record, one local storage key for each version and account (`dfi-terms-accepted:<fingerprint>:<account>`): accepted, without asking the service.
 4. The service (`termsService.ts`, `GET /v1/acceptances/<fingerprint>/<account>`): `accepted`, which the browser then remembers, or `not-accepted`.
 
-A request that fails or takes over 10 seconds (`timeLimit`) makes the answer `unconfirmed`, and nothing is sent.
+A request to the service that fails or takes over 10 seconds (`timeLimit`, `src/lib/timeLimit.ts`) makes the answer `unconfirmed` too, and nothing is sent.
 
 ## The window
 
@@ -78,7 +80,7 @@ A request that fails or takes over 10 seconds (`timeLimit`) makes the answer `un
 ## The version the site serves
 
 - Every build writes `/terms-version.json`, `{"version": "December 2026", "fingerprint": "<64 lowercase hex>"}` (`termsVersion`, `scripts/termsVersion.ts`); the dev server answers it too.
-- The Worker (`worker/index.ts`) answers it to visitors of every country, to any site (`Access-Control-Allow-Origin: *`) and never to be kept (`Cache-Control: no-store`), because the vault operator's dashboards read it from their own address.
+- The Worker (`worker/index.ts`) lets any site read it (`Access-Control-Allow-Origin: *`), because the vault operator's dashboards read it from their own address, and has nobody keep it (`Cache-Control: no-store`).
 
 ## Settings
 
@@ -93,8 +95,8 @@ The service saves to `versitygw`, an S3 server in Cloudflare R2's place, which N
 
 - `browser-e2e/termsAcceptance.terms.spec.ts`: a first signature, its exact text and what the service saved; a Safe whose owners sign on different days; a declined signature; a Safe's signature with too few owners; a new version in an open tab; terms that change between an approval and its deposit; a wallet found to be high risk between the two; the service down, for an unknown account and for a remembered one; a signature that could not be saved because the storage did not answer; an account that signed in another browser; a browser without `AbortSignal.timeout`; and every page readable without signing.
 - `browser-e2e/termsEverySend.terms.spec.ts`: each kind of transaction this chain has, from an unsigned account: the window opens and the wallet is asked to send nothing, and once signed the same press reaches the wallet.
-  The `erc7540` and `queued-withdrawal` kinds have no vault on this chain, and DiversiFi's savings vault, its one `erc4626` vault, refuses every withdrawal but one in kind (`WithdrawDisabled`).
-  Those send through the same `useVaultFlow`.
-- `browser-e2e/termsUnreachable.mainnetBuild.spec.ts`: the mainnet production build with the service out of reach sends nothing and says it could not confirm; a wallet the screening oracle flags is disconnected and the window closes.
+  The `erc7540` and `queued-withdrawal` kinds have no vault on this chain; they send through the same `useVaultFlow`.
+- `browser-e2e/termsUnreachable.mainnetBuild.spec.ts`: the mainnet production build, served by the site's own Worker (`browser-e2e/workerServer.ts`) and visited from Germany: with the service out of reach it sends nothing and says it could not confirm; a visitor who then moves to the United States is told their place is the reason and is not asked about the terms; a wallet the screening oracle flags is disconnected and the window closes.
+- `browser-e2e/countryCheck.worker.spec.ts` has a page of another site read `/terms-version.json`.
 - `browser-e2e/screening.ts` flags a wallet while the page is open, on the recordings of Ethereum in `browser-e2e/recordings/`.
 - How the tests are run: `vaults.md`, "Browser end-to-end tests".

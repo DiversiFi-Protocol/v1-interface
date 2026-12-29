@@ -52,7 +52,7 @@ Any change to those words is a new version, which every account signs before its
 Before each send, approvals included, the app asks its own site which version is current, so a tab left open across a change sends nothing until it is reloaded.
 When neither the browser nor the service can say that the account signed, nothing is sent and the app says so.
 Every wallet is asked the same way; a shared wallet collects its owners' signatures itself.
-All of this sits in the one place the app takes a wallet from, where a wallet the screening oracle flagged is refused first; a lint rule bans every other way to a wallet that can send.
+All of this sits in the one place the app takes a wallet from, where a wallet the screening oracle flagged is refused first and a visitor from an unauthorized jurisdiction next, so neither is asked to sign; a lint rule bans every other way to a wallet that can send.
 The local test chain has no check.
 
 Plain version: before you do anything with money in the app, you sign a free message that you accept the terms, once.
