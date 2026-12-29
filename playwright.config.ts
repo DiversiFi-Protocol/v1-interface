@@ -30,7 +30,7 @@ import {
  * that check it names Sepolia and links to its pages (`*.testnetBuild.spec.ts`). The ninth is a build for the test chain
  * served by the site's own Worker, which says where the visitor is, for the specs of who may transact (`*.jurisdiction.spec.ts`). The tenth
  * is the app told where the terms service is, which its specs start themselves (`*.terms.spec.ts`,
- * `./browser-e2e/termsService.ts`), with the DiversiFi records and DiversiFi's savings vault in its list, so the specs
+ * `./browser-e2e/termsService.ts`), with the DiversiFi records and a vault that settles at once in its list, so the specs
  * reach every kind of transaction this chain has. The specs of the Worker itself need no chain and have a config of
  * their own, `playwright.worker.config.ts`.
  *
@@ -77,19 +77,6 @@ const vaultListWithoutLens = () => {
   return list === ''
     ? ''
     : JSON.stringify(JSON.parse(list), (key, value) => (key === 'lens' ? undefined : value));
-};
-
-/** The chain's vault list and DiversiFi's savings vault, whose deposits give shares at once. */
-const vaultListWithSavingsVault = () => {
-  const list = wired('VITE_LOCAL_VAULTS');
-  const deployment = wired('E2E_DIVERSIFI_DEPLOYMENT');
-  if (list === '' || deployment === '') return '';
-  const { vaults } = JSON.parse(list) as { vaults: object[] };
-  const { savingsVault } = (JSON.parse(deployment) as { contracts: { savingsVault: string } })
-    .contracts;
-  return JSON.stringify({
-    vaults: [...vaults, { address: savingsVault, kind: 'erc4626', description: 'Saves DFiUSD.' }],
-  });
 };
 
 /** The chain's vault list and a vault whose forms give shares, and pay them out, at once. */
@@ -202,7 +189,7 @@ export default defineConfig({
       timeout: 120_000,
       env: {
         VITE_TERMS_SERVICE_URL: `http://127.0.0.1:${TERMS_SERVICE_PORT}`,
-        VITE_LOCAL_VAULTS: vaultListWithSavingsVault(),
+        VITE_LOCAL_VAULTS: vaultListWithInstantVault(),
         VITE_LOCAL_DEPLOYMENT: wired('E2E_DIVERSIFI_DEPLOYMENT'),
         VITE_LOCAL_EXTRA_FUND_RECORDS: wired('E2E_DIVERSIFI_EXTRA_FUNDS'),
         DEV_SERVER_CACHE_DIR: viteCacheFor(termsAppPort),

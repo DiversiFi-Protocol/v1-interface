@@ -1,10 +1,10 @@
 import { type APIRequestContext, expect, test } from '@playwright/test';
-import { spawn } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { serveThroughWorker, WORKER_BUILD_DIR } from './servers';
+import { WORKER_BUILD_DIR } from './servers';
 import { visitorFrom, type VisitorPlace } from './visitor';
+import { startWorker } from './workerServer';
 
 /**
  * What the Worker that serves app.diversifi.tech (`worker/index.ts`), as a deploy uploads it
@@ -193,6 +193,23 @@ for (const country of ['DE', 'US']) {
   });
 }
 
+/*
+ * Intent (docs/decisions/2026-12-26-accounts-sign-the-terms-before-they-transact.md): dashboards.diversifi.tech reads
+ * here which terms are current, and a kept answer would hide a new version. The page is on another origin, `localhost`,
+ * and its requests come from the United States, where nobody may transact.
+ */
+test('another site can read which terms this one serves, from an unauthorized place too, and nobody keeps the answer', async ({
+  baseURL,
+  page,
+}) => {
+  const address = `${baseURL}/terms-version.json`;
+  await page.goto(baseURL!.replace('127.0.0.1', 'localhost'));
+  const served = page.waitForResponse(address);
+  const read = await page.evaluate(async (url) => (await fetch(url)).text(), address);
+  expect(read).toBe(readFileSync(join(WORKER_BUILD_DIR, 'terms-version.json'), 'utf8'));
+  expect((await served).headers()['cache-control']).toBe('no-store');
+});
+
 test('a font the browser holds is not sent again', async ({ baseURL, request }) => {
   const font = `${baseURL}/fonts/host-grotesk-latin-wght-normal.woff2`;
   const { etag } = (await request.get(font)).headers();
@@ -201,20 +218,15 @@ test('a font the browser holds is not sent again', async ({ baseURL, request }) 
 });
 
 test('testnet.diversifi.tech marks everyone allowed', async ({ request }) => {
-  const port = Number(process.env.E2E_WORKER_PORT ?? 5201) + 1;
-  const server = spawn(serveThroughWorker({ site: 'testnet', buildDir: WORKER_BUILD_DIR, port }), {
-    shell: true,
-    detached: true,
+  const { site, stop } = await startWorker({
+    site: 'testnet',
+    buildDir: WORKER_BUILD_DIR,
+    port: Number(process.env.E2E_WORKER_PORT ?? 5201) + 1,
   });
   try {
-    const url = `http://127.0.0.1:${port}/`;
-    await expect(async () => {
-      expect((await request.get(url)).ok()).toBe(true);
-    }).toPass({ timeout: 45_000 });
     for (const country of ['US', 'IR', 'DE'])
-      await expectPageMarked(request, { url, place: { country }, answer: 'allowed' });
+      await expectPageMarked(request, { url: `${site}/`, place: { country }, answer: 'allowed' });
   } finally {
-    // The shell and the runtime it started are one process group.
-    process.kill(-server.pid!);
+    await stop();
   }
 });

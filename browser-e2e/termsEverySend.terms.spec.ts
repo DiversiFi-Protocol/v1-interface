@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { type Address, erc20Abi, parseUnits } from 'viem';
 
 import { usdPrimeVaultAbi } from '../src/abi/usdPrimeVault';
-import { ACCOUNTS, onSnapshot, sendAs, USD_PRIME, world } from './chain';
+import { ACCOUNTS, giveInstantVaultShares, onSnapshot, sendAs, USD_PRIME, world } from './chain';
 import { startTermsService, type TermsService } from './termsService';
 import { termsWindow } from './termsWindow';
 import { expect, test } from './test';
@@ -64,6 +64,10 @@ const onVaultForm = (
 });
 
 const depositor = { path: usdPrimePath, account: ACCOUNTS.screenedDepositor };
+const instantVaultHolder = () => ({
+  path: `/vaults/${world().instantVault}`,
+  account: world().holder,
+});
 const listedDepositor = { path: usdPrimePath, account: ACCOUNTS.whitelistedDepositor };
 
 const requestListedDeposit = async (whole: string) => {
@@ -126,10 +130,12 @@ const SENDS: Record<string, () => Send> = {
     prepare: settleAWithdrawal,
     button: (page) => page.getByTestId('usd-prime-claim-assets'),
   }),
-  'a deposit in the savings vault': () =>
+  'a deposit in a vault that settles at once': () =>
+    onVaultForm(instantVaultHolder(), { form: 'vault-deposit', amount: '5' }),
+  'a withdrawal from a vault that settles at once': () =>
     onVaultForm(
-      { path: `/vaults/${world().savingsVault}`, account: world().holder },
-      { form: 'vault-deposit', amount: '5' }
+      { ...instantVaultHolder(), prepare: () => giveInstantVaultShares('60') },
+      { form: 'vault-withdraw', amount: '40' }
     ),
 };
 

@@ -64,5 +64,11 @@ export const INDEXER_PORT = Number(process.env.E2E_INDEXER_PORT ?? 8592);
 /** The port the specs run their copy of Sepolia's reserve on (`./sepoliaCopy.ts`). */
 export const SEPOLIA_COPY_PORT = Number(process.env.E2E_SEPOLIA_COPY_PORT ?? 8593);
 
+/**
+ * The port a spec serves the mainnet build on through the site's own Worker, which says where the visitor is: past the
+ * ports of the configs' own servers.
+ */
+export const MAINNET_WORKER_PORT = Number(process.env.E2E_APP_PORT ?? 5191) + 12;
+
 /** The port the specs run the terms service on, which the terms project's app is told. */
 export const TERMS_SERVICE_PORT = Number(process.env.E2E_TERMS_SERVICE_PORT ?? 8594);

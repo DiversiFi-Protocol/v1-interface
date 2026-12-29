@@ -1,8 +1,17 @@
 import type { Page } from '@playwright/test';
-import { type Address, erc20Abi, erc4626Abi, parseEther } from 'viem';
+import { type Address, erc20Abi } from 'viem';
 
 import { usdPrimeVaultAbi } from '../src/abi/usdPrimeVault';
-import { ACCOUNTS, balanceOf, onSnapshot, RPC_URL, sendAs, USD_PRIME, world } from './chain';
+import {
+  ACCOUNTS,
+  balanceOf,
+  giveInstantVaultShares,
+  onSnapshot,
+  RPC_URL,
+  sendAs,
+  USD_PRIME,
+  world,
+} from './chain';
 import { expect, test } from './test';
 import { investPool, settleDeposits, usdc } from './usdPrimeChain';
 import { placeVisitor, type VisitorPlace } from './visitor';
@@ -114,22 +123,6 @@ const haveDepositsToClaimAndCancel = async () => {
   await requestDeposit('200');
 };
 
-const haveSharesToWithdraw = async () => {
-  const deposited = parseEther('60');
-  await sendAs(holder, {
-    address: mDAI,
-    abi: erc20Abi,
-    functionName: 'approve',
-    args: [instantVault, deposited],
-  });
-  await sendAs(holder, {
-    address: instantVault,
-    abi: erc4626Abi,
-    functionName: 'deposit',
-    args: [deposited, holder],
-  });
-};
-
 const PAGES: {
   name: string;
   path: string;
@@ -209,7 +202,7 @@ const PAGES: {
     name: 'the page of a vault that settles at once',
     path: `/vaults/${instantVault}`,
     account: holder,
-    prepare: haveSharesToWithdraw,
+    prepare: () => giveInstantVaultShares('60'),
     sends: [
       {
         name: 'deposit',

@@ -7,9 +7,11 @@ import {
   createTestClient,
   createWalletClient,
   erc20Abi,
+  erc4626Abi,
   getAddress,
   type Hex,
   http,
+  parseEther,
 } from 'viem';
 import { hardhat } from 'viem/chains';
 
@@ -110,7 +112,6 @@ export const world = () => {
     instantVault: getAddress(deployment.underlyingVaults.daiSync),
     timelock: getAddress(deployment.contracts.timelock),
     mintBurnRouter: getAddress(deployment.contracts.mintBurnRouter),
-    savingsVault: getAddress(deployment.contracts.savingsVault),
     holder: getAddress(deployment.accounts.userA),
     secondHolder: getAddress(deployment.accounts.userB),
     admin: getAddress(deployment.accounts.admin),
@@ -169,6 +170,23 @@ export const sendAs = async (
   const receipt = await publicClient.waitForTransactionReceipt({ hash });
   if (receipt.status !== 'success') throw new Error(`${call.functionName} reverted`);
   return receipt;
+};
+
+/** Has the world's holder put `whole` mDAI in `instantVault`, so they hold shares to withdraw. */
+export const giveInstantVaultShares = async (whole: string) => {
+  const { holder, instantVault, tokens } = world();
+  await sendAs(holder, {
+    address: tokens.mDAI,
+    abi: erc20Abi,
+    functionName: 'approve',
+    args: [instantVault, parseEther(whole)],
+  });
+  await sendAs(holder, {
+    address: instantVault,
+    abi: erc4626Abi,
+    functionName: 'deposit',
+    args: [parseEther(whole), holder],
+  });
 };
 
 /** Drops every transaction the chain was sent and has not mined. */
