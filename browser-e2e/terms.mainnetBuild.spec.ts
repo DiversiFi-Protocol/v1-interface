@@ -24,10 +24,12 @@ const drawnTextsOf = async (terms: Locator) => {
  * Requirement (docs/decisions/2026-12-23-new-terms-published-without-savings-and-dfiusd.md): the General Terms, the
  * USD Prime terms with their schedule filled and a privacy notice are published and linked to each other, and
  * app.diversifi.tech/terms, the address the schedule names, lists them; no Diversified Savings terms are served; the
- * DFiUSD Terms are the ones that were live before, with the coin named in full in their second heading.
+ * DFiUSD Terms are the ones that were live before. One exception to that record: the DFiUSD Terms' second heading
+ * names the coin in full.
  *
  * Plain version: the test follows the footer to the terms, reads the USD Prime schedule, opens the terms address, and
- * checks that the savings terms are absent and the DFiUSD terms are as they were.
+ * checks that the savings terms are absent and the DFiUSD terms are as they were, apart from one heading that spells
+ * the coin's whole name.
  */
 test('the footer opens the published terms, the USD Prime schedule is complete and the privacy notice is linked', async ({
   page,
