@@ -3,7 +3,7 @@
 Status: decided; the switch of Cloudflare's build settings has not been made yet.
 Decided by Stephen on 2026-12-26 for app.diversifi.tech (`2026-12-26-the-site-moves-from-wrangler-to-workerd.md`): workerd and scripts of this repository's own, done the way usd-prime-app did it.
 The means below follow usd-prime-app's; where this site differs, the implementing agent chose, and those choices are open to his review.
-Moving testnet.diversifi.tech as well, and leaving Cloudflare's build service to start each deploy, are recommendations: Stephen has been asked about both and has not answered yet (2026-12-28).
+Stephen decided on 2026-12-29 that testnet.diversifi.tech moves as well, and that a push to `main` starts each deploy, with Cloudflare's build service running the script and holding the token.
 
 ## Question
 
