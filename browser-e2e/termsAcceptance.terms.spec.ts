@@ -101,15 +101,14 @@ test('an account signs the exact terms message once, and only then can it approv
     await expect(page.getByText('Terms accepted')).toBeVisible();
     const [asked] = wallet.asked('personal_sign');
     expect(hexToString(asked.params[0] as `0x${string}`)).toBe(message);
-    const saved = await service.acceptancesOf(account);
-    expect(saved).toEqual([
-      {
+    expect(service.acceptancesOf(account)).toEqual([
+      expect.objectContaining({
         account: account.toLowerCase(),
         version: terms.version,
         fingerprint: terms.fingerprint,
         message,
         signature: expect.stringMatching(/^0x[0-9a-f]{130}$/),
-      },
+      }),
     ]);
     // Signing sends nothing: the person's own press does, and the form still holds what they typed.
     expect(wallet.asked('eth_sendTransaction')).toEqual([]);
@@ -145,7 +144,7 @@ test('a 2 of 3 Safe whose owners sign on different days is accepted as any walle
     await expect.poll(() => wallet.asked('personal_sign')).toHaveLength(1);
     await notNow.click();
     await expect(window).toHaveCount(0);
-    expect(await service.acceptancesOf(safe.address)).toEqual([]);
+    expect(service.acceptancesOf(safe.address)).toEqual([]);
 
     // Another day, another owner. The Safe has both signatures now, because the text is the same.
     await page.reload();
@@ -153,7 +152,7 @@ test('a 2 of 3 Safe whose owners sign on different days is accepted as any walle
     await pressDeposit(page);
     await signMessage.click();
     await expect(window).toHaveCount(0);
-    const [saved] = await service.acceptancesOf(safe.address);
+    const [saved] = service.acceptancesOf(safe.address);
     expect(saved.message).toBe(termsMessageFor(safe.address, await publishedTerms(page)));
     expect(wallet.asked('eth_sendTransaction')).toEqual([]);
 
@@ -178,7 +177,7 @@ test('a signature declined in the wallet saves and sends nothing, and the next p
   await expect(window).toHaveCount(0);
   await depositForm(page).submit.click();
   await expect(signMessage).toBeEnabled();
-  expect(await service.acceptancesOf(account)).toEqual([]);
+  expect(service.acceptancesOf(account)).toEqual([]);
   expect(wallet.asked('eth_sendTransaction')).toEqual([]);
 });
 
@@ -205,13 +204,13 @@ test('a Safe’s signature with too few owners is refused by the service, and no
     await expect(problem).toHaveText(
       'The signature could not be verified. Try again once your wallet has every signature it needs.'
     );
-    expect(await service.acceptancesOf(safe.address)).toEqual([]);
+    expect(service.acceptancesOf(safe.address)).toEqual([]);
 
     // Pressed again once a second owner has signed, the same window accepts the Safe's finished signature.
     safeWallet.present = safe.owners[2];
     await signMessage.click();
     await expect(window).toHaveCount(0);
-    expect(await service.acceptancesOf(safe.address)).toHaveLength(1);
+    expect(service.acceptancesOf(safe.address)).toHaveLength(1);
     expect(wallet.asked('eth_sendTransaction')).toEqual([]);
   });
 });
@@ -241,7 +240,7 @@ test('a new version of the terms stops an open tab until it is reloaded, and is 
     await expect(window).toHaveCount(0);
     expect(wallet.asked('eth_sendTransaction')).toEqual([]);
     expect(
-      (await service.acceptancesOf(account)).map(({ version, fingerprint }) => ({
+      service.acceptancesOf(account).map(({ version, fingerprint }) => ({
         version,
         fingerprint,
       }))
@@ -345,16 +344,17 @@ test('a signature that could not be saved is kept, and the next press saves it w
   const { window, problem, signMessage } = termsWindow(page);
   await pressDeposit(page);
   await expect(signMessage).toBeEnabled();
-  await service.goDown();
+  // The service still answers, and its storage does not.
+  await service.loseStorage();
   try {
     await signMessage.click();
     await expect(problem).toHaveText('The signature could not be saved. Try again in a moment.');
   } finally {
-    await service.comeUp();
+    await service.regainStorage();
   }
   await signMessage.click();
   await expect(window).toHaveCount(0);
-  expect(await service.acceptancesOf(account)).toHaveLength(1);
+  expect(service.acceptancesOf(account)).toHaveLength(1);
   expect(wallet.asked('personal_sign')).toHaveLength(1);
 });
 
