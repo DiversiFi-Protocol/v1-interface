@@ -227,11 +227,21 @@ const openReview = async (page: Page, selling: boolean, coin: string, amount: st
   await reviewSwap(page, selling, coin, amount);
 };
 
-/** Presses confirm on a swap that needs no approval, and has the other trader's swap mined ahead of it in its block. */
-const confirmBehindOtherTrade = (page: Page, coinIn: Address, coinOut: Address, amount: bigint) =>
+/**
+ * Presses confirm on a swap that needs no approval, and has the other trader's swap mined ahead of it in its block.
+ * `whileItWaits` runs once the swap is sent and before anything is mined.
+ */
+const confirmBehindOtherTrade = (
+  page: Page,
+  coinIn: Address,
+  coinOut: Address,
+  amount: bigint,
+  whileItWaits?: () => Promise<void>
+) =>
   withMiningPaused(async () => {
     await swapScreenOf(page).getByRole('button', { name: 'confirm' }).click();
     const visitorsSwap = await waitForVisitorsTransaction(swapVenue.universalRouter);
+    await whileItWaits?.();
     const otherTrade = await sendOtherTrade(coinIn, coinOut, amount);
     await testClient.mine({ blocks: 1 });
     expect(await succeeded(otherTrade)).toBe(true);
@@ -403,7 +413,7 @@ test('after a swap that did not go through, nothing can be sent until the new le
   });
 });
 
-test('leaving the page after a swap that did not go through does not bring its least back', async ({
+test('a swap refused after the person left the page leaves no old least behind', async ({
   page,
 }) => {
   await onSnapshot(async () => {
@@ -412,17 +422,19 @@ test('leaving the page after a swap that did not go through does not bring its l
     const paid = parseUnits('1000', COIN_DECIMALS);
 
     await openReview(page, false, 'mUSDC', '1000');
-    await confirmBehindOtherTrade(page, tokens.mUSDC, indexToken, LARGE_PURCHASE);
-    const newLeast = leastUnder(await quoteOf(tokens.mUSDC, [indexToken], paid));
-    const newLeastInWords = inCentsRoundedDown(newLeast, DFIUSD_DECIMALS, 'DFiUSD');
-    await expect(statedLeast(page)).toHaveText(newLeastInWords);
+    await confirmBehindOtherTrade(page, tokens.mUSDC, indexToken, LARGE_PURCHASE, async () => {
+      await page.getByTestId('account-block').click();
+      await expect(page.getByTestId('account-page')).toBeVisible();
+    });
+    await expect(page.getByText('Swap has failed')).toBeVisible();
 
-    await page.getByTestId('account-block').click();
-    await expect(page.getByTestId('account-page')).toBeVisible();
     await page.getByTestId('section-link-dfiusd').click();
     await reviewSwap(page, false, 'mUSDC', '1000');
-    // Read once, not waited for: the old least would give way to the new one at the next quote, 20 seconds later.
-    expect(await statedLeast(page).innerText()).toBe(newLeastInWords);
+    const newLeast = leastUnder(await quoteOf(tokens.mUSDC, [indexToken], paid));
+    // Read once, not waited for: a stored old least would give way to the new one at the page's next quote.
+    expect(await statedLeast(page).innerText()).toBe(
+      inCentsRoundedDown(newLeast, DFIUSD_DECIMALS, 'DFiUSD')
+    );
   });
 });
 
