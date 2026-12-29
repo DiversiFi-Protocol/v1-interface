@@ -1,11 +1,16 @@
 import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import {
+  type Address,
   erc20Abi,
   formatGwei,
   formatUnits,
+  type Hash,
+  isAddressEqual,
+  type Log,
   maxUint160,
   maxUint256,
+  parseEventLogs,
   parseUnits,
   WalletClient,
 } from 'viem';
@@ -25,6 +30,7 @@ import { selectShouldAllowMaxApprovals } from '@/state/formSettingsSelector';
 
 import { MustBigNumber } from '@/lib/numbers';
 import { sleep } from '@/lib/sleep';
+import { waitForTransactionConfirmation } from '@/lib/transactionReceipts';
 import { newTransactionToastId } from '@/lib/transactionToastId';
 import {
   PERMIT2_APPROVAL_LIFETIME_SECONDS,
@@ -37,6 +43,7 @@ import {
   recordedSwapRoute,
   routeFeePercent,
 } from '@/lib/uniswapUtils';
+import { mayHaveBeenSent, SendOutcomeUnknownError, wasNeverSent } from '@/lib/vaults/steps';
 import { viewTransaction } from '@/lib/viewTransaction';
 
 import { useEthereumPrice } from '../useEthereumPrice';
@@ -51,9 +58,18 @@ export const SWAP_TOLERANCE_BPS = 5n;
 const leastToReceive = (quotedAmountOut: bigint) =>
   (quotedAmountOut * (10_000n - SWAP_TOLERANCE_BPS)) / 10_000n;
 
+/** What `account` was sent of `coin` in one transaction, from the coin's own record of its transfers. */
+const amountArrived = (logs: Log[], coin: Address, account: Address) =>
+  parseEventLogs({ abi: erc20Abi, eventName: 'Transfer', args: { to: account }, logs })
+    .filter((transfer) => isAddressEqual(transfer.address, coin))
+    .reduce((total, transfer) => total + transfer.args.value, 0n);
+
 type SwapStep = {
   type: 'network' | 'approve' | 'approve-permit2' | 'swap';
-  execute: (signer: WalletClient) => Promise<{ success: boolean; error?: unknown }>;
+  /** `received`, from the swap step only, is what the mined swap paid, in the bought coin's own units. */
+  execute: (
+    signer: WalletClient
+  ) => Promise<{ success: boolean; error?: unknown; received?: bigint }>;
   /** The least the prepared swap accepts, on the swap step only, so the screen can state exactly what is sent. */
   minAmountOut?: bigint;
 };
@@ -66,11 +82,14 @@ export function useSwapSteps({
   assetIn,
   assetOut,
   amount,
+  attempt,
   minAmountOut,
 }: {
   assetIn: SupportedAsset;
   assetOut: SupportedAsset;
   amount: string;
+  /** Counts the swaps that stopped, so steps prepared before one stopped are never offered after it. */
+  attempt: number;
   /** Undefined until there is a quote; no steps are prepared without one. */
   minAmountOut: bigint | undefined;
 }) {
@@ -301,12 +320,21 @@ export function useSwapSteps({
         try {
           // A trade landing first can also make the swap cost more gas than estimated, so it is sent with headroom.
           const gasEstimate = await client!.estimateContractGas(swapData);
-          const txHash = await signer.writeContract({
-            ...swapData,
-            gas: (gasEstimate * 125n) / 100n,
-          });
+          let txHash: Hash;
+          try {
+            txHash = await signer.writeContract({
+              ...swapData,
+              gas: (gasEstimate * 125n) / 100n,
+            });
+          } catch (error) {
+            throw wasNeverSent(error) ? error : new SendOutcomeUnknownError('your swap', error);
+          }
 
-          const receipt = await client!.waitForTransactionReceipt({ hash: txHash });
+          const receipt = await waitForTransactionConfirmation({
+            client: client!,
+            hash: txHash,
+            description: 'your swap',
+          });
           if (receipt.status !== 'success') {
             throw new Error('swapHook: Swap failed');
           }
@@ -318,10 +346,11 @@ export function useSwapSteps({
 
           return {
             success: true,
+            received: amountArrived(receipt.logs, assetOutAddress, address),
           };
         } catch (error) {
           console.error(error);
-          toast.error('Swap has failed', {
+          toast.error(mayHaveBeenSent(error) ? 'Swap may have been sent' : 'Swap has failed', {
             id: notifId,
           });
 
@@ -346,6 +375,7 @@ export function useSwapSteps({
       assetOutAddress,
       address,
       amount,
+      attempt,
       minAmountOut?.toString(),
     ],
     queryFn: getStepsForSwap,
@@ -371,10 +401,13 @@ export function useGetSwapQuote({
   assetIn,
   assetOut,
   amount,
+  attempt,
 }: {
   assetIn: SupportedAsset;
   assetOut: SupportedAsset;
   amount: string;
+  /** Counts the swaps that stopped, so a quote read before one stopped is never shown after it. */
+  attempt: number;
 }) {
   const { data: ethPrice } = useEthereumPrice();
   const client = usePublicClient({
@@ -430,7 +463,7 @@ export function useGetSwapQuote({
 
   return useQuery({
     enabled: !!client && amount.trim() !== '',
-    queryKey: ['swapQuote', assetIn.address, assetOut.address, amount],
+    queryKey: ['swapQuote', assetIn.address, assetOut.address, amount, attempt],
     queryFn: getQuote,
     staleTime: 20_000,
     refetchInterval: 20_000,

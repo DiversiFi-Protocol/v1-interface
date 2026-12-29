@@ -1,6 +1,6 @@
 # The DFiUSD section
 
-> **This file owns:** the swap, mint and redeem screen's two reserve contracts and how a network picks one (`RESERVE_MANAGER_ADDRESS`, `RESERVE_MANAGER_AVAILABLE`, `RESERVE_MANAGER_IS_V2`), the local deployment record (`VITE_LOCAL_DEPLOYMENT`, `LOCAL_DEPLOYMENT`, `parseLocalDeployment`), the basket the screen shows (`useBasketCoins`, `useReserveAssets`, `liveBasketCoins`), the wallet's balances on it and the mint limit worked out from them (`useAssetBalances`), the backing panel beside it (`ReserveBar`, `useReserveReading`), the redemption on v1 (`useBurnSteps`), mint and redeem through the v2 router (`src/hooks/ReserveManager/`), swaps through recorded pools (`RECORDED_SWAP_POOLS`, `recordedSwapRoute`, `plannedSwapFee`) and the least a swap may pay (`SWAP_TOLERANCE_BPS`), the screen's words per network and its links per network (`EXPLORER_URL`, `RESERVE_PAGE_URL`, `viewTransaction`), the v1 wind-down notice above the screen (`DfiusdV1Notice`, `X_PROFILE`, `SUBSTACK`), buying and minting off on v1 (`V1_BUYING_AND_MINTING_OFF`), and the reserve figures under the screen (`src/design/reserves/`, `useReserveFigures`, `useDfiusdTrust`, `useProtocolActivity`, `src/hooks/Governance/`).
+> **This file owns:** the swap, mint and redeem screen's two reserve contracts and how a network picks one (`RESERVE_MANAGER_ADDRESS`, `RESERVE_MANAGER_AVAILABLE`, `RESERVE_MANAGER_IS_V2`), the local deployment record (`VITE_LOCAL_DEPLOYMENT`, `LOCAL_DEPLOYMENT`, `parseLocalDeployment`), the basket the screen shows (`useBasketCoins`, `useReserveAssets`, `liveBasketCoins`), the wallet's balances on it and the mint limit worked out from them (`useAssetBalances`), the backing panel beside it (`ReserveBar`, `useReserveReading`), the redemption on v1 (`useBurnSteps`), mint and redeem through the v2 router (`src/hooks/ReserveManager/`), swaps through recorded pools (`RECORDED_SWAP_POOLS`, `recordedSwapRoute`, `plannedSwapFee`), the least a swap may pay (`SWAP_TOLERANCE_BPS`), trying a stopped swap again and the amount a swap's confirmed page states, the screen's words per network and its links per network (`EXPLORER_URL`, `RESERVE_PAGE_URL`, `viewTransaction`), the v1 wind-down notice above the screen (`DfiusdV1Notice`, `X_PROFILE`, `SUBSTACK`), buying and minting off on v1 (`V1_BUYING_AND_MINTING_OFF`), and the reserve figures under the screen (`src/design/reserves/`, `useReserveFigures`, `useDfiusdTrust`, `useProtocolActivity`, `src/hooks/Governance/`).
 >
 > **This file does NOT own:** the section's place in the menu and its routes (`shell.md`), the devnet wallet and the notice on a network without a reserve manager (`devnet.md`), or the reasoning, which the decision record holds.
 >
@@ -8,7 +8,7 @@
 
 Tier-1 anchor: `docs/app.md`, "The DFiUSD section".
 
-Decided in: `docs/decisions/2026-12-10-dfiusd-section-on-the-devnet-through-the-v2-reserve-manager.md`, `docs/decisions/2026-12-18-dfiusd-page-says-v1-is-winding-down.md`, `docs/decisions/2026-12-20-no-audits-tag-on-tokens-and-vaults.md`, `docs/decisions/2026-12-26-swaps-land-up-to-0-05-percent-under-the-quote.md`.
+Decided in: `docs/decisions/2026-12-10-dfiusd-section-on-the-devnet-through-the-v2-reserve-manager.md`, `docs/decisions/2026-12-18-dfiusd-page-says-v1-is-winding-down.md`, `docs/decisions/2026-12-20-no-audits-tag-on-tokens-and-vaults.md`, `docs/decisions/2026-12-26-swaps-land-up-to-0-05-percent-under-the-quote.md`, `docs/decisions/2026-12-28-trying-a-swap-again-takes-a-new-quote.md`.
 
 ## Which reserve a network has
 
@@ -138,10 +138,17 @@ Ported from v2-interface's `src/hooks/ReserveManager` (`origin/main`), into `src
   The review step's "you receive at least" row (test id `dfiusd-swap-least`) shows it rounded down to the cent: the newest quote's until confirm, then the one in the swap being sent.
   The "wallet requests" row (`dfiusd-wallet-requests`) keeps to the swap being sent the same way.
   Confirm stays off while the steps for the newest quote are prepared.
+- When the swap step stops, reverted or declined in the wallet, the page leaves its quote and steps behind and reads new ones (`swapAttempt` in `AppScreen.tsx`, part of both query keys).
+  Until they arrive the amounts show "…" and "try again" is off; then it sends the new swap, at the least shown.
+  An approval that stops, a mint and a redemption resume where they stopped.
+- The confirmed page's "you received" is what the receipt's `Transfer` events sent the wallet, rounded down to the cent.
+- The swap is followed with `waitForTransactionConfirmation` (`src/lib/transactionReceipts.ts`), so one canceled in the wallet before it is mined counts as stopped, not confirmed.
+  When the wallet's answer is lost or the swap was replaced by something else (`mayHaveBeenSent`), the page says the swap may have been sent instead of that it did not go through.
 - The swap is sent with 25% more gas than estimated, because a trade landing first can make it cost more.
 - The swap deadline and the Permit2 expiry use the chain's time on the local chain (whose clock can lag the wall clock), with a 30-day Permit2 approval; Ethereum keeps the browser's time and one year.
 - The fee line names the route's pools: "0.01% Uniswap pool fee" for one pool, "0.02% across 2 Uniswap pools" for two (`plannedSwapFee` before a quote).
-- `browser-e2e/dfiusdSwap.dfiusd.spec.ts` swaps on the devnet build while another wallet's trade is mined first in the same block: a sale and a two-pool purchase that still land, one that reverts past the tolerance, and a least that follows the quote until confirm.
+- `browser-e2e/dfiusdSwap.dfiusd.spec.ts` swaps on the devnet build while another wallet's trade is mined first in the same block: a sale and a two-pool purchase that still land and state what arrived, one that reverts past the tolerance and is tried again at a new least, and a least that follows the quote until confirm.
+  It also withholds the new quote after a swap that reverted, declines a swap after the pool moved, cancels one before it is mined, and loses the wallet's answer to one.
 
 ## Words per network
 

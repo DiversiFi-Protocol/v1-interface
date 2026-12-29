@@ -53,6 +53,7 @@ import { BIG_NUMBERS, MustBigNumber } from '@/lib/numbers';
 import { objectFromEntries } from '@/lib/objectHelpers';
 import { placeRefusalIn, transactingRefusalIn } from '@/lib/transacting/refusals';
 import { formatUnitsWithSymbol } from '@/lib/vaults/amounts';
+import { mayHaveBeenSent } from '@/lib/vaults/steps';
 
 import DfiusdV1Notice from './DfiusdV1Notice';
 import InfoTip from './InfoTip';
@@ -68,9 +69,10 @@ import { useOnWalletButtonDisconnect } from './walletButtonDisconnect';
 type View = 'amount' | 'review' | 'done';
 type Tab = 'swap' | 'contribute';
 type Toast = { color: string; text: string; word: string } | null;
+type StepResult = { success: boolean; error?: unknown; received?: bigint };
 type Step = {
   type: string;
-  execute: (signer: WalletClient) => Promise<{ success: boolean; error?: unknown }>;
+  execute: (signer: WalletClient) => Promise<StepResult>;
   minAmountOut?: bigint;
 };
 
@@ -151,17 +153,19 @@ function isRejection(e: unknown) {
 
 /**
  * Runs a job's approve and sign steps: a one-step job runs once directly; a multi-step job is handed to the
- * auto-runner, which runs each step after the previous one succeeds; an error stops and offers a retry of the same
- * step. A step never starts while another still waits for the wallet, so the wallet is never asked twice, and a retried
- * final step counts as done, so the confirmation screen shows. Each press requests the wallet, and without one the
- * screen stays as it was before the press.
+ * auto-runner, which runs each step after the previous one succeeds; an error stops the job, tells `onStop` which step
+ * it was, and leaves the caller to `retry` that step or `start` a new job. A step never starts while another still waits
+ * for the wallet, so the wallet is never asked twice, and a retried final step counts as done, so the confirmation
+ * screen shows. Each press requests the wallet, and without one the screen stays as it was before the press.
  */
 function useStepRunner(
   requestWallet: () => Promise<WalletClient | undefined>,
-  onComplete: () => void
+  onComplete: (lastResult: StepResult) => void,
+  onStop: (step: Step) => void
 ) {
   const [steps, setSteps] = useState<Step[]>(); // multi-step jobs only
   const [single, setSingle] = useState<Step[]>(); // a one-step job, kept for retry; never auto-run
+  const [asked, setAsked] = useState<Step[]>(); // a new job whose press still waits for the wallet
   const [idx, setIdx] = useState(0);
   const [error, setError] = useState<unknown>();
   const [busy, setBusy] = useState(false);
@@ -169,6 +173,14 @@ function useStepRunner(
   const wallet = useRef<WalletClient | undefined>(undefined);
   const done = useRef(onComplete);
   done.current = onComplete;
+  const stopped = useRef(onStop);
+  stopped.current = onStop;
+
+  // Both in one tick, so no render shows the error with the figures from before it.
+  const stop = (step: Step, reason: unknown) => {
+    setError(reason);
+    stopped.current(step);
+  };
 
   // Counts the presses, and the screen being left, so a wallet that is granted after either sends nothing.
   const press = useRef(0);
@@ -187,6 +199,7 @@ function useStepRunner(
     const granted = await requestWallet();
     if (thisPress !== press.current) return false;
     if (granted == null) {
+      setAsked(undefined);
       setBusy(busy);
       setError(error);
       return false;
@@ -211,8 +224,8 @@ function useStepRunner(
       const res = await run(steps[idx]);
       if (!res) return;
       if (res.success && idx < steps.length - 1) setIdx((prev) => prev + 1);
-      else if (res.success) done.current();
-      if (!res.success && res.error) setError(res.error);
+      else if (res.success) done.current(res);
+      if (!res.success && res.error) stop(steps[idx], res.error);
     }
     autoPromptSteps();
   }, [steps, idx]);
@@ -223,17 +236,21 @@ function useStepRunner(
       toast.error('Something went wrong');
       return;
     }
-    if (running.current || !(await takeWallet())) return;
+    if (running.current) return;
+    // Until the wallet is granted the review shows this job, not the stopped one before it with its old least.
+    setAsked(all);
+    if (!(await takeWallet())) return;
+    setAsked(undefined);
     setIdx(0);
     if (all.length === 1) {
       setSteps(undefined);
       setSingle(all);
       const res = await run(first);
       if (!res) return;
-      if (res.success) done.current();
+      if (res.success) done.current(res);
       else {
         setBusy(false);
-        setError(res.error);
+        stop(first, res.error);
       }
     } else {
       setSingle(undefined);
@@ -248,12 +265,13 @@ function useStepRunner(
     const res = await run(step);
     if (!res) return;
     if (res.success && idx < steps!.length - 1) setIdx((prev) => prev + 1);
-    else if (res.success) done.current();
-    else setError(res.error);
+    else if (res.success) done.current(res);
+    else stop(step, res.error);
   };
 
   const reset = useCallback(() => {
     press.current += 1;
+    setAsked(undefined);
     setSteps(undefined);
     setSingle(undefined);
     setIdx(0);
@@ -261,7 +279,7 @@ function useStepRunner(
     setError(undefined);
   }, []);
 
-  return { steps, job: steps ?? single, idx, error, busy, start, retry, reset };
+  return { steps, job: asked ?? steps ?? single, idx, error, busy, start, retry, reset };
 }
 
 /* Coin picker: a styled pill over a native <select>, so it works with keyboards, screen readers and phone pickers. */
@@ -427,12 +445,20 @@ export default function AppScreen() {
   const inT = side === 'buy' ? (sCoin?.t ?? '') : 'DFiUSD';
   const outT = side === 'buy' ? 'DFiUSD' : (sCoin?.t ?? '');
   const swapAmount = isSwap && sCoin != null ? debounced : '';
-  const swapQuote = useGetSwapQuote({ assetIn, assetOut, amount: swapAmount });
+  // Raised each time a swap stops, which leaves the quote and steps from before it behind.
+  const [swapAttempt, setSwapAttempt] = useState(0);
+  const swapQuote = useGetSwapQuote({
+    assetIn,
+    assetOut,
+    amount: swapAmount,
+    attempt: swapAttempt,
+  });
   const { leastAmountOut, amountOut = '' } = swapQuote?.data ?? {};
   const swapSteps = useSwapSteps({
     assetIn,
     assetOut,
     amount: swapAmount,
+    attempt: swapAttempt,
     minAmountOut: leastAmountOut,
   });
   // With no coin picked yet, assetIn stands in as DFiUSD, whose balance is not the paying coin's.
@@ -538,7 +564,11 @@ export default function AppScreen() {
 
   /* ---------- review summary ---------- */
   const summary = isSwap
-    ? { title: 'review your swap.', in: `${f2(amt)} ${inT}`, out: `≈ ${f2(swapOut ?? 0)} ${outT}` }
+    ? {
+        title: 'review your swap.',
+        in: `${f2(amt)} ${inT}`,
+        out: swapOut == null ? '…' : `≈ ${f2(swapOut)} ${outT}`,
+      }
     : isMint
       ? {
           title: 'review your mint.',
@@ -561,33 +591,63 @@ export default function AppScreen() {
     setDone(null);
     runner.reset();
   };
-  const runner = useStepRunner(requestWallet, () => {
-    setDone({
-      at: Date.now(),
-      title: isSwap ? 'swap confirmed.' : isMint ? 'mint confirmed.' : 'redemption confirmed.',
-      sumIn: summary.in,
-      sumOut: summary.out,
-      inLabel: isSwap ? 'you paid' : isMint ? 'you added' : 'you redeemed',
-    });
-    setStep('done');
-    showToast(
-      {
-        color: 'var(--ok)',
-        text: isSwap ? 'swap confirmed.' : isMint ? 'mint confirmed.' : 'redemption confirmed.',
-        word: 'CONFIRMED',
-      },
-      5000
-    );
-  });
+  const runner = useStepRunner(
+    requestWallet,
+    ({ received }) => {
+      setDone({
+        at: Date.now(),
+        title: isSwap ? 'swap confirmed.' : isMint ? 'mint confirmed.' : 'redemption confirmed.',
+        sumIn: summary.in,
+        sumOut:
+          received == null ? summary.out : formatUnitsWithSymbol(received, assetOut.decimals, outT),
+        inLabel: isSwap ? 'you paid' : isMint ? 'you added' : 'you redeemed',
+      });
+      setStep('done');
+      showToast(
+        {
+          color: 'var(--ok)',
+          text: isSwap ? 'swap confirmed.' : isMint ? 'mint confirmed.' : 'redemption confirmed.',
+          word: 'CONFIRMED',
+        },
+        5000
+      );
+    },
+    (step) => {
+      if (step.type === 'swap') setSwapAttempt((attempt) => attempt + 1);
+    }
+  );
   // The shell's wallet button disconnecting the wallet starts the screen over.
   useOnWalletButtonDisconnect(reset);
   const confirm = () => runner.start(activeSteps);
+  const stopped = runner.error != null;
+  // The least a stopped swap was sent with came from the price before it stopped, so trying again starts a new swap from
+  // a new quote. A mint or redemption reads its limits as it is sent, so trying again resumes the job where it stopped.
+  const swapStopped = stopped && runner.job?.[runner.idx]?.type === 'swap';
   // Once confirmed, the steps being sent: a new quote during the approvals empties or replaces `activeSteps`.
-  const reviewedSteps = runner.job ?? activeSteps;
+  const reviewedSteps = swapStopped ? activeSteps : (runner.job ?? activeSteps);
   const statedLeast = reviewedSteps?.find((x) => x.type === 'swap')?.minAmountOut;
-  const rejected = runner.error != null && isRejection(runner.error);
-  const failed = runner.error != null && !rejected;
-  const isSending = runner.busy && runner.error == null;
+  const isSending = runner.busy && !stopped;
+  const canTryAgain = !swapStopped || !!activeSteps?.length;
+  /** What stopped, and for a swap whether its new quote is there yet. */
+  const stopMessage = () => {
+    const appRefusal = transactingRefusalIn(runner.error);
+    if (appRefusal != null) return appRefusal.shortMessage.toLowerCase();
+    const declined = isRejection(runner.error);
+    const nothingSent = 'you rejected the request in your wallet. nothing was sent.';
+    if (!swapStopped)
+      return declined ? nothingSent : 'that step didn’t go through. you can try it again.';
+    const maybeSent = mayHaveBeenSent(runner.error);
+    const whatStopped = declined
+      ? nothingSent
+      : maybeSent
+        ? 'your swap may have been sent. check your wallet before you try again.'
+        : 'the swap didn’t go through.';
+    if (!canTryAgain) {
+      const quoteFailed = swapQuote.isError || swapSteps.isError;
+      return `${whatStopped} ${quoteFailed ? 'a new quote could not be read yet.' : 'getting a new quote…'}`;
+    }
+    return maybeSent ? whatStopped : `${whatStopped} check the new amounts, then try again.`;
+  };
 
   /* ---------- amount input ---------- */
   const onAmount = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -712,7 +772,7 @@ export default function AppScreen() {
   );
   const stepsList = (list: Step[] | undefined) => {
     if (!list?.length) return '—';
-    if (!runner.steps) return list.map((x) => STEP_LABELS[x.type] ?? x.type).join(' + ');
+    if (list !== runner.steps) return list.map((x) => STEP_LABELS[x.type] ?? x.type).join(' + ');
     return runner.steps
       .map(
         (x, i) =>
@@ -1111,15 +1171,9 @@ export default function AppScreen() {
                   ))}
                 </div>
               )}
-              {rejected && (
+              {stopped && (
                 <p role="alert" className="small" style={{ color: 'var(--crit)' }}>
-                  you rejected the request in your wallet. nothing was sent.
-                </p>
-              )}
-              {failed && (
-                <p role="alert" className="small" style={{ color: 'var(--crit)' }}>
-                  {transactingRefusalIn(runner.error)?.shortMessage.toLowerCase() ??
-                    'that step didn’t go through. you can try it again.'}
+                  {stopMessage()}
                 </p>
               )}
               <div className={s.btnRow}>
@@ -1145,11 +1199,11 @@ export default function AppScreen() {
                     className={`btn btn-primary ${s.b52}`}
                     style={{ flex: 2 }}
                     disabled={
-                      !isWalletReady || isSending || (runner.error == null && !activeSteps?.length)
+                      !isWalletReady || isSending || (stopped ? !canTryAgain : !activeSteps?.length)
                     }
-                    onClick={runner.error != null ? runner.retry : confirm}
+                    onClick={stopped && !swapStopped ? runner.retry : confirm}
                   >
-                    {isSending ? 'waiting…' : runner.error != null ? 'try again' : 'confirm'}
+                    {isSending ? 'waiting…' : stopped ? 'try again' : 'confirm'}
                   </button>
                 )}
               </div>
