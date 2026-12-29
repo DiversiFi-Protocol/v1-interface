@@ -21,7 +21,7 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const VERSIONS = path.join(ROOT, 'src/terms/versions');
 const CURRENT_VERSION_FILE = path.join(ROOT, 'src/terms/currentVersion.ts');
 const SITE = 'https://app.diversifi.tech';
-/** Where every deployed copy of the site says which version it serves (`src/lib/terms/siteVersion.ts`). */
+/** Where every deployed copy of the site says which version it serves (`src/lib/transacting/siteAnswer.ts`). */
 const SITE_VERSION_PATH = '/terms-version.json';
 /** The names the terms service accepts (dfi-indexer, docs/reference/terms.md). */
 const VERSION_NAME =
