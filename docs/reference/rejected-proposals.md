@@ -87,6 +87,10 @@ Tier-1 anchor: `docs/app.md`.
 - Leaving the old date on the DFiUSD Mint User Agreement when a place was added to it: `docs/decisions/2026-12-27-unauthorized-jurisdictions-view-under-a-banner.md`.
 - Asking where the visitor is only when the page opens: `docs/decisions/2026-12-27-unauthorized-jurisdictions-view-under-a-banner.md`.
 - Letting a page that was not told where its visitor is transact: `docs/decisions/2026-12-27-unauthorized-jurisdictions-view-under-a-banner.md`.
+- Running the Worker for the files under `/assets/`: `docs/decisions/2026-12-27-unauthorized-jurisdictions-view-under-a-banner.md`.
+  REVERSED: `docs/decisions/2026-12-28-the-worker-carries-the-sites-files.md`.
 - Uploading the app's files to Cloudflare's file server from our own deploy script: `docs/decisions/2026-12-28-the-worker-carries-the-sites-files.md`.
 - Preview addresses for other branches from our own deploy script: `docs/decisions/2026-12-28-the-worker-carries-the-sites-files.md`.
+- Leaving testnet.diversifi.tech on Wrangler while app.diversifi.tech moves to workerd: `docs/decisions/2026-12-28-the-worker-carries-the-sites-files.md`.
+- Running the deploy script only on a yes each time, with a token kept outside Cloudflare: `docs/decisions/2026-12-28-the-worker-carries-the-sites-files.md`.
 - Wrangler among the app's own packages, for the Worker's tests: `docs/decisions/2026-12-27-unauthorized-jurisdictions-view-under-a-banner.md`.

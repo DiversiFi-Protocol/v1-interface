@@ -42,6 +42,12 @@ How each part works is in `docs/reference/serving.md`.
 - Preview addresses from our own script: rejected with the choice of 2026-12-26, which gave them up; the local server shows a build instead.
 - Keeping `/assets/` out of the Worker, as `2026-12-27-unauthorized-jurisdictions-view-under-a-banner.md` decided to save requests: replaced by this record, because a Worker that carries the files has to answer for all of them.
 - Letting Wrangler deploy while workerd runs the tests: rejected in `2026-12-26-the-site-moves-from-wrangler-to-workerd.md`.
+- Leaving testnet.diversifi.tech on Wrangler: rejected by Stephen's choice of 2026-12-29.
+  Testnet would have stayed exactly as it was, but the 83 packages would have stayed for it, with two ways to run, test and deploy one app.
+- Running the deploy script only on Stephen's yes each time, outside Cloudflare: rejected by the same choice.
+  `main` could then have waited unpublished, but a second token would have had to exist outside Cloudflare, and each deploy would have taken a yes.
+
+Those are the points the two choices were put to him with; he added no reason of his own.
 
 ## Consequences
 
