@@ -33,13 +33,13 @@ All fetching is abstracted into hooks returning `{ data, isLoading, isError, isF
 ## Testing
 
 - Browser end-to-end tests only, in `browser-e2e/`: `pnpm e2e:chain` (needs a dfi-vaults checkout, `USD_PRIME_CONTRACTS_DIR`), then `pnpm test:browser`. Install the browser once with `pnpm exec playwright install chromium`. Run `pnpm e2e:chain` first; its private anvil loads the saved DiversiFi world (`DIVERSIFI_WORLD_DIR`), which the `dfiusd` project's specs read. The `indexer` project's specs also need dfi-indexer and dfi-bot-status checkouts (`DFI_INDEXER_DIR`, `DFI_BOT_STATUS_DIR`). See `docs/reference/vaults.md`, "Browser end-to-end tests".
-- The Cloudflare Worker in front of the app (`worker/`), which says where a visitor may not transact from: `pnpm test:worker`, which needs no chain but Node.js 22.19 or newer. See `docs/reference/country-check.md`.
+- The Cloudflare Worker in front of the app (`worker/`), which says where a visitor may not transact from: `pnpm test:worker`, which needs no chain. See `docs/reference/country-check.md`.
 - Serving a devnet build to a phone (its chain with DFiUSD and USD Prime, `scripts/devnet-chain.sh`; devnet wallet; Tailscale address): `docs/reference/devnet.md`.
 - `pnpm lint` and `pnpm exec tsc -b` must pass.
 
 ## Deploys
 
-- Pushing `main` deploys production, app.diversifi.tech; every other pushed branch gets a preview URL behind Cloudflare Access (`docs/reference/vaults.md`, "Deploys and previews").
+- Pushing `main` deploys app.diversifi.tech and testnet.diversifi.tech, once Cloudflare's build settings run our own script; other branches deploy nowhere. Read `docs/reference/serving.md`, "Where the deploy runs", before pushing `main`.
 
 ## Key Conventions
 

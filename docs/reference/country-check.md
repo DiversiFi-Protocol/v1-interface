@@ -1,8 +1,8 @@
 # The country check
 
-> **This file owns:** the Cloudflare Worker in front of the app (`worker/index.ts`), the places nobody may transact from, what the Worker says about a visitor and where, the sites it is on for, what the app does with the answer (the banner, the rule that refuses to send, the words on the buttons), what the check cannot do, its browser tests (`pnpm test:worker` and the `jurisdiction` project) and where the Wrangler they run is pinned.
+> **This file owns:** the places nobody may transact from, what the Worker that serves the app (`worker/index.ts`) says about a visitor and where, the sites it is on for, what the app does with the answer (the banner, the rule that refuses to send, the words on the buttons), what the check cannot do, and its browser tests (`pnpm test:worker` and the `jurisdiction` project).
 >
-> **This file does NOT own:** how and when the sites deploy (`vaults.md`, "Deploys and previews"), the audit of the pinned Wrangler (`dependencies.md`), the frame the banner sits above (`shell.md`), the forms that send (`vaults.md`, `dfiusd.md`), or the reasoning, which the decision record holds.
+> **This file does NOT own:** how the Worker serves the app's files, its settings, its local server and its deploys (`serving.md`), the frame the banner sits above (`shell.md`), the forms that send (`vaults.md`, `dfiusd.md`), or the reasoning, which the decision record holds.
 >
 > **If you find a claim in this file's scope stated somewhere else, the other copy is the one to change.**
 
@@ -17,19 +17,18 @@ Decided in: `docs/decisions/2026-12-27-unauthorized-jurisdictions-view-under-a-b
   An entry is a country, or a country and its region, matched against `request.cf.country` and `request.cf.regionCode`.
   Changing the list in the terms means changing this one with it; a test compares the two.
 - The answer is one word, `allowed` or `blocked`, in the `X-DFI-Transacting` header of every answer and, on every page, in `data-transacting` on the `html` element.
-- A page goes out with `Cache-Control: no-store` and no `ETag`, and a browser's question whether its kept copy is still current is not passed on, so an answer for one place is never shown in another.
-  Fonts and pictures keep their caching.
-- Files under `/assets/` are served without the Worker (`run_worker_first`), so they do not count toward Cloudflare's daily limit on requests to a Worker.
-  A missing file there comes back as the app's page without the mark, where nothing can be sent.
+- A page goes out with `Cache-Control: no-store` and no `ETag`, and is sent whole even to a browser that asks whether its kept copy is still current, so an answer for one place is never shown in another.
+  Scripts, fonts and pictures are the same for everyone and may be kept (`serving.md`, "How an address is answered").
+- The Worker answers every address, so no page of either site goes out without the mark.
 
 ## Where the check is on
 
-| Site                   | Settings                 | `BYPASS_GEOLOCATION_CHECK` | What a visitor is told          |
-| ---------------------- | ------------------------ | -------------------------- | ------------------------------- |
-| app.diversifi.tech     | `wrangler.mainnet.jsonc` | `"false"`                  | `allowed` or `blocked` by place |
-| testnet.diversifi.tech | `wrangler.testnet.jsonc` | `"true"`                   | `allowed`, everyone             |
+| Site                   | `BYPASS_GEOLOCATION_CHECK` | What a visitor is told          |
+| ---------------------- | -------------------------- | ------------------------------- |
+| app.diversifi.tech     | `false`                    | `allowed` or `blocked` by place |
+| testnet.diversifi.tech | `true`                     | `allowed`, everyone             |
 
-- Preview addresses are built from `wrangler.mainnet.jsonc`, so the check is on there too, behind Cloudflare Access.
+- Each site's setting is in `scripts/site-worker.mjs`, `SITES`.
 - `pnpm dev` and `vite preview` have no Worker, so nothing marks their pages.
   A local chain (31337), the hosted devnet included, has no check and transacts; a page for Ethereum or Sepolia served this way cannot.
 
@@ -65,19 +64,11 @@ The page asks the website again before each request to the wallet, and if the we
 
 ## Browser end-to-end tests
 
-- `pnpm test:worker` (`playwright.worker.config.ts`) installs the pinned Wrangler, makes the mainnet build in `node_modules/.e2e-worker-build` and serves it with `wrangler dev` and `wrangler.mainnet.jsonc` on port 5201 (`E2E_WORKER_PORT`), and testnet's settings on the port after it.
-  It needs no chain, no Cloudflare sign-in, and Node.js 22.19 or newer, which Wrangler asks for.
-  - `browser-e2e/countryCheck.worker.spec.ts` covers: the mark, the header and the caching of the app's pages for every unauthorized place and for places that are not, the rest of Ukraine and Georgia included; the list against the General Terms and the Mint User Agreement; a page kept from before the pages were marked, replaced; every built file byte for byte from an allowed and an unauthorized place; a font not sent twice; and testnet marking everyone allowed.
+- `pnpm test:worker` (`playwright.worker.config.ts`) makes the mainnet build in `node_modules/.e2e-worker-build` and serves it as app.diversifi.tech on port 5201 (`E2E_WORKER_PORT`), and as testnet.diversifi.tech on the port after it, each through the Worker a deploy uploads (`serving.md`, "The local server").
+  It needs no chain and no Cloudflare sign-in.
+  - `browser-e2e/countryCheck.worker.spec.ts` covers: the mark, the header and the caching of the app's pages for every unauthorized place and for places that are not, the rest of Ukraine and Georgia included; the list against the General Terms and the Mint User Agreement; a page a browser kept, never reopened as it was; every built file byte for byte from an allowed and an unauthorized place; a font not sent twice; and testnet marking everyone allowed.
   - `browser-e2e/jurisdictionBanner.worker.spec.ts` covers the banner on a desktop and a phone: above every page and in view at its end, with nothing under it; its info icon; no banner and no gap from an allowed place; the phone's menu below it; an old `/blocked` link; and a visitor who travels between pages.
 - `browser-e2e/transacting.jurisdiction.spec.ts` (`pnpm test:browser`, the `jurisdiction` project) serves a build for the test chain through the same Worker and settings, with a connected wallet: every form and row button of the DFiUSD page, the USD Prime page and an `erc4626` vault's page, off from the United States with the wallet asked for nothing, and sending from Germany; the forms and the prompt without a wallet; a wallet on another network; a visitor who moves while the page is open, before the first press and between an approval and the transaction after it; and the site not answering.
 - `browser-e2e/uncheckedLocation.mainnetBuild.spec.ts` covers the mainnet build served with no Worker: nothing can be sent, and the button says why.
-- `browser-e2e/visitor.ts` places the visitor with Wrangler's `MF-CF-Blob` header, which only its local server reads.
-  A request without it comes from the United States.
+- `browser-e2e/visitor.ts` places the visitor with the local server's `X-Test-CF-Blob` header.
 - No test drives the claim button of an `erc7540` or `queued-withdrawal` vault, since no such vault is on the test chain; it takes its wallet the same way.
-
-## The pinned Wrangler
-
-- It stays until the site moves to workerd, which is decided and not built yet.
-  Decided in: `docs/decisions/2026-12-26-the-site-moves-from-wrangler-to-workerd.md`.
-- `browser-e2e/wrangler/package.json` pins `wrangler` 4.176.2 and its lockfile pins the 83 packages it installs.
-  It runs only in the tests; what was checked before it was used is in `dependencies.md`, "wrangler 4.176.2".

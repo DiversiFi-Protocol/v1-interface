@@ -1,7 +1,6 @@
-type WorkerEnv = {
-  ASSETS: Fetcher;
-  BYPASS_GEOLOCATION_CHECK?: string;
-};
+import { SITE_FILES, type SiteFile } from './site-files.js';
+
+type WorkerEnv = { BYPASS_GEOLOCATION_CHECK?: string };
 
 type VisitorRequest = Request & {
   /** Where Cloudflare places the visitor: an ISO 3166-1 country, and its ISO 3166-2 region without the country. */
@@ -60,8 +59,54 @@ const mayTransactFrom = ({ cf }: VisitorRequest) =>
   !UNAUTHORIZED_JURISDICTIONS.has(cf?.country ?? '') &&
   !UNAUTHORIZED_JURISDICTIONS.has(`${cf?.country}-${cf?.regionCode}`);
 
-/** A browser opening a page asks for HTML, and for a script, a font or a picture it does not. */
-const asksForAPage = (request: Request) => request.headers.get('Accept')?.includes('text/html');
+/** The app's page. It answers every address the build has no file for, which the app's own router then reads. */
+const APP_PAGE = '/index.html';
+
+/** Whether the browser's copy, named by its `If-None-Match`, is the file as it is now. */
+const browserCopyIsCurrent = (ifNoneMatch: string | null, file: SiteFile) =>
+  (ifNoneMatch ?? '')
+    .split(',')
+    // Cloudflare marks an ETag weak (W/) when it compresses the answer, and the browser sends back what it got.
+    .map((tag) => tag.trim().replace(/^W\//, ''))
+    .some((tag) => tag === '*' || tag === file.etag);
+
+const fileAnswer = (request: Request, file: SiteFile) => {
+  const headers = { 'Content-Type': file.type, 'Cache-Control': file.cache, ETag: file.etag };
+  return browserCopyIsCurrent(request.headers.get('If-None-Match'), file)
+    ? new Response(null, { status: 304, headers })
+    : new Response(request.method === 'HEAD' ? null : file.body, { headers });
+};
+
+const pageAnswer = (request: Request, transacting: 'allowed' | 'blocked') => {
+  const page = SITE_FILES.get(APP_PAGE);
+  if (!page) throw new Error(`The Worker was built without ${APP_PAGE}.`);
+  // The page is this visitor's own, so nothing may keep it: they may open it next from somewhere else. It has no ETag and
+  // is always sent whole, whatever copy the browser asks about.
+  const headers = { 'Content-Type': page.type, 'Cache-Control': 'no-store' };
+  if (request.method === 'HEAD') return new Response(null, { headers });
+  return new HTMLRewriter()
+    .on('html', {
+      element(html) {
+        html.setAttribute('data-transacting', transacting);
+      },
+    })
+    .transform(new Response(page.body, { headers }));
+};
+
+const answerTo = (request: Request, transacting: 'allowed' | 'blocked') => {
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD' } });
+  }
+  const { pathname, search } = new URL(request.url);
+  // At an address such as //terms the app's router opens the start page. A single slash also keeps the redirect on this
+  // site, since a Location of //name leads to a site of that name.
+  const address = pathname.replace(/\/{2,}/g, '/').replace(/^\/index(\.html|\/)?$/, '/');
+  if (address !== pathname) {
+    return new Response(null, { status: 307, headers: { Location: address + search } });
+  }
+  const file = SITE_FILES.get(pathname);
+  return file ? fileAnswer(request, file) : pageAnswer(request, transacting);
+};
 
 export default {
   /**
@@ -69,30 +114,11 @@ export default {
    * `X-DFI-Transacting` header of every answer, and on the `html` element of every page as `data-transacting`. The app
    * (`src/lib/transacting/jurisdiction.ts`) shows the banner and refuses to send by that answer alone.
    */
-  async fetch(request: VisitorRequest, env: WorkerEnv): Promise<Response> {
+  fetch(request: VisitorRequest, env: WorkerEnv): Response {
     const transacting =
       env.BYPASS_GEOLOCATION_CHECK === 'true' || mayTransactFrom(request) ? 'allowed' : 'blocked';
-
-    const fileRequest = new Request(request);
-    if (asksForAPage(request)) {
-      // "Not modified" would open the copy the browser kept, which carries no answer or that of an earlier place.
-      fileRequest.headers.delete('If-None-Match');
-      fileRequest.headers.delete('If-Modified-Since');
-    }
-    const file = await env.ASSETS.fetch(fileRequest);
-    const answer = new Response(file.body, file);
+    const answer = answerTo(request, transacting);
     answer.headers.set('X-DFI-Transacting', transacting);
-    if (!answer.headers.get('Content-Type')?.includes('text/html')) return answer;
-
-    // The page is this visitor's own, so nothing may keep it: they may open it next from somewhere else.
-    answer.headers.set('Cache-Control', 'no-store');
-    answer.headers.delete('ETag');
-    return new HTMLRewriter()
-      .on('html', {
-        element(html) {
-          html.setAttribute('data-transacting', transacting);
-        },
-      })
-      .transform(answer);
+    return answer;
   },
 };

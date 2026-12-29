@@ -1,8 +1,0 @@
-{
-  "name": "v1-interface-worker-test-server",
-  "private": true,
-  "description": "The Wrangler version the Worker's tests run (pnpm test:worker). The deploys do not use it: docs/reference/country-check.md.",
-  "dependencies": {
-    "wrangler": "4.176.2"
-  }
-}

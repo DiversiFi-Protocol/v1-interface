@@ -11,11 +11,20 @@ Each part says which detail file to open next, and which file explains why it wa
 
 The app served at app.diversifi.tech: swap, mint and redeem DFiUSD against the reserve, and, on a network that lists any, the Vaults section.
 It is a React app on Vite, served by a Cloudflare Worker that tells each page whether its visitor may transact from where they are ("The country check").
-Every push to `main` deploys production; every other branch gets a preview URL behind Cloudflare Access.
 
 Plain version: this is the website where people trade DFiUSD and put money into vaults.
 
-Detail: `docs/reference/vaults.md`, "Deploys and previews".
+## How the app is served
+
+app.diversifi.tech and testnet.diversifi.tech are each one Cloudflare Worker, a small program that carries the built app's files and answers every request.
+The browser tests visit that same Worker in `workerd`, the program Cloudflare runs, and a short script of this repository's own uploads it.
+Cloudflare's build service runs that script when `main` changes on GitHub, so a push to `main` goes live; other branches go nowhere.
+Cloudflare's settings still have to be switched to the script, and until then a push deploys nothing.
+
+Plain version: the website is one small package, tested as it is and sent to Cloudflare as it is.
+
+Detail: `docs/reference/serving.md`.
+Decided in: `docs/decisions/2026-12-28-the-worker-carries-the-sites-files.md`, `docs/decisions/2026-12-26-the-site-moves-from-wrangler-to-workerd.md`.
 
 ## The country check
 
@@ -153,12 +162,12 @@ Detail: `docs/reference/vaults.md`, "Browser end-to-end tests"; the shell's chec
 
 Dependencies whose version has been audited are pinned exactly and recorded with what was checked.
 So far that is `vite`, which serves the app in development and builds what production serves, `postcss`, which processes its styles, `react-router-dom`, which picks the page for an address, and `wagmi`, which connects the app to the visitor's wallet and chain.
-The browser tests that serve a build through the site's Worker run a pinned and audited Wrangler that is kept apart from the app's own packages.
+So is `workerd`, the program that runs the site's Worker in the browser tests; nothing of it is in the app or in a deploy.
 A package that other packages bring in is forced to a checked version when theirs has an advisory with a fix this app can take, whatever its severity.
 The pnpm version is named in `package.json` too, because other versions ignore or refuse those forced versions.
 The styles keep the older spellings that iPhones from iOS 15.6 need, a version named there as well, so a package upgrade cannot drop them unnoticed.
 
-Plain version: for four packages the app uses, one exact checked version is written down.
+Plain version: for five packages, one exact checked version is written down.
 When a package brings in another one with a known hole that has a fix, the repaired version is used instead.
 
 Detail: `docs/reference/dependencies.md`.
