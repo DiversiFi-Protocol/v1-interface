@@ -3,6 +3,7 @@ import type { Address } from 'viem';
 import { ACCOUNTS } from './chain';
 import { expectExplorerLinks } from './explorerLinks';
 import { startSepoliaCopy } from './sepoliaCopy';
+import { answerAsAccepted } from './termsWindow';
 import { expect, test } from './test';
 import { openConnected } from './wallet';
 
@@ -34,6 +35,7 @@ test.describe('with a wallet that redeems on a copy of Sepolia', () => {
   test('the redemption’s link opens it on Sepolia’s Etherscan', async ({ page, context }) => {
     await context.route(/etherscan\.io\//, (route) => route.fulfill({ body: 'an explorer page' }));
     await sepolia.answerPage(page);
+    await answerAsAccepted(page, ACCOUNTS.screenedDepositor);
     await sepolia.giveDfiusd(ACCOUNTS.screenedDepositor, '90');
     await sepolia.pauseMining();
     await openConnected(page, '/', ACCOUNTS.screenedDepositor, sepolia.rpcUrl);

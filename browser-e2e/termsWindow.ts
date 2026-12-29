@@ -58,3 +58,16 @@ export const publishTerms = async (page: Page, next: PublishedTerms) => {
     await route.fulfill({ response, body });
   });
 };
+
+/**
+ * Answers in the terms service's place that `account` accepted the site's terms, for a spec about something else in a
+ * published build, whose service is another computer.
+ */
+export const answerAsAccepted = async (page: Page, account: Address) => {
+  const { fingerprint } = await publishedTerms(page);
+  await page.route(
+    `https://terms-api.diversifi.tech/v1/acceptances/${fingerprint}/${getAddress(account)}`,
+    (route) =>
+      route.fulfill({ json: { accepted: true }, headers: { 'Access-Control-Allow-Origin': '*' } })
+  );
+};
