@@ -620,7 +620,7 @@ export default function AppScreen() {
         ? 'your swap may have been sent. check your wallet before you try again.'
         : 'the swap didn’t go through.';
     if (!canTryAgain) {
-      const quoteFailed = swapQuote.isError || swapSteps.isError;
+      const quoteFailed = hasReadFailed(swapQuote) || hasReadFailed(swapSteps);
       return `${whatStopped} ${quoteFailed ? 'a new quote could not be read yet.' : 'getting a new quote…'}`;
     }
     return maybeSent ? whatStopped : `${whatStopped} check the new amounts, then try again.`;

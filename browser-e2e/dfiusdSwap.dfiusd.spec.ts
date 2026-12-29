@@ -1,4 +1,4 @@
-import type { Locator, Page, Route } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import {
   type Address,
   createWalletClient,
@@ -26,6 +26,7 @@ import {
   withMiningPaused,
   world,
 } from './chain';
+import { serviceBehind, watchNotes } from './failedReads';
 import { expect, test } from './test';
 import {
   failTransactionAfter,
@@ -202,6 +203,7 @@ const recordTexts = (row: Locator) =>
     return shown;
   });
 const whatHappened = (page: Page) => swapScreenOf(page).getByRole('alert');
+const WHAT_HAPPENED = '[aria-label="swap, mint and redeem"] [role="alert"]';
 /** The amount beside "you received" on the confirmed page. */
 const statedReceived = (page: Page) =>
   swapScreenOf(page).locator('dl > div', { hasText: 'you received' }).locator('dd');
@@ -365,19 +367,12 @@ test('a swap that would pay less than its least does not go through, and can be 
   });
 });
 
-/**
- * Refuses the page's requests for a quote, as a node that stops answering would, until the function it returns runs.
- * Everything else the page asks the chain is answered.
- */
-const refuseQuotes = async (page: Page) => {
+/** The page's requests for a quote, for a test to refuse or hold; everything else the page asks the chain is answered. */
+const quotesBehind = (page: Page) => {
   const quoterInCalldata = swapVenue.quoter.slice(2).toLowerCase();
-  const toTheChain = (url: URL) => url.origin === new URL(RPC_URL).origin;
-  const refuse = (route: Route) =>
-    route.request().postData()?.toLowerCase().includes(quoterInCalldata)
-      ? route.abort()
-      : route.fallback();
-  await page.route(toTheChain, refuse);
-  return () => page.unroute(toTheChain, refuse);
+  return serviceBehind(page, {
+    picks: (request) => request.postData()?.toLowerCase().includes(quoterInCalldata) === true,
+  });
 };
 
 test('after a swap that did not go through, nothing can be sent until the new least shows', async ({
@@ -390,20 +385,25 @@ test('after a swap that did not go through, nothing can be sent until the new le
 
     await openReview(page, false, 'mUSDC', '1000');
     await expect(walletRequests(page)).toHaveText('swap');
-    const allowQuotes = await refuseQuotes(page);
+    const quotes = await quotesBehind(page);
+    quotes.refuse();
     await confirmBehindOtherTrade(page, tokens.mUSDC, indexToken, LARGE_PURCHASE);
 
     await expect(whatHappened(page)).toHaveText('the swap didn’t go through. getting a new quote…');
     await expect(statedLeast(page)).toHaveText('…');
     await expect(tryAgain(page)).toBeDisabled();
 
-    await expect(whatHappened(page)).toHaveText(
-      'the swap didn’t go through. a new quote could not be read yet.'
-    );
+    const notReadYet = 'the swap didn’t go through. a new quote could not be read yet.';
+    await expect(whatHappened(page)).toHaveText(notReadYet);
+    // The page asks again by itself, and the note has to hold meanwhile (docs/reference/shell.md, "When a read fails").
+    quotes.hold();
+    const replacedNotes = await watchNotes(page, { [WHAT_HAPPENED]: notReadYet });
+    await quotes.isAsked();
     await expect(statedLeast(page)).toHaveText('…');
     await expect(tryAgain(page)).toBeDisabled();
+    expect(await replacedNotes()).toEqual({});
 
-    await allowQuotes();
+    await quotes.answer();
     const newLeast = leastUnder(await quoteOf(tokens.mUSDC, [indexToken], paid));
     await expect(statedLeast(page)).toHaveText(
       inCentsRoundedDown(newLeast, DFIUSD_DECIMALS, 'DFiUSD'),
@@ -450,7 +450,8 @@ test('a swap declined in the wallet after the pool moved is tried again at a new
     await openReview(page, true, 'mUSDC', '1000');
     await expect(walletRequests(page)).toHaveText('swap');
     // Kept from the page until the swap is declined, so the declined swap carries the least from before the other sale.
-    const allowQuotes = await refuseQuotes(page);
+    const quotes = await quotesBehind(page);
+    quotes.refuse();
     const otherSale = parseUnits('9000', DFIUSD_DECIMALS);
     expect(await succeeded(await sendOtherTrade(indexToken, tokens.mUSDC, otherSale))).toBe(true);
     await expect(statedLeast(page)).toHaveText(inCentsRoundedDown(least, COIN_DECIMALS, 'mUSDC'));
@@ -459,7 +460,7 @@ test('a swap declined in the wallet after the pool moved is tried again at a new
     await expect(whatHappened(page)).toContainText(
       'you rejected the request in your wallet. nothing was sent.'
     );
-    await allowQuotes();
+    await quotes.answer();
 
     const newLeast = leastUnder(await quoteOf(indexToken, [tokens.mUSDC], sold));
     expect(newLeast).toBeLessThan(least);

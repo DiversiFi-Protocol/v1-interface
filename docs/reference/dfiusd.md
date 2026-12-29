@@ -140,6 +140,7 @@ Ported from v2-interface's `src/hooks/ReserveManager` (`origin/main`), into `src
   Confirm stays off while the steps for the newest quote are prepared.
 - When the swap step stops, reverted or declined in the wallet, the app drops every quote and prepared swap it holds and reads new ones (`dropQuotesAndSteps` in `swapHook.ts`), also when the person has left the page.
   Until they arrive the amounts show "…" and "try again" is off; then it sends the new swap, at the least shown.
+  That a new quote could not be read stays said while the page asks again (`shell.md`, "When a read fails").
   An approval that stops, a mint and a redemption resume where they stopped, and a v2 mint or redemption keeps the limits of its first review.
   Nothing that stopped is asked for again before "try again" is pressed, also when the wallet changes network or account in between (`useStepRunner`).
 - The confirmed page's "you received" is what the receipt's `Transfer` events sent the wallet, rounded down to the cent.
