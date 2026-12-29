@@ -1,6 +1,10 @@
 import { defineConfig, devices } from '@playwright/test';
 
-import { serveThroughWorker, WORKER_BUILD_DIR } from './browser-e2e/servers';
+import {
+  MADE_UP_BLOCKCHAIN_KEY,
+  serveThroughWorker,
+  WORKER_BUILD_DIR,
+} from './browser-e2e/servers';
 
 /**
  * Tests of the Cloudflare Worker that serves app.diversifi.tech and of the command that deploys it
@@ -34,5 +38,6 @@ export default defineConfig({
     url: `http://127.0.0.1:${workerPort}`,
     reuseExistingServer: false,
     timeout: 300_000,
+    env: { VITE_ALCHEMY_API_KEY: MADE_UP_BLOCKCHAIN_KEY },
   },
 });

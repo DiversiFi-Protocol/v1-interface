@@ -49,6 +49,12 @@ export const serveThroughWorker = ({
   port: number;
 }) => `node scripts/serve-site.mjs --site ${site} --build ${buildDir} --port ${port}`;
 
+/**
+ * The key for reading the blockchain that the Worker's tests build the app with. A deploy refuses a build without one,
+ * and its test compares what goes out with the build the other tests visit, so both are given this one.
+ */
+export const MADE_UP_BLOCKCHAIN_KEY = 'a-made-up-key-that-reads-nothing';
+
 /** Where the server above keeps the modules it runs. */
 export const modulesServedAt = (port: number) => `node_modules/.serve-site/${port}/modules`;
 

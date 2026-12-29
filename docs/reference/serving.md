@@ -64,7 +64,8 @@ Plain version: the app's files are packed inside the small program that answers 
 
 `pnpm deploy:mainnet` and `pnpm deploy:testnet` run `scripts/deploy-site.mjs`, which stops at the first step that fails:
 
-1. It refuses a build for another network than the site's, reading `VITE_CHAIN_ID` as the build will.
+1. It refuses a build for another network than the site's, and one without `VITE_ALCHEMY_API_KEY`, the key the app reads the blockchain with, reading both as the build will.
+   No env file here holds that key: without it every page opens, but none can read a balance, the reserve or a vault.
 2. It reads `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, the account's 32-character id, and removes every `CLOUDFLARE_` variable from its environment, so the build it starts is never handed the token.
 3. It reads the site's route from Cloudflare, and refuses when the route belongs to another Worker or to none.
 4. It builds the app fresh into `dist`, so whatever was there never goes out.
@@ -72,7 +73,7 @@ Plain version: the app's files are packed inside the small program that answers 
 6. It turns the workers.dev and preview addresses off, and stops if Cloudflare does not confirm it.
 7. It adds the route if the zone has none for the site.
 
-- `node scripts/deploy-site.mjs <mainnet|testnet> --dry-run` builds and prints what would be sent, with the commit it comes from, and sends nothing; it needs no token.
+- `node scripts/deploy-site.mjs <mainnet|testnet> --dry-run` builds and prints what would be sent, with the commit it comes from, and sends nothing; it needs no token, and says so when the blockchain key is missing.
 - It prints neither the token nor the account's id, and follows no redirect.
   `CLOUDFLARE_API_BASE_URL` may point it at a stand-in on this computer's loopback address, and nowhere else.
 - The upload states every setting, so one added to the Worker in Cloudflare's dashboard is gone after the next deploy.
@@ -89,6 +90,7 @@ Workers Builds, Cloudflare's own build service, runs it when `main` changes on G
 | Deploy command           | `pnpm deploy:mainnet`                    | `pnpm deploy:testnet`  |
 | Builds of other branches | off                                      | off                    |
 | `CLOUDFLARE_ACCOUNT_ID`  | the account's id, a plain build variable | the same               |
+| `VITE_ALCHEMY_API_KEY`   | the key, a build variable (there today)  | the same               |
 
 - **Not switched over yet (2026-12-28).**
   Cloudflare's settings still name Wrangler, whose settings files are gone from this repository, so they have to be changed before this version of `main` is pushed.
@@ -113,5 +115,5 @@ Nobody else holds the password for that.
 ## Browser end-to-end tests
 
 `browser-e2e/deploySite.worker.spec.ts` (`pnpm test:worker`) runs `pnpm deploy:mainnet` against a stand-in for Cloudflare's API on this computer.
-It covers: the upload holding, byte for byte, the modules the other Worker tests visit, with the country check on; the workers.dev and preview addresses turned off; a route of another Worker, a refused token and a build for the test network each ending the deploy with nothing uploaded; and neither credential in what it prints.
+It covers: the upload holding, byte for byte, the modules the other Worker tests visit, with the country check on; the workers.dev and preview addresses turned off; a route of another Worker, a refused token, a build for the test network and a build without the blockchain key each ending the deploy with nothing uploaded; and neither credential in what it prints.
 The stand-in cannot show that Cloudflare accepts the upload.

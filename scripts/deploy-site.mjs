@@ -4,9 +4,9 @@
  *
  *   node scripts/deploy-site.mjs <mainnet|testnet> [--dry-run]
  *
- * It refuses, before building anything, a build for another network than the site's and a site whose route Cloudflare
- * gives to another Worker. It then always builds, so whatever was left in `dist`, such as the other site's build, is
- * never what goes out.
+ * It refuses, before building anything, a build for another network than the site's, a build without the key the app
+ * reads the blockchain with, and a site whose route Cloudflare gives to another Worker. It then always builds, so
+ * whatever was left in `dist`, such as the other site's build, is never what goes out.
  * A real run reads `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` from the environment and never prints either.
  * `--dry-run` builds and prints what would be uploaded, and sends nothing.
  * `docs/reference/serving.md` owns the detail.
@@ -65,14 +65,29 @@ function readArguments() {
   return { mode, site: SITES[mode], dryRun: values['dry-run'] };
 }
 
-/** Vite's own `loadEnv`, so the check reads exactly what the build will: the env files and the shell. */
-function refuseAnotherNetworksBuild({ mode, site }) {
-  const { VITE_CHAIN_ID: chainId } = loadEnv(mode, PROJECT_FOLDER, 'VITE_');
+/** Vite's own `loadEnv`, so the checks read exactly what the build will: the env files and the shell. */
+function refuseUnfitBuild({ mode, site, dryRun }) {
+  const { VITE_CHAIN_ID: chainId, VITE_ALCHEMY_API_KEY: blockchainKey } = loadEnv(
+    mode,
+    PROJECT_FOLDER,
+    'VITE_'
+  );
   if (chainId !== site.chainId) {
     throw new Error(
       `Refusing to deploy ${site.hostname}: its build would be for chain ${chainId || '(none)'}, not ${site.chainId}. ` +
         `VITE_CHAIN_ID comes from .env.${mode}, a .local file beside it, or the shell.`
     );
+  }
+  // No env file in the repository holds this key, and a build without it looks right: every page opens, but none can
+  // read a balance, the reserve or a vault.
+  if (!blockchainKey) {
+    const problem = `VITE_ALCHEMY_API_KEY is empty, so the app could not read the blockchain.`;
+    if (!dryRun) {
+      throw new Error(
+        `Refusing to deploy ${site.hostname}: ${problem} Cloudflare's build holds the key as a build variable.`
+      );
+    }
+    print(`A real run would refuse this build: ${problem}`);
   }
 }
 
@@ -232,7 +247,7 @@ async function turnOtherAddressesOff(cloudflare, workerPath) {
 
 async function deploy() {
   const { mode, site, dryRun } = readArguments();
-  refuseAnotherNetworksBuild({ mode, site });
+  refuseUnfitBuild({ mode, site, dryRun });
   const access = dryRun ? undefined : readCloudflareAccess();
   forgetCloudflareVariables();
   const cloudflare = access && cloudflareClient(access);

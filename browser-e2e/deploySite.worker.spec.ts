@@ -5,15 +5,15 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 
-import { modulesServedAt } from './servers';
+import { MADE_UP_BLOCKCHAIN_KEY, modulesServedAt } from './servers';
 
 /**
  * `pnpm deploy:mainnet` (`scripts/deploy-site.mjs`) as Cloudflare's build runs it, against a stand-in for Cloudflare's
  * API on this computer that keeps what it is sent.
  *
  * Intent (docs/decisions/2026-12-28-the-worker-carries-the-sites-files.md): what goes out is the very Worker the other
- * tests visit, with the country check on; the command never takes over an address another Worker answers, and never
- * prints the key it is given.
+ * tests visit, with the country check on; the command never takes over an address another Worker answers, never sends
+ * a build that could not work as that site, and never prints the key it is given.
  *
  * Plain version: the test runs the real publish command, but points it at a pretend Cloudflare, and looks at what
  * arrived there.
@@ -74,6 +74,7 @@ const deployMainnet = (apiUrl: string, environment: Record<string, string> = {})
           CLOUDFLARE_API_TOKEN: TOKEN,
           CLOUDFLARE_ACCOUNT_ID: ACCOUNT_ID,
           CLOUDFLARE_API_BASE_URL: apiUrl,
+          VITE_ALCHEMY_API_KEY: MADE_UP_BLOCKCHAIN_KEY,
           ...environment,
         },
       },
@@ -178,6 +179,18 @@ test('a build for the test network never goes out as app.diversifi.tech', async 
     });
     expect(exitCode).toBe(1);
     expect(printed).toContain('its build would be for chain 11155111, not 1');
+    expect(cloudflare.received).toEqual([]);
+  } finally {
+    cloudflare.stop();
+  }
+});
+
+test('a build that could not read the blockchain never goes out', async () => {
+  const cloudflare = await standInForCloudflare({});
+  try {
+    const { exitCode, printed } = await deployMainnet(cloudflare.url, { VITE_ALCHEMY_API_KEY: '' });
+    expect(exitCode).toBe(1);
+    expect(printed).toContain('VITE_ALCHEMY_API_KEY is empty');
     expect(cloudflare.received).toEqual([]);
   } finally {
     cloudflare.stop();
