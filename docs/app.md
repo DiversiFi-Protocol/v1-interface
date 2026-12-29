@@ -153,7 +153,7 @@ Detail: `docs/reference/vaults.md`, "Browser end-to-end tests"; the shell's chec
 
 Dependencies whose version has been audited are pinned exactly and recorded with what was checked.
 So far that is `vite`, which serves the app in development and builds what production serves, `postcss`, which processes its styles, `react-router-dom`, which picks the page for an address, and `wagmi`, which connects the app to the visitor's wallet and chain.
-The country check's tests run a pinned and audited Wrangler that is kept apart from the app's own packages.
+The browser tests that serve a build through the site's Worker run a pinned and audited Wrangler that is kept apart from the app's own packages.
 A package that other packages bring in is forced to a checked version when theirs has an advisory with a fix this app can take, whatever its severity.
 The pnpm version is named in `package.json` too, because other versions ignore or refuse those forced versions.
 The styles keep the older spellings that iPhones from iOS 15.6 need, a version named there as well, so a package upgrade cannot drop them unnoticed.

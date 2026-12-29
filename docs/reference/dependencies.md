@@ -7,7 +7,7 @@
 Tier-1 anchor: `docs/app.md`, "Dependencies".
 
 `vite`, `react-router-dom`, `postcss` and `wagmi` are pinned and recorded, and so is every package forced past an advisory for the packages that use it.
-So is `wrangler`, which only the country check's tests run; it has a package file and a lockfile of its own in `browser-e2e/wrangler/`.
+So is `wrangler`, which only the browser tests that serve a build through the site's Worker run; it has a package file and a lockfile of its own in `browser-e2e/wrangler/`.
 The other direct dependencies are still ranges in `package.json` and have no record here.
 
 On 2026-12-26 `pnpm audit` reported no critical and no high advisory for the app's lockfile, and 2 moderate, both for `uuid` (see "Advisories that remain").
@@ -161,7 +161,7 @@ Both counts come from the lockfile's snapshot dependencies, with `wagmi`, `@wagm
 
 Audited 2026-12-26.
 Pinned exactly in `browser-e2e/wrangler/package.json`, with a lockfile that pins the 83 packages it installs.
-It is no part of the app or of its build: `pnpm test:worker` and the `jurisdiction` project of `pnpm test:browser` install it and run its local server, `wrangler dev`, with no Cloudflare token.
+It is no part of the app or of its build: `pnpm test:worker` and the `jurisdiction` and `testnet-build` projects of `pnpm test:browser` install it and run its local server, `wrangler dev`, with no Cloudflare token.
 The sites' deploys use the Wrangler that Cloudflare's build brings.
 It stays until the site moves to workerd.
 Decided in: `docs/decisions/2026-12-26-the-site-moves-from-wrangler-to-workerd.md`.
