@@ -3,6 +3,7 @@
 Status: decided.
 Decided by Stephen on 2026-12-26: "we will have every account sign a message that says basically they've accepted the current version of our terms of service and we will save the sign messages in a database on node 1 and we'll have an API that checks", and "they're not allowed to make a transaction within our app if they have not signed the message already".
 On the same day he approved the plan for it, chose the signature as the only check of eligibility, wrote that "users should have to re-sign every time the terms change", and ruled out any multisig handling of our own.
+On 2026-12-28 he moved where the signatures are kept: "lets just keep them in r2 and not in node1".
 Which parts below were chosen by the implementing agent is said beside them.
 
 ## Question
@@ -13,7 +14,7 @@ How does the app hold an account to the current terms before it can transact, fo
 
 - On app.diversifi.tech and testnet.diversifi.tech an account can send nothing, token approvals, withdrawals, claims and cancels included, until it has signed the current terms.
 - The account signs one free text message, which names the version of the terms, the account and the fingerprint of the exact text.
-  The signed-terms service on node1 checks and keeps it (dfi-indexer, `docs/decisions/2026-12-26-signed-terms-service.md`).
+  The signed-terms service on node1 checks it and keeps it in Cloudflare R2 alone (dfi-indexer, `docs/decisions/2026-12-26-signed-terms-service.md` and `docs/decisions/2026-12-28-signed-terms-in-r2-alone.md`).
 - The signature is the whole check of eligibility: the message says the account meets the eligibility rules, and the app asks for no evidence.
 - Any change to the words of a signed document is a new version, and every account signs again before its next transaction.
   The signed documents are the General Terms and each product's terms; the Privacy Notice is not one of them.
@@ -49,7 +50,7 @@ Chosen by the implementing agent, open to Stephen's review:
 
 ## Consequences
 
-- With node1 unreachable, an account whose browser holds no acceptance cannot transact in the app, a withdrawal included, as the plan Stephen approved says.
+- With node1 or Cloudflare R2 unreachable, an account whose browser holds no acceptance cannot transact in the app, a withdrawal included, as the plan Stephen approved says.
 - Only this app's buttons are gated. The contracts check no signature, so anyone can still call them directly.
 - A changed word on a signed page needs a recorded version, and then asks every account to sign again, so small edits to those pages are worth gathering.
 - The service checks testnet accounts against Ethereum mainnet, so a Safe that exists only on Sepolia cannot sign on testnet.diversifi.tech.

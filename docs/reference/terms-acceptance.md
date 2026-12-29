@@ -88,9 +88,10 @@ A request that fails or takes over 10 seconds (`timeLimit`) makes the answer `un
 
 ## Browser end-to-end tests
 
-The `terms` project (`*.terms.spec.ts`) runs the app against dfi-indexer's own terms service on a private PostgreSQL (`browser-e2e/termsService.ts`, `browser-e2e/postgres.ts`), and a 2 of 3 Safe with the code Safe 1.4.1 has on Ethereum (`browser-e2e/safe.ts`, `browser-e2e/recordings/safe.json`).
+The `terms` project (`*.terms.spec.ts`) runs the app against dfi-indexer's own terms service (`browser-e2e/termsService.ts`), and a 2 of 3 Safe with the code Safe 1.4.1 has on Ethereum (`browser-e2e/safe.ts`, `browser-e2e/recordings/safe.json`).
+The service saves to `versitygw`, an S3 server in Cloudflare R2's place, which Nix brings in the version dfi-indexer's `flake.lock` pins.
 
-- `browser-e2e/termsAcceptance.terms.spec.ts`: a first signature, its exact text and what the service saved; a Safe whose owners sign on different days; a declined signature; a Safe's signature with too few owners; a new version in an open tab; terms that change between an approval and its deposit; a wallet found to be high risk between the two; the service down, for an unknown account and for a remembered one; a signature that could not be saved; an account that signed in another browser; a browser without `AbortSignal.timeout`; and every page readable without signing.
+- `browser-e2e/termsAcceptance.terms.spec.ts`: a first signature, its exact text and what the service saved; a Safe whose owners sign on different days; a declined signature; a Safe's signature with too few owners; a new version in an open tab; terms that change between an approval and its deposit; a wallet found to be high risk between the two; the service down, for an unknown account and for a remembered one; a signature that could not be saved because the storage did not answer; an account that signed in another browser; a browser without `AbortSignal.timeout`; and every page readable without signing.
 - `browser-e2e/termsEverySend.terms.spec.ts`: each kind of transaction this chain has, from an unsigned account: the window opens and the wallet is asked to send nothing, and once signed the same press reaches the wallet.
   The `erc7540` and `queued-withdrawal` kinds have no vault on this chain, and DiversiFi's savings vault, its one `erc4626` vault, refuses every withdrawal but one in kind (`WithdrawDisabled`).
   Those send through the same `useVaultFlow`.

@@ -11,7 +11,7 @@ Each part says which detail file to open next, and which file explains why it wa
 
 The app served at app.diversifi.tech: swap, mint and redeem DFiUSD against the reserve, and, on a network that lists any, the Vaults section.
 It is a React app on Vite, served by a Cloudflare Worker that tells each page whether its visitor may transact from where they are ("The country check").
-An account signs the current terms before its first transaction, and a service on DiversiFi's own computer keeps the signatures.
+An account signs the current terms before its first transaction, and a service on DiversiFi's own computer checks each signature and saves it in Cloudflare's online storage.
 
 Plain version: this is the website where people trade DFiUSD and put money into vaults.
 
@@ -47,7 +47,7 @@ Decided in: `docs/decisions/2026-12-27-unauthorized-jurisdictions-view-under-a-b
 On app.diversifi.tech and testnet.diversifi.tech an account can send nothing, token approvals, withdrawals and claims included, until it has signed the current terms.
 Every page is readable without a wallet or a signature; the question comes when a button that sends is pressed.
 The account signs one free text message naming the version of the terms, the account and a fingerprint of the exact text of the General Terms and each product's terms.
-DiversiFi's signed-terms service checks the signature and keeps it, and the browser remembers a confirmed one, so an account that signed is not asked again for that version.
+DiversiFi's signed-terms service checks the signature and saves it in Cloudflare R2, and the browser remembers a confirmed one, so an account that signed is not asked again for that version.
 Any change to those words is a new version, which every account signs before its next transaction, and a build fails when the words changed and no version was recorded.
 Before each send, approvals included, the app asks its own site which version is current, so a tab left open across a change sends nothing until it is reloaded.
 When neither the browser nor the service can say that the account signed, nothing is sent and the app says so.
