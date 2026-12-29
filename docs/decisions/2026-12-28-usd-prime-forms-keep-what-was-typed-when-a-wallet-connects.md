@@ -20,6 +20,7 @@ What should the forms hold once a wallet connects, and once another one does?
   That send is forgotten, as typing over it does while the wallet is connected.
 - While that wallet is read, the forms stay on the page, say "Reading this wallet's balance." and send nothing.
   "Your requests" and the route text in Expand details say they are being read, rather than asking for a wallet that is already connected.
+  The same holds while that wallet cannot be read, until a read of it answers.
 - What was typed with a wallet connected belongs to that wallet, and another wallet starts with empty forms.
   The same wallet still finds it after disconnecting and coming back, as long as the page had its figures without a wallet to show in between.
 - A send of the connecting wallet that is still running takes the field and locks it, whatever was typed.
@@ -45,7 +46,8 @@ Another wallet mostly started with empty forms already, but one the page had rea
 
 The forms remember which wallet an amount was typed with.
 A page that is reloaded still starts with empty forms.
-So does a page whose read of the new wallet fails outright: the vault's did-not-answer line then takes the forms' place until a read succeeds.
+The figures read with no wallet stand in only where nothing said from them is about one wallet.
+The warning of a loss names the saver's own amount, so it is worked out again from the new wallet's figures instead.
 
 Plain version: you can type an amount first and connect your wallet after, and the amount is still there.
 If you change to a different wallet, the boxes start empty, so you never send an amount you meant for another wallet.
