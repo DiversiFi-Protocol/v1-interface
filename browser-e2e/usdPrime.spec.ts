@@ -345,6 +345,31 @@ test('connecting a wallet on the approved list takes the screening fee off both 
   });
 });
 
+// Intent: docs/decisions/2026-12-28-usd-prime-withdrawal-steps-show-the-check-before-a-wallet-connects.md.
+test('with no wallet connected, the withdrawal steps describe a request that is checked first, and read the same once a checked wallet connects', async ({
+  page,
+}) => {
+  await installWallet(page, screenedHolder);
+  await page.goto(vaultPath);
+  const steps = page.getByTestId('withdrawal-steps');
+  const requestStep = steps.locator('[data-step="request"]');
+  await expect(requestStep.getByTestId('withdrawal-step-title')).toHaveText('Request and check');
+  await expect(requestStep).toContainText(
+    'DiversiFi checks the request before it joins the vault’s queue. A screening fee is taken in shares, even if it is turned down.'
+  );
+  await expect(
+    steps.locator('[data-step="settlement"]').getByTestId('withdrawal-step-cancel')
+  ).toHaveText('Cannot be cancelled');
+  await expect(steps.getByTestId('withdrawal-cancel')).toHaveText(
+    'You can cancel until DiversiFi has checked the request, and get your shares back whole.'
+  );
+  const beforeConnecting = (await steps.textContent())!;
+
+  await connectWallet(page, screenedHolder);
+  await expect(page.getByTestId('usd-prime-actions')).toHaveAttribute('data-route', 'screened');
+  await expect(steps).toHaveText(beforeConnecting);
+});
+
 // Intent: docs/decisions/2026-12-18-usd-prime-settles-in-one-month-with-level-request-forms.md
 test('the withdrawal steps say settlement takes one month, and the two request forms stand at one height', async ({
   page,

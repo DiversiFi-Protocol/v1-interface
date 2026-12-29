@@ -97,7 +97,7 @@ Decided in: `docs/decisions/2026-12-10-other-vault-kinds-ported-from-v2.md`, `do
 
 The vault's page carries the depositor side of the USD Prime Vault, ported from v2-interface's reviewed page with the same rules and checks: the position and vault figures read from the chain at one block, the vault and share token addresses beneath the title, one Vault info bar with the vault's figures, its fees behind an Expand details button, deposit and withdrawal requests right below that bar, each showing the minimum and the expected fee on one line and the expected amount received below it, with the fee's info pop-up holding the max fee (twice the expected fee) and a Modify button and the forms' other explanations behind an info icon beside each title, cancel where the contracts allow it, the waiting and frozen states, and the claims.
 A whitelisted wallet requests at the core vault; every other wallet goes through the deposit or withdrawal screening contract, and the page first checks on chain that each screener's `core()` is this vault and that the vault whitelists it.
-Before a wallet connects, the request forms show what a screened request costs, since a new saver's wallet is not whitelisted.
+Before a wallet connects, the request forms show what a screened request costs, and the withdrawal steps the route it takes, since a new saver's wallet is not whitelisted.
 The wallet's requests are listed from the contracts' own per-wallet request lists, so the page needs no indexer; there is no vault-wide activity history.
 The vault's lens, a separate read-only contract, gives the share value, quotes a deposit's fee and says what is ahead of a request in the vault's queues.
 A list that names no lens of this vault gets a page that cannot send a deposit request, and takes the share value from the vault instead.
@@ -117,7 +117,7 @@ Opening the details shows a chart of where the vault's money is and what each pa
 If a loss is coming or a borrower is late, the page says so at the top, with the date and what it would cost you.
 
 Detail: `docs/reference/vaults.md`, "The USD Prime page", "Warnings and past losses", "The investments pie" and "Requests and their history".
-Decided in: `docs/decisions/2026-12-09-usd-prime-depositor-page-ported-from-v2.md`, `docs/decisions/2026-12-09-vault-requests-read-from-the-contracts.md`, `docs/decisions/2026-12-10-usd-prime-investments-inside-expand-details.md`, `docs/decisions/2026-12-13-usd-prime-withdrawal-form-says-what-can-be-paid-today.md`, `docs/decisions/2026-12-14-usd-prime-page-warns-savers-before-a-loss.md`, `docs/decisions/2026-12-18-usd-prime-settles-in-one-month-with-level-request-forms.md`, `docs/decisions/2026-12-26-usd-prime-forms-count-the-screening-fee-before-a-wallet-connects.md`.
+Decided in: `docs/decisions/2026-12-09-usd-prime-depositor-page-ported-from-v2.md`, `docs/decisions/2026-12-09-vault-requests-read-from-the-contracts.md`, `docs/decisions/2026-12-10-usd-prime-investments-inside-expand-details.md`, `docs/decisions/2026-12-13-usd-prime-withdrawal-form-says-what-can-be-paid-today.md`, `docs/decisions/2026-12-14-usd-prime-page-warns-savers-before-a-loss.md`, `docs/decisions/2026-12-18-usd-prime-settles-in-one-month-with-level-request-forms.md`, `docs/decisions/2026-12-26-usd-prime-forms-count-the-screening-fee-before-a-wallet-connects.md`, `docs/decisions/2026-12-28-usd-prime-withdrawal-steps-show-the-check-before-a-wallet-connects.md`.
 
 ## The devnet build
 

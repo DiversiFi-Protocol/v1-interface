@@ -89,3 +89,5 @@ Tier-1 anchor: `docs/app.md`.
 - Letting a page that was not told where its visitor is transact: `docs/decisions/2026-12-27-unauthorized-jurisdictions-view-under-a-banner.md`.
 - Running the Worker for the files under `/assets/`: `docs/decisions/2026-12-27-unauthorized-jurisdictions-view-under-a-banner.md`.
 - Wrangler among the app's own packages, for the Worker's tests: `docs/decisions/2026-12-27-unauthorized-jurisdictions-view-under-a-banner.md`.
+- USD Prime's withdrawal steps showing both routes side by side before a wallet connects: `docs/decisions/2026-12-28-usd-prime-withdrawal-steps-show-the-check-before-a-wallet-connects.md`.
+- A sentence about wallets on the approved list in USD Prime's withdrawal steps: `docs/decisions/2026-12-28-usd-prime-withdrawal-steps-show-the-check-before-a-wallet-connects.md`.
