@@ -163,7 +163,7 @@ Both counts come from the lockfile's snapshot dependencies, with `wagmi`, `@wagm
 
 Audited 2026-12-28.
 Pinned exactly, the version the pinned Wrangler ran, so the tests stay on the runtime they ran on.
-Cloudflare runs the same program, and `scripts/serve-site.mjs` runs the site's Worker in it for `pnpm test:worker` and for the `jurisdiction` and `testnet-build` projects of `pnpm test:browser` (`serving.md`, "The local server").
+Cloudflare runs the same program, and `scripts/serve-site.mjs` runs the site's Worker in it for `pnpm test:worker` and for the `jurisdiction`, `testnet-build` and `mainnet-build` projects of `pnpm test:browser` (`serving.md`, "The local server").
 Decided in: `docs/decisions/2026-12-26-the-site-moves-from-wrangler-to-workerd.md`.
 
 ### What it replaced, and why
