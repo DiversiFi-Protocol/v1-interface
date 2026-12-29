@@ -1,6 +1,6 @@
 # The DFiUSD section
 
-> **This file owns:** the swap, mint and redeem screen's two reserve contracts and how a network picks one (`RESERVE_MANAGER_ADDRESS`, `RESERVE_MANAGER_AVAILABLE`, `RESERVE_MANAGER_IS_V2`), the local deployment record (`VITE_LOCAL_DEPLOYMENT`, `LOCAL_DEPLOYMENT`, `parseLocalDeployment`), the basket the screen shows (`useBasketCoins`, `useReserveAssets`, `liveBasketCoins`), the wallet's balances on it and the mint limit worked out from them (`useAssetBalances`), the backing panel beside it (`ReserveBar`, `useReserveReading`), the redemption on v1 (`useBurnSteps`), mint and redeem through the v2 router (`src/hooks/ReserveManager/`), swaps through recorded pools (`RECORDED_SWAP_POOLS`, `recordedSwapRoute`, `plannedSwapFee`), the least a swap may pay (`SWAP_TOLERANCE_BPS`), trying a stopped swap again and the amount a swap's confirmed page states, the screen's words per network and its links per network (`EXPLORER_URL`, `RESERVE_PAGE_URL`, `viewTransaction`), the v1 wind-down notice above the screen (`DfiusdV1Notice`, `X_PROFILE`, `SUBSTACK`), buying and minting off on v1 (`V1_BUYING_AND_MINTING_OFF`), and the reserve figures under the screen (`src/design/reserves/`, `useReserveFigures`, `useDfiusdTrust`, `useProtocolActivity`, `src/hooks/Governance/`).
+> **This file owns:** the swap, mint and redeem screen's two reserve contracts and how a network picks one (`RESERVE_MANAGER_ADDRESS`, `RESERVE_MANAGER_AVAILABLE`, `RESERVE_MANAGER_IS_V2`), the local deployment record (`VITE_LOCAL_DEPLOYMENT`, `LOCAL_DEPLOYMENT`, `parseLocalDeployment`), the basket the screen shows (`useBasketCoins`, `useReserveAssets`, `liveBasketCoins`), the wallet's balances on it and the mint limit worked out from them (`useAssetBalances`), the backing panel beside it (`ReserveBar`, `useReserveReading`), the redemption on v1 (`useBurnSteps`), mint and redeem through the v2 router (`src/hooks/ReserveManager/`), swaps through recorded pools (`RECORDED_SWAP_POOLS`, `recordedSwapRoute`, `plannedSwapFee`), the least a swap may pay (`SWAP_TOLERANCE_BPS`), what the form says when there is no price (`isUnansweredRead`), trying a stopped swap again and the amount a swap's confirmed page states, the screen's words per network and its links per network (`EXPLORER_URL`, `RESERVE_PAGE_URL`, `viewTransaction`), the v1 wind-down notice above the screen (`DfiusdV1Notice`, `X_PROFILE`, `SUBSTACK`), buying and minting off on v1 (`V1_BUYING_AND_MINTING_OFF`), and the reserve figures under the screen (`src/design/reserves/`, `useReserveFigures`, `useDfiusdTrust`, `useProtocolActivity`, `src/hooks/Governance/`).
 >
 > **This file does NOT own:** the section's place in the menu and its routes (`shell.md`), the devnet wallet and the notice on a network without a reserve manager (`devnet.md`), or the reasoning, which the decision record holds.
 >
@@ -133,7 +133,6 @@ Ported from v2-interface's `src/hooks/ReserveManager` (`origin/main`), into `src
 - The local chain: only the record's pools (`RECORDED_SWAP_POOLS`).
   `recordedSwapRoute` takes the pair's own pool, else two pools through a coin both sides trade against (on the devnet, mUSDC), else no route.
   One pool quotes with `quoteExactInputSingle` and swaps with `SWAP_EXACT_IN_SINGLE`; two quote with `quoteExactInput` and swap with `SWAP_EXACT_IN` (`prepareQuoteAlongRoute` and `prepareSwapAlongRoute` in `src/lib/uniswapUtils.ts`).
-- That the pool can't fill an amount stays said while the quote is asked for again, until it gives a price (`shell.md`, "When a read fails").
 - The least a swap may pay is its quote less 0.05% (`SWAP_TOLERANCE_BPS` in `src/hooks/BackingPool/swapHook.ts`), rounded down, on both.
   The review step's "you receive at least" row (test id `dfiusd-swap-least`) shows it rounded down to the cent: the newest quote's until confirm, then the one in the swap being sent.
   The "wallet requests" row (`dfiusd-wallet-requests`) keeps to the swap being sent the same way.
@@ -148,9 +147,21 @@ Ported from v2-interface's `src/hooks/ReserveManager` (`origin/main`), into `src
   When the wallet's answer is lost or the swap was replaced by something else (`mayHaveBeenSent`), the page says the swap may have been sent instead of that it did not go through.
 - The swap is sent with 25% more gas than estimated, because a trade landing first can make it cost more.
 - The swap deadline and the Permit2 expiry use the chain's time on the local chain (whose clock can lag the wall clock), with a 30-day Permit2 approval; Ethereum keeps the browser's time and one year.
+- With no price, the form says why beside the balance:
+  - "the pool can’t fill this amount. try a smaller one." when the quoter ran and refused the amount, and when the amount is too large for the quoter to be asked.
+    The amount box is marked as wrong.
+  - "couldn’t load the price. retrying." when the read was sent and no answer to it came back (`isUnansweredRead` in `src/lib/contractReverts.ts`), a node's own internal error included, which viem reports as a revert.
+    The amount box is not marked, and "you receive" and the rate are dashes, a price from before a failed refresh included; a review already open keeps the amount it stated.
+    An amount above the balance is said first, because that is known.
+  - Review stays off in both, and the form asks for the price again every 20 seconds.
+    What it says, and the dash, stay while it asks, until a read of the price answers (`shell.md`, "When a read fails").
+    An amount typed again after its price failed starts with neither sentence, and shows "…" until its own tries end.
+
+  Plain version: the page says the pool is too small only when the pool said so; when the connection failed, it says the price did not load.
 - The fee line names the route's pools: "0.01% Uniswap pool fee" for one pool, "0.02% across 2 Uniswap pools" for two (`plannedSwapFee` before a quote).
 - `browser-e2e/dfiusdSwap.dfiusd.spec.ts` swaps on the devnet build while another wallet's trade is mined first in the same block: a sale and a two-pool purchase that still land and state what arrived, one that reverts past the tolerance and is tried again at a new least, and a least that follows the quote until confirm.
   It also withholds the new quote after a swap that reverted, leaves the page while a swap waits and comes back once it reverted, declines a swap after the pool moved, moves the wallet to another network and back after one was declined, cancels one before it is mined, and loses the wallet's answer to one.
+- `browser-e2e/swapPriceUnread.dfiusd.spec.ts` has the node turn down, break on and drop the price read on the devnet build, then answer it, and types amounts the quoter refuses.
 
 ## Words per network
 

@@ -49,6 +49,7 @@ import { useAssetBalances } from '@/hooks/useAssetBalances';
 import { useDebounce } from '@/hooks/useDebounce';
 import { useTransactingWallet } from '@/hooks/useTransactingWallet';
 
+import { isUnansweredRead } from '@/lib/contractReverts';
 import { BIG_NUMBERS, MustBigNumber } from '@/lib/numbers';
 import { objectFromEntries } from '@/lib/objectHelpers';
 import { placeRefusalIn, transactingRefusalIn } from '@/lib/transacting/refusals';
@@ -446,12 +447,19 @@ export default function AppScreen() {
   });
   // With no coin picked yet, assetIn stands in as DFiUSD, whose balance is not the paying coin's.
   const swapPayBal = side === 'buy' && sCoin == null ? undefined : balOf(assetIn);
-  const swapOut = isSwap && settled && swapQuote.data && amt > 0 ? num(amountOut) : null;
+  const hasQuoteFailed = isSwap && amt > 0 && settled && swapQuote.isError;
+  const isPriceUnread = hasQuoteFailed && isUnansweredRead(swapQuote.error);
+  // An amount typed again after its price failed has no error until its new tries end: nothing is known to blame yet.
+  const hasPoolRefused = hasQuoteFailed && swapQuote.error != null && !isPriceUnread;
+  // The last quote stays when a refresh fails: the review goes on stating it, the form does not pass it for current.
+  const quotedOut = isSwap && settled && swapQuote.data && amt > 0 ? num(amountOut) : null;
+  const swapOut = isPriceUnread ? null : quotedOut;
   let swapErr = '';
-  if (isSwap && amt > 0 && settled && hasReadFailed(swapQuote))
-    swapErr = 'the pool can’t fill this amount. try a smaller one.';
+  if (hasPoolRefused) swapErr = 'the pool can’t fill this amount. try a smaller one.';
   else if (isSwap && swapPayBal?.lt(MustBigNumber(amount)))
     swapErr = 'amount is above your balance.';
+  // An unread price is not the amount's fault, so it leaves the amount box unmarked.
+  const swapNote = swapErr || (isPriceUnread ? 'couldn’t load the price. retrying.' : '');
   const rateText =
     swapOut !== null && amt > 0
       ? side === 'buy'
@@ -550,7 +558,7 @@ export default function AppScreen() {
     ? {
         title: 'review your swap.',
         in: `${f2(amt)} ${inT}`,
-        out: swapOut == null ? '…' : `≈ ${f2(swapOut)} ${outT}`,
+        out: quotedOut == null ? '…' : `≈ ${f2(quotedOut)} ${outT}`,
       }
     : isMint
       ? {
@@ -620,7 +628,7 @@ export default function AppScreen() {
         ? 'your swap may have been sent. check your wallet before you try again.'
         : 'the swap didn’t go through.';
     if (!canTryAgain) {
-      const quoteFailed = hasReadFailed(swapQuote) || hasReadFailed(swapSteps);
+      const quoteFailed = swapQuote.isError || hasReadFailed(swapSteps);
       return `${whatStopped} ${quoteFailed ? 'a new quote could not be read yet.' : 'getting a new quote…'}`;
     }
     return maybeSent ? whatStopped : `${whatStopped} check the new amounts, then try again.`;
@@ -673,8 +681,8 @@ export default function AppScreen() {
       aria-describedby={bad ? 'amount-err' : undefined}
     />
   );
-  // Balance line: clicking the balance fills it in, once it is read; an error sits right beside it.
-  const balLine = (text: string, n: BigNumber | undefined, err: string) => (
+  // Balance line: clicking the balance fills it in, once it is read; a note on the amount sits right beside it.
+  const balLine = (text: string, n: BigNumber | undefined, note: string) => (
     <div className={s.balRow}>
       <span className={s.balLeft}>
         <button
@@ -685,9 +693,9 @@ export default function AppScreen() {
         >
           {text}
         </button>
-        {err && (
+        {note && (
           <span id="amount-err" role="alert" className={s.balErr}>
-            {err}
+            {note}
           </span>
         )}
       </span>
@@ -901,7 +909,7 @@ export default function AppScreen() {
                           <DfiTag />
                         )}
                       </div>
-                      {balLine(`balance ${balanceText(swapPayBal)} ${inT}`, swapPayBal, swapErr)}
+                      {balLine(`balance ${balanceText(swapPayBal)} ${inT}`, swapPayBal, swapNote)}
                     </div>
 
                     <button
@@ -923,7 +931,13 @@ export default function AppScreen() {
                           className={s.quoteAmt}
                           style={{ color: swapOut !== null ? 'var(--fg)' : 'var(--strong)' }}
                         >
-                          {swapOut !== null ? f2(swapOut) : amt > 0 && !swapErr ? '…' : '0.00'}
+                          {swapOut !== null
+                            ? f2(swapOut)
+                            : isPriceUnread
+                              ? '-'
+                              : amt > 0 && !swapErr
+                                ? '…'
+                                : '0.00'}
                         </span>
                         {side === 'sell' ? (
                           <CoinPick

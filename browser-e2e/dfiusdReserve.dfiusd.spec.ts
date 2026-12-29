@@ -368,8 +368,8 @@ test('what could not be read for the reserve page stays said while it is asked f
   ).toBeVisible();
 });
 
-// Intent: the same words, for the swap form's own note.
-test('that the pool cannot fill a swap stays said while it is asked again, until it gives a price', async ({
+// Intent: the same for the swap form's own note, which must not turn into blaming the pool while it asks again either.
+test('that a swap price did not load stays said while it is asked for again, until there is a price', async ({
   page,
 }) => {
   const quotes = await serviceBehind(page, { picks: readsSwapQuote });
@@ -377,20 +377,25 @@ test('that the pool cannot fill a swap stays said while it is asked again, until
   await page.clock.install();
   await openConnected(page, '/dfiusd', ACCOUNTS.screenedDepositor);
   const swapScreen = page.getByRole('region', { name: 'swap, mint and redeem' });
-  await swapScreen.getByRole('textbox', { name: 'you pay' }).fill('10');
-  const note = { [SWAP_SCREEN]: 'the pool can’t fill this amount. try a smaller one.' };
-  await expectNotes(page, note);
+  const amount = swapScreen.getByRole('textbox', { name: 'you pay' });
+  await amount.fill('10');
+  const notes = {
+    [`${SWAP_SCREEN} [role="alert"]`]: 'couldn’t load the price. retrying.',
+    [`${SWAP_SCREEN} [class*="boxOut"]`]: 'you receive-DFiUSD',
+  };
+  await expectNotes(page, notes);
 
   quotes.hold();
-  const replacedNotes = await watchNotes(page, note);
+  const replacedNotes = await watchNotes(page, notes);
   await page.clock.fastForward('00:20');
   await quotes.isAsked();
   await page.clock.runFor(1000);
   expect(await replacedNotes()).toEqual({});
+  await expect(amount).toHaveAttribute('aria-invalid', 'false');
 
   await quotes.answer();
   await expect(swapScreen).toContainText(/1 mUSDC = \d\.\d{4} DFiUSD/);
-  await expect(swapScreen).not.toContainText('can’t fill');
+  await expect(swapScreen.getByRole('alert')).toHaveCount(0);
 });
 
 // Intent: the swap note may take lines of its own, all of them readable, and max still reads as one line with the

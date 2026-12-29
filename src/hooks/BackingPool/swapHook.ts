@@ -47,6 +47,7 @@ import {
 import { mayHaveBeenSent, SendOutcomeUnknownError, wasNeverSent } from '@/lib/vaults/steps';
 import { viewTransaction } from '@/lib/viewTransaction';
 
+import { hasReadFailed, useSteadyRead } from '../steadyRead';
 import { useEthereumPrice } from '../useEthereumPrice';
 
 /**
@@ -469,11 +470,17 @@ export function useGetSwapQuote({
     };
   }
 
-  return useQuery({
+  const queryKey = [SWAP_QUOTE_KEY, assetIn.address, assetOut.address, amount];
+  const query = useQuery({
     enabled: !!client && amount.trim() !== '',
-    queryKey: [SWAP_QUOTE_KEY, assetIn.address, assetOut.address, amount],
+    queryKey,
     queryFn: getQuote,
     staleTime: 20_000,
     refetchInterval: 20_000,
   });
+  const { error } = useSteadyRead(query, queryKey);
+  const isError = hasReadFailed(query);
+  // Its error is kept with its failure, because the form words a refusal by the pool and an unanswered read apart. Its
+  // amounts are not: a stopped swap empties the quote (`dropQuotesAndSteps`), and the old ones must go with it.
+  return { data: query.data, isError, error: isError ? error : null };
 }
