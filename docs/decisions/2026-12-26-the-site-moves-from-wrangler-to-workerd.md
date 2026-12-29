@@ -1,6 +1,6 @@
 # The site moves from Wrangler to workerd, after the change to the country check
 
-Status: decided, not built yet.
+Status: built, by `2026-12-28-the-worker-carries-the-sites-files.md`, which settles what this record left open.
 Decided by Stephen on 2026-12-26, when the review of a change to the country check asked whether its tests may use Wrangler.
 He chose to move the site to workerd, starting once that change is merged, over the reviewer's and the builder's recommendation to keep Wrangler for the tests only.
 That change refused blocked visitors the whole site and was replaced before it was merged by `2026-12-27-unauthorized-jurisdictions-view-under-a-banner.md`, which took over its tests, so the move now follows that one.

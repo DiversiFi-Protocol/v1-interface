@@ -7,7 +7,7 @@
 Tier-1 anchor: `docs/app.md`, "Dependencies".
 
 `vite`, `react-router-dom`, `postcss` and `wagmi` are pinned and recorded, and so is every package forced past an advisory for the packages that use it.
-So is `wrangler`, which only the browser tests that serve a build through the site's Worker run; it has a package file and a lockfile of its own in `browser-e2e/wrangler/`.
+So is `workerd`, which only the browser tests that visit the site's Worker run.
 The other direct dependencies are still ranges in `package.json` and have no record here.
 
 On 2026-12-26 `pnpm audit` reported no critical and no high advisory for the app's lockfile, and 2 moderate, both for `uuid` (see "Advisories that remain").
@@ -157,40 +157,42 @@ The 222 keeps ConnectKit as part of the app, since the app ships it; leaving Con
 Both counts come from the lockfile's snapshot dependencies, with `wagmi`, `@wagmi/connectors` and `@wagmi/core` not walked from the rest of the project.
 `@wagmi/connectors` names `@coinbase/wallet-sdk` by its alias `cbw-sdk`, and the count follows that alias; a walk that misses it finds 25 fewer versions.
 
-## wrangler 4.176.2
+## workerd 1.20261217.1
 
-Audited 2026-12-26.
-Pinned exactly in `browser-e2e/wrangler/package.json`, with a lockfile that pins the 83 packages it installs.
-It is no part of the app or of its build: `pnpm test:worker` and the `jurisdiction` and `testnet-build` projects of `pnpm test:browser` install it and run its local server, `wrangler dev`, with no Cloudflare token.
-The sites' deploys use the Wrangler that Cloudflare's build brings.
-It stays until the site moves to workerd.
+Audited 2026-12-28.
+Pinned exactly, the version the pinned Wrangler ran, so the tests stay on the runtime they ran on.
+Cloudflare runs the same program, and `scripts/serve-site.mjs` runs the site's Worker in it for `pnpm test:worker` and for the `jurisdiction` and `testnet-build` projects of `pnpm test:browser` (`serving.md`, "The local server").
 Decided in: `docs/decisions/2026-12-26-the-site-moves-from-wrangler-to-workerd.md`.
 
 ### What it replaced, and why
 
-Nothing: the country check had no test.
-Why it is kept apart from the app's own packages is in `docs/decisions/2026-12-27-unauthorized-jurisdictions-view-under-a-banner.md`.
+`wrangler` 4.176.2 and the 82 packages it brought, which had a package file and a lockfile of their own in `browser-e2e/wrangler/`.
+The Wrangler that Cloudflare's build brought deployed the sites; `scripts/deploy-site.mjs` replaces it and uses no package but `vite`.
 
 ### Checks
 
-- Advisories: `pnpm audit` reports none for any of the 83 packages.
-- Registry signatures verify for all 83, and so does the provenance of the 25 that have it.
-- Provenance: `wrangler` was published from Cloudflare's own repository, `cloudflare/workers-sdk`.
-- Install scripts: `workerd` and `esbuild` have one.
-  Each checks its own program for this computer and downloads it from the npm registry where the install left it out.
-- Changes: there is no earlier audit to diff against, and the source was not read.
+- Tree: the lockfile gains six entries, `workerd` and its program for each of five kinds of computer, of which one is installed: two packages, 154 MB on Linux x64, nearly all of it the program.
+- Advisories: OSV reports none for `workerd` or for its Linux x64 and macOS Arm programs, and `npm audit` none for the two installed.
+- Registry signatures verify for `workerd` and its macOS Arm program, and the registry's integrity hashes match the lockfile's.
+- Provenance: `workerd` and both of those programs were built by `cloudflare/workerd`'s own `release.yml` workflow on `main`, at commit `12d79f4236ce9115700f348e7fb9dbd31246c6fc`, on GitHub's computers.
+- Install script: one, read whole.
+  It links the program for this computer into place and runs it once for its version.
+  Only where the install left that program out does it fetch the same version from the npm registry.
+- Reach: it runs on the computer that runs the tests, serving this project's own build on 127.0.0.1.
+  Nothing of it is in the app or in what a deploy uploads, and a deploy never runs it or shows it the Cloudflare token.
+- Changes: Wrangler's audit covered the same version; the program's source was not read.
 
 ### Fork decision
 
 Not forked.
-Only the number of packages is high, the publisher is credible, and workerd replaces it.
+The size is the runtime itself, so a fork could only rebuild it, in place of a release process that proves where the program came from.
 
-| Criterion        | Score  | Evidence                                                                                            |
-| ---------------- | ------ | --------------------------------------------------------------------------------------------------- |
-| Sub-dependencies | high   | 83 packages, 2 of them with install scripts                                                         |
-| Surface area     | medium | 278 MB installed, over half of it the `workerd` program; only the local server is used              |
-| Attack value     | medium | runs on a developer's computer during the tests; holds no token and writes nothing that is deployed |
-| Author           | high   | Cloudflare, releasing from its own repository with provenance                                       |
+| Criterion        | Score  | Evidence                                                                                     |
+| ---------------- | ------ | -------------------------------------------------------------------------------------------- |
+| Sub-dependencies | low    | one, its own program for this computer, from the same release                                |
+| Surface area     | medium | one compiled program of a whole runtime; the tests use one Worker and one address of it      |
+| Attack value     | medium | runs on a developer's computer during install and tests; every Wrangler user installs it too |
+| Author           | high   | Cloudflare, releasing from its own repository with provenance                                |
 
 ## Packages forced to a version
 

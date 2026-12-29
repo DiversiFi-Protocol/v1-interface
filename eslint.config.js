@@ -15,7 +15,6 @@ export default tseslint.config(
       'build',
       'coverage',
       '.e2e',
-      '.wrangler',
       'test-results',
       'playwright-report',
     ],

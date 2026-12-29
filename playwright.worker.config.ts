@@ -1,16 +1,16 @@
 import { defineConfig, devices } from '@playwright/test';
 
 import {
-  INSTALL_WRANGLER,
+  MADE_UP_BLOCKCHAIN_KEY,
   serveThroughWorker,
   WORKER_BUILD_DIR,
-  WRANGLER_STAYS_LOCAL,
 } from './browser-e2e/servers';
 
 /**
- * Tests of the Cloudflare Worker in front of app.diversifi.tech (`*.worker.spec.ts`): the mainnet production build,
- * served by the Worker with the settings it is deployed with (`wrangler.mainnet.jsonc`), in Cloudflare's own runtime on
- * this computer. They need no chain, so they have a config of their own beside `playwright.config.ts`.
+ * Tests of the Cloudflare Worker that serves app.diversifi.tech and of the command that deploys it
+ * (`*.worker.spec.ts`): the mainnet production build in the Worker a deploy uploads, with that site's settings, in
+ * Cloudflare's own runtime on this computer. They need no chain, so they have a config of their own beside
+ * `playwright.config.ts`.
  *
  * Plain version: these open the real website's program on this computer and visit it as people from different countries.
  */
@@ -33,16 +33,11 @@ export default defineConfig({
   },
   webServer: {
     command:
-      `${INSTALL_WRANGLER} && ` +
       `pnpm exec vite build --mode mainnet --outDir ${WORKER_BUILD_DIR} --emptyOutDir --logLevel warn && ` +
-      serveThroughWorker({
-        settings: 'wrangler.mainnet.jsonc',
-        buildDir: WORKER_BUILD_DIR,
-        port: workerPort,
-      }),
+      serveThroughWorker({ site: 'mainnet', buildDir: WORKER_BUILD_DIR, port: workerPort }),
     url: `http://127.0.0.1:${workerPort}`,
     reuseExistingServer: false,
     timeout: 300_000,
-    env: WRANGLER_STAYS_LOCAL,
+    env: { VITE_ALCHEMY_API_KEY: MADE_UP_BLOCKCHAIN_KEY },
   },
 });

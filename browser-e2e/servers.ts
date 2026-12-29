@@ -35,32 +35,28 @@ export const WORKER_BUILD_DIR = 'node_modules/.e2e-worker-build';
 /** The local chain's app as the Worker serves it, for the specs of what a visitor from each place can send. */
 export const JURISDICTION_BUILD_DIR = 'node_modules/.e2e-jurisdiction-build';
 
-const WRANGLER_DIR = 'browser-e2e/wrangler';
-
-/** Installs the Wrangler pinned for the tests, which is kept out of the app's own packages. */
-export const INSTALL_WRANGLER = `pnpm --dir ${WRANGLER_DIR} install --frozen-lockfile --prefer-offline`;
-
 /**
- * Serves a build through the site's own Worker, with the settings it is deployed with, in Cloudflare's runtime on this
- * computer.
+ * Serves a build through a site's own Worker, exactly as a deploy uploads it, in Cloudflare's runtime on this computer
+ * (`scripts/serve-site.mjs`).
  */
 export const serveThroughWorker = ({
-  settings,
+  site,
   buildDir,
   port,
 }: {
-  settings: 'wrangler.mainnet.jsonc' | 'wrangler.testnet.jsonc';
+  site: 'mainnet' | 'testnet';
   buildDir: string;
   port: number;
-}) =>
-  `${WRANGLER_DIR}/node_modules/.bin/wrangler dev --config ${settings} --assets ${buildDir} ` +
-  `--ip 127.0.0.1 --port ${port} --show-interactive-dev-session=false`;
+}) => `node scripts/serve-site.mjs --site ${site} --build ${buildDir} --port ${port}`;
 
-/** Without these, Wrangler asks Cloudflare where this computer is and reports its use. */
-export const WRANGLER_STAYS_LOCAL = {
-  CLOUDFLARE_CF_FETCH_ENABLED: 'false',
-  WRANGLER_SEND_METRICS: 'false',
-};
+/**
+ * The key for reading the blockchain that the Worker's tests build the app with. A deploy refuses a build without one,
+ * and its test compares what goes out with the build the other tests visit, so both are given this one.
+ */
+export const MADE_UP_BLOCKCHAIN_KEY = 'a-made-up-key-that-reads-nothing';
+
+/** Where the server above keeps the modules it runs. */
+export const modulesServedAt = (port: number) => `node_modules/.serve-site/${port}/modules`;
 
 /** The port the specs run their indexer on, which the indexer project's app is told. */
 export const INDEXER_PORT = Number(process.env.E2E_INDEXER_PORT ?? 8592);

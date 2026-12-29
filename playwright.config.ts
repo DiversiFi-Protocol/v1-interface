@@ -4,14 +4,12 @@ import { readFileSync } from 'node:fs';
 import {
   DEVNET_WALLET_LABELS,
   INDEXER_PORT,
-  INSTALL_WRANGLER,
   JURISDICTION_BUILD_DIR,
   MAINNET_BUILD_DIR,
   PLAIN_HTTP_HOST,
   serveThroughWorker,
   SITE_CHAIN_RPC_PATH,
   TESTNET_BUILD_DIR,
-  WRANGLER_STAYS_LOCAL,
 } from './browser-e2e/servers';
 
 /**
@@ -252,24 +250,21 @@ export default defineConfig({
       // The production bundle, as `pnpm build:testnet` makes it for testnet.diversifi.tech, behind that site's own
       // Worker: a page no Worker has marked sends nothing, and the specs redeem on it.
       command:
-        `${INSTALL_WRANGLER} && ` +
         `pnpm exec vite build --mode testnet --outDir ${TESTNET_BUILD_DIR} --emptyOutDir --logLevel warn && ` +
         serveThroughWorker({
-          settings: 'wrangler.testnet.jsonc',
+          site: 'testnet',
           buildDir: TESTNET_BUILD_DIR,
           port: testnetBuildAppPort,
         }),
       url: `http://127.0.0.1:${testnetBuildAppPort}`,
       reuseExistingServer: false,
       timeout: 300_000,
-      env: WRANGLER_STAYS_LOCAL,
     },
     {
       command:
-        `${INSTALL_WRANGLER} && ` +
         `pnpm exec vite build --mode e2e --outDir ${JURISDICTION_BUILD_DIR} --emptyOutDir --logLevel warn && ` +
         serveThroughWorker({
-          settings: 'wrangler.mainnet.jsonc',
+          site: 'mainnet',
           buildDir: JURISDICTION_BUILD_DIR,
           port: jurisdictionAppPort,
         }),
@@ -280,7 +275,6 @@ export default defineConfig({
         VITE_LOCAL_VAULTS: vaultListWithInstantVault(),
         VITE_LOCAL_DEPLOYMENT: wired('E2E_DIVERSIFI_DEPLOYMENT'),
         VITE_LOCAL_EXTRA_FUND_RECORDS: wired('E2E_DIVERSIFI_EXTRA_FUNDS'),
-        ...WRANGLER_STAYS_LOCAL,
       },
     },
   ],

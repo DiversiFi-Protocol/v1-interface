@@ -1,6 +1,6 @@
 # Visitors from an unauthorized jurisdiction view the app under a banner and cannot transact
 
-Status: decided.
+Status: decided; its choice to keep the Worker away from the built files is replaced by `2026-12-28-the-worker-carries-the-sites-files.md`.
 Decided by Stephen on 2026-12-27: "instead of entirely blocking a jursidiction for the diversifi site, just show a banner at the top that says "you are accessing this app from an unauthorized jursidiction" and block any transacting".
 From a written plan he also chose which places count, the same banner for the places under near-total United States sanctions, and the new wording of the terms.
 On 2026-12-28 he chose the new date of the DFiUSD Mint User Agreement.

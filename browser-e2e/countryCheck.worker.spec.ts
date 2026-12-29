@@ -3,11 +3,11 @@ import { spawn } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { serveThroughWorker, WORKER_BUILD_DIR, WRANGLER_STAYS_LOCAL } from './servers';
+import { serveThroughWorker, WORKER_BUILD_DIR } from './servers';
 import { visitorFrom, type VisitorPlace } from './visitor';
 
 /**
- * What the Worker in front of app.diversifi.tech (`worker/index.ts`), as wrangler.mainnet.jsonc deploys it
+ * What the Worker that serves app.diversifi.tech (`worker/index.ts`), as a deploy uploads it
  * (playwright.worker.config.ts), tells the app about where a visitor is.
  *
  * Intent (docs/decisions/2026-12-27-unauthorized-jurisdictions-view-under-a-banner.md): every visitor gets the app; a
@@ -88,6 +88,7 @@ const PAGES = [
   '/terms/GeneralTerms',
   '/blocked',
   '/no-such-page?from=somewhere',
+  '/assets/no-such-file.js',
 ];
 
 const OPENS_A_PAGE = { Accept: 'text/html,application/xhtml+xml' };
@@ -159,18 +160,13 @@ for (const document of ['GeneralTerms', 'DFiUSDMintUserTerms']) {
   });
 }
 
-test('a page a browser kept from before the site marked its pages is replaced by a marked one', async ({
+test('a page a browser kept is never reopened as it was, whatever version tag it asks with', async ({
   baseURL,
   request,
 }) => {
-  // A missing file under /assets/ is answered with the app's page without the Worker, so with the page's version tag.
-  const unmarked = await request.get(`${baseURL}/assets/no-such-file.js`);
-  expect(markOf(await unmarked.text())).toBeUndefined();
-  const { etag } = unmarked.headers();
-  expect(etag).toBeTruthy();
-
   const reopened = await request.get(`${baseURL}/`, {
-    headers: { ...OPENS_A_PAGE, ...visitorFrom({ country: 'US' }), 'If-None-Match': etag },
+    // The asterisk names any copy at all, so also one kept from before the site marked its pages.
+    headers: { ...OPENS_A_PAGE, ...visitorFrom({ country: 'US' }), 'If-None-Match': '*' },
   });
   expect(reopened.status()).toBe(200);
   expect(markOf(await reopened.text())).toBe('blocked');
@@ -206,10 +202,10 @@ test('a font the browser holds is not sent again', async ({ baseURL, request }) 
 
 test('testnet.diversifi.tech marks everyone allowed', async ({ request }) => {
   const port = Number(process.env.E2E_WORKER_PORT ?? 5201) + 1;
-  const server = spawn(
-    serveThroughWorker({ settings: 'wrangler.testnet.jsonc', buildDir: WORKER_BUILD_DIR, port }),
-    { shell: true, detached: true, env: { ...process.env, ...WRANGLER_STAYS_LOCAL } }
-  );
+  const server = spawn(serveThroughWorker({ site: 'testnet', buildDir: WORKER_BUILD_DIR, port }), {
+    shell: true,
+    detached: true,
+  });
   try {
     const url = `http://127.0.0.1:${port}/`;
     await expect(async () => {

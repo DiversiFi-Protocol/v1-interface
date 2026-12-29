@@ -1,8 +1,8 @@
 # The Vaults section
 
-> **This file owns:** the vault list and its per-network config, the routes and nav entries of the Vaults section, the USD Prime depositor page as v1 implements it (what it reads, routes and sends, and what it leaves out), its investments pie and what it reads from the indexer, the pages of the other vault kinds, how the wallet's requests are listed, the browser end-to-end tests and their chain, the ABI sync, and the Cloudflare deploy and preview settings.
+> **This file owns:** the vault list and its per-network config, the routes and nav entries of the Vaults section, the USD Prime depositor page as v1 implements it (what it reads, routes and sends, and what it leaves out), its investments pie and what it reads from the indexer, the pages of the other vault kinds, how the wallet's requests are listed, the browser end-to-end tests and their chain, and the ABI sync.
 >
-> **This file does NOT own:** the USD Prime contracts' rules (dfi-vaults' `docs/usd-prime-vault.md` and its `docs/reference/usd-prime-*.md`), or the reasoning behind the page's design, which v2-interface's docs and this repository's decision records hold.
+> **This file does NOT own:** how the sites are served and deployed (`serving.md`), the USD Prime contracts' rules (dfi-vaults' `docs/usd-prime-vault.md` and its `docs/reference/usd-prime-*.md`), or the reasoning behind the page's design, which v2-interface's docs and this repository's decision records hold.
 >
 > **If you find a claim in this file's scope stated somewhere else, the other copy is the one to change.**
 
@@ -286,10 +286,3 @@ Decided in: `docs/decisions/2026-12-09-vault-requests-read-from-the-contracts.md
 
 `pnpm sync:usd-prime-abis` regenerates `src/abi/usdPrimeVault.ts`, `usdPrimeDepositScreener.ts`, `usdPrimeWithdrawalScreener.ts` and `usdPrimeLens.ts` from a built dfi-vaults checkout with `forge inspect`, recording the commit (`USD_PRIME_CONTRACTS_COMMIT` names it for an exported tree that is not a git checkout); `--check` fails when a file is out of date.
 Generated from dfi-vaults `afc85975`.
-
-## Deploys and previews
-
-- Cloudflare Workers Builds deploys `wrangler.mainnet.jsonc` from `main` to app.diversifi.tech, and runs `wrangler versions upload` for every other branch, served at `https://<branch>-v1-interface.bravo-labs-admin.workers.dev` behind Cloudflare Access.
-- Decided and not built yet: app.diversifi.tech moves to workerd and a deploy script of this repository's own, which replaces Workers Builds' deploys and previews of it.
-  Decided in: `docs/decisions/2026-12-26-the-site-moves-from-wrangler-to-workerd.md`.
-- `wrangler.mainnet.jsonc` states `"preview_urls": true` and `"workers_dev": false`, the live values, so a deploy cannot change them by default.

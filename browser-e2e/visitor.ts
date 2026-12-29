@@ -4,10 +4,10 @@ import type { Page } from '@playwright/test';
 export type VisitorPlace = { country?: string; regionCode?: string };
 
 /**
- * Tells the local Worker where the visitor is. Wrangler's local server takes from this header what Cloudflare works out
- * from the visitor's address, and reads a request without it as one from the United States.
+ * Tells the local Worker where the visitor is: its server (`scripts/serve-site.mjs`) takes from this header what
+ * Cloudflare works out from the visitor's address.
  */
-export const visitorFrom = (place: VisitorPlace) => ({ 'MF-CF-Blob': JSON.stringify(place) });
+export const visitorFrom = (place: VisitorPlace) => ({ 'X-Test-CF-Blob': JSON.stringify(place) });
 
 /**
  * Has every request of the page to the site come from `place`, and lets a test move the visitor while the page is open.
