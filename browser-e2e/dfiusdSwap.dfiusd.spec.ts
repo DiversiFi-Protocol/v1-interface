@@ -10,10 +10,11 @@ import {
   http,
   maxUint160,
   maxUint256,
+  numberToHex,
   parseAbi,
   parseUnits,
 } from 'viem';
-import { hardhat } from 'viem/chains';
+import { hardhat, mainnet } from 'viem/chains';
 
 import {
   balanceOf,
@@ -26,7 +27,13 @@ import {
   world,
 } from './chain';
 import { expect, test } from './test';
-import { failTransactionAfter, openConnected, rejectNextTransaction } from './wallet';
+import {
+  failTransactionAfter,
+  moveWalletToNetwork,
+  openConnected,
+  rejectNextTransaction,
+  walletNetwork,
+} from './wallet';
 
 /*
  * Swapping DFiUSD while other people trade in the same pool. Intent: a swap says the least it will pay, 0.05% under its
@@ -415,6 +422,45 @@ test('a swap declined in the wallet after the pool moved is tried again at a new
     });
     await expect(swapScreenOf(page).getByText('swap confirmed.')).toBeVisible();
     expect(await leastSentIn(swap)).toBe(newLeast);
+  });
+});
+
+test('a declined swap is not asked for again by itself when the wallet changes network and comes back', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await approveForSwaps(otherTrader, indexToken);
+    const sold = parseUnits('1000', DFIUSD_DECIMALS);
+    const least = leastUnder(await quoteOf(indexToken, [tokens.mUSDC], sold));
+
+    await openReview(page, true, 'mUSDC', '1000');
+    await expect(walletRequests(page)).toHaveText('approve + Permit2 approval + swap');
+    await failTransactionAfter(page, 2, 'decline');
+    await swapScreenOf(page).getByRole('button', { name: 'confirm' }).click();
+    await expect(whatHappened(page)).toContainText(
+      'you rejected the request in your wallet. nothing was sent.'
+    );
+
+    // Small enough that the declined swap would still land at its old least, were it sent.
+    const otherSale = parseUnits('4000', DFIUSD_DECIMALS);
+    expect(await succeeded(await sendOtherTrade(indexToken, tokens.mUSDC, otherSale))).toBe(true);
+    const newLeast = leastUnder(await quoteOf(indexToken, [tokens.mUSDC], sold));
+    expect(newLeast).toBeLessThan(least);
+    await expect(statedLeast(page)).toHaveText(
+      inCentsRoundedDown(newLeast, COIN_DECIMALS, 'mUSDC'),
+      NEXT_QUOTE
+    );
+
+    await withMiningPaused(async () => {
+      await moveWalletToNetwork(page, numberToHex(mainnet.id));
+      // The app asks the wallet back to its own network by itself.
+      await expect.poll(() => walletNetwork(page)).toBe(numberToHex(hardhat.id));
+      await tryAgain(page).click();
+      const swap = await waitForVisitorsTransaction(swapVenue.universalRouter);
+      expect(await leastSentIn(swap)).toBe(newLeast);
+      await testClient.mine({ blocks: 1 });
+    });
+    await expect(swapScreenOf(page).getByText('swap confirmed.')).toBeVisible();
   });
 });
 

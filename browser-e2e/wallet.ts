@@ -166,7 +166,7 @@ export async function failTransactionAfter(
 export const rejectNextTransaction = (page: Page) => failTransactionAfter(page, 0, 'decline');
 
 /** Asks the test wallet something from outside the app, as its own window does when a person picks something in it. */
-const askWallet = (page: Page, method: string, params: unknown[]) =>
+const askWallet = (page: Page, method: string, params: unknown[] = []) =>
   page.evaluate(
     async (call) => {
       type Announcement = CustomEvent<{
@@ -178,7 +178,7 @@ const askWallet = (page: Page, method: string, params: unknown[]) =>
         );
         window.dispatchEvent(new Event('eip6963:requestProvider'));
       });
-      await wallet.provider.request(call);
+      return wallet.provider.request(call);
     },
     { method, params }
   );
@@ -192,6 +192,9 @@ export const moveWalletToAccount = async (page: Page, account: Address) => {
   await askWallet(page, 'test_selectAccount', [account]);
   await page.getByRole('button', { name: `connected as ${account}. disconnect` }).waitFor();
 };
+
+/** The network the test wallet is on now, as its chain id in hex. */
+export const walletNetwork = (page: Page) => askWallet(page, 'eth_chainId');
 
 /**
  * Puts the test wallet, holding `account`, in every page opened from here on, connected only once `connectWallet` runs.

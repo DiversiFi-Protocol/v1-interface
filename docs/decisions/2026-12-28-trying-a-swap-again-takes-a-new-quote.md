@@ -21,19 +21,22 @@ The confirmed page showed the quote as the amount received, up to 0.05% more tha
   One press then sends the swap at that least.
 - The new steps are read from the chain, so approvals that already went through are not asked for again.
 - An approval that stops, a mint and a redemption still resume where they stopped.
+- After any step stops, the wallet is asked for nothing more until the person presses "try again".
 - The confirmed page states what the swap's receipt says the wallet was sent, rounded down to the cent.
 - A swap the person cancels or replaces in the wallet before it is mined is not confirmed.
 - When the wallet's answer is lost, the page says the swap may have been sent and to check the wallet, as the vault forms do, instead of saying it did not go through.
 
 ## Reasoning
 
-- The count of stopped swaps is part of what the quote and the steps are stored under (`attempt` in `useGetSwapQuote` and `useSwapSteps`), so nothing read before a swap stopped can be shown or sent after it, whatever order the answers arrive in.
+- The count of stopped swaps is part of what the quote and the steps are stored under (`attempt` in `useGetSwapQuote` and `useSwapSteps`), so while the page stays open, nothing read before a swap stopped can be shown or sent after it, whatever order the answers arrive in.
 - Wallets warn about a swap that would fail, and the person declines it there, so a declined swap needs a new quote as much as a reverted one.
 - A mint or redemption reads its limits as it is sent, so sending it again never carries an old limit.
 - The swap is followed with the wait the vault forms and the v2 router use (`waitForTransactionConfirmation`).
   The wait it used before took a cancellation, an empty transfer mined in the swap's place, for the swap.
 - A swap sent again with an old least was often refused when the first one had landed after all, because the first had moved the pool.
   With a new quote it goes through, so the page must not call a swap failed when it cannot know.
+- The steps of a job run one after another by themselves, so that must not follow the page's connection to the wallet, which is renewed when the wallet changes network or account.
+  When it did, the renewal ran the stopped step again, and the wallet was asked for the old swap with nobody pressing.
 - The receipt is read as part of the swap, so the amount is there when the page turns to "swap confirmed.", and other transfers to the wallet do not change it.
 
 ## Alternatives considered
