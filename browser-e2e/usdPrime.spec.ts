@@ -429,6 +429,57 @@ test('what was typed before a wallet connects stays in both request forms while 
   });
 });
 
+// Intent: the same decision record: an amount typed with no wallet is newer than a send its wallet had finished, and a
+// send still running locks the form whatever was typed.
+test('an amount typed with no wallet stays when the wallet that connects had declined an earlier one, and gives way to one still being sent', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await giveShares(whitelistedHolder, '600');
+    await installWallet(page, whitelistedHolder);
+    await page.goto(vaultPath);
+    await connectWallet(page, whitelistedHolder);
+    await waitForWalletRead(page, 'vault');
+    const amount = page.getByTestId('usd-prime-withdrawal-amount');
+    const submit = page.getByTestId('usd-prime-withdrawal-submit');
+    const failure = page.getByTestId('usd-prime-withdrawal-failure');
+    const typeWithNoWalletAndReconnect = async (shares: string) => {
+      await disconnectWallet(page, whitelistedHolder);
+      await amount.fill(shares);
+      await connectWallet(page, whitelistedHolder);
+      await waitForWalletRead(page, 'vault');
+    };
+
+    await amount.fill('200');
+    await rejectNextTransaction(page);
+    await submit.click();
+    await expect(failure).toHaveText(
+      'You declined the request in your wallet, so nothing was sent.'
+    );
+    await typeWithNoWalletAndReconnect('150');
+    await expect(submit).toBeEnabled();
+    await expect(amount).toHaveValue('150');
+    await expect(failure).toHaveCount(0);
+
+    const transactionsSent = () =>
+      publicClient.getTransactionCount({ address: whitelistedHolder, blockTag: 'pending' });
+    const sentBefore = await transactionsSent();
+    await withMiningPaused(async () => {
+      await submit.click();
+      await expect.poll(transactionsSent).toBe(sentBefore + 1);
+      await typeWithNoWalletAndReconnect('120');
+      await expect(amount).toHaveValue('150');
+      await expect(amount).toBeDisabled();
+      await expect(submit).toBeDisabled();
+      await testClient.mine({ blocks: 1 });
+    });
+    await expect(amount).toHaveValue('', { timeout: 60_000 });
+    const ids = await vaultRedeemRequests(whitelistedHolder);
+    expect(ids).toHaveLength(1);
+    expect((await redeemRecord(ids[0])).amount).toBe(parseUnits('150', 18));
+  });
+});
+
 // Intent: the same decision record: an amount asked with one wallet is never offered to another.
 test('an amount typed with one wallet waits for that wallet and is not there for another', async ({
   page,

@@ -256,6 +256,7 @@ function UsdPrimeRequestForm({
   // The wallet the amount belongs to: the one it was typed or picked with, or the first to connect after it was typed
   // with none.
   const [amountOwner, setAmountOwner] = useState(address);
+  const isTypedWithNoWallet = amountOwner == null && amount !== '';
   const network = useWalletNetwork();
 
   // Its refusals are worded for one token ("USDC has 6 decimal places"), which "shares" cannot stand in for.
@@ -311,17 +312,24 @@ function UsdPrimeRequestForm({
     flowKey: vaultFlowKey(entry.address, `usd-prime-${direction}`, address),
     actionLabel,
     onSucceeded: clear,
+    // It is newer than any send that the wallet which connects had finished by then.
+    forgetsFinished: isTypedWithNoWallet,
   });
   const busy = flow.isRunning;
   // Another wallet than the amount's starts empty, since the amount was weighed against a balance that is not its own.
   // Done before the stored send is taken in below, so a send of the wallet that connects still takes the field.
-  if (address != null && address !== amountOwner) {
+  if (address != null && address !== amountOwner && (busy || !isTypedWithNoWallet)) {
     setAmountOwner(address);
     if (amountOwner != null) {
       clear();
       flow.clearSucceeded();
     }
   }
+  // An amount typed with no wallet gets its owner only here, after the wallet's finished send was left out of a whole
+  // render and forgotten: with an owner sooner, that send would take the field.
+  useEffect(() => {
+    if (address != null) setAmountOwner((owner) => owner ?? address);
+  }, [address]);
   // The split being sent, kept with the flow while it runs: the reads that refresh after its first request change what
   // would be offered now, and the pressed button must stay as it was.
   const sendingSplit = busy ? flow.inputs?.split : undefined;

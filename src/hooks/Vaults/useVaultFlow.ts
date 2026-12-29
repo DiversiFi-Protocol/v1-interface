@@ -29,14 +29,22 @@ export function useVaultFlow<Inputs = undefined>({
   flowKey,
   actionLabel,
   onSucceeded,
+  forgetsFinished = false,
 }: {
   flowKey: string | undefined;
   /** Names the action in the toast for a failure nothing on screen shows. */
   actionLabel: string;
   onSucceeded?: () => void;
+  /** Leaves out and forgets a flow that no longer runs, for a form that holds something newer than what it sent. */
+  forgetsFinished?: boolean;
 }) {
   const snapshot = useCallback(() => getVaultFlow<Inputs>(flowKey), [flowKey]);
-  const flow = useSyncExternalStore(subscribeToVaultFlows, snapshot, snapshot);
+  const stored = useSyncExternalStore(subscribeToVaultFlows, snapshot, snapshot);
+  const isForgotten = forgetsFinished && stored != null && stored.status !== 'running';
+  const flow = isForgotten ? undefined : stored;
+  useEffect(() => {
+    if (isForgotten) dismissVaultFlow(flowKey);
+  }, [isForgotten, flowKey]);
   const { isWalletReady, refusal, requestWallet } = useTransactingWallet();
 
   const succeededCallback = useRef(onSucceeded);
