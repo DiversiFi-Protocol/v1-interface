@@ -1,4 +1,4 @@
-import type { Page, Route } from '@playwright/test';
+import type { Locator, Page, Route } from '@playwright/test';
 import {
   type Address,
   createWalletClient,
@@ -190,6 +190,17 @@ const swapScreenOf = (page: Page) => page.getByRole('region', { name: 'swap, min
 const statedLeast = (page: Page) => page.getByTestId('dfiusd-swap-least');
 const walletRequests = (page: Page) => page.getByTestId('dfiusd-wallet-requests');
 const tryAgain = (page: Page) => swapScreenOf(page).getByRole('button', { name: 'try again' });
+/** Records every text `row` shows from now on, however briefly. */
+const recordTexts = (row: Locator) =>
+  row.evaluateHandle((element) => {
+    const shown = [element.textContent];
+    new MutationObserver(() => shown.push(element.textContent)).observe(element, {
+      characterData: true,
+      childList: true,
+      subtree: true,
+    });
+    return shown;
+  });
 const whatHappened = (page: Page) => swapScreenOf(page).getByRole('alert');
 /** The amount beside "you received" on the confirmed page. */
 const statedReceived = (page: Page) =>
@@ -320,14 +331,17 @@ test('a swap that would pay less than its least does not go through, and can be 
 
     const newLeast = leastUnder(await quoteOf(tokens.mUSDC, [indexToken], paid));
     expect(newLeast).toBeLessThan(await leastSentIn(refusedSwap));
-    await expect(statedLeast(page)).toHaveText(
-      inCentsRoundedDown(newLeast, DFIUSD_DECIMALS, 'DFiUSD')
-    );
+    const newLeastInWords = inCentsRoundedDown(newLeast, DFIUSD_DECIMALS, 'DFiUSD');
+    await expect(statedLeast(page)).toHaveText(newLeastInWords);
     await expect(walletRequests(page)).toHaveText('swap');
 
     const secondSwap = await withMiningPaused(async () => {
+      const leastsShown = await recordTexts(statedLeast(page));
+      const requestsShown = await recordTexts(walletRequests(page));
       await tryAgain(page).click();
       const visitorsSwap = await waitForVisitorsTransaction(swapVenue.universalRouter);
+      expect(new Set(await leastsShown.jsonValue())).toEqual(new Set([newLeastInWords]));
+      expect(new Set(await requestsShown.jsonValue())).toEqual(new Set(['swap']));
       await testClient.mine({ blocks: 1 });
       return visitorsSwap;
     });
@@ -531,18 +545,6 @@ test('a swap whose wallet answer is lost is said to have maybe been sent, not to
   });
 });
 
-/** Records every text the wallet requests row shows from now on, however briefly. */
-const recordWalletRequests = (page: Page) =>
-  walletRequests(page).evaluateHandle((row) => {
-    const shown = [row.textContent];
-    new MutationObserver(() => shown.push(row.textContent)).observe(row, {
-      characterData: true,
-      childList: true,
-      subtree: true,
-    });
-    return shown;
-  });
-
 test('the least stated follows the quote until confirm, then stays the one being sent', async ({
   page,
 }) => {
@@ -567,7 +569,7 @@ test('the least stated follows the quote until confirm, then stays the one being
       expect(await succeeded(otherTrade)).toBe(true);
       await waitForVisitorsTransaction(swapVenue.permit2);
 
-      const requestsShown = await recordWalletRequests(page);
+      const requestsShown = await recordTexts(walletRequests(page));
       await expect(expectedPay).not.toHaveText(payAtConfirm, NEXT_QUOTE);
       await expect(statedLeast(page)).toHaveText(leastAtConfirm);
       expect(new Set(await requestsShown.jsonValue())).toEqual(
