@@ -168,6 +168,16 @@ export async function connectWallet(page: Page, account: Address) {
   await page.getByRole('button', { name: `connected as ${account}. disconnect` }).waitFor();
 }
 
+/** Disconnects the wallet connected as `account` through the app's own wallet button. */
+export async function disconnectWallet(page: Page, account: Address) {
+  await page.getByRole('button', { name: `connected as ${account}. disconnect` }).click();
+  await page.getByRole('button', { name: 'connect wallet', exact: true }).first().waitFor();
+}
+
+/** Picks the account the test wallet will connect as, while it is not connected. */
+export const pickAccountInWallet = (page: Page, account: Address) =>
+  askWallet(page, 'test_selectAccount', [account]);
+
 /** Opens `path` with the test wallet connected as `account`, sending as `installWallet` says. */
 export async function openConnected(
   page: Page,
