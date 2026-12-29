@@ -51,8 +51,10 @@ A zero on the screen is therefore a zero the chain answered.
   For buying, selling and redeeming, the balance and max buttons fill in the balance shown, so they use every whole cent held and never ask for more than is held.
 - An unreachable node leaves the hook's query successful with every entry marked failed, and one coin's read can fail while the others answer, so a failed read is told from its own entry: the hook gives that coin `''` for its balance.
 - This holds for the pay line, the balances in the pay-with coin picker, each coin's balance on the mint list and "you can mint up to".
-  That limit is the smallest balance divided by its coin's target share, cut to the cent the same way, less one cent, and it is a dash while any balance or target share it depends on is unread.
-  The target shares are the ones the backing panel draws (`useReserveFigures`).
+- "You can mint up to" is a dash while any balance or figure it depends on is unread.
+  On v2 it is the most the balances cover, mint fee included ("Mint and redeem on v2", below), cut to the cent.
+  On v1, where minting is off, it is the smallest balance divided by its coin's target share, less a cent, without the fee.
+  Those target shares are the ones the backing panel draws (`useReserveFigures`).
 - The balance and max buttons are off while there is no number to fill in.
 - "amount is above your balance." is said only of a balance that was read.
   The review button stays off until every balance the amount is taken from has been read and covers it, so the missing message never lets an uncovered amount through.
@@ -62,7 +64,7 @@ A zero on the screen is therefore a zero the chain answered.
 - `browser-e2e/dfiusdBalances.mainnetBuild.spec.ts` checks all four sides on the Ethereum build against a recording of mainnet (`browser-e2e/recordings/dfiusdForm.json`; making a new one is in `shell.md`, "Browser end-to-end tests"): the balances Ethereum answered, dashes once it stops answering, the balances again, and dashes from the start until its first answer.
   `browser-e2e/dfiusdBalances.dfiusd.spec.ts` runs on the v2 reserve manager, where buying and minting are on.
   It gives a wallet amounts a float cuts wrongly and checks each balance, the mint limit and what both buttons fill in on every side, then redeems all the DFiUSD and finds none left.
-  It also refuses one balance: one coin's, for the picker, the mint list, the mint limit and its return, and DFiUSD's, for selling and redeeming; in all three the review button is on before the balance goes unread, so only the unread balance can turn it off.
+  It also refuses one read: one coin's balance, for the picker, the mint list, the mint limit and its return, the mint fee, for the mint limit and its return, and DFiUSD's balance, for selling and redeeming; each time the review button is on before the read fails, so only the unread figure can turn it off.
 
 Plain version: the page shows your balance only when it has really seen it.
 It shows every whole cent you have and never more than you have.
@@ -115,6 +117,11 @@ Ported from v2-interface's `src/hooks/ReserveManager` (`origin/main`), into `src
 
 - `useRouterMintSteps` and `useRouterBurnSteps` (`routerHooks.ts`) prepare the wallet requests of a mint and a redemption, which `AppScreen` uses where the network's reserve is v2.
 - The quote is v2's exact integer arithmetic: `mintRequirement` (target params, the compounding mint fee, `DECIMAL_SCALE`) and `burnPayout` (the burn fee, available and specific reserves).
+- The mint limit ("you can mint up to") is `mostMintable`: the same sums solved backwards from the wallet's balances, so the fee and the contract's rounding up are counted.
+  The balances cover that amount in every coin, and one unit of the 18th decimal more is more than they cover.
+  A balance divided by its coin's target share alone comes out higher by the fee, and the form refuses it as above the balance.
+  It counts only what the wallet holds: a mint can still be refused for the reserve's own limits, such as its ceiling (`getMaxReserves`).
+  `browser-e2e/dfiusdBalances.dfiusd.spec.ts` compares it with the router's `previewMint` for three fees and wallets, presses it and max, mints that amount, and has one cent more refused.
 - Mint: an approval to the router for each coin short of `mostToPay`, then `mint(amount, [], deadline)` as a dry run, then `mint(amount, mintMaxInputs, deadline)`.
 - Redeem: an approval of DFiUSD to the router if short, then `burn(amount, false, [], deadline)` as a dry run, then `burn(amount, false, burnMinOutputs, deadline)`.
 - Limits allow 1% (`LIMIT_TOLERANCE_PERCENT`) above the quote paid or below the quote received; the deadline is the chain's latest block time plus 1200 seconds (`deadlineFromChainTime`).

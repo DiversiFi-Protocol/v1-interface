@@ -34,6 +34,7 @@ import {
   useGetSwapQuote,
   useSwapSteps,
 } from '@/hooks/BackingPool/swapHook';
+import { useMintLimit } from '@/hooks/ReserveManager/mintRequirement';
 import {
   useRouterBurnSteps,
   useRouterBurnWithdrawalAmounts,
@@ -470,11 +471,14 @@ export default function AppScreen() {
     const d = mintDeposits?.find((a) => a.address.toLowerCase() === asset.address.toLowerCase());
     return d == null ? true : holds(asset, d.depositAmount);
   });
-  // The reserve figures the backing panel draws, so the mint limit and the panel use the same target shares.
+  // "You can mint up to": undefined while a balance or a figure it depends on is not read, since any one of them can be
+  // the smallest. On v2 it comes from the same sums as the deposits above, so the wallet always holds the deposits of
+  // the amount it fills in.
+  const v2MintLimit = useMintLimit({ balances });
+  // On v1, where minting is off, it is display only: the smallest balance ÷ target share, without the fee, by the
+  // target shares the backing panel draws.
   const { rows: reserveRows } = useReserveFigures(FIXED_BASKET);
-  // "You can mint up to": the smallest balance ÷ target share across the basket (display only), and undefined while a
-  // share or a balance it depends on is not read, since any one of them can be the smallest.
-  const maxMint = useMemo(() => {
+  const v1MintLimit = useMemo(() => {
     const caps: BigNumber[] = [];
     for (const row of reserveRows ?? []) {
       if (row.targetShare === 0) continue;
@@ -487,6 +491,7 @@ export default function AppScreen() {
       : undefined;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reserveRows, balBy]);
+  const maxMint = RESERVE_MANAGER_IS_V2 ? v2MintLimit : v1MintLimit;
 
   /* ---------- full-basket redeem (client burnHook) ---------- */
   const burnAmount = isRedeem ? debounced : '';
