@@ -62,7 +62,13 @@ import {
   VENUE_THAT_REVERTS,
   venueWithNoRate,
 } from './usdPrimeChain';
-import { failTransactionAfter, openConnected, rejectNextTransaction } from './wallet';
+import {
+  connectWallet,
+  failTransactionAfter,
+  installWallet,
+  openConnected,
+  rejectNextTransaction,
+} from './wallet';
 
 /**
  * The Vaults section and the USD Prime Vault's page, the way a depositor meets them, on a private chain where
@@ -215,7 +221,7 @@ test('the side menu’s USD Prime entry opens the USD Prime vault’s page', asy
     'Connect a wallet to see how your requests are handled.'
   );
   // Whether this visitor's requests would be checked, and so pay a screening fee, is not known yet.
-  for (const testId of ['usd-prime-deposit', 'usd-prime-withdrawal']) {
+  for (const testId of REQUEST_FORMS) {
     await expectMaxFeeWords(
       page,
       testId,
@@ -228,6 +234,115 @@ test('the side menu’s USD Prime entry opens the USD Prime vault’s page', asy
   // A link to a vault the list does not name is refused rather than read.
   await page.goto(`/vaults/0x000000000000000000000000000000000000dEaD`);
   await expect(page.getByTestId('unknown-vault')).toContainText('not listed on this network');
+});
+
+const REQUEST_FORMS = ['usd-prime-deposit', 'usd-prime-withdrawal'] as const;
+const APPROVED_LIST_WORDS = 'Wallets on DiversiFi’s approved list pay no screening fee.';
+
+const withdrawalScreeningFee = () =>
+  publicClient.readContract({
+    address: USD_PRIME.withdrawalScreener,
+    abi: usdPrimeWithdrawalScreenerAbi,
+    functionName: 'screeningFee',
+  });
+
+const askOnBothForms = async (page: Page) => {
+  await page.getByTestId('usd-prime-deposit-amount').fill('1000');
+  await page.getByTestId('usd-prime-withdrawal-amount').fill('500');
+};
+
+/**
+ * Opens the page with no wallet connected and `account`'s ready to connect, and asks 1,000 USDC of the deposit form and
+ * 500 shares of the withdrawal form. The vault charges percentages, so its fee on a whole request differs from its fee
+ * on what the screening fee leaves of it.
+ */
+const askWithNoWallet = async (page: Page, account: Address) => {
+  await setFees({
+    depositFeeWad: parseUnits('0.01', 18),
+    withdrawalFeeWad: parseUnits('0.01', 18),
+  });
+  await installWallet(page, account);
+  await page.goto(vaultPath);
+  await askOnBothForms(page);
+};
+
+/** Holds what `askWithNoWallet` asked to the minimums and fees the contracts give a checked wallet, or an approved one. */
+const expectRequestFigures = async (page: Page, route: 'screened' | 'vault') => {
+  const isScreened = route === 'screened';
+  const depositFee = isScreened ? await depositScreeningFee() : 0n;
+  const withdrawalFee = isScreened ? await withdrawalScreeningFee() : 0n;
+  const withdrawalFeeShares = isScreened ? await screeningFeeShares() : 0n;
+  const vaultWithdrawalFee = await redeemFee(parseUnits('500', 18) - withdrawalFeeShares);
+  await expect(page.getByTestId('usd-prime-deposit-minimum')).toHaveText(
+    `Minimum ${inUsdc(usdc('100') + depositFee)}`
+  );
+  await expect(page.getByTestId('usd-prime-deposit-expected-fee')).toHaveText(
+    inUsdc(depositFee + (await quotedDepositFee(usdc('1000') - depositFee)))
+  );
+  await expect(page.getByTestId('usd-prime-withdrawal-minimum')).toHaveText(
+    `Minimum ${formatUnitsWithSymbol(parseUnits('100', 18) + withdrawalFeeShares, 18, 'shares', 'up')}`
+  );
+  await expect(page.getByTestId('usd-prime-withdrawal-expected-fee')).toHaveText(
+    inUsdc(withdrawalFee + vaultWithdrawalFee)
+  );
+};
+
+/** Every figure the two forms show for the amounts asked. */
+const requestFigures = (page: Page) =>
+  Promise.all(
+    REQUEST_FORMS.flatMap((testId) =>
+      ['minimum', 'expected-fee', 'expected-received', 'max-fee-value'].map((figure) =>
+        page.getByTestId(`${testId}-${figure}`).textContent()
+      )
+    )
+  );
+
+// Intent: docs/decisions/2026-12-26-usd-prime-forms-count-the-screening-fee-before-a-wallet-connects.md.
+test('with no wallet connected, both request forms show what a checked wallet is asked for, and one that connects sees the same figures', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await askWithNoWallet(page, screenedHolder);
+    await expectRequestFigures(page, 'screened');
+    for (const [testId, screeningFee] of [
+      ['usd-prime-deposit', await depositScreeningFee()],
+      ['usd-prime-withdrawal', await withdrawalScreeningFee()],
+    ] as const) {
+      await expect(page.getByTestId(`${testId}-info-text`)).toContainText(APPROVED_LIST_WORDS);
+      await expect(page.getByTestId(`${testId}-fee-info-text`)).toContainText(
+        `Includes a ${inUsdc(screeningFee)} screening fee, kept even if the request is turned down. ${APPROVED_LIST_WORDS}`
+      );
+    }
+    const beforeConnecting = await requestFigures(page);
+
+    await connectWallet(page, screenedHolder);
+    await expect(page.getByTestId('usd-prime-actions')).toHaveAttribute('data-route', 'screened');
+    await askOnBothForms(page);
+    await expectRequestFigures(page, 'screened');
+    expect(await requestFigures(page)).toEqual(beforeConnecting);
+    // This wallet pays the fee, so neither pop-up speaks of the wallets that do not.
+    for (const testId of REQUEST_FORMS) {
+      await expect(page.getByTestId(testId)).not.toContainText('approved list');
+    }
+  });
+});
+
+// Intent: the same decision record: an approved-list wallet pays no screening fee, so connecting one takes it off.
+test('connecting a wallet on the approved list takes the screening fee off both request forms', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await askWithNoWallet(page, whitelistedHolder);
+    await expectRequestFigures(page, 'screened');
+
+    await connectWallet(page, whitelistedHolder);
+    await expect(page.getByTestId('usd-prime-actions')).toHaveAttribute('data-route', 'vault');
+    await askOnBothForms(page);
+    await expectRequestFigures(page, 'vault');
+    for (const testId of REQUEST_FORMS) {
+      await expect(page.getByTestId(testId)).not.toContainText('screening fee');
+    }
+  });
 });
 
 // Intent: docs/decisions/2026-12-18-usd-prime-settles-in-one-month-with-level-request-forms.md

@@ -135,11 +135,20 @@ export const moveWalletToNetwork = (page: Page, chainIdHex: Hex) =>
     await wallet.provider.request({ method: 'wallet_switchEthereumChain', params: [{ chainId }] });
   }, chainIdHex);
 
-/** Opens `path` with the test wallet connected as `account`, through the app's own connect button and wallet list. */
-export async function openConnected(page: Page, path: string, account: Address) {
-  await page.addInitScript(installTestWallet, { rpcUrl: RPC_URL, account });
-  await page.goto(path);
+/** Puts the test wallet, holding `account`, in every page opened from here on, connected only once `connectWallet` runs. */
+export const installWallet = (page: Page, account: Address) =>
+  page.addInitScript(installTestWallet, { rpcUrl: RPC_URL, account });
+
+/** Connects the installed test wallet on the page as it stands, through the app's own connect button and wallet list. */
+export async function connectWallet(page: Page, account: Address) {
   await page.getByRole('button', { name: 'connect wallet', exact: true }).first().click();
   await page.getByRole('button', { name: /Anvil Test Wallet/ }).click();
   await page.getByRole('button', { name: `connected as ${account}. disconnect` }).waitFor();
+}
+
+/** Opens `path` with the test wallet connected as `account`. */
+export async function openConnected(page: Page, path: string, account: Address) {
+  await installWallet(page, account);
+  await page.goto(path);
+  await connectWallet(page, account);
 }

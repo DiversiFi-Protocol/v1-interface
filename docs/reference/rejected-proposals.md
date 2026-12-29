@@ -76,3 +76,5 @@ Tier-1 anchor: `docs/app.md`.
 - Counting receipt coins of deposits in lending apps without the debt beside them: `docs/decisions/2026-12-26-account-total-counts-coins-chainlink-prices.md`.
 - Only shrinking the percentages under the backing bar, with the labels left at their segments' left ends: `docs/decisions/2026-12-26-backing-bar-labels-in-one-size-under-each-segment.md`.
 - Labels smaller than 11px under the backing bar on a phone: `docs/decisions/2026-12-26-backing-bar-labels-in-one-size-under-each-segment.md`.
+- USD Prime's request forms showing the vault's own figures, with a word about the screening fee, before a wallet connects: `docs/decisions/2026-12-26-usd-prime-forms-count-the-screening-fee-before-a-wallet-connects.md`.
+- USD Prime's request forms with no figures until a wallet connects: `docs/decisions/2026-12-26-usd-prime-forms-count-the-screening-fee-before-a-wallet-connects.md`.

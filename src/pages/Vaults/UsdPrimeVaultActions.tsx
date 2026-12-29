@@ -172,6 +172,10 @@ function RouteNotice({
 
 const SHARE_LOGO = '/brand/usd-prime-share.svg';
 
+/** Said beside the screening fee while no wallet is connected, when the visitor's own route is not known. */
+const APPROVED_LIST_PAYS_NO_SCREENING_FEE =
+  'Wallets on DiversiFi’s approved list pay no screening fee.';
+
 /** Why nothing can be requested right now, whatever the amount, or null. */
 const requestRefusal = (state: UsdPrimeState, direction: 'deposit' | 'withdrawal') => {
   const wallet = state.wallet;
@@ -213,7 +217,10 @@ function UsdPrimeRequestForm({
   direction: 'deposit' | 'withdrawal';
 }) {
   const wallet = state.wallet;
-  const screened = wallet != null && !wallet.isWhitelisted;
+  // A wallet not connected yet may not be on the approved list, so the form counts what a checked request costs, the
+  // higher figures: connecting a wallet can lower what a visitor read here, never raise it
+  // (docs/decisions/2026-12-26-usd-prime-forms-count-the-screening-fee-before-a-wallet-connects.md).
+  const screened = !wallet?.isWhitelisted;
   const isDeposit = direction === 'deposit';
   // The withdrawal form counts in shares and never names the share token's code.
   const tokenSymbol = isDeposit ? vault.assetSymbol : 'shares';
@@ -502,6 +509,7 @@ function UsdPrimeRequestForm({
             The minimum is {shownMinimum}: {minimumReason}.
             {screened &&
               ' A request that would be under the vault’s minimum after the screening fee is handed back whole when it is checked.'}
+            {wallet == null && ` ${APPROVED_LIST_PAYS_NO_SCREENING_FEE}`}
           </span>
         </InfoTip>
       </div>
@@ -577,6 +585,7 @@ function UsdPrimeRequestForm({
               <span>
                 Includes a {inAsset(quote.screeningFee)} screening fee, kept even if the request is
                 turned down.
+                {wallet == null && ` ${APPROVED_LIST_PAYS_NO_SCREENING_FEE}`}
               </span>
             )}
             {shownSplit != null && (
@@ -869,8 +878,6 @@ function AvailableNow({
   isOver: boolean;
 }) {
   const isFloor = cash?.isFloor ?? false;
-  // Without a wallet the route is unknown, and the figure counts what waits to be checked too.
-  const countsScreening = screened || state.wallet == null;
   return (
     <div className={s.formLine}>
       <span className={s.formLineFigure}>
@@ -879,7 +886,7 @@ function AvailableNow({
           <span>
             What the vault could pay out today: its cash and what Aave can hand back now, less the
             withdrawals already waiting ahead of a new request
-            {countsScreening ? ', those waiting to be checked included' : ''}.
+            {screened ? ', those waiting to be checked included' : ''}.
           </span>
           <span>
             It is today’s figure, not a promise: repaid loans, settled deposits and other
