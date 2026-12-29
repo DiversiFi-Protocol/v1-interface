@@ -1,0 +1,1 @@
+USD Prime's Expand details leaving out the smallest checked amounts and the last moment to cancel until a wallet connects: `docs/decisions/2026-12-29-usd-prime-details-say-how-requests-are-handled-before-a-wallet-connects.md`.

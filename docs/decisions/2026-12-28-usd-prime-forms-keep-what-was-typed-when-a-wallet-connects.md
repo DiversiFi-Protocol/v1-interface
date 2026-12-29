@@ -1,6 +1,6 @@
 # USD Prime's request forms keep what was typed when a wallet connects
 
-Status: decided.
+Status: superseded in part by `2026-12-29-usd-prime-details-say-how-requests-are-handled-before-a-wallet-connects.md`: the route text in Expand details no longer says it is being read, since it now holds for a visitor with no wallet too and stays as it is.
 Chosen by the implementing agent on 2026-12-28, open to Stephen's review.
 What had to change was given: an amount typed in a USD Prime request form before a wallet connects must still be there once it has connected.
 What a different wallet should find in the forms was left open.

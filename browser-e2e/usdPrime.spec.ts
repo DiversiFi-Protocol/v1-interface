@@ -220,9 +220,6 @@ test('the side menu’s USD Prime entry opens the USD Prime vault’s page', asy
   await expect(page.getByTestId('vault-page-name')).toContainText('DFiPRIMEUSD');
   // A fresh deployment's seed sets the price at one dollar, read from the chain, to all six of USDC's decimals.
   await expect(page.getByTestId('vault-page-share-price')).toHaveText('1.000000 USDC');
-  await expect(page.getByTestId('usd-prime-route')).toHaveText(
-    'Connect a wallet to see how your requests are handled.'
-  );
   // Whether this visitor's requests would be checked, and so pay a screening fee, is not known yet.
   for (const testId of REQUEST_FORMS) {
     await expectMaxFeeWords(
@@ -545,6 +542,62 @@ test('with no wallet connected, the withdrawal steps describe a request that is 
   await connectWallet(page, screenedHolder);
   await expect(page.getByTestId('usd-prime-actions')).toHaveAttribute('data-route', 'screened');
   await expect(steps).toHaveText(beforeConnecting);
+});
+
+/** The last paragraph of Expand details, about the requests of `wallets`, with the figures the contracts hold. */
+const checkedRequestWords = async (wallets: string) => {
+  const depositFee = await depositScreeningFee();
+  const smallestDeposit = inUsdc(usdc('100') + depositFee);
+  const smallestWithdrawal = formatUnitsWithSymbol(
+    parseUnits('100', 18) + (await screeningFeeShares()),
+    18,
+    'DFiPRIMEUSD',
+    'up'
+  );
+  return (
+    `DiversiFi checks every request from ${wallets} before it enters the vault’s queue. ` +
+    `Each checked deposit costs a screening fee of ${inUsdc(depositFee)} and each checked withdrawal ` +
+    `${inUsdc(await withdrawalScreeningFee())}, taken even if the request is turned down. ` +
+    `Checked deposits start at ${smallestDeposit} and checked withdrawals at ${smallestWithdrawal}, ` +
+    'the vault’s minimums plus the screening fee. You can cancel a request until it has been checked.'
+  );
+};
+
+// Intent: docs/decisions/2026-12-29-usd-prime-details-say-how-requests-are-handled-before-a-wallet-connects.md.
+test('with no wallet connected, Expand details says whose requests are checked and what that costs, and a wallet that connects reads its own case', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    // Its worth in shares goes past the hundredths shown, so a smallest withdrawal rounded down would be too small.
+    await asTimelock({
+      address: USD_PRIME.withdrawalScreener,
+      abi: usdPrimeWithdrawalScreenerAbi,
+      functionName: 'setScreeningFee',
+      args: [usdc('3.333333')],
+    });
+    await installWallet(page, screenedHolder);
+    await page.goto(vaultPath);
+    await page.getByText('Expand details', { exact: true }).click();
+    const details = page.getByTestId('vault-info-details');
+    const route = details.getByTestId('usd-prime-route');
+    const withNoWallet = await checkedRequestWords('a wallet that is not on its approved list');
+    await expect(route).toBeVisible();
+    await expect(route).toHaveText(withNoWallet);
+    await expect(details).not.toContainText('Connect a wallet');
+
+    const releaseBalance = await holdBalanceRead(page, screenedHolder);
+    await connectWallet(page, screenedHolder);
+    await expect(page.getByTestId('usd-prime-requests-unread')).toBeVisible();
+    await expect(route).toHaveText(withNoWallet);
+    releaseBalance();
+    await waitForWalletRead(page, 'screened');
+    await expect(route).toHaveText(await checkedRequestWords('this wallet'));
+
+    await moveWalletToAccount(page, whitelistedHolder);
+    await waitForWalletRead(page, 'vault');
+    await expect(details).toHaveAttribute('open', '');
+    await expect(route).toHaveCount(0);
+  });
 });
 
 // Intent: docs/decisions/2026-12-18-usd-prime-settles-in-one-month-with-level-request-forms.md

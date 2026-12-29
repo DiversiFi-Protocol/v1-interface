@@ -125,7 +125,7 @@ type RouteNoticeProps = {
   shareDecimals: number;
 };
 
-/** The route a screened wallet's requests take, and what it costs; nothing for a whitelisted wallet. */
+/** The route a screened request takes, and what it costs; nothing for a whitelisted wallet. */
 function RouteNotice({
   state,
   assetSymbol,
@@ -133,22 +133,16 @@ function RouteNotice({
   shareSymbol,
   shareDecimals,
 }: RouteNoticeProps) {
-  const { address } = useAccount();
   const wallet = state.wallet;
-  if (wallet == null) {
-    return (
-      <p className={s.note} data-testid="usd-prime-route">
-        {address == null
-          ? 'Connect a wallet to see how your requests are handled.'
-          : 'Reading how this wallet’s requests are handled.'}
-      </p>
-    );
-  }
   // A whitelisted wallet's requests go straight into the vault's queue, with nothing to explain.
-  if (wallet.isWhitelisted) return null;
+  if (wallet?.isWhitelisted) return null;
+  // Until a wallet is connected and read, its route is not known, so the notice names the wallets it is about
+  // (docs/decisions/2026-12-29-usd-prime-details-say-how-requests-are-handled-before-a-wallet-connects.md).
+  const checkedWallet =
+    wallet == null ? 'a wallet that is not on its approved list' : 'this wallet';
   return (
     <p className={s.noteFg} data-testid="usd-prime-route" data-route="screened">
-      DiversiFi checks every request from this wallet before it enters the vault’s queue. Each
+      DiversiFi checks every request from {checkedWallet} before it enters the vault’s queue. Each
       checked deposit costs a screening fee of{' '}
       {formatUnitsWithSymbol(state.depositScreeningFee, assetDecimals, assetSymbol)} and each
       checked withdrawal{' '}
@@ -157,13 +151,15 @@ function RouteNotice({
       {formatUnitsWithSymbol(
         state.minimumDeposit + state.depositScreeningFee,
         assetDecimals,
-        assetSymbol
+        assetSymbol,
+        'up'
       )}{' '}
       and checked withdrawals at{' '}
       {formatUnitsWithSymbol(
         state.minimumRedeemShares + state.withdrawalScreeningFeeShares,
         shareDecimals,
-        shareSymbol
+        shareSymbol,
+        'up'
       )}
       , the vault’s minimums plus the screening fee. You can cancel a request until it has been
       checked.
