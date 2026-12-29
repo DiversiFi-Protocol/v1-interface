@@ -48,7 +48,7 @@ The swap, mint and redeem screen (`src/design/AppScreen.tsx`) shows a balance as
 A zero on the screen is therefore a zero the chain answered.
 
 - The cut is made on the exact balance, a `BigNumber` up to the text, never on a float: 1.15 shows as 1.15, where a float cuts it to 1.14, and 2.20 less one unit of the 18th decimal shows as 2.19, where a float rounds it up to 2.20.
-  The balance and max buttons fill in the amount shown, so they use every whole cent held and never ask for more than is held.
+  For buying, selling and redeeming, the balance and max buttons fill in the balance shown, so they use every whole cent held and never ask for more than is held.
 - An unreachable node leaves the hook's query successful with every entry marked failed, and one coin's read can fail while the others answer, so a failed read is told from its own entry: the hook gives that coin `''` for its balance.
 - This holds for the pay line, the balances in the pay-with coin picker, each coin's balance on the mint list and "you can mint up to".
   That limit is the smallest balance divided by its coin's target share, cut to the cent the same way, less one cent, and it is a dash while any balance or target share it depends on is unread.
@@ -65,7 +65,8 @@ A zero on the screen is therefore a zero the chain answered.
   It also refuses one balance: one coin's, for the picker, the mint list, the mint limit and its return, and DFiUSD's, for selling and redeeming; in all three the review button is on before the balance goes unread, so only the unread balance can turn it off.
 
 Plain version: the page shows your balance only when it has really seen it.
-It shows every whole cent you have and never more than you have, and the max button uses all of them.
+It shows every whole cent you have and never more than you have.
+When you buy, sell or redeem, the max button uses all of them.
 When it cannot see it, it shows a dash instead of zero, and it waits until it can before letting you go on.
 
 ## The backing panel

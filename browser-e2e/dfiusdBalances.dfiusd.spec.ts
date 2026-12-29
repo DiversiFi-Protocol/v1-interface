@@ -10,15 +10,15 @@ import { openConnected } from './wallet';
 /**
  * The wallet's balances on the DFiUSD form on the v2 reserve manager, where buying and minting are on.
  *
- * Intent: on the DFiUSD page, a wallet's balance is cut to the cent exactly, so the page shows and fills in every whole
- * cent the wallet holds and never more than it holds.
+ * Intent: on the DFiUSD page, a wallet's balance is cut to the cent exactly, so buying, selling and redeeming show and
+ * fill in every whole cent the wallet holds and never more than it holds.
  *
  * Intent: a wallet's balance shows as a number only when it has been read, and as a dash when it could not be. So the
  * form neither works a mint limit out from an unread balance nor calls an amount too large for it, and it offers no
  * review until the balance is known to cover the amount.
  *
- * Plain version: a wallet with 1.15 sees 1.15 and can use all of it. When one balance cannot be seen, that one is a
- * dash, the others stay, and the page does not guess.
+ * Plain version: a wallet with 1.15 sees 1.15 and can sell or redeem all of it. When one balance cannot be seen, that
+ * one is a dash, the others stay, and the page does not guess.
  */
 
 const reserveAbi = parseAbi([
