@@ -5,7 +5,8 @@ import { hardhat } from 'viem/chains';
 import { chainId } from '@/constants/chain';
 import { envVar } from '@/constants/environment';
 
-import { siteServesThisVersion } from './siteVersion';
+import { askTheSite, type SiteAnswer } from '@/lib/transacting/siteAnswer';
+
 import { readAcceptance } from './termsService';
 
 /**
@@ -38,10 +39,17 @@ export const rememberAcceptance = (account: Address) => {
   }
 };
 
-export const termsStandingOf = async (account: Address): Promise<TermsStanding> => {
+/** `askSite` lets a caller that has other questions for the site ask them all at once. */
+export const termsStandingOf = async (
+  account: Address,
+  askSite: () => Promise<SiteAnswer> = askTheSite
+): Promise<TermsStanding> => {
   if (NO_TERMS_HERE) return 'accepted';
+  const { servesThisVersion } = await askSite();
+  // What a tab with older terms would show, sign and remember is the old version.
+  if (servesThisVersion == null) return 'unconfirmed';
+  if (!servesThisVersion) return 'newer-version';
   try {
-    if (!(await siteServesThisVersion())) return 'newer-version';
     if (isRemembered(account)) return 'accepted';
     if (!(await readAcceptance(account))) return 'not-accepted';
     rememberAcceptance(account);

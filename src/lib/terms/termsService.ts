@@ -3,8 +3,9 @@ import { type Address, getAddress, type Hex } from 'viem';
 
 import { envVar } from '@/constants/environment';
 
+import { timeLimit } from '@/lib/timeLimit';
+
 import { termsMessage } from './termsMessage';
-import { timeLimit } from './timeLimit';
 
 /*
  * The signed-terms service (dfi-indexer, docs/reference/terms.md): it says whether an account has accepted a version

@@ -8,6 +8,7 @@ import {
   type JurisdictionStanding,
   jurisdictionStanding,
 } from './jurisdiction';
+import { askTheSite, type SiteAnswer } from './siteAnswer';
 
 /** A refusal for where the visitor is, whatever account they connect. */
 export type PlaceRefusal = { reason: 'unauthorized-jurisdiction' | 'unchecked-location' };
@@ -33,7 +34,10 @@ type TransactingRule = {
    */
   atRest?: (account: Address | undefined) => TransactingRefusal | undefined;
   /** The refusal asked for again before every send; `atRest` when it is left out. */
-  beforeSend?: (account: Address) => Promise<TransactingRefusal | undefined>;
+  beforeSend?: (
+    account: Address,
+    askSite: () => Promise<SiteAnswer>
+  ) => Promise<TransactingRefusal | undefined>;
 };
 
 const refusalForStanding = (standing: JurisdictionStanding): PlaceRefusal | undefined => {
@@ -52,11 +56,12 @@ const TRANSACTING_RULES: readonly TransactingRule[] = [
   },
   {
     atRest: () => refusalForStanding(jurisdictionStanding()),
-    beforeSend: async () => refusalForStanding(await askJurisdictionAgain()),
+    beforeSend: async (_account, askSite) =>
+      refusalForStanding(await askJurisdictionAgain(askSite)),
   },
   {
-    beforeSend: async (account) => {
-      const standing = await termsStandingOf(account);
+    beforeSend: async (account, askSite) => {
+      const standing = await termsStandingOf(account, askSite);
       return standing === 'accepted' ? undefined : { reason: 'terms-not-signed', standing };
     },
   },
@@ -71,8 +76,12 @@ export const refusalAtRest = (account: Address | undefined) => {
 };
 
 export const refusalBeforeSend = async (account: Address) => {
+  let answer: Promise<SiteAnswer> | undefined;
+  const askSiteOnce = () => (answer ??= askTheSite());
   for (const { atRest, beforeSend } of TRANSACTING_RULES) {
-    const refusal = await (beforeSend ?? atRest)?.(account);
+    const refusal = await (beforeSend != null
+      ? beforeSend(account, askSiteOnce)
+      : atRest?.(account));
     if (refusal != null) return refusal;
   }
   return undefined;
