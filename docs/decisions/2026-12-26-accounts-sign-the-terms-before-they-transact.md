@@ -59,4 +59,4 @@ Plain version: before you can do anything with money in the app, you sign a free
 You do it once.
 If the terms change, you do it again.
 You can look at everything without signing.
-If our computer that remembers who signed is not answering, and your browser does not remember either, the app waits instead of letting you through.
+If our service, or the online storage where it keeps the signatures, is not answering, and your browser does not remember that you signed, the app waits instead of letting you through.
