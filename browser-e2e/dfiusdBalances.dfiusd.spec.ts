@@ -1,21 +1,24 @@
 import type { Page } from '@playwright/test';
-import { type Address, encodeFunctionData, erc20Abi, parseAbi } from 'viem';
+import { type Address, encodeFunctionData, erc20Abi, parseAbi, parseUnits } from 'viem';
 
 import { unitsText } from './accountFigures';
-import { balanceOf, publicClient, world } from './chain';
+import { balanceOf, onSnapshot, publicClient, sendAs, world } from './chain';
 import { expect, test } from './test';
 import { onContractRead } from './usdPrimeChain';
 import { openConnected } from './wallet';
 
 /**
- * The wallet's balances on the DFiUSD form on the v2 reserve manager, where buying and minting are on, while one of
- * them cannot be read.
+ * The wallet's balances on the DFiUSD form on the v2 reserve manager, where buying and minting are on.
  *
- * Intent: on the DFiUSD page, a wallet's balance shows as a number only when it has been read, and as a dash when it
- * could not be. So the form neither works a mint limit out from an unread balance nor calls an amount too large for
- * it, and it offers no review until the balance is known to cover the amount.
+ * Intent: on the DFiUSD page, a wallet's balance is cut to the cent exactly, so the page shows and fills in every whole
+ * cent the wallet holds and never more than it holds.
  *
- * Plain version: when one balance cannot be seen, that one is a dash, the others stay, and the page does not guess.
+ * Intent: a wallet's balance shows as a number only when it has been read, and as a dash when it could not be. So the
+ * form neither works a mint limit out from an unread balance nor calls an amount too large for it, and it offers no
+ * review until the balance is known to cover the amount.
+ *
+ * Plain version: a wallet with 1.15 sees 1.15 and can use all of it. When one balance cannot be seen, that one is a
+ * dash, the others stay, and the page does not guess.
  */
 
 const reserveAbi = parseAbi([
@@ -115,6 +118,77 @@ const expectReviewToWaitForBalance = async (
   await expect(screen.getByRole('alert')).toHaveText(TOO_LARGE);
   await expect(review).toBeDisabled();
 };
+
+/** One of anvil's own accounts, which holds none of the world's coins, so it holds exactly what a test gives it. */
+const SAVER: Address = '0x23618e81E3f5cdF7f54C3d65f7FBc0aBf5B21E8f';
+/** Amounts a float cuts wrongly: the first two to a cent less than is held, and the last to 2.20, more than is held. */
+const COINS_GIVEN = { mUSDC: '1.16', mUSDT: '4.35', mDAI: '2.199999999999999999' };
+
+/** Gives the saver `amount` of a coin of the world's from the holder. */
+const give = async (token: Address, amount: string) => {
+  const decimals = await publicClient.readContract({
+    address: token,
+    abi: erc20Abi,
+    functionName: 'decimals',
+  });
+  await sendAs(world().holder, {
+    address: token,
+    abi: erc20Abi,
+    functionName: 'transfer',
+    args: [SAVER, parseUnits(amount, decimals)],
+  });
+};
+
+/** Presses the line under the amount, then max, and expects each to fill in the amount the line shows. */
+const expectToFillIn = async (page: Page, field: string, amount: string) => {
+  const input = swapScreen(page).getByRole('textbox', { name: field });
+  for (const button of [fillButton(page), swapScreen(page).getByRole('button', { name: 'max' })]) {
+    await input.fill('');
+    await button.click();
+    await expect(input).toHaveValue(amount);
+  }
+};
+
+test('each balance is cut to the cent exactly, and filling one in leaves nothing of it behind', async ({
+  page,
+}) => {
+  const { indexToken, tokens } = world();
+  await onSnapshot(async () => {
+    await give(indexToken, '1.15');
+    for (const [symbol, amount] of Object.entries(COINS_GIVEN)) await give(tokens[symbol], amount);
+    const held = await basketHeldBy(SAVER);
+    await openConnected(page, '/dfiusd', SAVER);
+    const screen = swapScreen(page);
+
+    const payWith = screen.getByRole('combobox', { name: 'pay with' });
+    await expect(payWith.getByRole('option')).toHaveText(
+      held.map(({ symbol, balance }) => `${symbol} · ${balance}`)
+    );
+    for (const [place, { symbol, balance }] of held.entries()) {
+      await payWith.selectOption(String(place));
+      await expect(fillButton(page)).toHaveText(`balance ${balance} ${symbol}`);
+      await expectToFillIn(page, 'you pay', balance);
+    }
+    await flip(page, 'switch what you pay and what you receive');
+    await expect(fillButton(page)).toHaveText('balance 1.15 DFiUSD');
+    await expectToFillIn(page, 'you pay', '1.15');
+
+    await screen.getByRole('tab', { name: 'mint & redeem' }).click();
+    for (const { symbol, balance } of held) {
+      await expect(screen.getByText(`${symbol}balance ${balance}`, { exact: true })).toBeVisible();
+    }
+    await expect(fillButton(page)).toHaveText(`you can mint up to ${mintLimitOf(held)}`);
+    await expectToFillIn(page, 'value to add', mintLimitOf(held));
+
+    await flip(page, 'switch to redeem');
+    await expect(fillButton(page)).toHaveText('balance 1.15 DFiUSD');
+    await expectToFillIn(page, 'you give', '1.15');
+    await screen.getByRole('button', { name: 'review redeem' }).click();
+    await screen.getByRole('button', { name: 'confirm' }).click();
+    await expect(screen.getByText('redemption confirmed.')).toBeVisible();
+    expect(await balanceOf(indexToken, SAVER)).toBe(0n);
+  });
+});
 
 test('a coin whose balance cannot be read shows a dash, the others their numbers, and minting no limit', async ({
   page,

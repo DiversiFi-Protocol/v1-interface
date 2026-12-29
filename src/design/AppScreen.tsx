@@ -6,6 +6,7 @@
 // client app doesn't have (one-coin rebalance, our own terms step, activity history, market price) are left out.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import { BigNumber } from 'bignumber.js';
 import { useModal } from 'connectkit';
 import { toast } from 'sonner';
 import { type WalletClient } from 'viem';
@@ -47,7 +48,7 @@ import { useAssetBalances } from '@/hooks/useAssetBalances';
 import { useDebounce } from '@/hooks/useDebounce';
 import { useTransactingWallet } from '@/hooks/useTransactingWallet';
 
-import { MustBigNumber } from '@/lib/numbers';
+import { BIG_NUMBERS, MustBigNumber } from '@/lib/numbers';
 import { objectFromEntries } from '@/lib/objectHelpers';
 import { placeRefusalIn, transactingRefusalIn } from '@/lib/transacting/refusals';
 import { formatUnitsWithSymbol } from '@/lib/vaults/amounts';
@@ -125,10 +126,12 @@ const STEP_LABELS: Record<string, string> = {
 };
 
 const short = (a?: string) => (a ? a.slice(0, 6) + '…' + a.slice(-4) : '');
-// Balances are rounded down to the cent, so the shown balance is exactly what clicking it fills in.
-const down2 = (n: number) => Math.floor(n * 100) / 100;
+// Balances are cut to the cent, so the shown balance is exactly what clicking it fills in, and never more than is held.
+// They stay BigNumber up to the cut: as a float, 1.15 * 100 is 114.99999999999999, which cuts to 1.14.
+const cutToCent = (n: BigNumber) => n.decimalPlaces(2, BigNumber.ROUND_DOWN);
 /** A wallet balance, or a figure worked out from one, as shown: a dash where it is not read, so never a false zero. */
-const balanceText = (n: number | undefined) => (n === undefined ? '-' : f2(down2(n)));
+const balanceText = (n: BigNumber | undefined) =>
+  n === undefined ? '-' : cutToCent(n).toFormat(2);
 const num = (v: string | undefined) => {
   const n = Number(v);
   return Number.isFinite(n) ? n : 0;
@@ -391,17 +394,13 @@ export default function AppScreen() {
     [balances]
   );
   // The exact balance, undefined until it is read and where its read failed, which useAssetBalances answers with ''.
-  const readBalance = (a: SupportedAsset) => balBy[a.address.toLowerCase()]?.balance || undefined;
   const balOf = (a: SupportedAsset) => {
-    const balance = readBalance(a);
-    return balance === undefined ? undefined : num(balance);
+    const balance = balBy[a.address.toLowerCase()]?.balance;
+    return balance ? MustBigNumber(balance) : undefined;
   };
   // Whether the wallet holds an amount, compared exactly; undefined where the balance is not read.
-  const holds = (a: SupportedAsset, needed: string) => {
-    const balance = readBalance(a);
-    return balance === undefined ? undefined : MustBigNumber(balance).gte(MustBigNumber(needed));
-  };
-  const dfiNum = balOf(BACKED_TOKEN);
+  const holds = (a: SupportedAsset, needed: string) => balOf(a)?.gte(MustBigNumber(needed));
+  const dfiusdBalance = balOf(BACKED_TOKEN);
 
   /* ---------- amount ---------- */
   const debounced = useDebounce(amount);
@@ -413,8 +412,9 @@ export default function AppScreen() {
   const directionOff = V1_BUYING_AND_MINTING_OFF && ((isSwap && side === 'buy') || isMint);
 
   /* ---------- swap (client swapHook) ---------- */
+  const balanceOrZero = (c: Coin) => balOf(c.asset) ?? BIG_NUMBERS.ZERO;
   const richest = basketCoins.reduce(
-    (best, c, i) => ((balOf(c.asset) ?? 0) > (balOf(basketCoins[best].asset) ?? 0) ? i : best),
+    (best, c, i) => (balanceOrZero(c).gt(balanceOrZero(basketCoins[best])) ? i : best),
     0
   );
   const sIdx = swapIdx != null && swapIdx < basketCoins.length ? swapIdx : richest;
@@ -440,7 +440,7 @@ export default function AppScreen() {
   let swapErr = '';
   if (isSwap && amt > 0 && settled && hasReadFailed(swapQuote))
     swapErr = 'the pool can’t fill this amount. try a smaller one.';
-  else if (isSwap && swapPayBal !== undefined && amt > swapPayBal)
+  else if (isSwap && swapPayBal?.lt(MustBigNumber(amount)))
     swapErr = 'amount is above your balance.';
   const rateText =
     swapOut !== null && amt > 0
@@ -475,14 +475,16 @@ export default function AppScreen() {
   // "You can mint up to": the smallest balance ÷ target share across the basket (display only), and undefined while a
   // share or a balance it depends on is not read, since any one of them can be the smallest.
   const maxMint = useMemo(() => {
-    const caps: number[] = [];
+    const caps: BigNumber[] = [];
     for (const row of reserveRows ?? []) {
       if (row.targetShare === 0) continue;
       const balance = balOf(row);
       if (row.targetShare === undefined || balance === undefined) return undefined;
-      caps.push(balance / row.targetShare);
+      caps.push(balance.div(row.targetShare));
     }
-    return caps.length ? Math.max(0, down2(Math.min(...caps)) - 0.01) : undefined;
+    return caps.length
+      ? BigNumber.max(0, cutToCent(BigNumber.min(...caps)).minus(0.01))
+      : undefined;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reserveRows, balBy]);
 
@@ -595,7 +597,7 @@ export default function AppScreen() {
           .slice(0, 2);
     setAmount(v);
   };
-  const fill = (n: number) => setAmount(down2(Math.max(0, n)).toFixed(2));
+  const fill = (n: BigNumber) => setAmount(cutToCent(n).toFixed(2));
   const clear = () => setAmount('');
   const goTab = (t: Tab) => {
     setTab(t);
@@ -630,13 +632,13 @@ export default function AppScreen() {
     />
   );
   // Balance line: clicking the balance fills it in, once it is read; an error sits right beside it.
-  const balLine = (text: string, n: number | undefined, err: string) => (
+  const balLine = (text: string, n: BigNumber | undefined, err: string) => (
     <div className={s.balRow}>
       <span className={s.balLeft}>
         <button
           type="button"
           className={s.balBtn}
-          onClick={() => fill(n ?? 0)}
+          onClick={() => n && fill(n)}
           disabled={n === undefined || directionOff}
         >
           {text}
@@ -650,7 +652,7 @@ export default function AppScreen() {
       <button
         type="button"
         className={s.max}
-        onClick={() => fill(n ?? 0)}
+        onClick={() => n && fill(n)}
         disabled={n === undefined || directionOff}
       >
         max
@@ -674,7 +676,7 @@ export default function AppScreen() {
       {basketCoins.map((c, i) => {
         const key = c.asset.address.toLowerCase();
         const dep = depositBy.get(key) ?? 0;
-        const low = isMint && dep > (balOf(c.asset) ?? Infinity);
+        const low = isMint && holdsEachDeposit[i] === false;
         const val = isMint ? f2(dep) : f2(withdrawBy.get(key) ?? 0);
         const quoted = amt > 0 && settled && basketQuoted;
         return (
@@ -964,7 +966,11 @@ export default function AppScreen() {
                       </div>
                       {isMint
                         ? balLine(`you can mint up to ${balanceText(maxMint)}`, maxMint, error)
-                        : balLine(`balance ${balanceText(dfiNum)} DFiUSD`, dfiNum, error)}
+                        : balLine(
+                            `balance ${balanceText(dfiusdBalance)} DFiUSD`,
+                            dfiusdBalance,
+                            error
+                          )}
                       {isMint && <MixList />}
                     </div>
 
