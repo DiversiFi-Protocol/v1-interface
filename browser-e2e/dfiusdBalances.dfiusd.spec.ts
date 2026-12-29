@@ -240,10 +240,12 @@ for (const { title, fee, coins } of [
     fee: '0.0099',
     coins: { mUSDC: '5000', mUSDT: '5000', mDAI: '123.456789012345678901' },
   },
+  // A quarter of the basket is mDAI, so 100 of it would back exactly 400.00: only the reserve's rounding up makes the
+  // most 399.99.
   {
-    title: 'no fee, and a 6-decimal coin running out first',
+    title: 'no fee, and a round balance of the 18-decimal coin running out first',
     fee: '0',
-    coins: { mUSDC: '71.234567', mUSDT: '5000', mDAI: '5000' },
+    coins: { mUSDC: '5000', mUSDT: '5000', mDAI: '100' },
   },
 ]) {
   test(`the most a wallet can mint fills in an amount that mints: ${title}`, async ({ page }) => {
