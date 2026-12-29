@@ -249,14 +249,20 @@ export default defineConfig({
       },
     },
     {
-      // The production bundle, as `pnpm build:testnet` makes it for testnet.diversifi.tech.
+      // The production bundle, as `pnpm build:testnet` makes it for testnet.diversifi.tech, behind that site's own
+      // Worker: a page no Worker has marked sends nothing, and the specs redeem on it.
       command:
+        `${INSTALL_WRANGLER} && ` +
         `pnpm exec vite build --mode testnet --outDir ${TESTNET_BUILD_DIR} --emptyOutDir --logLevel warn && ` +
-        `pnpm exec vite preview --mode testnet --outDir ${TESTNET_BUILD_DIR} --port ${testnetBuildAppPort} ` +
-        `--strictPort --host 127.0.0.1`,
+        serveThroughWorker({
+          settings: 'wrangler.testnet.jsonc',
+          buildDir: TESTNET_BUILD_DIR,
+          port: testnetBuildAppPort,
+        }),
       url: `http://127.0.0.1:${testnetBuildAppPort}`,
       reuseExistingServer: false,
       timeout: 300_000,
+      env: WRANGLER_STAYS_LOCAL,
     },
     {
       command:
