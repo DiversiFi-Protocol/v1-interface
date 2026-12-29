@@ -9,6 +9,8 @@ const drawnTextsOf = async (terms: Locator) => {
     while (texts.nextNode()) {
       const range = document.createRange();
       range.selectNodeContents(texts.currentNode);
+      // A lone space between two lines is not drawn: its box is empty and measures as if at the window's left edge.
+      if (range.getClientRects().length === 0) continue;
       const { left, right } = range.getBoundingClientRect();
       drawn.push({ text: texts.currentNode.nodeValue!, leftEdge: left, rightEdge: right });
     }
