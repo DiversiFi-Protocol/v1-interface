@@ -10,6 +10,8 @@ Tier-1 anchor: `docs/app.md`, "The DFiUSD section".
 
 Decided in: `docs/decisions/2026-12-10-dfiusd-section-on-the-devnet-through-the-v2-reserve-manager.md`, `docs/decisions/2026-12-18-dfiusd-page-says-v1-is-winding-down.md`, `docs/decisions/2026-12-20-no-audits-tag-on-tokens-and-vaults.md`, `docs/decisions/2026-12-26-swaps-land-up-to-0-05-percent-under-the-quote.md`.
 
+Code names this file covers: `prepareQuoteAlongRoute`, `useRouterBurnSteps`, `prepareSwapAlongRoute`, `useRouterMintSteps`.
+
 ## Which reserve a network has
 
 | Network          | `RESERVE_MANAGER_ADDRESS`                     | Contract           | Basket                                |

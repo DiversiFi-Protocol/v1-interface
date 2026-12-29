@@ -8,6 +8,8 @@
 
 Tier-1 anchor: `docs/app.md`, "The devnet build".
 
+Code names this file covers: `devnetWalletEnabled`.
+
 ## The devnet wallet
 
 Decided in: `docs/decisions/2026-12-09-devnet-wallet-in-devnet-builds-only.md`.

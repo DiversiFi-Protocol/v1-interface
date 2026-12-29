@@ -10,6 +10,8 @@ Tier-1 anchor: `docs/app.md`, "How the app is served".
 
 Decided in: `docs/decisions/2026-12-28-the-worker-carries-the-sites-files.md`, `docs/decisions/2026-12-26-the-site-moves-from-wrangler-to-workerd.md`.
 
+Code names this file covers: `worker/site-files.d.ts`, `serveThroughWorker`.
+
 ## The two sites
 
 A Worker is a program Cloudflare runs in front of a site.

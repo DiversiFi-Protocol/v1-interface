@@ -10,6 +10,10 @@ Tier-1 anchor: `docs/app.md`, "The app shell and its sections".
 
 Decided in: `docs/decisions/2026-12-09-one-app-shell-with-a-section-config.md`, `docs/decisions/2026-12-10-dfiusd-section-on-the-devnet-through-the-v2-reserve-manager.md`, `docs/decisions/2026-12-19-account-block-at-the-top-of-the-menu.md`, `docs/decisions/2026-12-20-footer-without-the-risk-note.md`, `docs/decisions/2026-12-20-account-holdings-greatest-first-without-zeros.md`, `docs/decisions/2026-12-20-logo-at-the-top-left-of-the-menu.md`, `docs/decisions/2026-12-20-my-account-capitalized-without-settings.md`, `docs/decisions/2026-12-23-new-terms-published-without-savings-and-dfiusd.md`, `docs/decisions/2026-12-26-account-total-counts-coins-chainlink-prices.md`.
 
+Code names this file covers: `browser-e2e/accountFigures.ts`, `WalletButtonDisconnectContext`, `PageRoutes.DFiUSD`.
+
+Decided in: `docs/decisions/2026-12-09-vaults-section-hidden-while-the-list-is-empty.md`, `docs/decisions/2026-12-09-app-screen-says-when-dfiusd-is-not-on-the-network.md`, `docs/decisions/2026-12-12-usd-prime-page-says-shares-with-logos-and-shows-no-description.md`.
+
 ## The section config
 
 - `src/design/sections.ts` holds `APP_SECTIONS`, in menu order.

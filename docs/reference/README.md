@@ -3,7 +3,7 @@
 The global reference is [docs/app.md](../app.md).
 Each topic file in this folder has an index entry of the same name in [index/](index/), and each design ruled against has a file in [rejected-proposals/](rejected-proposals/).
 This file says how to write them and lists none of them.
-Plain version: search `index/` for the thing you are changing, then read the topic file of the same name.
+Plain version: search this folder for the thing you are changing, then read the topic file.
 
 ## Index entry
 
@@ -11,10 +11,12 @@ An entry is `index/<topic file name>.md`, so `vaults.md` is indexed by `index/va
 It holds these, in this order, with every full sentence on its own line:
 
 - A heading that links the topic file: `# [Vaults](../vaults.md)`.
-- `Scope:` what the topic file covers, naming the code symbols, so that searching `index/` for a symbol finds the file.
+- `Scope:` what the topic file covers.
 - `Status:` how far what it describes is implemented.
-- `Decisions:` the file names of the records in `docs/decisions/` that it depends on, or `none`.
 - `Global reference:` links to its sections in `docs/app.md`.
+
+An entry lists no code names and no decision records.
+The topic file names both, so grep `docs/reference/` for a name or a decision to find it.
 
 ## Ownership header
 

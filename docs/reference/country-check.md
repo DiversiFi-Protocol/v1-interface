@@ -10,6 +10,8 @@ Tier-1 anchor: `docs/app.md`, "The country check".
 
 Decided in: `docs/decisions/2026-12-27-unauthorized-jurisdictions-view-under-a-banner.md`.
 
+Code names this file covers: `placeVisitor`, `PlaceRefusal`, `WORKER_BUILD_DIR`, `useJurisdictionStanding`, `placeRefusalIn`, `jurisdictionStanding`, `JURISDICTION_BUILD_DIR`.
+
 ## What the Worker says
 
 - It serves the built app to everyone and refuses nobody.

@@ -8,6 +8,10 @@
 
 Tier-1 anchor: `docs/app.md`, "The Vaults section", "The USD Prime depositor page" and "Testing".
 
+Code names this file covers: `openConnected`, `describeScheduledChanges`, `serviceBehind`, `useShareValueHistory`, `readLensVault`, `describeProjectedRate`, `onSnapshot`, `kindSteps`, `projectedRateOf`, `LineWithTip`, `vaultPagePath`, `UsdPrimeVaultActions`, `watchNotes`, `PageRoutes.Vaults`, `describeUncheckedOutlook`, `useSharePrice`, `useVaultQuote`.
+
+Decided in: `docs/decisions/2026-12-26-the-site-moves-from-wrangler-to-workerd.md`.
+
 ## The vault list
 
 - `src/constants/vaults.ts` owns the list: `VAULT_KINDS` (`erc4626`, `erc7540`, `queued-withdrawal`, `usd-prime`), `VaultEntry`, `parseVaultList`, `LISTED_VAULTS` and `VAULTS_SECTION_SHOWN`.
