@@ -2,10 +2,10 @@ import { useReadContracts } from 'wagmi';
 
 import IBackingPool from '@/abi/IBackingPool';
 import { RESERVE_MANAGER_ADDRESS } from '@/constants/contracts';
-import { SUPPORTED_RESERVE_ASSETS, type SupportedAsset } from '@/constants/tokens';
+import { SUPPORTED_RESERVE_ASSETS } from '@/constants/tokens';
 
-function getAssetBalanceContracts(assets: readonly SupportedAsset[]) {
-  return assets.map(
+function getAssetBalanceContracts() {
+  return SUPPORTED_RESERVE_ASSETS.map(
     (asset) =>
       ({
         address: RESERVE_MANAGER_ADDRESS,
@@ -16,15 +16,10 @@ function getAssetBalanceContracts(assets: readonly SupportedAsset[]) {
   );
 }
 
-/**
- * Each asset's target share of the basket. Both the v1 BackingPool and the v2 reserve manager answer
- * `getAssetParams` with the same tuple; `assets` is the fixed basket by default and the live one on v2.
- */
-export function useGetAssetParamsForAllAssets(
-  assets: readonly SupportedAsset[] = SUPPORTED_RESERVE_ASSETS
-) {
+/** Each asset's target share of the v1 BackingPool's fixed basket, undefined for one whose read failed. */
+export function useGetAssetParamsForAllAssets() {
   return useReadContracts({
-    contracts: getAssetBalanceContracts(assets),
+    contracts: getAssetBalanceContracts(),
     query: {
       select: (data) => {
         return data.map(({ result, status }) => {

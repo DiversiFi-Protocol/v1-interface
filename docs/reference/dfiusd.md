@@ -1,6 +1,6 @@
 # The DFiUSD section
 
-> **This file owns:** the swap, mint and redeem screen's two reserve contracts and how a network picks one (`RESERVE_MANAGER_ADDRESS`, `RESERVE_MANAGER_AVAILABLE`, `RESERVE_MANAGER_IS_V2`), the local deployment record (`VITE_LOCAL_DEPLOYMENT`, `LOCAL_DEPLOYMENT`, `parseLocalDeployment`), the basket the screen shows (`useBasketCoins`, `useReserveAssets`, `liveBasketCoins`), the backing panel beside it (`ReserveBar`, `useReserveReading`), mint and redeem through the v2 router (`src/hooks/ReserveManager/`), swaps through recorded pools (`RECORDED_SWAP_POOLS`, `recordedSwapRoute`, `plannedSwapFee`) and the least a swap may pay (`SWAP_TOLERANCE_BPS`), the screen's words per network and its links per network (`EXPLORER_URL`, `RESERVE_PAGE_URL`, `viewTransaction`), the v1 wind-down notice above the screen (`DfiusdV1Notice`, `X_PROFILE`, `SUBSTACK`), buying and minting off on v1 (`V1_BUYING_AND_MINTING_OFF`), and the reserve figures under the screen (`src/design/reserves/`, `useReserveFigures`, `useDfiusdTrust`, `useProtocolActivity`, `src/hooks/Governance/`).
+> **This file owns:** the swap, mint and redeem screen's two reserve contracts and how a network picks one (`RESERVE_MANAGER_ADDRESS`, `RESERVE_MANAGER_AVAILABLE`, `RESERVE_MANAGER_IS_V2`), the local deployment record (`VITE_LOCAL_DEPLOYMENT`, `LOCAL_DEPLOYMENT`, `parseLocalDeployment`), the basket the screen shows (`useBasketCoins`, `useReserveAssets`, `liveBasketCoins`), the wallet's balances on it and the mint limit worked out from them (`useAssetBalances`), the backing panel beside it (`ReserveBar`, `useReserveReading`), mint and redeem through the v2 router (`src/hooks/ReserveManager/`), swaps through recorded pools (`RECORDED_SWAP_POOLS`, `recordedSwapRoute`, `plannedSwapFee`) and the least a swap may pay (`SWAP_TOLERANCE_BPS`), the screen's words per network and its links per network (`EXPLORER_URL`, `RESERVE_PAGE_URL`, `viewTransaction`), the v1 wind-down notice above the screen (`DfiusdV1Notice`, `X_PROFILE`, `SUBSTACK`), buying and minting off on v1 (`V1_BUYING_AND_MINTING_OFF`), and the reserve figures under the screen (`src/design/reserves/`, `useReserveFigures`, `useDfiusdTrust`, `useProtocolActivity`, `src/hooks/Governance/`).
 >
 > **This file does NOT own:** the section's place in the menu and its routes (`shell.md`), the devnet wallet and the notice on a network without a reserve manager (`devnet.md`), or the reasoning, which the decision record holds.
 >
@@ -22,7 +22,8 @@ Decided in: `docs/decisions/2026-12-10-dfiusd-section-on-the-devnet-through-the-
 - `RESERVE_MANAGER_AVAILABLE` is false only where the address is the zero address; it gates the section (`shell.md`) and Account's DFiUSD balances.
 - `RESERVE_MANAGER_IS_V2` is true only on the local chain with a record.
   It is fixed when the app is built, so `AppScreen` picks each mint and redeem hook once at module level and the rules of hooks hold.
-- Reads both contracts answer the same way, and that both paths share: `getAssetParams`, `getSpecificReservesScaled`, `getTotalReservesScaled`.
+- Reads both contracts answer the same way, and that both paths share: `getSpecificReservesScaled`, `getTotalReservesScaled`.
+  `getAssetParams` is read on v1 only, since the v2 basket read already carries each target share.
   `getAvailableReservesScaled` is read on v2 only, for the redeem payout.
 
 ## The local deployment record
@@ -38,8 +39,29 @@ Decided in: `docs/decisions/2026-12-10-dfiusd-section-on-the-devnet-through-the-
 
 - `useBasketCoins` (`src/design/useBasketCoins.ts`) is the basket the screen, the reserve bar, the mini bar and Account show: `COINS` (brand order) on v1, and on v2 the reserve manager's `getCurrentAssetParams`, polled every 10 seconds, with each token's symbol read once and kept by address (`useReserveAssets`, ported from v2-interface).
 - `liveBasketCoins` gives a live coin the colour of the coin it stands in for (mUSDC is drawn as USDC, by its symbol without the leading `m`), else a fallback colour; each coin counts as its own issuer.
-- `useAssetBalances` reads the wallet's balance of DFiUSD and of the same coins.
 - The reserve bar's coins link to their balance in the reserve on the network's explorer ("Links per network"), and nowhere on a network without one.
+
+## The wallet's balances
+
+`useAssetBalances` reads the wallet's balance of DFiUSD and of each coin in the basket, every 10 seconds.
+The swap, mint and redeem screen (`src/design/AppScreen.tsx`) shows a balance as a number only once it has been read, cut to the cent, and as a dash until then and where its read failed.
+A zero on the screen is therefore a zero the chain answered.
+
+- An unreachable node leaves the hook's query successful with every entry marked failed, and one coin's read can fail while the others answer, so a failed read is told from its own entry: the hook gives that coin `''` for its balance.
+- This holds for the pay line, the balances in the pay-with coin picker, each coin's balance on the mint list and "you can mint up to".
+  That limit is the smallest balance divided by its coin's target share, so it is a dash while any balance or target share it depends on is unread.
+  The target shares are the ones the backing panel draws (`useReserveFigures`).
+- The balance and max buttons are off while there is no number to fill in.
+- "amount is above your balance." is said only of a balance that was read.
+  The review button stays off until every balance the amount is taken from has been read and covers it, so the missing message never lets an uncovered amount through.
+- The balances come back by themselves with the next round that answers, and the mint limit with them.
+  With the browser offline the balances' rounds pause instead of failing, so the last balances read stay on the screen.
+  The backing panel's round fails offline instead, and on v1, where minting is off, it reads the target shares, so the mint limit is a dash there until the browser is back.
+- `browser-e2e/dfiusdBalances.mainnetBuild.spec.ts` checks all four sides on the Ethereum build against a recording of mainnet (`browser-e2e/recordings/dfiusdForm.json`; making a new one is in `shell.md`, "Browser end-to-end tests"): the balances Ethereum answered, dashes once it stops answering, the balances again, and dashes from the start until its first answer.
+  `browser-e2e/dfiusdBalances.dfiusd.spec.ts` refuses one balance on the v2 reserve manager, where buying and minting are on: one coin's, for the picker, the mint list, the mint limit and its return, and DFiUSD's, for selling and redeeming; in all three the review button is on before the balance goes unread, so only the unread balance can turn it off.
+
+Plain version: the page shows your balance only when it has really seen it.
+When it cannot see it, it shows a dash instead of zero, and it waits until it can before letting you go on.
 
 ## The backing panel
 
