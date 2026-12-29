@@ -1,0 +1,1 @@
+USD Prime's request forms showing the vault's own figures, with a word about the screening fee, before a wallet connects: `docs/decisions/2026-12-26-usd-prime-forms-count-the-screening-fee-before-a-wallet-connects.md`.
