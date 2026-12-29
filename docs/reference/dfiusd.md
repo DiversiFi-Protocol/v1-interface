@@ -1,6 +1,6 @@
 # The DFiUSD section
 
-> **This file owns:** the swap, mint and redeem screen's two reserve contracts and how a network picks one (`RESERVE_MANAGER_ADDRESS`, `RESERVE_MANAGER_AVAILABLE`, `RESERVE_MANAGER_IS_V2`), the local deployment record (`VITE_LOCAL_DEPLOYMENT`, `LOCAL_DEPLOYMENT`, `parseLocalDeployment`), the basket the screen shows (`useBasketCoins`, `useReserveAssets`, `liveBasketCoins`), the wallet's balances on it and the mint limit worked out from them (`useAssetBalances`), the backing panel beside it (`ReserveBar`, `useReserveReading`), mint and redeem through the v2 router (`src/hooks/ReserveManager/`), swaps through recorded pools (`RECORDED_SWAP_POOLS`, `recordedSwapRoute`, `plannedSwapFee`) and the least a swap may pay (`SWAP_TOLERANCE_BPS`), the screen's words per network and its links per network (`EXPLORER_URL`, `RESERVE_PAGE_URL`, `viewTransaction`), the v1 wind-down notice above the screen (`DfiusdV1Notice`, `X_PROFILE`, `SUBSTACK`), buying and minting off on v1 (`V1_BUYING_AND_MINTING_OFF`), and the reserve figures under the screen (`src/design/reserves/`, `useReserveFigures`, `useDfiusdTrust`, `useProtocolActivity`, `src/hooks/Governance/`).
+> **This file owns:** the swap, mint and redeem screen's two reserve contracts and how a network picks one (`RESERVE_MANAGER_ADDRESS`, `RESERVE_MANAGER_AVAILABLE`, `RESERVE_MANAGER_IS_V2`), the local deployment record (`VITE_LOCAL_DEPLOYMENT`, `LOCAL_DEPLOYMENT`, `parseLocalDeployment`), the basket the screen shows (`useBasketCoins`, `useReserveAssets`, `liveBasketCoins`), the wallet's balances on it and the mint limit worked out from them (`useAssetBalances`), the backing panel beside it (`ReserveBar`, `useReserveReading`), the redemption on v1 (`useBurnSteps`), mint and redeem through the v2 router (`src/hooks/ReserveManager/`), swaps through recorded pools (`RECORDED_SWAP_POOLS`, `recordedSwapRoute`, `plannedSwapFee`) and the least a swap may pay (`SWAP_TOLERANCE_BPS`), the screen's words per network and its links per network (`EXPLORER_URL`, `RESERVE_PAGE_URL`, `viewTransaction`), the v1 wind-down notice above the screen (`DfiusdV1Notice`, `X_PROFILE`, `SUBSTACK`), buying and minting off on v1 (`V1_BUYING_AND_MINTING_OFF`), and the reserve figures under the screen (`src/design/reserves/`, `useReserveFigures`, `useDfiusdTrust`, `useProtocolActivity`, `src/hooks/Governance/`).
 >
 > **This file does NOT own:** the section's place in the menu and its routes (`shell.md`), the devnet wallet and the notice on a network without a reserve manager (`devnet.md`), or the reasoning, which the decision record holds.
 >
@@ -95,6 +95,14 @@ Plain version: the panel says LIVE and a time only when the app has just read wh
 When it cannot read it, it says so and shows no numbers, and it keeps trying by itself.
 Numbers it read a while ago, such as before the computer slept, do not count until it has read them again.
 
+## Redeeming on v1
+
+- `useBurnSteps` (`src/hooks/BackingPool/burnHook.ts`) asks the wallet for one transaction, `burn(amount, false, '0x')` straight at the BackingPool.
+  The pool burns the caller's own DFiUSD and pays the coins out, so the redemption needs no approval, of DFiUSD or of a coin.
+- `browser-e2e/dfiusdRedeem.testnetBuild.spec.ts` redeems 5 DFiUSD on a private copy of Sepolia's reserve (`vaults.md`, "Browser end-to-end tests") and checks that the review step names the redemption alone and that the wallet is asked for nothing else.
+
+Plain version: on the real website, redeeming asks your wallet one question, and you never have to let the reserve take coins from you.
+
 ## Mint and redeem on v2
 
 Ported from v2-interface's `src/hooks/ReserveManager` (`origin/main`), into `src/hooks/ReserveManager/`:
@@ -138,7 +146,7 @@ Ported from v2-interface's `src/hooks/ReserveManager` (`origin/main`), into `src
 - `RESERVE_PAGE_URL` (`src/design/coinData.ts`) is the website's reserve page, `https://diversifi.tech/#reserve`, on Ethereum, and null on every other network, because that page reads Ethereum's reserve.
   Where it is null, the screen leaves out both "check the reserve" links: under the backing panel's reserve bar and on the done screen.
 - `browser-e2e/explorerLinks.testnetBuild.spec.ts` and `browser-e2e/explorerLinks.mainnetBuild.spec.ts` (`browser-e2e/explorerLinks.ts`) check the testnet and mainnet production builds: every explorer link on the start page, and the link to the reserve page on Ethereum only.
-  The testnet spec also redeems 5 DFiUSD on a private copy of Sepolia's reserve (`vaults.md`, "Browser end-to-end tests") and presses "View tx" after each approval and the redeem.
+  The testnet spec also redeems 5 DFiUSD on a private copy of Sepolia's reserve (`vaults.md`, "Browser end-to-end tests") and presses "View tx".
 
 Plain version: on the test website, links open the test network's pages, and nothing there offers the real reserve as if it were the test one.
 

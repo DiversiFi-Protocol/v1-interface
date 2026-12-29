@@ -31,14 +31,12 @@ test.describe('with a wallet that redeems on a copy of Sepolia', () => {
   });
   test.afterAll(() => sepolia.stop());
 
-  test('each transaction’s link opens it on Sepolia’s Etherscan', async ({ page, context }) => {
+  test('the redemption’s link opens it on Sepolia’s Etherscan', async ({ page, context }) => {
     await context.route(/etherscan\.io\//, (route) => route.fulfill({ body: 'an explorer page' }));
     await sepolia.answerPage(page);
     await sepolia.giveDfiusd(ACCOUNTS.screenedDepositor, '90');
     await sepolia.pauseMining();
-    const allowancesRead = sepolia.pageReadsAllowances(page, ACCOUNTS.screenedDepositor);
     await openConnected(page, '/', ACCOUNTS.screenedDepositor, sepolia.rpcUrl);
-    await allowancesRead;
 
     const swapScreen = page.getByRole('region', { name: 'swap, mint and redeem' });
     await swapScreen.getByRole('tab', { name: 'mint & redeem' }).click();
@@ -46,23 +44,14 @@ test.describe('with a wallet that redeems on a copy of Sepolia', () => {
     await swapScreen.getByRole('button', { name: 'review redeem' }).click();
     await swapScreen.getByRole('button', { name: 'confirm', exact: true }).click();
 
-    // Each transaction waits until it is mined here, so its own message is on the screen when its link is pressed.
-    for (const message of [
-      'TK0 Token approval has been submitted',
-      'TK1 Token approval has been submitted',
-      'TK2 Token approval has been submitted',
-      'Burn has been submitted',
-    ]) {
-      const hash = await sepolia.mineNextTransaction();
-      const toast = page.getByRole('listitem').filter({ hasText: message });
-      const opening = page.waitForEvent('popup');
-      await toast.getByRole('button', { name: 'View tx' }).click();
-      const explorerPage = await opening;
-      await expect(explorerPage).toHaveURL(`${SEPOLIA_EXPLORER}/tx/${hash}`);
-      await explorerPage.close();
-      // The next message takes this one's place, so this one has to be gone before the next is due.
-      await expect(toast).toHaveCount(0);
-    }
+    const hash = await sepolia.mineNextTransaction();
+    const opening = page.waitForEvent('popup');
+    await page
+      .getByRole('listitem')
+      .filter({ hasText: 'Burn has been submitted' })
+      .getByRole('button', { name: 'View tx' })
+      .click();
+    await expect(await opening).toHaveURL(`${SEPOLIA_EXPLORER}/tx/${hash}`);
 
     await expect(swapScreen.getByText('CONFIRMED', { exact: true })).toBeVisible();
     await expect(swapScreen.getByRole('link', { name: /etherscan/ })).toHaveAttribute(

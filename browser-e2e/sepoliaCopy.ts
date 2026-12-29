@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Page, type Request } from '@playwright/test';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -10,7 +10,6 @@ import {
   createPublicClient,
   createTestClient,
   createWalletClient,
-  encodeFunctionData,
   erc20Abi,
   type Hex,
   http,
@@ -24,9 +23,9 @@ import { SEPOLIA_COPY_PORT } from './servers';
 /**
  * Sepolia's DFiUSD reserve on a private chain with Sepolia's chain id, so a test can press the testnet build's buttons
  * all the way to a mined transaction and nothing is sent to the public testnet. anvil starts from a saved copy: every
- * contract the redeem test and its page read, with the balances Sepolia held at one block.
+ * contract the redeem tests and their page read, with the balances Sepolia held at one block.
  *
- * To save a newer copy, or after the page reads something new, run the redeem test with `E2E_RECORD_SEPOLIA_RPC` set to
+ * To save a newer copy, or after the page reads something new, run a redeem test with `E2E_RECORD_SEPOLIA_RPC` set to
  * a public Sepolia RPC, such as https://ethereum-sepolia-rpc.publicnode.com. The chain then forks Sepolia's newest
  * block, and what the run read of that block replaces the saved copy.
  *
@@ -129,27 +128,22 @@ export const startSepoliaCopy = async () => {
 
   return {
     rpcUrl: RPC_URL,
-    /** Sends what the page asks of the app's Sepolia provider to the copy instead. */
-    answerPage: (page: Page) =>
-      page.route(APP_RPC, (route) =>
-        route.fulfill({ status: 307, headers: { location: RPC_URL } })
-      ),
     /**
-     * Resolves once the page has read what `account` lets the reserve spend. The page works out a redeem's approvals
-     * when the amount is typed, and leaves them all out while it has not read this.
+     * Sends what the page asks of the app's Sepolia provider to the copy instead. `everyReadAnswered` resolves once
+     * nothing the page has asked is still unanswered.
      */
-    pageReadsAllowances: async (page: Page, account: Address) => {
-      const allowanceCall = encodeFunctionData({
-        abi: erc20Abi,
-        functionName: 'allowance',
-        args: [account, RESERVE],
-      }).slice(2);
-      const answer = await page.waitForResponse(
-        (response) =>
-          response.url().startsWith(RPC_URL) &&
-          (response.request().postData()?.includes(allowanceCall) ?? false)
+    answerPage: async (page: Page) => {
+      const unanswered = new Set<Request>();
+      page.on('request', (request) => {
+        if (APP_RPC.test(request.url()) || request.url().startsWith(RPC_URL))
+          unanswered.add(request);
+      });
+      page.on('requestfinished', (request) => unanswered.delete(request));
+      page.on('requestfailed', (request) => unanswered.delete(request));
+      await page.route(APP_RPC, (route) =>
+        route.fulfill({ status: 307, headers: { location: RPC_URL } })
       );
-      await answer.finished();
+      return { everyReadAnswered: () => expect.poll(() => unanswered.size).toBe(0) };
     },
     /** Gives `account` DFiUSD from an account that holds it on Sepolia. */
     giveDfiusd: async (account: Address, amount: string) => {
