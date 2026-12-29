@@ -68,8 +68,8 @@ export type VaultSnapshot = VaultOverview & {
 
 /**
  * One vault's figures and the connected wallet's position and requests, read at one block. While a wallet's first
- * read is in flight or has failed, the same vault's last figures stand in, with the position left out when they were
- * read for another wallet or none, so a wallet that connects does not empty the page or the forms under it.
+ * read is in flight or has failed, the same vault's last figures stand in, with the position and requests left out when
+ * they were read for another wallet, so a wallet that connects does not empty the page or the forms under it.
  */
 export function useVaultSnapshot(entry: VaultEntry | undefined) {
   const { address: account } = useAccount();
@@ -147,9 +147,10 @@ export function vaultSnapshotQueryOptions(
       ) {
         return undefined;
       }
-      return previousAccount === account
-        ? previous
-        : { ...previous, wallet: undefined, requests: undefined };
+      // Figures read with no wallet hold nothing of any wallet's, so they stand in whole: USD Prime's request forms
+      // are drawn from `requests`, and leaving it out takes them off the page with what was typed in them.
+      const isAnotherWallets = previousAccount != null && previousAccount !== account;
+      return isAnotherWallets ? { ...previous, wallet: undefined, requests: undefined } : previous;
     },
     queryKey: [VAULT_QUERY_SCOPE, 'overview', chain.id, entry?.address, entry?.kind, account],
     queryFn: async ({ signal }): Promise<VaultSnapshot> => {

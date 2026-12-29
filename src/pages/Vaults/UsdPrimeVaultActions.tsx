@@ -133,11 +133,14 @@ function RouteNotice({
   shareSymbol,
   shareDecimals,
 }: RouteNoticeProps) {
+  const { address } = useAccount();
   const wallet = state.wallet;
   if (wallet == null) {
     return (
       <p className={s.note} data-testid="usd-prime-route">
-        Connect a wallet to see how your requests are handled.
+        {address == null
+          ? 'Connect a wallet to see how your requests are handled.'
+          : 'Reading how this wallet’s requests are handled.'}
       </p>
     );
   }
@@ -250,6 +253,9 @@ function UsdPrimeRequestForm({
   const [maxFeeEdited, setMaxFeeEdited] = useState(false);
   const [maxFeeOpen, setMaxFeeOpen] = useState(false);
   const { address } = useAccount();
+  // The wallet the amount belongs to: the one it was typed or picked with, or the first to connect after it was typed
+  // with none.
+  const [amountOwner, setAmountOwner] = useState(address);
   const network = useWalletNetwork();
 
   // Its refusals are worded for one token ("USDC has 6 decimal places"), which "shares" cannot stand in for.
@@ -307,6 +313,15 @@ function UsdPrimeRequestForm({
     onSucceeded: clear,
   });
   const busy = flow.isRunning;
+  // Another wallet than the amount's starts empty, since the amount was weighed against a balance that is not its own.
+  // Done before the stored send is taken in below, so a send of the wallet that connects still takes the field.
+  if (address != null && address !== amountOwner) {
+    setAmountOwner(address);
+    if (amountOwner != null) {
+      clear();
+      flow.clearSucceeded();
+    }
+  }
   // The split being sent, kept with the flow while it runs: the reads that refresh after its first request change what
   // would be offered now, and the pressed button must stay as it was.
   const sendingSplit = busy ? flow.inputs?.split : undefined;
@@ -340,25 +355,27 @@ function UsdPrimeRequestForm({
   const blocker =
     address == null
       ? 'Connect a wallet first.'
-      : fixedRefusal != null
-        ? fixedRefusal
-        : units == null
-          ? null
-          : balance != null && units > balance && !busy && !flow.hasSucceeded
-            ? `That is more than the ${shownBalance} ${tokenSymbol} you hold.`
-            : units < minimum
-              ? `${isDeposit ? 'Deposits' : 'Withdrawals'} start at ${shownMinimum}, ${minimumReason}.`
-              : feeQuote.isError
-                ? 'The vault did not quote the fees for this amount.'
-                : feeQuote.quote == null
-                  ? 'Reading the fees for this amount from the vault.'
-                  : !feeQuote.quote.worthMoreThanFees
-                    ? 'This request is worth no more than its fees, so enter a larger amount.'
-                    : maxFee == null
-                      ? 'Enter a max fee.'
-                      : maxFee < feeQuote.quote.total
-                        ? 'Your max fee is below today’s expected fee.'
-                        : null;
+      : wallet == null
+        ? 'Reading this wallet’s balance.'
+        : fixedRefusal != null
+          ? fixedRefusal
+          : units == null
+            ? null
+            : balance != null && units > balance && !busy && !flow.hasSucceeded
+              ? `That is more than the ${shownBalance} ${tokenSymbol} you hold.`
+              : units < minimum
+                ? `${isDeposit ? 'Deposits' : 'Withdrawals'} start at ${shownMinimum}, ${minimumReason}.`
+                : feeQuote.isError
+                  ? 'The vault did not quote the fees for this amount.'
+                  : feeQuote.quote == null
+                    ? 'Reading the fees for this amount from the vault.'
+                    : !feeQuote.quote.worthMoreThanFees
+                      ? 'This request is worth no more than its fees, so enter a larger amount.'
+                      : maxFee == null
+                        ? 'Enter a max fee.'
+                        : maxFee < feeQuote.quote.total
+                          ? 'Your max fee is below today’s expected fee.'
+                          : null;
 
   const target: Address = screened
     ? isDeposit
@@ -534,6 +551,7 @@ function UsdPrimeRequestForm({
             flow.clearSucceeded();
             setExactUnits(undefined);
             setAmount(event.target.value);
+            setAmountOwner(address);
           }}
           disabled={busy}
           aria-invalid={typed.problem != null}
@@ -1433,6 +1451,7 @@ export default function UsdPrimeVaultActions({
   vault: VaultSnapshot;
 }) {
   const client = usePublicClient({ chainId: chain.id });
+  const { address } = useAccount();
   const state = vault.requests?.kind === 'usd-prime' ? vault.requests.usdPrime : undefined;
   if (state == null) {
     return (
@@ -1488,7 +1507,11 @@ export default function UsdPrimeVaultActions({
 
       <Section label="Your requests">
         {context == null || wallet == null ? (
-          <p className={s.note}>Connect a wallet to see your requests.</p>
+          <p className={s.note} data-testid="usd-prime-requests-unread">
+            {address == null
+              ? 'Connect a wallet to see your requests.'
+              : 'Reading this wallet’s requests.'}
+          </p>
         ) : wallet.requests.length === 0 ? (
           <p className={s.note} data-testid="usd-prime-no-requests">
             This wallet has made no requests here.
