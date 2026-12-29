@@ -141,7 +141,7 @@ function RouteNotice({
   const checkedWallet =
     wallet == null ? 'a wallet that is not on its approved list' : 'this wallet';
   return (
-    <p className={s.noteFg} data-testid="usd-prime-route" data-route="screened">
+    <p className={s.noteFg} data-testid="usd-prime-route">
       DiversiFi checks every request from {checkedWallet} before it enters the vault’s queue. Each
       checked deposit costs a screening fee of{' '}
       {formatUnitsWithSymbol(state.depositScreeningFee, assetDecimals, assetSymbol)} and each

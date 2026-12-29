@@ -547,7 +547,7 @@ test('with no wallet connected, the withdrawal steps describe a request that is 
 /** The last paragraph of Expand details, about the requests of `wallets`, with the figures the contracts hold. */
 const checkedRequestWords = async (wallets: string) => {
   const depositFee = await depositScreeningFee();
-  const smallestDeposit = inUsdc(usdc('100') + depositFee);
+  const smallestDeposit = formatUnitsWithSymbol(usdc('100') + depositFee, 6, 'USDC', 'up');
   const smallestWithdrawal = formatUnitsWithSymbol(
     parseUnits('100', 18) + (await screeningFeeShares()),
     18,
@@ -568,7 +568,13 @@ test('with no wallet connected, Expand details says whose requests are checked a
   page,
 }) => {
   await onSnapshot(async () => {
-    // Its worth in shares goes past the hundredths shown, so a smallest withdrawal rounded down would be too small.
+    // Both fees go past the cents shown, so a smallest amount rounded down would be too small.
+    await asTimelock({
+      address: USD_PRIME.depositScreener,
+      abi: usdPrimeDepositScreenerAbi,
+      functionName: 'setScreeningFee',
+      args: [usdc('1.333333')],
+    });
     await asTimelock({
       address: USD_PRIME.withdrawalScreener,
       abi: usdPrimeWithdrawalScreenerAbi,
@@ -593,7 +599,10 @@ test('with no wallet connected, Expand details says whose requests are checked a
     await waitForWalletRead(page, 'screened');
     await expect(route).toHaveText(await checkedRequestWords('this wallet'));
 
-    await moveWalletToAccount(page, whitelistedHolder);
+    await disconnectWallet(page, screenedHolder);
+    await expect(route).toHaveText(withNoWallet);
+    await pickAccountInWallet(page, whitelistedHolder);
+    await connectWallet(page, whitelistedHolder);
     await waitForWalletRead(page, 'vault');
     await expect(details).toHaveAttribute('open', '');
     await expect(route).toHaveCount(0);
@@ -890,9 +899,10 @@ test('a screened deposit shows its screening fee and maximum fee, and once appro
     // A percentage fee, so a quote on the full amount differs from one on what the screening fee leaves.
     await setFees({ depositFeeWad: parseUnits('0.01', 18) });
     await openConnected(page, vaultPath, screenedHolder);
-    const route = page.getByTestId('usd-prime-route');
-    await expect(route).toHaveAttribute('data-route', 'screened');
-    await expect(route).toContainText('taken even if the request is turned down');
+    await waitForWalletRead(page, 'screened');
+    await expect(page.getByTestId('usd-prime-route')).toContainText(
+      'taken even if the request is turned down'
+    );
 
     const form = page.getByTestId('usd-prime-deposit');
     const screeningFee = await depositScreeningFee();
