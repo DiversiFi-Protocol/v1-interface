@@ -26,7 +26,7 @@ import {
   withMiningPaused,
   world,
 } from './chain';
-import { serviceBehind, watchNotes } from './failedReads';
+import { readsSwapQuote, serviceBehind, watchNotes } from './failedReads';
 import { expect, test } from './test';
 import {
   failTransactionAfter,
@@ -368,12 +368,7 @@ test('a swap that would pay less than its least does not go through, and can be 
 });
 
 /** The page's requests for a quote, for a test to refuse or hold; everything else the page asks the chain is answered. */
-const quotesBehind = (page: Page) => {
-  const quoterInCalldata = swapVenue.quoter.slice(2).toLowerCase();
-  return serviceBehind(page, {
-    picks: (request) => request.postData()?.toLowerCase().includes(quoterInCalldata) === true,
-  });
-};
+const quotesBehind = (page: Page) => serviceBehind(page, { picks: readsSwapQuote });
 
 test('after a swap that did not go through, nothing can be sent until the new least shows', async ({
   page,

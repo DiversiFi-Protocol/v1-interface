@@ -1,5 +1,7 @@
 import type { Page, Request, Route } from '@playwright/test';
+import { getAbiItem, toFunctionSelector } from 'viem';
 
+import uniswapV4Quoter from '../src/abi/uniswapV4Quoter';
 import { RPC_URL } from './chain';
 import { expect } from './test';
 
@@ -24,6 +26,15 @@ export const callsFunction = (request: Request, selector: string) => {
     method === 'eth_call' && (params[0] as { data?: string }).data?.startsWith(selector) === true
   );
 };
+
+/** The two calls a swap is quoted by: through one pool, and through two. */
+const SWAP_QUOTES = (['quoteExactInputSingle', 'quoteExactInput'] as const).map((name) =>
+  toFunctionSelector(getAbiItem({ abi: uniswapV4Quoter, name }))
+);
+
+/** Whether a request asks for a swap's quote. The page also asks the quoter which pool manager it uses, which is not one. */
+export const readsSwapQuote = (request: Request) =>
+  SWAP_QUOTES.some((quote) => callsFunction(request, quote));
 
 /** Whether a request reads a block by its number, as only the reads made at the block a vault page shows do. */
 export const readsOneBlock = (request: Request) => {
