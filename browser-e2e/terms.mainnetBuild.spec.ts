@@ -1,4 +1,20 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Locator, test } from '@playwright/test';
+
+/** Each text of a terms page with the edges its words are drawn between, once the page's own font has loaded. */
+const drawnTextsOf = async (terms: Locator) => {
+  await terms.page().evaluate(() => document.fonts.ready.then(() => undefined));
+  return terms.evaluate((element) => {
+    const drawn: { text: string; leftEdge: number; rightEdge: number }[] = [];
+    const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    while (texts.nextNode()) {
+      const range = document.createRange();
+      range.selectNodeContents(texts.currentNode);
+      const { left, right } = range.getBoundingClientRect();
+      drawn.push({ text: texts.currentNode.nodeValue!, leftEdge: left, rightEdge: right });
+    }
+    return drawn;
+  });
+};
 
 /**
  * The terms the live site publishes, as the mainnet production bundle serves them (playwright.config.ts).
@@ -175,21 +191,8 @@ test('on a phone, the USD Prime terms fit the screen and do not slide sideways',
   await expect(
     terms.getByRole('heading', { name: 'USD Prime Vault Terms and Conditions' })
   ).toBeVisible();
-  await page.evaluate(() => document.fonts.ready.then(() => undefined));
 
-  const drawnTexts = await terms.evaluate((element) => {
-    const drawn: { text: string; rightEdge: number }[] = [];
-    const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-    while (texts.nextNode()) {
-      const range = document.createRange();
-      range.selectNodeContents(texts.currentNode);
-      drawn.push({
-        text: texts.currentNode.nodeValue!,
-        rightEdge: range.getBoundingClientRect().right,
-      });
-    }
-    return drawn;
-  });
+  const drawnTexts = await drawnTextsOf(terms);
   // Only a contract address is too long for its line, so a page without one would prove nothing.
   expect(drawnTexts.filter(({ text }) => /^0x[0-9a-f]{40}$/i.test(text))).not.toEqual([]);
   expect(drawnTexts.filter(({ rightEdge }) => rightEdge > screenWidth)).toEqual([]);
@@ -200,3 +203,35 @@ test('on a phone, the USD Prime terms fit the screen and do not slide sideways',
   });
   expect(slidBy).toBe(0);
 });
+
+/**
+ * Requirement (report of 2026-12-27: in a 1440 px wide window every terms page stood 32 px from the left edge, with the
+ * right third of the window empty): on a wide window the terms list and the five documents sit in the middle, as their
+ * words are drawn, not only the box around them.
+ *
+ * Plain version: the test opens each terms page in a wide window and checks that the empty space on the left of its
+ * words is the same as on the right.
+ */
+for (const address of [
+  '/terms',
+  '/terms/GeneralTerms',
+  '/terms/USDPrimeTerms',
+  '/terms/PrivacyNotice',
+  '/terms/DFiUSDTerms',
+  '/terms/DFiUSDMintUserTerms',
+]) {
+  test(`on a wide window, ${address} sits in the middle`, async ({ page }) => {
+    const windowWidth = 1440;
+    await page.setViewportSize({ width: windowWidth, height: 900 });
+    await page.goto(address);
+    const terms = page.getByRole('main');
+    await expect(terms.getByRole('heading').first()).toBeVisible();
+
+    const drawnTexts = await drawnTextsOf(terms);
+    const spaceOnTheLeft = Math.min(...drawnTexts.map(({ leftEdge }) => leftEdge));
+    const spaceOnTheRight = windowWidth - Math.max(...drawnTexts.map(({ rightEdge }) => rightEdge));
+    // A page whose lines fill the window has the same space on both sides wherever it stands, so it would prove nothing.
+    expect(spaceOnTheLeft + spaceOnTheRight).toBeGreaterThan(windowWidth / 4);
+    expect(Math.abs(spaceOnTheLeft - spaceOnTheRight)).toBeLessThanOrEqual(2);
+  });
+}

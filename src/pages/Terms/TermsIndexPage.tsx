@@ -1,5 +1,7 @@
 import { TERMS_LINKS } from '@/design/termsLinks';
 
+import { cn } from '@/lib/tw';
+
 import { legalStyles } from './legalStyles';
 
 /** The address the USD Prime schedule names as the place the documents are published. */
@@ -7,7 +9,8 @@ export default function TermsIndexPage() {
   return (
     <main className="min-h-screen">
       <article className="p-8 pt-20">
-        <div className={legalStyles}>
+        {/* The list's short lines would stand at the left of the documents' centered column. */}
+        <div className={cn(legalStyles, 'lg:w-fit')}>
           <h1>Terms</h1>
           <h1>DiversiFi</h1>
           <ul>

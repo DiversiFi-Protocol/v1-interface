@@ -135,6 +135,12 @@ body {
   min-height: 100vh;
 }
 
+/* In the body's flex row this would be only as wide as the page's text, at the left of a wider window, and leave a page
+   that centers itself (the terms, legalStyles.ts) no room to do it in. */
+#root {
+  flex-grow: 1;
+}
+
 h1 {
   font-size: 3.2em;
   line-height: 1.1;
