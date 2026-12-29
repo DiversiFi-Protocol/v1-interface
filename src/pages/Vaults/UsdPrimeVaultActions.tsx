@@ -1524,7 +1524,9 @@ export default function UsdPrimeVaultActions({
               assetSymbol: vault.assetSymbol,
               shareSymbol: vault.symbol,
               estimatedReadySeconds: entry.estimatedReadySeconds,
-              nextRequestScreened: wallet != null && !wallet.isWhitelisted,
+              // A wallet not connected yet may not be on the approved list, so the steps show the route the forms
+              // above count for it (docs/decisions/2026-12-28-usd-prime-withdrawal-steps-show-the-check-before-a-wallet-connects.md).
+              nextRequestScreened: !wallet?.isWhitelisted,
               withdrawals: movingWithdrawals.map((request) => ({
                 screened: request.screened,
                 waitingToBeChecked: request.place !== 'vault',
