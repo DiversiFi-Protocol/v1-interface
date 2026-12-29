@@ -3,6 +3,8 @@
 > **This file owns:** the audit record of each pinned dependency: its version, what was checked, the findings and the fork decision; the packages forced to a version for the packages that use them; the pnpm version they need; and the oldest iPhone version the styles are kept working for.
 >
 > **This file does NOT own:** the stack and its major versions (`AGENTS.md`, "Stack").
+>
+> **If you find a claim in this file's scope stated somewhere else, the other copy is the one to change.**
 
 Tier-1 anchor: `docs/app.md`, "Dependencies".
 

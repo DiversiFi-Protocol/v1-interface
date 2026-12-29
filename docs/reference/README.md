@@ -24,7 +24,8 @@ A topic file opens with its title and then a quoted block:
 - `**This file does NOT own:**` the neighbouring claims, each with the file that does.
 - `**If you find a claim in this file's scope stated somewhere else, the other copy is the one to change.**`
 
-Under the block, `Tier-1 anchor:` names its sections in `docs/app.md`, and `Decided in:` names its decision records where it has any.
+Under the block, `Tier-1 anchor:` names its sections in `docs/app.md`.
+`Decided in:` names decision records, under the block or in the section a decision shapes.
 A new topic file gets its index entry and a "Detail:" line in `docs/app.md` in the same change.
 
 ## Rejected proposals
