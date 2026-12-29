@@ -10,8 +10,6 @@ Tier-1 anchor: `docs/app.md`, "The DFiUSD section".
 
 Decided in: `docs/decisions/2026-12-10-dfiusd-section-on-the-devnet-through-the-v2-reserve-manager.md`, `docs/decisions/2026-12-18-dfiusd-page-says-v1-is-winding-down.md`, `docs/decisions/2026-12-20-no-audits-tag-on-tokens-and-vaults.md`, `docs/decisions/2026-12-26-swaps-land-up-to-0-05-percent-under-the-quote.md`.
 
-Code names this file covers: `prepareQuoteAlongRoute`, `useRouterBurnSteps`, `prepareSwapAlongRoute`, `useRouterMintSteps`.
-
 ## Which reserve a network has
 
 | Network          | `RESERVE_MANAGER_ADDRESS`                     | Contract           | Basket                                |
@@ -115,6 +113,7 @@ Plain version: on the real website, redeeming asks your wallet one question, and
 
 Ported from v2-interface's `src/hooks/ReserveManager` (`origin/main`), into `src/hooks/ReserveManager/`:
 
+- `useRouterMintSteps` and `useRouterBurnSteps` (`routerHooks.ts`) prepare the wallet requests of a mint and a redemption, which `AppScreen` uses where the network's reserve is v2.
 - The quote is v2's exact integer arithmetic: `mintRequirement` (target params, the compounding mint fee, `DECIMAL_SCALE`) and `burnPayout` (the burn fee, available and specific reserves).
 - Mint: an approval to the router for each coin short of `mostToPay`, then `mint(amount, [], deadline)` as a dry run, then `mint(amount, mintMaxInputs, deadline)`.
 - Redeem: an approval of DFiUSD to the router if short, then `burn(amount, false, [], deadline)` as a dry run, then `burn(amount, false, burnMinOutputs, deadline)`.
@@ -126,7 +125,7 @@ Ported from v2-interface's `src/hooks/ReserveManager` (`origin/main`), into `src
 - Ethereum: each coin trades in its own 0.01% pool against DFiUSD (`prepareSwapExactInputSingle`), unchanged.
 - The local chain: only the record's pools (`RECORDED_SWAP_POOLS`).
   `recordedSwapRoute` takes the pair's own pool, else two pools through a coin both sides trade against (on the devnet, mUSDC), else no route.
-  One pool quotes with `quoteExactInputSingle` and swaps with `SWAP_EXACT_IN_SINGLE`; two quote with `quoteExactInput` and swap with `SWAP_EXACT_IN`.
+  One pool quotes with `quoteExactInputSingle` and swaps with `SWAP_EXACT_IN_SINGLE`; two quote with `quoteExactInput` and swap with `SWAP_EXACT_IN` (`prepareQuoteAlongRoute` and `prepareSwapAlongRoute` in `src/lib/uniswapUtils.ts`).
 - That the pool can't fill an amount stays said while the quote is asked for again, until it gives a price (`shell.md`, "When a read fails").
 - The least a swap may pay is its quote less 0.05% (`SWAP_TOLERANCE_BPS` in `src/hooks/BackingPool/swapHook.ts`), rounded down, on both.
   The review step's "you receive at least" row (test id `dfiusd-swap-least`) shows it rounded down to the cent: the newest quote's until confirm, then the one in the swap being sent.

@@ -10,8 +10,6 @@ Tier-1 anchor: `docs/app.md`, "The country check".
 
 Decided in: `docs/decisions/2026-12-27-unauthorized-jurisdictions-view-under-a-banner.md`.
 
-Code names this file covers: `placeVisitor`, `PlaceRefusal`, `WORKER_BUILD_DIR`, `useJurisdictionStanding`, `placeRefusalIn`, `jurisdictionStanding`, `JURISDICTION_BUILD_DIR`.
-
 ## What the Worker says
 
 - It serves the built app to everyone and refuses nobody.
@@ -37,6 +35,7 @@ Code names this file covers: `placeVisitor`, `PlaceRefusal`, `WORKER_BUILD_DIR`,
 ## What the app does with it
 
 - `src/lib/transacting/jurisdiction.ts` reads the mark: `allowed`, `blocked`, or `unchecked` where there is none.
+  `jurisdictionStanding` gives that answer, and components follow it with `useJurisdictionStanding`.
   `askJurisdictionAgain` asks the site with a `HEAD` request for `/terms-version.json`, never kept by a cache, reads the header and puts the newest answer on the `html` element, so the whole app follows it.
   No answer within 10 seconds is `unchecked`.
 - **The rule.**
@@ -48,6 +47,7 @@ Code names this file covers: `placeVisitor`, `PlaceRefusal`, `WORKER_BUILD_DIR`,
   `--banner-height`, set from the mark, moves the page and everything the shell keeps in view below it: 44px, and 60px where the window is too narrow for one line.
   `data-nosnippet` keeps it out of search results.
 - **The buttons.**
+  A form takes the place part of a refusal (`PlaceRefusal`, picked out by `placeRefusalIn`) and says it on the button itself.
   A form's main button is off and says "Unavailable in your jurisdiction", or "We could not check your location" with a Reload button (`src/design/PlaceRefusedButton.tsx`), and the form leaves out its other reasons a button is off and its offer to switch the network.
   Small buttons in a row, such as Claim and Cancel, keep their label and are off.
   The DFiUSD screen without a wallet says "connect a wallet to see your balance."
@@ -66,11 +66,11 @@ The page asks the website again before each request to the wallet, and if the we
 
 ## Browser end-to-end tests
 
-- `pnpm test:worker` (`playwright.worker.config.ts`) makes the mainnet build in `node_modules/.e2e-worker-build` and serves it as app.diversifi.tech on port 5201 (`E2E_WORKER_PORT`), and as testnet.diversifi.tech on the port after it, each through the Worker a deploy uploads (`serving.md`, "The local server").
+- `pnpm test:worker` (`playwright.worker.config.ts`) makes the mainnet build in `node_modules/.e2e-worker-build` (`WORKER_BUILD_DIR`) and serves it as app.diversifi.tech on port 5201 (`E2E_WORKER_PORT`), and as testnet.diversifi.tech on the port after it, each through the Worker a deploy uploads (`serving.md`, "The local server").
   It needs no chain and no Cloudflare sign-in.
   - `browser-e2e/countryCheck.worker.spec.ts` covers: the mark, the header and the caching of the app's pages for every unauthorized place and for places that are not, the rest of Ukraine and Georgia included; the list against the General Terms and the Mint User Agreement; a page a browser kept, never reopened as it was; every built file byte for byte from an allowed and an unauthorized place; a font not sent twice; and testnet marking everyone allowed.
   - `browser-e2e/jurisdictionBanner.worker.spec.ts` covers the banner on a desktop and a phone: above every page and in view at its end, with nothing under it; its info icon; no banner and no gap from an allowed place; the phone's menu below it; an old `/blocked` link; and a visitor who travels between pages.
-- `browser-e2e/transacting.jurisdiction.spec.ts` (`pnpm test:browser`, the `jurisdiction` project) serves a build for the test chain through the same Worker and settings, with a connected wallet: every form and row button of the DFiUSD page, the USD Prime page and an `erc4626` vault's page, off from the United States with the wallet asked for nothing, and sending from Germany; the forms and the prompt without a wallet; a wallet on another network; a visitor who moves while the page is open, before the first press and between an approval and the transaction after it; and the site not answering.
+- `browser-e2e/transacting.jurisdiction.spec.ts` (`pnpm test:browser`, the `jurisdiction` project) serves a build for the test chain (`JURISDICTION_BUILD_DIR`) through the same Worker and settings, with a connected wallet: every form and row button of the DFiUSD page, the USD Prime page and an `erc4626` vault's page, off from the United States with the wallet asked for nothing, and sending from Germany; the forms and the prompt without a wallet; a wallet on another network; a visitor who moves while the page is open, before the first press and between an approval and the transaction after it; and the site not answering.
 - `browser-e2e/uncheckedLocation.mainnetBuild.spec.ts` covers the mainnet build served with no Worker: nothing can be sent, and the button says why.
-- `browser-e2e/visitor.ts` places the visitor with the local server's `X-Test-CF-Blob` header.
+- `browser-e2e/visitor.ts` (`placeVisitor`) places the visitor with the local server's `X-Test-CF-Blob` header.
 - No test drives the claim button of an `erc7540` or `queued-withdrawal` vault, since no such vault is on the test chain; it takes its wallet the same way.

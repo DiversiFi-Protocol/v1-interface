@@ -8,14 +8,12 @@
 
 Tier-1 anchor: `docs/app.md`, "The devnet build".
 
-Code names this file covers: `devnetWalletEnabled`.
-
 ## The devnet wallet
 
 Decided in: `docs/decisions/2026-12-09-devnet-wallet-in-devnet-builds-only.md`.
 
 - Ported from v2-interface's `src/devnet/` (origin/main `4b7316f`), the same wallet usd-prime-app copies, with its state built on first use (`devnetWallet()`) so a build without it drops all of it.
-- Offered only when `DEVNET_WALLET_IN_BUILD` (`src/constants/environment.ts`) holds: Vite mode neither `mainnet` nor `testnet`, `VITE_CHAIN_ID=31337` and `VITE_DEVNET_WALLET=true`.
+- Offered only when `devnetWalletEnabled` (`src/devnet/devnetWallet.ts`), which is `DEVNET_WALLET_IN_BUILD` (`src/constants/environment.ts`), holds: Vite mode neither `mainnet` nor `testnet`, `VITE_CHAIN_ID=31337` and `VITE_DEVNET_WALLET=true`.
   Vite writes these as literals, so on every other build the gate is the constant `false`; `devnetWalletConnectors()` then adds nothing, `AppShell` never mounts `DevnetWalletPicker`, and the bundler leaves the code out.
   `browser-e2e/devnetWallet.mainnetBuild.spec.ts` checks the mainnet bundle for its names, its labels and anvil's last default account.
 - It is a wagmi connector, "Devnet wallet", ahead of ConnectKit's own (`src/providers/Web3Provider.tsx`), not an EIP-6963 announcement.

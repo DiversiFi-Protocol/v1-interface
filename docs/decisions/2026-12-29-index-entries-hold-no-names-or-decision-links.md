@@ -1,20 +1,23 @@
 # Index entries hold no code names and no decision links
 
-Status: decided; v1-interface's index entries follow the documentation skill.
-Decided by Stephen with the documentation skill change (DOTF-174), and applied to this repository under DFUI-226.
+Status: decided.
+Decided by Stephen on 2026-12-29, as a change to the documentation method all their repositories share, and applied here.
 
 ## Decision
 
 - An index entry names its topic file, its scope, its status and its anchor in the global reference.
 - An entry lists no code names and no decision records.
-- The topic file names the code names it covers and cites its decision records, so a grep of `docs/reference/` finds both.
+- The topic file names the code names it covers, in the sentences that describe them, and cites its decision records, so a grep of `docs/reference/` finds both.
+
+Plain version: the list of topics only says what each file is about.
+To find where a piece of code is described, search the folder for its name.
 
 ## Reasoning
 
-- Entries that list names and links are edited by every change that touches the same topic, so parallel changes conflict on the same lines.
+- Changes made side by side that touch the same topic would each edit the same list lines in its entry, and conflict.
 - A name in a topic file sits beside the sentence that explains it, so it is updated when that sentence is.
-- A Cloudflare setting name that no longer exists in the repository is dropped rather than moved, because the workerd decision (`2026-12-26-the-site-moves-from-wrangler-to-workerd.md`) removed the file it named.
+- Two Cloudflare settings the old entries named, `preview_urls` and `workers_dev`, are dropped rather than moved: the workerd decision (`2026-12-26-the-site-moves-from-wrangler-to-workerd.md`) removed Wrangler's settings files, so this repository has neither.
 
 ## Ruled out
 
-- Keeping the lists in the entries, which is what the entries held before this change.
+- Keeping the lists in the entries, as they were before this change.

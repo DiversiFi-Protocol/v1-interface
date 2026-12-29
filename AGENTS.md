@@ -2,7 +2,7 @@
 
 ## Documentation
 
-- `docs/app.md` is the global reference document; read it first, then only the `docs/reference/` files its "Detail:" lines name (index, greppable by symbol: `docs/reference/index/`). Design decisions are in `docs/decisions/`; search `docs/reference/rejected-proposals/` before proposing a design change.
+- `docs/app.md` is the global reference document; read it first, then only the `docs/reference/` files its "Detail:" lines name (index: `docs/reference/index/`; to find a symbol, grep `docs/reference/`). Design decisions are in `docs/decisions/`; search `docs/reference/rejected-proposals/` before proposing a design change.
 - Docs follow the `documentation` skill (`~/.agents/skills/documentation/SKILL.md`).
 - Record a decision Stephen makes or overrides in `docs/decisions/` and the doc entry it shapes, and a behavior change in the `docs/reference/` file that owns it. Edit this file only when one of its rules stops being true.
 

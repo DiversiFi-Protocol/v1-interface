@@ -10,8 +10,6 @@ Tier-1 anchor: `docs/app.md`, "How the app is served".
 
 Decided in: `docs/decisions/2026-12-28-the-worker-carries-the-sites-files.md`, `docs/decisions/2026-12-26-the-site-moves-from-wrangler-to-workerd.md`.
 
-Code names this file covers: `worker/site-files.d.ts`, `serveThroughWorker`.
-
 ## The two sites
 
 A Worker is a program Cloudflare runs in front of a site.
@@ -32,7 +30,7 @@ Each site is one Worker, `worker/index.ts` with the site's own settings and its 
 `siteWorkerModules` in `scripts/site-worker.mjs` turns one build of the app into the Worker's modules:
 
 1. `worker.js`, the main module: `worker/index.ts`, built by Vite.
-2. `site-files.js`, generated: `SITE_FILES`, which maps each file's address to its data module, its content type, its cache rule and its ETag.
+2. `site-files.js`, generated: `SITE_FILES` (typed by `worker/site-files.d.ts`), which maps each file's address to its data module, its content type, its cache rule and its ETag.
 3. One data module for each file of the build, `site/<its path>`, holding its bytes unchanged.
 
 - The mainnet build makes 61 modules, 13,107,920 bytes in all (2026-12-28), against Cloudflare's limit of 64 MiB for a Worker.
@@ -112,7 +110,7 @@ Nobody else holds the password for that.
 - It writes the modules and `workerd`'s settings to `node_modules/.serve-site/<port>`.
 - A request's `X-Test-CF-Blob` header, JSON, stands in for what Cloudflare works out from the visitor's address, such as the `country`.
   Only this server reads it; a request without it comes from nowhere known.
-- The browser tests that need the Worker visit this server (`country-check.md`, "Browser end-to-end tests").
+- The browser tests that need the Worker visit this server, started by `serveThroughWorker` (`browser-e2e/servers.ts`) (`country-check.md`, "Browser end-to-end tests").
 
 ## Browser end-to-end tests
 
