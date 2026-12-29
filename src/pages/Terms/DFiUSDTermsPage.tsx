@@ -41,7 +41,7 @@ export default function DFIUSDTermsPage() {
           </p>
 
           <h3>
-            2. <Underline>About DFIUS</Underline>
+            2. <Underline>About DFIUSD</Underline>
           </h3>
           <p>
             DFIUSD is a digital token issued by DSI. DFIUSD issued by DSI is a form of stored value

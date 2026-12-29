@@ -24,7 +24,7 @@ const drawnTextsOf = async (terms: Locator) => {
  * Requirement (docs/decisions/2026-12-23-new-terms-published-without-savings-and-dfiusd.md): the General Terms, the
  * USD Prime terms with their schedule filled and a privacy notice are published and linked to each other, and
  * app.diversifi.tech/terms, the address the schedule names, lists them; no Diversified Savings terms are served; the
- * DFiUSD Terms are the ones that were live before.
+ * DFiUSD Terms are the ones that were live before, with the coin named in full in their second heading.
  *
  * Plain version: the test follows the footer to the terms, reads the USD Prime schedule, opens the terms address, and
  * checks that the savings terms are absent and the DFiUSD terms are as they were.
@@ -109,6 +109,8 @@ test('the DFiUSD Terms keep the date they were live with, and the Mint User Agre
     await expect(page.getByRole('heading', { name: heading })).toBeVisible();
     await expect(page.getByText(/^Last updated: /)).toHaveText(`Last updated: ${date}`);
   }
+  await page.goto('/terms/DFiUSDTerms');
+  await expect(page.getByRole('heading', { name: '2. About DFIUSD', exact: true })).toBeVisible();
 });
 
 /**
