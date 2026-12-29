@@ -138,9 +138,9 @@ Ported from v2-interface's `src/hooks/ReserveManager` (`origin/main`), into `src
   The review step's "you receive at least" row (test id `dfiusd-swap-least`) shows it rounded down to the cent: the newest quote's until confirm, then the one in the swap being sent.
   The "wallet requests" row (`dfiusd-wallet-requests`) keeps to the swap being sent the same way.
   Confirm stays off while the steps for the newest quote are prepared.
-- When the swap step stops, reverted or declined in the wallet, the page leaves its quote and steps behind and reads new ones (`swapAttempt` in `AppScreen.tsx`, part of both query keys).
+- When the swap step stops, reverted or declined in the wallet, the app drops every quote and prepared swap it holds and reads new ones (`dropQuotesAndSteps` in `swapHook.ts`), also when the person has left the page.
   Until they arrive the amounts show "…" and "try again" is off; then it sends the new swap, at the least shown.
-  An approval that stops, a mint and a redemption resume where they stopped.
+  An approval that stops, a mint and a redemption resume where they stopped, and a v2 mint or redemption keeps the limits of its first review.
   Nothing that stopped is asked for again before "try again" is pressed, also when the wallet changes network or account in between (`useStepRunner`).
 - The confirmed page's "you received" is what the receipt's `Transfer` events sent the wallet, rounded down to the cent.
 - The swap is followed with `waitForTransactionConfirmation` (`src/lib/transactionReceipts.ts`), so one canceled in the wallet before it is mined counts as stopped, not confirmed.
@@ -149,7 +149,7 @@ Ported from v2-interface's `src/hooks/ReserveManager` (`origin/main`), into `src
 - The swap deadline and the Permit2 expiry use the chain's time on the local chain (whose clock can lag the wall clock), with a 30-day Permit2 approval; Ethereum keeps the browser's time and one year.
 - The fee line names the route's pools: "0.01% Uniswap pool fee" for one pool, "0.02% across 2 Uniswap pools" for two (`plannedSwapFee` before a quote).
 - `browser-e2e/dfiusdSwap.dfiusd.spec.ts` swaps on the devnet build while another wallet's trade is mined first in the same block: a sale and a two-pool purchase that still land and state what arrived, one that reverts past the tolerance and is tried again at a new least, and a least that follows the quote until confirm.
-  It also withholds the new quote after a swap that reverted, declines a swap after the pool moved, moves the wallet to another network and back after one was declined, cancels one before it is mined, and loses the wallet's answer to one.
+  It also withholds the new quote after a swap that reverted, leaves the page after one and comes back, declines a swap after the pool moved, moves the wallet to another network and back after one was declined, cancels one before it is mined, and loses the wallet's answer to one.
 
 ## Words per network
 

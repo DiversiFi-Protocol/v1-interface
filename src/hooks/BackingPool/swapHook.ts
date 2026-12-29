@@ -29,6 +29,7 @@ import { useAppSelector } from '@/state/appTypes';
 import { selectShouldAllowMaxApprovals } from '@/state/formSettingsSelector';
 
 import { MustBigNumber } from '@/lib/numbers';
+import { queryClient } from '@/lib/queryClient';
 import { sleep } from '@/lib/sleep';
 import { waitForTransactionConfirmation } from '@/lib/transactionReceipts';
 import { newTransactionToastId } from '@/lib/transactionToastId';
@@ -74,6 +75,18 @@ type SwapStep = {
   minAmountOut?: bigint;
 };
 
+const SWAP_QUOTE_KEY = 'swapQuote';
+const SWAP_STEPS_KEY = 'swapSteps';
+
+/**
+ * Empties every quote and every prepared swap the app holds, drops the answers still on their way, and reads again what
+ * is on screen. Marking them out of date instead would keep the old amounts on screen until the new ones arrive.
+ */
+const dropQuotesAndSteps = () => {
+  queryClient.resetQueries({ queryKey: [SWAP_QUOTE_KEY] });
+  queryClient.resetQueries({ queryKey: [SWAP_STEPS_KEY] });
+};
+
 const noRecordedRoute = (): never => {
   throw new Error('No recorded pool route joins these two coins.');
 };
@@ -82,14 +95,11 @@ export function useSwapSteps({
   assetIn,
   assetOut,
   amount,
-  attempt,
   minAmountOut,
 }: {
   assetIn: SupportedAsset;
   assetOut: SupportedAsset;
   amount: string;
-  /** Counts the swaps that stopped, so steps prepared before one stopped are never offered after it. */
-  attempt: number;
   /** Undefined until there is a quote; no steps are prepared without one. */
   minAmountOut: bigint | undefined;
 }) {
@@ -353,6 +363,8 @@ export function useSwapSteps({
           toast.error(mayHaveBeenSent(error) ? 'Swap may have been sent' : 'Swap has failed', {
             id: notifId,
           });
+          // Here and not on the screen, which the person may have left while the swap was waiting.
+          dropQuotesAndSteps();
 
           return {
             success: false,
@@ -370,12 +382,11 @@ export function useSwapSteps({
     // The least is part of the key, so steps prepared for an earlier quote are never offered beside a newer one. As text,
     // because a query key cannot hold a bigint.
     queryKey: [
-      'swapSteps',
+      SWAP_STEPS_KEY,
       assetInAddress,
       assetOutAddress,
       address,
       amount,
-      attempt,
       minAmountOut?.toString(),
     ],
     queryFn: getStepsForSwap,
@@ -401,13 +412,10 @@ export function useGetSwapQuote({
   assetIn,
   assetOut,
   amount,
-  attempt,
 }: {
   assetIn: SupportedAsset;
   assetOut: SupportedAsset;
   amount: string;
-  /** Counts the swaps that stopped, so a quote read before one stopped is never shown after it. */
-  attempt: number;
 }) {
   const { data: ethPrice } = useEthereumPrice();
   const client = usePublicClient({
@@ -463,7 +471,7 @@ export function useGetSwapQuote({
 
   return useQuery({
     enabled: !!client && amount.trim() !== '',
-    queryKey: ['swapQuote', assetIn.address, assetOut.address, amount, attempt],
+    queryKey: [SWAP_QUOTE_KEY, assetIn.address, assetOut.address, amount],
     queryFn: getQuote,
     staleTime: 20_000,
     refetchInterval: 20_000,

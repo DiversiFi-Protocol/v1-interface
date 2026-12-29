@@ -28,9 +28,12 @@ The confirmed page showed the quote as the amount received, up to 0.05% more tha
 
 ## Reasoning
 
-- The count of stopped swaps is part of what the quote and the steps are stored under (`attempt` in `useGetSwapQuote` and `useSwapSteps`), so while the page stays open, nothing read before a swap stopped can be shown or sent after it, whatever order the answers arrive in.
+- The app keeps the quotes and steps it read for a few minutes, also when the person leaves the page.
+  When a swap stops, `dropQuotesAndSteps` empties all of them and drops the answers still on their way, so nothing read before a swap stopped is shown or sent after it, also after leaving the page and coming back.
+- The step that sends the swap does this itself, so it also happens when the person left the page while the swap was waiting.
 - Wallets warn about a swap that would fail, and the person declines it there, so a declined swap needs a new quote as much as a reverted one.
-- A mint or redemption reads its limits as it is sent, so sending it again never carries an old limit.
+- A mint or redemption tried again keeps the terms the person first reviewed.
+  On the v2 reserve manager each coin stays within 1% of the amount first reviewed, and on v1 there is no limit.
 - The swap is followed with the wait the vault forms and the v2 router use (`waitForTransactionConfirmation`).
   The wait it used before took a cancellation, an empty transfer mined in the swap's place, for the swap.
 - A swap sent again with an old least was often refused when the first one had landed after all, because the first had moved the pool.
@@ -45,6 +48,7 @@ The confirmed page showed the quote as the amount received, up to 0.05% more tha
 - Two presses, one for a new quote and one to confirm it: the page can read the quote by itself, and the person still sees the new least before the one press.
 - Reading a new quote after the press and sending at once: the person would agree to a least they had not seen.
 - Marking the old quote as out of date and reading it again: the page keeps showing the old amounts, and can send them, until the new answer arrives.
+- Counting the stopped swaps on the page and storing each quote under that count: the count starts again when the person leaves the page and comes back, while the old quote is still stored.
 - The wallet's balance before and after as the amount received: anything else that reaches the wallet in between is counted too, and it takes two more reads.
 
 ## Consequences

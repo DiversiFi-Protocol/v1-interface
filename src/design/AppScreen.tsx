@@ -153,15 +153,14 @@ function isRejection(e: unknown) {
 
 /**
  * Runs a job's approve and sign steps: a one-step job runs once directly; a multi-step job is handed to the
- * auto-runner, which runs each step after the previous one succeeds; an error stops the job, tells `onStop` which step
- * it was, and leaves the caller to `retry` that step or `start` a new job. A step never starts while another still waits
- * for the wallet, so the wallet is never asked twice, and a retried final step counts as done, so the confirmation
- * screen shows. Each press requests the wallet, and without one the screen stays as it was before the press.
+ * auto-runner, which runs each step after the previous one succeeds; an error stops the job and leaves the caller to
+ * `retry` that step or `start` a new job. A step never starts while another still waits for the wallet, so the wallet is
+ * never asked twice, and a retried final step counts as done, so the confirmation screen shows. Each press requests the
+ * wallet, and without one the screen stays as it was before the press.
  */
 function useStepRunner(
   requestWallet: () => Promise<WalletClient | undefined>,
-  onComplete: (lastResult: StepResult) => void,
-  onStop: (step: Step) => void
+  onComplete: (lastResult: StepResult) => void
 ) {
   const [steps, setSteps] = useState<Step[]>(); // multi-step jobs only
   const [single, setSingle] = useState<Step[]>(); // a one-step job, kept for retry; never auto-run
@@ -173,14 +172,6 @@ function useStepRunner(
   const wallet = useRef<WalletClient | undefined>(undefined);
   const done = useRef(onComplete);
   done.current = onComplete;
-  const stopped = useRef(onStop);
-  stopped.current = onStop;
-
-  // Both in one tick, so no render shows the error with the figures from before it.
-  const stop = (step: Step, reason: unknown) => {
-    setError(reason);
-    stopped.current(step);
-  };
 
   // Counts the presses, and the screen being left, so a wallet that is granted after either sends nothing.
   const press = useRef(0);
@@ -225,7 +216,7 @@ function useStepRunner(
       if (!res) return;
       if (res.success && idx < steps.length - 1) setIdx((prev) => prev + 1);
       else if (res.success) done.current(res);
-      if (!res.success && res.error) stop(steps[idx], res.error);
+      if (!res.success && res.error) setError(res.error);
     }
     autoPromptSteps();
   }, [steps, idx]);
@@ -250,7 +241,7 @@ function useStepRunner(
       if (res.success) done.current(res);
       else {
         setBusy(false);
-        stop(first, res.error);
+        setError(res.error);
       }
     } else {
       setSingle(undefined);
@@ -266,7 +257,7 @@ function useStepRunner(
     if (!res) return;
     if (res.success && idx < steps!.length - 1) setIdx((prev) => prev + 1);
     else if (res.success) done.current(res);
-    else stop(step, res.error);
+    else setError(res.error);
   };
 
   const reset = useCallback(() => {
@@ -445,20 +436,12 @@ export default function AppScreen() {
   const inT = side === 'buy' ? (sCoin?.t ?? '') : 'DFiUSD';
   const outT = side === 'buy' ? 'DFiUSD' : (sCoin?.t ?? '');
   const swapAmount = isSwap && sCoin != null ? debounced : '';
-  // Raised each time a swap stops, which leaves the quote and steps from before it behind.
-  const [swapAttempt, setSwapAttempt] = useState(0);
-  const swapQuote = useGetSwapQuote({
-    assetIn,
-    assetOut,
-    amount: swapAmount,
-    attempt: swapAttempt,
-  });
+  const swapQuote = useGetSwapQuote({ assetIn, assetOut, amount: swapAmount });
   const { leastAmountOut, amountOut = '' } = swapQuote?.data ?? {};
   const swapSteps = useSwapSteps({
     assetIn,
     assetOut,
     amount: swapAmount,
-    attempt: swapAttempt,
     minAmountOut: leastAmountOut,
   });
   // With no coin picked yet, assetIn stands in as DFiUSD, whose balance is not the paying coin's.
@@ -591,37 +574,31 @@ export default function AppScreen() {
     setDone(null);
     runner.reset();
   };
-  const runner = useStepRunner(
-    requestWallet,
-    ({ received }) => {
-      setDone({
-        at: Date.now(),
-        title: isSwap ? 'swap confirmed.' : isMint ? 'mint confirmed.' : 'redemption confirmed.',
-        sumIn: summary.in,
-        sumOut:
-          received == null ? summary.out : formatUnitsWithSymbol(received, assetOut.decimals, outT),
-        inLabel: isSwap ? 'you paid' : isMint ? 'you added' : 'you redeemed',
-      });
-      setStep('done');
-      showToast(
-        {
-          color: 'var(--ok)',
-          text: isSwap ? 'swap confirmed.' : isMint ? 'mint confirmed.' : 'redemption confirmed.',
-          word: 'CONFIRMED',
-        },
-        5000
-      );
-    },
-    (step) => {
-      if (step.type === 'swap') setSwapAttempt((attempt) => attempt + 1);
-    }
-  );
+  const runner = useStepRunner(requestWallet, ({ received }) => {
+    setDone({
+      at: Date.now(),
+      title: isSwap ? 'swap confirmed.' : isMint ? 'mint confirmed.' : 'redemption confirmed.',
+      sumIn: summary.in,
+      sumOut:
+        received == null ? summary.out : formatUnitsWithSymbol(received, assetOut.decimals, outT),
+      inLabel: isSwap ? 'you paid' : isMint ? 'you added' : 'you redeemed',
+    });
+    setStep('done');
+    showToast(
+      {
+        color: 'var(--ok)',
+        text: isSwap ? 'swap confirmed.' : isMint ? 'mint confirmed.' : 'redemption confirmed.',
+        word: 'CONFIRMED',
+      },
+      5000
+    );
+  });
   // The shell's wallet button disconnecting the wallet starts the screen over.
   useOnWalletButtonDisconnect(reset);
   const confirm = () => runner.start(activeSteps);
   const stopped = runner.error != null;
   // The least a stopped swap was sent with came from the price before it stopped, so trying again starts a new swap from
-  // a new quote. A mint or redemption reads its limits as it is sent, so trying again resumes the job where it stopped.
+  // a new quote. A mint or redemption resumes where it stopped, on v2 within 1% of the amounts it was first reviewed at.
   const swapStopped = stopped && runner.job?.[runner.idx]?.type === 'swap';
   // Once confirmed, the steps being sent: a new quote during the approvals empties or replaces `activeSteps`.
   const reviewedSteps = swapStopped ? activeSteps : (runner.job ?? activeSteps);

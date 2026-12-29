@@ -207,8 +207,7 @@ const statedReceived = (page: Page) =>
   swapScreenOf(page).locator('dl > div', { hasText: 'you received' }).locator('dd');
 
 /** Types an amount on the swap tab, `selling` DFiUSD for `coin` or buying it with `coin`, and opens the review. */
-const openReview = async (page: Page, selling: boolean, coin: string, amount: string) => {
-  await openConnected(page, '/dfiusd', visitor);
+const reviewSwap = async (page: Page, selling: boolean, coin: string, amount: string) => {
   const swapScreen = swapScreenOf(page);
   if (selling) {
     await swapScreen
@@ -221,6 +220,11 @@ const openReview = async (page: Page, selling: boolean, coin: string, amount: st
   await picker.selectOption((await option.getAttribute('value'))!);
   await swapScreen.getByRole('textbox', { name: 'you pay' }).fill(amount);
   await swapScreen.getByRole('button', { name: 'review swap' }).click();
+};
+
+const openReview = async (page: Page, selling: boolean, coin: string, amount: string) => {
+  await openConnected(page, '/dfiusd', visitor);
+  await reviewSwap(page, selling, coin, amount);
 };
 
 /** Presses confirm on a swap that needs no approval, and has the other trader's swap mined ahead of it in its block. */
@@ -396,6 +400,29 @@ test('after a swap that did not go through, nothing can be sent until the new le
       NEXT_QUOTE
     );
     await expect(tryAgain(page)).toBeEnabled();
+  });
+});
+
+test('leaving the page after a swap that did not go through does not bring its least back', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await approveForSwaps(visitor, tokens.mUSDC);
+    await approveForSwaps(otherTrader, tokens.mUSDC);
+    const paid = parseUnits('1000', COIN_DECIMALS);
+
+    await openReview(page, false, 'mUSDC', '1000');
+    await confirmBehindOtherTrade(page, tokens.mUSDC, indexToken, LARGE_PURCHASE);
+    const newLeast = leastUnder(await quoteOf(tokens.mUSDC, [indexToken], paid));
+    const newLeastInWords = inCentsRoundedDown(newLeast, DFIUSD_DECIMALS, 'DFiUSD');
+    await expect(statedLeast(page)).toHaveText(newLeastInWords);
+
+    await page.getByTestId('account-block').click();
+    await expect(page.getByTestId('account-page')).toBeVisible();
+    await page.getByTestId('section-link-dfiusd').click();
+    await reviewSwap(page, false, 'mUSDC', '1000');
+    // Read once, not waited for: the old least would give way to the new one at the next quote, 20 seconds later.
+    expect(await statedLeast(page).innerText()).toBe(newLeastInWords);
   });
 });
 
