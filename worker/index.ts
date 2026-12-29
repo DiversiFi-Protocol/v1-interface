@@ -108,6 +108,9 @@ const answerTo = (request: Request, transacting: 'allowed' | 'blocked') => {
   return file ? fileAnswer(request, file) : pageAnswer(request, transacting);
 };
 
+/** Which terms the site serves (`scripts/termsVersion.ts`), read by its own open tabs and by dashboards.diversifi.tech. */
+const TERMS_VERSION_PATH = '/terms-version.json';
+
 export default {
   /**
    * Serves the built app to everyone and says whether the visitor may transact, `allowed` or `blocked`: in the
@@ -119,6 +122,11 @@ export default {
       env.BYPASS_GEOLOCATION_CHECK === 'true' || mayTransactFrom(request) ? 'allowed' : 'blocked';
     const answer = answerTo(request, transacting);
     answer.headers.set('X-DFI-Transacting', transacting);
+    if (new URL(request.url).pathname === TERMS_VERSION_PATH) {
+      // It only names a public document, so any site may read it. It can change, so nothing may keep it.
+      answer.headers.set('Access-Control-Allow-Origin', '*');
+      answer.headers.set('Cache-Control', 'no-store');
+    }
     return answer;
   },
 };
