@@ -1,4 +1,4 @@
-import type { Request } from '@playwright/test';
+import type { Page, Request } from '@playwright/test';
 import { encodeFunctionData, getAbiItem, toFunctionSelector } from 'viem';
 
 import { usdPrimeLensAbi } from '../src/abi/usdPrimeLens';
@@ -73,9 +73,8 @@ test('that the vault did not answer stays said on its page while it is asked aga
   await expect(page.getByTestId('vault-page-unreadable')).toHaveCount(0);
 });
 
-test('that no contract is at the vault’s address stays said on the Account page while it is asked again', async ({
-  page,
-}) => {
+/** Has the chain answer the page that no address holds code, until `deploy` is called. */
+const withoutContracts = async (page: Page) => {
   let isDeployed = false;
   await page.route(
     ({ origin }) => origin === new URL(RPC_URL).origin,
@@ -86,6 +85,36 @@ test('that no contract is at the vault’s address stays said on the Account pag
         : route.fulfill({ json: { jsonrpc: '2.0', id, result: '0x' } });
     }
   );
+  return {
+    deploy: () => {
+      isDeployed = true;
+    },
+  };
+};
+
+test('on a phone, the page of an address with no contract shows the whole address inside the window', async ({
+  page,
+}) => {
+  await withoutContracts(page);
+  const line = page.getByTestId('vault-page-unreadable');
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto(vaultPath);
+    await expect(line).toHaveText(`There is no contract at ${vault} on this network.`);
+    // The drawn text, not the page's scroll width: text can run past the window without the page scrolling.
+    const textRight = await line.evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return Math.max(...[...range.getClientRects()].map((rect) => rect.right));
+    });
+    expect(textRight, `right edge of the line at ${width} wide`).toBeLessThanOrEqual(width);
+  }
+});
+
+test('that no contract is at the vault’s address stays said on the Account page while it is asked again', async ({
+  page,
+}) => {
+  const contracts = await withoutContracts(page);
   const chain = await serviceBehind(page);
   await page.clock.install();
   await openConnected(page, '/account', holder);
@@ -99,7 +128,7 @@ test('that no contract is at the vault’s address stays said on the Account pag
   await page.clock.runFor(1000);
   expect(await replacedNotes()).toEqual({});
 
-  isDeployed = true;
+  contracts.deploy();
   await chain.answer();
   await expect(page.getByTestId('account-vault-share-value')).toContainText('USDC');
   await expect(page.getByTestId('account-vault')).not.toContainText('There is no contract');
