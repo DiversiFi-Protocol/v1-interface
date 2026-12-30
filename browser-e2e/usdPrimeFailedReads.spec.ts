@@ -20,7 +20,7 @@ import {
   scheduleAdminChange,
   usdc,
 } from './usdPrimeChain';
-import { moveWalletToAccount, openConnected } from './wallet';
+import { connectWallet, installWallet, moveWalletToAccount, openConnected } from './wallet';
 
 /**
  * What the USD Prime page, and its row on the Account page, say while the chain does not answer.
@@ -305,4 +305,41 @@ test('that a request’s fees could not be quoted stays said while they are aske
       await expect(page.getByTestId(`usd-prime-${form}-submit`)).toBeEnabled();
     }
   });
+});
+
+// Intent: docs/decisions/2026-12-28-usd-prime-forms-keep-what-was-typed-when-a-wallet-connects.md.
+test('what was typed before a wallet connects stays in both request forms while that wallet cannot be read, until it is', async ({
+  page,
+}) => {
+  const chain = await serviceBehind(page);
+  await page.clock.install();
+  await installWallet(page, otherAccount);
+  await page.goto(vaultPath);
+  const amounts = { deposit: '1000', withdrawal: '500' };
+  const expectAmountsKept = async () => {
+    for (const form of ['deposit', 'withdrawal'] as const) {
+      await expect(page.getByTestId(`usd-prime-${form}-amount`)).toHaveValue(amounts[form]);
+    }
+  };
+  for (const form of ['deposit', 'withdrawal'] as const) {
+    await page.getByTestId(`usd-prime-${form}-amount`).fill(amounts[form]);
+  }
+
+  chain.refuse();
+  await connectWallet(page, otherAccount);
+  await expectNotes(page, {
+    [UNANSWERED_PAGE]: 'The latest read did not finish. Showing the figures from the block below.',
+    [blockerOf('deposit')]: 'Reading this wallet’s balance.',
+    [blockerOf('withdrawal')]: 'Reading this wallet’s balance.',
+  });
+  await expectAmountsKept();
+  await expect(page.getByTestId('usd-prime-deposit-submit')).toBeDisabled();
+  await expect(page.getByTestId('usd-prime-withdrawal-submit')).toBeDisabled();
+
+  await chain.answer();
+  await page.clock.fastForward('00:10');
+  await expect(page.getByTestId('usd-prime-actions')).toHaveAttribute('data-route', 'screened');
+  await expect(page.locator(UNANSWERED_PAGE)).toHaveCount(0);
+  await expectAmountsKept();
+  await expect(page.getByTestId('usd-prime-deposit-submit')).toBeEnabled();
 });

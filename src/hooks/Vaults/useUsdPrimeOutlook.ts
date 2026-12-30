@@ -90,7 +90,10 @@ export function useUsdPrimeOutlook(
   const client = usePublicClient({ chainId: chain.id });
   const queryClient = useQueryClient();
   const { address: account } = useAccount();
-  const state = vault?.requests?.kind === 'usd-prime' ? vault.requests.usdPrime : undefined;
+  const usdPrime = vault?.requests?.kind === 'usd-prime' ? vault.requests.usdPrime : undefined;
+  // Figures read with no wallet stand in for an account that has just connected (`vaultSnapshotQueryOptions`). An outlook
+  // made of them would stay this account's for the whole block, without the account's own amounts.
+  const state = usdPrime?.wallet?.account === account ? usdPrime : undefined;
   const subject = [VAULT_QUERY_SCOPE, 'usdPrimeOutlook', chain.id, vault?.entry.address, account];
   const { data, error, errorUpdateCount, isError, isPlaceholderData } = useQuery({
     queryKey: [...subject, vault?.blockNumber.toString()],
@@ -124,8 +127,8 @@ export function useUsdPrimeOutlook(
         ? VAULT_POLL_MS
         : false,
   });
-  // The figures that stand in for an account not read yet come without `state`, so this read cannot start until that
-  // account's do. Once those have failed so has this, and it says so until it answers itself.
+  // An account not read yet has no `state`, so this read cannot start until its figures are read. Once those have failed
+  // so has this, and it says so until it answers itself.
   const cannotStart = hasVaultFailed && vault?.entry.kind === 'usd-prime' && state == null;
   const read = useSteadyRead(
     { data, error, errorUpdateCount, isError: isError || cannotStart, isPlaceholderData },

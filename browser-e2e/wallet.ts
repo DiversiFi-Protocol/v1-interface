@@ -46,10 +46,14 @@ function installTestWallet({ rpcUrl, account }: { rpcUrl: string; account: strin
           chainIdHex = (params?.[0] as { chainId: string }).chainId;
           emit('chainChanged', chainIdHex);
           return null;
-        // Not a wallet's own method: `moveWalletToAccount` asks for it.
+        case 'wallet_revokePermissions':
+          connected = false;
+          return null;
+        // Not a wallet's own method: `moveWalletToAccount` and `pickAccountInWallet` ask for it. A wallet tells only
+        // the sites it is connected to; the app connects by itself to an account it is told of.
         case 'test_selectAccount':
           selected = params?.[0] as string;
-          emit('accountsChanged', [selected]);
+          if (connected) emit('accountsChanged', [selected]);
           return null;
         case 'wallet_addEthereumChain':
           return null;
@@ -167,6 +171,16 @@ export async function connectWallet(page: Page, account: Address) {
   await page.getByRole('button', { name: /Anvil Test Wallet/ }).click();
   await page.getByRole('button', { name: `connected as ${account}. disconnect` }).waitFor();
 }
+
+/** Disconnects the wallet connected as `account` through the app's own wallet button. */
+export async function disconnectWallet(page: Page, account: Address) {
+  await page.getByRole('button', { name: `connected as ${account}. disconnect` }).click();
+  await page.getByRole('button', { name: 'connect wallet', exact: true }).first().waitFor();
+}
+
+/** Picks the account the test wallet will connect as, while it is not connected. */
+export const pickAccountInWallet = (page: Page, account: Address) =>
+  askWallet(page, 'test_selectAccount', [account]);
 
 /** Opens `path` with the test wallet connected as `account`, sending as `installWallet` says. */
 export async function openConnected(

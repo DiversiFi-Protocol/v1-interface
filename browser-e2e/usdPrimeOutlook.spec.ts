@@ -43,7 +43,7 @@ import {
   VENUE_THAT_REVERTS,
   worthOf,
 } from './usdPrimeChain';
-import { openConnected } from './wallet';
+import { connectWallet, installWallet, openConnected } from './wallet';
 
 /**
  * What the USD Prime page tells a saver before a loss and after one: the box for a scheduled loss or a late borrower,
@@ -317,6 +317,24 @@ test('a scheduled loss is warned of with its date, the share value before and af
     expect(Number(toldJustBefore[1])).toBeCloseTo(Number(landed) / 1e6, 3);
     const lost = heldBefore - (await worthOf(await balanceOf(vault, saver)));
     expect(toldJustBefore[2]).toBe(roughUsdc(lost));
+  });
+});
+
+// The page keeps its look-out for losses per account and block, and the figures it read with no wallet stand in while a
+// wallet that connects is read: a look-out made from those would leave the saver's amount out until the next block.
+test('a saver who connects a wallet while a loss is warned of is told their own amount at the block already shown', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await investPoolYesterday();
+    await scheduleAdminChange(vault, await writeDownBy('120'), 5 * DAY);
+    const { shareValue, forYou } = await foretold(await balanceOf(vault, saver), bookLossOf('120'));
+
+    await installWallet(page, saver);
+    await page.goto(vaultPath);
+    await expect(detail(page)).toHaveText(`Share value ${shareValue}`);
+    await connectWallet(page, saver);
+    await expect(detail(page)).toHaveText(`Share value ${shareValue}${forYou}`);
   });
 });
 

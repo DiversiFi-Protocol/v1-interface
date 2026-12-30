@@ -64,9 +64,12 @@ import {
 } from './usdPrimeChain';
 import {
   connectWallet,
+  disconnectWallet,
   failTransactionAfter,
   installWallet,
+  moveWalletToAccount,
   openConnected,
+  pickAccountInWallet,
   rejectNextTransaction,
 } from './wallet';
 
@@ -251,6 +254,17 @@ const askOnBothForms = async (page: Page) => {
   await page.getByTestId('usd-prime-withdrawal-amount').fill('500');
 };
 
+const expectOnBothForms = async (page: Page, amounts: { deposit: string; withdrawal: string }) => {
+  await expect(page.getByTestId('usd-prime-deposit-amount')).toHaveValue(amounts.deposit);
+  await expect(page.getByTestId('usd-prime-withdrawal-amount')).toHaveValue(amounts.withdrawal);
+};
+const ASKED = { deposit: '1000', withdrawal: '500' };
+const NOTHING_ASKED = { deposit: '', withdrawal: '' };
+
+/** Waits until the page has read the connected wallet, so what the forms hold by then is what they keep. */
+const waitForWalletRead = (page: Page, route: 'screened' | 'vault') =>
+  expect(page.getByTestId('usd-prime-actions')).toHaveAttribute('data-route', route);
+
 /**
  * Opens the page with no wallet connected and `account`'s ready to connect, and asks 1,000 USDC of the deposit form and
  * 500 shares of the withdrawal form. The vault charges percentages, so its fee on a whole request differs from its fee
@@ -316,8 +330,7 @@ test('with no wallet connected, both request forms show what a checked wallet is
     const beforeConnecting = await requestFigures(page);
 
     await connectWallet(page, screenedHolder);
-    await expect(page.getByTestId('usd-prime-actions')).toHaveAttribute('data-route', 'screened');
-    await askOnBothForms(page);
+    await waitForWalletRead(page, 'screened');
     await expectRequestFigures(page, 'screened');
     expect(await requestFigures(page)).toEqual(beforeConnecting);
     // This wallet pays the fee, so neither pop-up speaks of the wallets that do not.
@@ -336,13 +349,177 @@ test('connecting a wallet on the approved list takes the screening fee off both 
     await expectRequestFigures(page, 'screened');
 
     await connectWallet(page, whitelistedHolder);
-    await expect(page.getByTestId('usd-prime-actions')).toHaveAttribute('data-route', 'vault');
-    await askOnBothForms(page);
+    await waitForWalletRead(page, 'vault');
     await expectRequestFigures(page, 'vault');
     for (const testId of REQUEST_FORMS) {
       await expect(page.getByTestId(testId)).not.toContainText('screening fee');
     }
   });
+});
+
+/** Has the page wait for `holder`'s USDC balance until the returned release is called, as a slow connection does. */
+const holdBalanceRead = async (page: Page, holder: Address) => {
+  let release = () => {};
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await onContractRead(
+    page,
+    USD_PRIME.usdc,
+    encodeFunctionData({ abi: erc20Abi, functionName: 'balanceOf', args: [holder] }),
+    async (route) => {
+      await released;
+      await route.fallback();
+    }
+  );
+  return () => release();
+};
+
+// Intent: docs/decisions/2026-12-28-usd-prime-forms-keep-what-was-typed-when-a-wallet-connects.md.
+test('what was typed before a wallet connects stays in both request forms while the wallet is read, and is sent as typed', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await askWithNoWallet(page, screenedHolder);
+    const deposit = page.getByTestId('usd-prime-deposit');
+    const withdrawal = page.getByTestId('usd-prime-withdrawal');
+    await deposit.getByTestId('usd-prime-deposit-fee-info').click();
+    await deposit.getByTestId('usd-prime-deposit-max-fee-modify').click();
+    await deposit.getByTestId('usd-prime-deposit-max-fee').fill('75');
+    await page.keyboard.press('Escape');
+
+    const releaseBalance = await holdBalanceRead(page, screenedHolder);
+    await connectWallet(page, screenedHolder);
+    // Connected, with its balance and approvals not known yet: the forms say so, and send nothing.
+    for (const testId of REQUEST_FORMS) {
+      await expect(page.getByTestId(`${testId}-blocker`)).toHaveText(
+        'Reading this wallet’s balance.'
+      );
+      await expect(page.getByTestId(`${testId}-submit`)).toBeDisabled();
+    }
+    await expect(page.getByTestId('usd-prime-requests-unread')).toHaveText(
+      'Reading this wallet’s requests.'
+    );
+    await expect(page.getByTestId('vault-page')).not.toContainText('Connect a wallet to see');
+    await expectOnBothForms(page, ASKED);
+
+    releaseBalance();
+    await waitForWalletRead(page, 'screened');
+    await expectOnBothForms(page, ASKED);
+    // The wallet holds no shares, so the withdrawal it finds in its form is refused rather than sent.
+    await expect(withdrawal.getByTestId('usd-prime-withdrawal-blocker')).toHaveText(
+      'That is more than the 0.00 shares you hold.'
+    );
+    await expect(withdrawal.getByTestId('usd-prime-withdrawal-submit')).toBeDisabled();
+
+    await deposit.getByTestId('usd-prime-deposit-submit').click();
+    await expect(deposit.getByTestId('usd-prime-deposit-amount')).toHaveValue('', {
+      timeout: 60_000,
+    });
+    const asked = await publicClient.readContract({
+      address: USD_PRIME.depositScreener,
+      abi: usdPrimeDepositScreenerAbi,
+      functionName: 'screeningRequest',
+      args: [await newestScreenerRequest(USD_PRIME.depositScreener, screenedHolder)],
+    });
+    expect({ assets: asked.assets, maxFee: asked.maxFee }).toEqual({
+      assets: usdc('1000'),
+      maxFee: usdc('75'),
+    });
+  });
+});
+
+// Intent: the same decision record: an amount typed with no wallet is newer than a send its wallet had finished, and a
+// send still running locks the form whatever was typed.
+test('an amount typed with no wallet stays when the wallet that connects had declined an earlier one, and gives way to one still being sent', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await giveShares(whitelistedHolder, '600');
+    await installWallet(page, whitelistedHolder);
+    await page.goto(vaultPath);
+    await connectWallet(page, whitelistedHolder);
+    await waitForWalletRead(page, 'vault');
+    const amount = page.getByTestId('usd-prime-withdrawal-amount');
+    const submit = page.getByTestId('usd-prime-withdrawal-submit');
+    const failure = page.getByTestId('usd-prime-withdrawal-failure');
+    const typeWithNoWalletAndReconnect = async (shares: string) => {
+      await disconnectWallet(page, whitelistedHolder);
+      await amount.fill(shares);
+      await connectWallet(page, whitelistedHolder);
+      await waitForWalletRead(page, 'vault');
+    };
+
+    await amount.fill('200');
+    await rejectNextTransaction(page);
+    await submit.click();
+    await expect(failure).toHaveText(
+      'You declined the request in your wallet, so nothing was sent.'
+    );
+    await typeWithNoWalletAndReconnect('150');
+    await expect(submit).toBeEnabled();
+    await expect(amount).toHaveValue('150');
+    await expect(failure).toHaveCount(0);
+
+    const transactionsSent = () =>
+      publicClient.getTransactionCount({ address: whitelistedHolder, blockTag: 'pending' });
+    const sentBefore = await transactionsSent();
+    await withMiningPaused(async () => {
+      await submit.click();
+      await expect.poll(transactionsSent).toBe(sentBefore + 1);
+      await typeWithNoWalletAndReconnect('120');
+      await expect(amount).toHaveValue('150');
+      await expect(amount).toBeDisabled();
+      await expect(submit).toBeDisabled();
+      await testClient.mine({ blocks: 1 });
+    });
+    await expect(amount).toHaveValue('', { timeout: 60_000 });
+    const ids = await vaultRedeemRequests(whitelistedHolder);
+    expect(ids).toHaveLength(1);
+    expect((await redeemRecord(ids[0])).amount).toBe(parseUnits('150', 18));
+  });
+});
+
+// Intent: the same decision record: an amount asked with one wallet is never offered to another.
+test('an amount typed with one wallet waits for that wallet and is not there for another', async ({
+  page,
+}) => {
+  await installWallet(page, screenedHolder);
+  await page.goto(vaultPath);
+  await connectWallet(page, screenedHolder);
+  await waitForWalletRead(page, 'screened');
+
+  await askOnBothForms(page);
+  await disconnectWallet(page, screenedHolder);
+  await expectOnBothForms(page, ASKED);
+  await connectWallet(page, screenedHolder);
+  await waitForWalletRead(page, 'screened');
+  await expectOnBothForms(page, ASKED);
+
+  await moveWalletToAccount(page, whitelistedHolder);
+  await waitForWalletRead(page, 'vault');
+  await expectOnBothForms(page, NOTHING_ASKED);
+
+  // Back to a wallet the page has read already, so nothing is waited for on the way.
+  await askOnBothForms(page);
+  await moveWalletToAccount(page, screenedHolder);
+  await waitForWalletRead(page, 'screened');
+  await expectOnBothForms(page, NOTHING_ASKED);
+
+  await askOnBothForms(page);
+  await disconnectWallet(page, screenedHolder);
+  await pickAccountInWallet(page, whitelistedHolder);
+  await connectWallet(page, whitelistedHolder);
+  await waitForWalletRead(page, 'vault');
+  await expectOnBothForms(page, NOTHING_ASKED);
+
+  // Asked with no wallet connected, it waits for whichever connects next.
+  await disconnectWallet(page, whitelistedHolder);
+  await askOnBothForms(page);
+  await pickAccountInWallet(page, screenedHolder);
+  await connectWallet(page, screenedHolder);
+  await waitForWalletRead(page, 'screened');
+  await expectOnBothForms(page, ASKED);
 });
 
 // Intent: docs/decisions/2026-12-28-usd-prime-withdrawal-steps-show-the-check-before-a-wallet-connects.md.
