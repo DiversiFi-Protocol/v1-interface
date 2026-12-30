@@ -375,7 +375,7 @@ test('that a swap price did not load stays said while it is asked for again, unt
   const quotes = await serviceBehind(page, { picks: readsSwapQuote });
   quotes.refuse();
   await page.clock.install();
-  await openConnected(page, '/dfiusd', ACCOUNTS.screenedDepositor);
+  await openConnected(page, '/dfiusd', world().holder);
   const swapScreen = page.getByRole('region', { name: 'swap, mint and redeem' });
   const amount = swapScreen.getByRole('textbox', { name: 'you pay' });
   await amount.fill('10');

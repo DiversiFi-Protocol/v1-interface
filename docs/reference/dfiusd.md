@@ -162,6 +162,7 @@ Ported from v2-interface's `src/hooks/ReserveManager` (`origin/main`), into `src
 - `browser-e2e/dfiusdSwap.dfiusd.spec.ts` swaps on the devnet build while another wallet's trade is mined first in the same block: a sale and a two-pool purchase that still land and state what arrived, one that reverts past the tolerance and is tried again at a new least, and a least that follows the quote until confirm.
   It also withholds the new quote after a swap that reverted, leaves the page while a swap waits and comes back once it reverted, declines a swap after the pool moved, moves the wallet to another network and back after one was declined, cancels one before it is mined, and loses the wallet's answer to one.
 - `browser-e2e/swapPriceUnread.dfiusd.spec.ts` has the node turn down, break on and drop the price read on the devnet build, then answer it, and types amounts the quoter refuses.
+  `browser-e2e/swapPriceUnread.mainnetBuild.spec.ts` does the same on the Ethereum build, where viem sends the price read inside a Multicall3 batch: a refusal comes back as a failed entry, with or without revert data, and a node's error fails the whole batch.
 
 ## Words per network
 
