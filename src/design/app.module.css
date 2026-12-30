@@ -132,12 +132,13 @@
   font-size: 14px;
   font-weight: 600;
 }
+/* Never wraps: a long note wraps inside .balLeft, so "max" stays on the balance's first line. Baseline, since a long
+   balance takes two lines of its own on a narrow screen. */
 .balRow {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: baseline;
   gap: 12px;
-  flex-wrap: wrap;
   font-family: var(--mono);
   font-variant-numeric: tabular-nums;
   font-size: 13px;

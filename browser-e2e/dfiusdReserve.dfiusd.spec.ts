@@ -402,6 +402,44 @@ test('that the pool cannot fill a swap stays said while it is asked again, until
   await expect(swapScreen).not.toContainText('can’t fill');
 });
 
+// Intent: the swap note may take lines of its own, and max still reads as one line with the balance it fills in.
+test('max stays level with the balance, at the right edge, when the swap note is long', async ({
+  page,
+}) => {
+  const quotes = await serviceBehind(page, {
+    picks: (request) => SWAP_QUOTES.some((quote) => callsFunction(request, quote)),
+  });
+  quotes.refuse();
+  // A balance long enough to take two lines at the narrowest width.
+  await openConnected(page, '/dfiusd', world().holder);
+  const swapScreen = page.getByRole('region', { name: 'swap, mint and redeem' });
+  await swapScreen.getByRole('textbox', { name: 'you pay' }).fill('10');
+  await expect(swapScreen.getByRole('alert')).toHaveText(
+    'the pool can’t fill this amount. try a smaller one.'
+  );
+  const max = swapScreen.getByRole('button', { name: 'max', exact: true });
+  for (const width of [1440, 390, 320]) {
+    await page.setViewportSize({ width, height: 1000 });
+    // Where the words are drawn, not the buttons' boxes: boxes can line up while the words do not.
+    const drawn = await max.evaluate((button) => {
+      const firstLine = (element: Element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return range.getClientRects()[0];
+      };
+      const row = button.parentElement!;
+      return {
+        balanceTop: firstLine(row.querySelector('button')!).top,
+        maxTop: firstLine(button).top,
+        rowRight: row.getBoundingClientRect().right,
+        maxRight: firstLine(button).right,
+      };
+    });
+    expect(Math.abs(drawn.maxTop - drawn.balanceTop), `level at ${width}`).toBeLessThan(1);
+    expect(Math.abs(drawn.maxRight - drawn.rowRight), `right edge at ${width}`).toBeLessThan(1);
+  }
+});
+
 test('the trust strip says when the maintainer pauses minting, and burning stays open', async ({
   page,
 }) => {
