@@ -47,11 +47,12 @@ Plain version: the app's files are packed inside the small program that answers 
 - Only `GET` and `HEAD` are answered; anything else gets a 405.
 - An address must be written as the file is named: one with needless percent codes, such as `/favicon%2Esvg`, gets the app's page.
 
-| Answer                        | `Cache-Control`                       | ETag                           |
-| ----------------------------- | ------------------------------------- | ------------------------------ |
-| the app's page                | `no-store`                            | none (`country-check.md`)      |
-| a file under `/assets/`       | `public, max-age=31536000, immutable` | 32 hex characters of a SHA-256 |
-| any other file, such as fonts | `public, max-age=0, must-revalidate`  | 32 hex characters of a SHA-256 |
+| Answer                                        | `Cache-Control`                       | ETag                           |
+| --------------------------------------------- | ------------------------------------- | ------------------------------ |
+| the app's page                                | `no-store`                            | none (`country-check.md`)      |
+| a file under `/assets/`                       | `public, max-age=31536000, immutable` | 32 hex characters of a SHA-256 |
+| `/terms-version.json` (`terms-acceptance.md`) | `no-store`                            | 32 hex characters of a SHA-256 |
+| any other file, such as fonts                 | `public, max-age=0, must-revalidate`  | 32 hex characters of a SHA-256 |
 
 - Vite names a file under `/assets/` by a hash of its contents, so a browser may keep it for a year: a changed file has a new name.
 - A browser whose copy of a file is current gets a 304 with no body.
