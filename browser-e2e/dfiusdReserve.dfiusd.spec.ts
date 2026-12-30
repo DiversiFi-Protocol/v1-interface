@@ -398,9 +398,7 @@ test('that the pool cannot fill a swap stays said while it is asked again, until
 test('max stays level with the balance, at the right edge, when the swap note is long', async ({
   page,
 }) => {
-  const quotes = await serviceBehind(page, {
-    picks: (request) => SWAP_QUOTES.some((quote) => callsFunction(request, quote)),
-  });
+  const quotes = await serviceBehind(page, { picks: readsSwapQuote });
   quotes.refuse();
   // A balance long enough to take two lines at the narrowest width.
   await openConnected(page, '/dfiusd', world().holder);
