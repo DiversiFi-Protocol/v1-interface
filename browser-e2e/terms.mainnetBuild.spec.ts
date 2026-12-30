@@ -23,11 +23,10 @@ const drawnTextsOf = async (terms: Locator) => {
  *
  * Requirement (docs/decisions/2026-12-23-new-terms-published-without-savings-and-dfiusd.md): the General Terms, the
  * USD Prime terms with their schedule filled and a privacy notice are published and linked to each other, and
- * app.diversifi.tech/terms, the address the schedule names, lists them; no Diversified Savings terms are served; the
- * DFiUSD Terms are the ones that were live before.
+ * app.diversifi.tech/terms, the address the schedule names, lists them; no Diversified Savings terms are served.
  *
  * Plain version: the test follows the footer to the terms, reads the USD Prime schedule, opens the terms address, and
- * checks that the savings terms are absent and the DFiUSD terms are as they were.
+ * checks that the savings terms are absent.
  */
 test('the footer opens the published terms, the USD Prime schedule is complete and the privacy notice is linked', async ({
   page,
@@ -95,8 +94,9 @@ test('the footer links the USD Prime terms and the privacy notice, and no saving
 
 /**
  * Requirement (docs/decisions/2026-12-27-unauthorized-jurisdictions-view-under-a-banner.md): the Mint User Agreement,
- * whose list of prohibited places gains Iraq, carries the date of that amendment, and the DFiUSD Terms, which do not
- * change, keep theirs.
+ * whose list of prohibited places gains Iraq, carries the date of that amendment, and the DFiUSD Terms, which that
+ * amendment does not touch, keep theirs. Their second heading names the coin in full, the one exception to their
+ * staying as they were live (docs/decisions/2026-12-23-new-terms-published-without-savings-and-dfiusd.md).
  */
 test('the DFiUSD Terms keep the date they were live with, and the Mint User Agreement has the date of its amendment', async ({
   page,
@@ -109,6 +109,8 @@ test('the DFiUSD Terms keep the date they were live with, and the Mint User Agre
     await expect(page.getByRole('heading', { name: heading })).toBeVisible();
     await expect(page.getByText(/^Last updated: /)).toHaveText(`Last updated: ${date}`);
   }
+  await page.goto('/terms/DFiUSDTerms');
+  await expect(page.getByRole('heading', { name: '2. About DFIUSD', exact: true })).toBeVisible();
 });
 
 /**
