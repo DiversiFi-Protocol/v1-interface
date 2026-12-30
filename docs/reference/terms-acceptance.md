@@ -18,24 +18,24 @@ Decided in: `docs/decisions/2026-12-26-accounts-sign-the-terms-before-they-trans
 - A caller holds no rule and words no reason of its own.
   The vault forms call it through `useVaultFlow`, and the DFiUSD screen through its step runner; without a wallet both go back to how they stood before the press.
 - The rules are one ordered list, `TRANSACTING_RULES` (`src/lib/transacting/refusals.ts`): a high-risk wallet, then the visitor's place (`country-check.md`, "What the app does with it"), then terms not signed.
-  The first rule that refuses gives the reason and no later one is asked, so a visitor who may not transact is never asked to sign.
-  A rule has `atRest`, what the page knows already, and `beforeSend`, asked again before every send.
+  The first rule that refuses gives the reason, a `TransactingRefusal`, and no later one is asked, so a visitor who may not transact is never asked to sign.
+  A rule has `atRest`, what the page knows already (`refusalAtRest` goes through these), and `beforeSend`, asked again before every send (`refusalBeforeSend`).
 - The last two rules each need the site's word, and one request gives both (`askTheSite`, `src/lib/transacting/siteAnswer.ts`): `/terms-version.json`, never from a cache, whose body names the terms and whose header says whether the visitor may transact.
   It is sent afresh for each check of the list, and gives up after 10 seconds.
 - The wallet handed out (`checkedWallet`, `src/lib/transacting/checkedWallet.ts`) asks the whole list again before each request it passes on, except naming or changing the network, so an approval and the transaction after it are each checked.
   A refusal there is a `TransactingRefusedError`: the wallet never saw the request, so the form says it was not sent and never that it may have been.
-- A wallet the screening oracle flags (`ComplianceProvider`) stays refused for the life of the page (`highRiskAccounts.ts`), so a flow that was running when it was disconnected sends nothing more.
+- A wallet the screening oracle flags (`ComplianceProvider`) stays refused for the life of the page (`markHighRiskAccount`, `highRiskAccounts.ts`), so a flow that was running when it was disconnected sends nothing more.
 
 Plain version: every button that moves money asks one place for the wallet, and that place checks the account each time.
 
 ## The versions of the terms
 
-- `src/terms/signedDocuments.ts` lists the documents an account signs: the General Terms and each product's terms, not the Privacy Notice.
+- `SIGNED_TERMS_DOCUMENTS` (`src/terms/signedDocuments.ts`) lists the documents an account signs: the General Terms and each product's terms, not the Privacy Notice.
 - Each version is two files in `src/terms/versions/`: the exact text (`.txt`) and its name, documents, dates and SHA-256 (`.json`), the message's fingerprint.
   `sha256sum` on the text gives the fingerprint again without this app's code.
-  `src/terms/currentVersion.ts` names the one the app asks accounts to sign.
-- `pnpm terms:check`, part of `pnpm lint` and of every build, renders the pages and fails when their words are not the current version's, or when a saved version was edited.
-- **Changing a signed page:** edit it with its "Last updated" date, then `pnpm terms:record "January 2027"`, or `"January 2027 (2)"` for a second version in one month, the only names the service takes.
+  `CURRENT_TERMS` (`src/terms/currentVersion.ts`) is the one the app asks accounts to sign.
+- `pnpm terms:check` (`checkTermsVersion`), part of `pnpm lint` and of every build, renders the pages and fails when their words are not the current version's, or when a saved version was edited.
+- **Changing a signed page:** edit it with its "Last updated" date, then `pnpm terms:record "January 2027"` (`recordTermsVersion`), or `"January 2027 (2)"` for a second version in one month, the only names the service takes.
   Commit the two new files with the page.
   Once deployed, every account signs again before its next transaction.
   A recorded version stays as it is from the moment it is live, because accounts signed its fingerprint; one that was never live can be deleted and recorded again under its name.
@@ -55,14 +55,14 @@ The link in it is app.diversifi.tech's on every copy of the site.
 
 1. A build for the local chain without a service address: accepted, nothing asked.
 2. The site's word on the version it serves (`askTheSite`): another fingerprint than this tab's is `newer-version`, and no answer is `unconfirmed`.
-3. The browser's own record, one local storage key for each version and account (`dfi-terms-accepted:<fingerprint>:<account>`): accepted, without asking the service.
-4. The service (`termsService.ts`, `GET /v1/acceptances/<fingerprint>/<account>`): `accepted`, which the browser then remembers, or `not-accepted`.
+3. The browser's own record, one local storage key for each version and account (`rememberAcceptance`, `dfi-terms-accepted:<fingerprint>:<account>`): accepted, without asking the service.
+4. The service (`readAcceptance`, `termsService.ts`, `GET /v1/acceptances/<fingerprint>/<account>`): `accepted`, which the browser then remembers, or `not-accepted`.
 
 A request to the service that fails or takes over 10 seconds (`timeLimit`, `src/lib/timeLimit.ts`) makes the answer `unconfirmed` too, and nothing is sent.
 
 ## The window
 
-`TermsWindow` (`src/design/TermsWindow.tsx`), once in the app's frame, opened by the hook through `src/lib/transacting/termsRequest.ts`:
+`TermsWindow` (`src/design/TermsWindow.tsx`), once in the app's frame, opened by the hook through `openTermsRequest` (`src/lib/transacting/termsRequest.ts`):
 
 | Standing        | Heading                           | Button                                          |
 | --------------- | --------------------------------- | ----------------------------------------------- |
@@ -71,7 +71,7 @@ A request to the service that fails or takes over 10 seconds (`timeLimit`, `src/
 | `unconfirmed`   | Can’t confirm the terms right now | Try again                                       |
 
 - Not now and Escape close it; a press beside it does not, since that is easy to do on the way back from a wallet.
-- After a signature is saved the window closes, "Terms accepted" shows, and the form is as it was: the person presses their button again.
+- After a signature is saved (`saveAcceptance`) the window closes, "Terms accepted" shows, and the form is as it was: the person presses their button again.
 - A signature the service could not save is kept while the window is open, so the next press saves it without asking the wallet again.
 - A signature that arrives after the window was closed is still saved.
 - For a Safe, "Check your wallet" stays until enough owners have signed.
@@ -90,7 +90,7 @@ A request to the service that fails or takes over 10 seconds (`timeLimit`, `src/
 
 ## Browser end-to-end tests
 
-The `terms` project (`*.terms.spec.ts`) runs the app against dfi-indexer's own terms service (`browser-e2e/termsService.ts`), and a 2 of 3 Safe with the code Safe 1.4.1 has on Ethereum (`browser-e2e/safe.ts`, `browser-e2e/recordings/safe.json`).
+The `terms` project (`*.terms.spec.ts`) runs the app against dfi-indexer's own terms service (`startTermsService`, `browser-e2e/termsService.ts`), and a 2 of 3 Safe with the code Safe 1.4.1 has on Ethereum (`makeSafe`, `SafeWallet`, `browser-e2e/safe.ts`, `browser-e2e/recordings/safe.json`).
 The service saves to `versitygw`, an S3 server in Cloudflare R2's place, which Nix brings in the version dfi-indexer's `flake.lock` pins.
 
 - `browser-e2e/termsAcceptance.terms.spec.ts`: a first signature, its exact text and what the service saved; a Safe whose owners sign on different days; a declined signature; a Safe's signature with too few owners; a new version in an open tab; terms that change between an approval and its deposit; a wallet found to be high risk between the two; the service down, for an unknown account and for a remembered one; a signature that could not be saved because the storage did not answer; an account that signed in another browser; a browser without `AbortSignal.timeout`; and every page readable without signing.
