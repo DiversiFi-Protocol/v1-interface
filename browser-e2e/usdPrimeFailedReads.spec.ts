@@ -1,4 +1,4 @@
-import type { Page, Request } from '@playwright/test';
+import type { Locator, Page, Request } from '@playwright/test';
 import { encodeFunctionData, getAbiItem, toFunctionSelector } from 'viem';
 
 import { usdPrimeLensAbi } from '../src/abi/usdPrimeLens';
@@ -92,6 +92,17 @@ const withoutContracts = async (page: Page) => {
   };
 };
 
+/**
+ * How far right the element's text is drawn. Not its box or the page's scroll width: text can run past both without
+ * either growing.
+ */
+const drawnTextRight = (element: Locator) =>
+  element.evaluate((node) => {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    return Math.max(...[...range.getClientRects()].map((rect) => rect.right));
+  });
+
 test('on a phone, the page of an address with no contract shows the whole address inside the window', async ({
   page,
 }) => {
@@ -101,13 +112,30 @@ test('on a phone, the page of an address with no contract shows the whole addres
     await page.setViewportSize({ width, height: 844 });
     await page.goto(vaultPath);
     await expect(line).toHaveText(`There is no contract at ${vault} on this network.`);
-    // The drawn text, not the page's scroll width: text can run past the window without the page scrolling.
-    const textRight = await line.evaluate((element) => {
-      const range = document.createRange();
-      range.selectNodeContents(element);
-      return Math.max(...[...range.getClientRects()].map((rect) => rect.right));
-    });
-    expect(textRight, `right edge of the line at ${width} wide`).toBeLessThanOrEqual(width);
+    expect(
+      await drawnTextRight(line),
+      `right edge of the line at ${width} wide`
+    ).toBeLessThanOrEqual(width);
+  }
+});
+
+test('on a phone, the Account page’s row of an address with no contract shows the whole address inside its box', async ({
+  page,
+}) => {
+  await withoutContracts(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openConnected(page, '/account', holder);
+  const row = page.getByTestId('account-vault');
+  const line = row.getByText(`There is no contract at ${vault} on this network.`, { exact: true });
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(line).toBeVisible();
+    const rowRight = await row.evaluate((element) => element.getBoundingClientRect().right);
+    expect(rowRight, `right edge of the row at ${width} wide`).toBeLessThanOrEqual(width);
+    expect(
+      await drawnTextRight(line),
+      `right edge of the line at ${width} wide`
+    ).toBeLessThanOrEqual(rowRight);
   }
 });
 

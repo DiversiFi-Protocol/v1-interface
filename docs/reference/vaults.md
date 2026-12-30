@@ -287,6 +287,7 @@ Decided in: `docs/decisions/2026-12-09-vault-requests-read-from-the-contracts.md
   `browser-e2e/usdPrimeChain.ts` holds the chain steps the USD Prime specs share.
 - `browser-e2e/usdPrimeFailedReads.spec.ts` covers what the page and the Account page's row say while the chain does not answer, each looked at after every change of the page so a note that goes for a moment counts: a vault that never answered, no contract at its address, a wallet moving to an account that cannot be read, on a page that warned of a loss, until the losses are checked again, what was typed before a wallet connects kept until that wallet is read, the figures read per block at that block and the next, and the fee quotes across a new share value.
   It also opens the page of an address with no contract in windows 390 and 320 wide, and requires the whole line, address included, to be drawn inside them.
+  It does the same for the Account page's row of that vault, whose line must be drawn inside the row.
   `browser-e2e/failedReads.ts` holds the stand-in for a service that stops answering (`serviceBehind`) and the watch on the notes (`watchNotes`), which the DFiUSD and points specs share.
 - Accounts are dfi-vaults' devnet roles: anvil #1 the operator, #5 the whitelisted depositor and #7 the screened depositor.
 
