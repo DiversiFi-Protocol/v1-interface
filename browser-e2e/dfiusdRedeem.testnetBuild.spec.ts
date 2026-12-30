@@ -3,6 +3,7 @@ import { encodeFunctionData, parseAbi, parseEther } from 'viem';
 
 import { ACCOUNTS } from './chain';
 import { RESERVE, startSepoliaCopy } from './sepoliaCopy';
+import { answerAsAccepted } from './termsWindow';
 import { expect, test } from './test';
 import { openConnected } from './wallet';
 
@@ -23,6 +24,7 @@ test.afterAll(() => sepolia.stop());
 // read what the wallet lets the reserve spend, so this one types once every read is answered.
 test('redeeming asks the wallet for the redemption only', async ({ page }) => {
   const { everyReadAnswered } = await sepolia.answerPage(page);
+  await answerAsAccepted(page, ACCOUNTS.screenedDepositor);
   await sepolia.giveDfiusd(ACCOUNTS.screenedDepositor, '90');
   await openConnected(page, '/', ACCOUNTS.screenedDepositor, sepolia.rpcUrl);
   const swapScreen = page.getByRole('region', { name: 'swap, mint and redeem' });

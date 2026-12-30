@@ -22,7 +22,9 @@ export const startWorker = async (options: Parameters<typeof serveThroughWorker>
   while (!(await answers().catch(() => false))) {
     if (server.exitCode != null || Date.now() > giveUpAt) {
       await stop();
-      throw new Error(`The Worker of the ${options.site} site did not start on port ${options.port}.`);
+      throw new Error(
+        `The Worker of the ${options.site} site did not start on port ${options.port}.`
+      );
     }
     await new Promise((resolve) => setTimeout(resolve, 200));
   }
