@@ -25,12 +25,13 @@ const drawnTextsOf = async (terms: Locator) => {
  * USD Prime terms with their schedule filled and a privacy notice are published and linked to each other, and
  * app.diversifi.tech/terms, the address the schedule names, lists them; no Diversified Savings terms are served.
  *
- * Plain version: the test follows the footer to the terms, reads the USD Prime schedule, opens the terms address, and
- * checks that the savings terms are absent.
+ * The signing decision (docs/decisions/2026-12-26-accounts-sign-the-terms-before-they-transact.md) makes the
+ * depositor’s statement the check. Someone following the links must not find a stricter rule on another page.
  */
-test('the footer opens the published terms, the USD Prime schedule is complete and the privacy notice is linked', async ({
+test('the footer links the General Terms, USD Prime schedule and privacy notice under one signed eligibility rule', async ({
   page,
 }) => {
+  const revision = 'Last updated: December 30, 2026';
   await page.goto('/');
   const footer = page.getByRole('navigation', { name: 'terms' });
   const opened = page.waitForEvent('popup');
@@ -40,7 +41,10 @@ test('the footer opens the published terms, the USD Prime schedule is complete a
   await expect(
     terms.getByRole('heading', { name: 'General Terms and Conditions', exact: true })
   ).toBeVisible();
-  await expect(terms.getByText('Last updated: December 2026')).toBeVisible();
+  await expect(terms.getByText('For USD Prime only')).toContainText(
+    'an eligible investor written permission'
+  );
+  await expect(terms.getByText(revision)).toBeVisible();
   await expect(terms.getByText(/Not in effect|Draft:/)).toHaveCount(0);
   await expect(terms.getByText(/savings/i)).toHaveCount(0);
   for (const name of [
@@ -55,7 +59,18 @@ test('the footer opens the published terms, the USD Prime schedule is complete a
   await expect(
     terms.getByRole('heading', { name: 'USD Prime Vault Terms and Conditions' })
   ).toBeVisible();
-  await expect(terms.getByText('Last updated: December 2026')).toBeVisible();
+  await expect(terms.getByText(revision)).toBeVisible();
+  const depositRule = terms.getByText('Before granting or continuing direct deposit access');
+  await expect(depositRule).toContainText(
+    'before approving each screened deposit, we require a message signed with the depositing wallet stating that you accept the current General Terms and these product terms, including the schedule, and meet their eligibility requirements.'
+  );
+  await expect(depositRule).toContainText(
+    'We keep a dated record of the signed message, the wallet address and the exact versions accepted.'
+  );
+  await expect(depositRule).toContainText('We rely on your statement of eligibility.');
+  await expect(depositRule).toContainText(
+    'In an individual case, we may require proof of eligibility'
+  );
   await expect(terms.getByText(/Not in effect|Draft:|Complete before use/)).toHaveCount(0);
   await expect(terms.getByText(/savings/i)).toHaveCount(0);
 
@@ -68,10 +83,20 @@ test('the footer opens the published terms, the USD Prime schedule is complete a
   expect(await schedule.innerText()).not.toMatch(/[[\]]/);
   await expect(schedule).toContainText('Folio No. 155771076');
   await expect(schedule).toContainText('0xDF1114D093e5998EA4141ff755f8eF237aC4A48c');
+  await expect(schedule).toContainText(
+    'Eligible users: any accredited investor from outside of the Prohibited Jurisdictions, excluding Prohibited Persons under the General Terms.'
+  );
   await expect(schedule).toContainText('Genesis Block or its team holds DiversiFi tokens');
 
   await schedule.getByRole('link', { name: 'DiversiFi Privacy Notice' }).click();
   await expect(terms.getByRole('heading', { name: 'Privacy Notice', exact: true })).toBeVisible();
+  await expect(terms.getByText(revision)).toBeVisible();
+  const collection = terms.getByText(
+    'For USD Prime, we rely on your statement of eligibility in the signed message'
+  );
+  await expect(collection).toContainText(
+    'In individual cases, we or our service providers may collect additional information'
+  );
 });
 
 test('the footer links the USD Prime terms and the privacy notice, and no savings terms are served', async ({

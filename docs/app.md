@@ -47,6 +47,7 @@ Decided in: `docs/decisions/2026-12-27-unauthorized-jurisdictions-view-under-a-b
 On app.diversifi.tech and testnet.diversifi.tech an account can send nothing, token approvals, withdrawals and claims included, until it has signed the current terms.
 Every page is readable without a wallet or a signature; the question comes when a button that sends is pressed.
 The account signs one free text message naming the version of the terms, the account and a fingerprint of the exact text of the General Terms and each product's terms.
+For USD Prime deposits, that same message is the depositor's statement of eligibility, not independent proof of identity or eligibility.
 DiversiFi's signed-terms service checks the signature and saves it in Cloudflare R2, and the browser remembers a confirmed one, so an account that signed is not asked again for that version.
 Any change to those words is a new version, which every account signs before its next transaction, and a build fails when the words changed and no version was recorded.
 Before each send, approvals included, the app asks its own site which version is current, so a tab left open across a change sends nothing until it is reloaded.
@@ -56,10 +57,11 @@ All of this sits in the one place the app takes a wallet from, where a wallet th
 The local test chain has no check.
 
 Plain version: before you do anything with money in the app, you sign a free message that you accept the terms, once.
+For USD Prime you also say you qualify, and you may be asked to show proof in your case.
 If the terms change, you sign again.
 If the app cannot find out whether you signed, it sends nothing and tells you.
 
-Detail: `docs/reference/terms-acceptance.md`.
+Detail: `docs/reference/terms-acceptance.md`; the USD Prime eligibility wording is in `docs/reference/shell.md`, "Routes".
 Decided in: `docs/decisions/2026-12-26-accounts-sign-the-terms-before-they-transact.md`.
 
 ## The app shell and its sections

@@ -19,7 +19,7 @@ export default function USDPrimeTermsPage() {
         <div className={legalStyles}>
           <h1>USD Prime Vault Terms and Conditions</h1>
           <h1>DiversiFi</h1>
-          <h3>Last updated: December 2026</h3>
+          <h3>Last updated: December 30, 2026</h3>
 
           <p>
             <strong>
@@ -77,12 +77,15 @@ export default function USDPrimeTermsPage() {
 
           <p>
             Before granting or continuing direct deposit access and before approving each screened
-            deposit, we require evidence of eligibility, wallet control and acceptance of the
-            applicable General Terms, product terms and schedule. We require a dated record of the
-            exact versions accepted, your identity and wallet and, where applicable, your
-            representative’s authority. Neither deposit route proves these matters. A screening
-            contract can take funds before approval and charge a fee on rejection, even for a
-            request made outside the App.
+            deposit, we require a message signed with the depositing wallet stating that you accept
+            the current General Terms and these product terms, including the schedule, and meet
+            their eligibility requirements. You sign once per wallet for each version of the terms.
+            We keep a dated record of the signed message, the wallet address and the exact versions
+            accepted. We rely on your statement of eligibility. The signature does not prove your
+            identity or eligibility. In an individual case, we may require proof of eligibility,
+            identity, wallet control or a representative’s authority. A screening contract can take
+            funds before approval and charge a fee on rejection, even for a request made outside the
+            App.
           </p>
 
           <p>
@@ -440,11 +443,10 @@ export default function USDPrimeTermsPage() {
               block 26,690,929; check each on etherscan.io at these addresses.
             </li>
             <li>
-              Eligible users: verified professional or institutional users only, meeting the
-              definition of an accredited investor, in any country outside the Prohibited
-              Jurisdictions, excluding Prohibited Persons under the General Terms. No additional
-              restricted persons or territories. Section 2 governs transfers and permitted
-              representatives. No market is approved by silence.
+              Eligible users: any accredited investor from outside of the Prohibited Jurisdictions,
+              excluding Prohibited Persons under the General Terms. No additional restricted persons
+              or territories. Section 2 governs transfers and permitted representatives. No market
+              is approved by silence.
             </li>
             <li>
               Fees, recipients, fee valuation method, minimums, material conflicts and current

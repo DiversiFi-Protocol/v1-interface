@@ -9,7 +9,7 @@ export default function PrivacyNoticePage() {
         <div className={legalStyles}>
           <h1>Privacy Notice</h1>
           <h1>DiversiFi</h1>
-          <h3>Last updated: December 2026</h3>
+          <h3>Last updated: December 30, 2026</h3>
 
           <p>
             This Privacy Notice explains how Diversifi Stables, Inc. (the “Company”, “we” or “us”),
@@ -80,14 +80,13 @@ export default function PrivacyNoticePage() {
           </h3>
 
           <p>
-            Because USD Prime is open only to eligible professional or institutional users, we or
-            our service providers may collect information outside the App before granting or
-            continuing access, as the USD Prime Vault Terms and Conditions describe. This can
-            include your name, the name and authority of any entity or representative you act for,
-            identity and ownership documents, the wallets you control, evidence of eligibility,
-            sources of funds, sanctions and other screening results, the dated record of the terms
-            versions you accepted, and your communications with us about your position, refunds or
-            claims.
+            For USD Prime, we rely on your statement of eligibility in the signed message described
+            in Section 2. In individual cases, we or our service providers may collect additional
+            information outside the App before granting or continuing access, as the USD Prime Vault
+            Terms and Conditions describe. This can include your name, the name and authority of any
+            entity or representative you act for, identity and ownership documents, the wallets you
+            control, evidence of eligibility, sources of funds, sanctions and other screening
+            results, and your communications with us about your position, refunds or claims.
           </p>
 
           <h3>

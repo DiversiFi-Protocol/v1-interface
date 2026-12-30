@@ -4,7 +4,7 @@ General Terms and Conditions
 
 DiversiFi
 
-Last updated: December 2026
+Last updated: December 30, 2026
 
 These Terms of Service (these “Terms”) explain the terms and conditions by which you may access and use our website, https://diversifi.tech (the “Website”), operated by or on behalf of Diversifi Stables, Inc., inclusive with its affiliates, (the “Company”, “we” or “us”), our App (as defined below), and any other Services provided by the Company, including any related content, tools, documentation, features and functionality collectively the “Services”.
 
@@ -66,7 +66,7 @@ You acknowledge and agree that you are solely responsible for complying with all
 
 We hereby permit you to use the Services for your personal non-commercial use only, provided that you comply with these Terms in connection with all such use. If any software, content or other materials owned or controlled by us are distributed to you as part of your use of the Services, we hereby grant you, a personal, non-assignable, non-sublicensable, non- transferrable, and non-exclusive right and license to access and display such software, content, and materials provided to you as part of the Services, in each case for the sole purpose of enabling you to use the Services as permitted by these Terms. Your access and use of the Services may be interrupted from time to time for any of several reasons, including, without limitation, the malfunction of equipment, periodic updating, maintenance or repair of the Service or other actions that Company, in its sole discretion, may elect to take.
 
-For USD Prime only, the Company may give an eligible professional or institutional user written permission to use the Services for its own account, including through its authorized representatives. Such use is permitted notwithstanding the personal non-commercial use restriction above and the commercial purpose restriction below. No other use is authorized by that permission.
+For USD Prime only, the Company may give an eligible investor written permission to use the Services for its own account, including through its authorized representatives. Such use is permitted notwithstanding the personal non-commercial use restriction above and the commercial purpose restriction below. No other use is authorized by that permission.
 
 You may not do any of the following in connection with your use of the Services, unless applicable laws or regulations prohibit these restrictions or you have our written permission to do so:
 
@@ -175,7 +175,7 @@ USD Prime Vault Terms and Conditions
 
 DiversiFi
 
-Last updated: December 2026
+Last updated: December 30, 2026
 
 You can lose everything you deposit. You may be unable to withdraw indefinitely. USD Prime lends USDC to borrowers who may not repay. People decide when to process withdrawals and when to recognize losses. A request to leave does not protect you from a loss before settlement. Neither the name “USD Prime” nor a displayed balance means that you hold insured dollars or can redeem at a fixed price.
 
@@ -191,7 +191,7 @@ Neither holding DFiUSD nor being a Mint User qualifies you to invest in the Vaul
 
 In addition to the requirements of Sections 5 and 6 of the General Terms, you must meet the schedule’s eligibility requirements when you apply to invest and whenever you initiate a new investment. You represent that you have legal capacity, may lawfully use the services and can bear a total loss and an indefinite wait. You act for your own account, through an authorized representative where we have approved that arrangement in writing. You have authority over the wallets and assets you use and will provide accurate, current information about identity, control, ownership and sources of funds when required.
 
-Before granting or continuing direct deposit access and before approving each screened deposit, we require evidence of eligibility, wallet control and acceptance of the applicable General Terms, product terms and schedule. We require a dated record of the exact versions accepted, your identity and wallet and, where applicable, your representative’s authority. Neither deposit route proves these matters. A screening contract can take funds before approval and charge a fee on rejection, even for a request made outside the App.
+Before granting or continuing direct deposit access and before approving each screened deposit, we require a message signed with the depositing wallet stating that you accept the current General Terms and these product terms, including the schedule, and meet their eligibility requirements. You sign once per wallet for each version of the terms. We keep a dated record of the signed message, the wallet address and the exact versions accepted. We rely on your statement of eligibility. The signature does not prove your identity or eligibility. In an individual case, we may require proof of eligibility, identity, wallet control or a representative’s authority. A screening contract can take funds before approval and charge a fee on rejection, even for a request made outside the App.
 
 Neither you nor anyone you represent may be subject to sanctions that prohibit the activity, act for a prohibited person or use the services from a prohibited location. Do not launder money, evade sanctions or screening, disguise your location or ownership, manipulate pricing, interfere with operations, exploit errors or access assets without authority. Do not market or transfer shares in breach of applicable restrictions or help others bypass them. If you cease to qualify, stop initiating new investments and contact us about lawful handling of your existing position.
 
@@ -283,7 +283,7 @@ Covered network, USDC, Vault, screening contracts and official interface: Ethere
 
 Vault software and administrator: Implementation 0xCECF66f0936a21C14ae701D96323cc2d8b1bF206. Administrator: the timelock 0x50f81a4a7Ad3189FE773d3966B5567cB5D725d33, whose only proposer and executor is the 2-of-3 Safe 0xF456485775AeD3f3A4Bbc86d2d461028c2AB3281. Operator: the 1-of-2 Safe 0x8a8Ad0c732A33eeB9Ac4c2f9638e5856c857154B. Minimum delay: 0 seconds. Pending changes appear as scheduled calls on the timelock. Verified on December 22, 2026 at Ethereum block 26,690,929; check each on etherscan.io at these addresses.
 
-Eligible users: verified professional or institutional users only, meeting the definition of an accredited investor, in any country outside the Prohibited Jurisdictions, excluding Prohibited Persons under the General Terms. No additional restricted persons or territories. Section 2 governs transfers and permitted representatives. No market is approved by silence.
+Eligible users: any accredited investor from outside of the Prohibited Jurisdictions, excluding Prohibited Persons under the General Terms. No additional restricted persons or territories. Section 2 governs transfers and permitted representatives. No market is approved by silence.
 
 Fees, recipients, fee valuation method, minimums, material conflicts and current parameter source: Core deposit fee 1 USDC plus 0%. Core redemption fee 1 USDC plus 0.5% of gross proceeds. Screening fee 1 USDC per request on each screener. Performance fee 5% of gains above the high-water mark, paid in new shares. All fees go to 0xFE5d848B4969692499899f024a1Fb55816eA6Ef5, the DiversiFi Protocol Treasury, which collects for its own account. Current values: feeConfig() on the Vault and screeningFee() on each screener. One borrower, Genesis Block, is listed; it has a development partnership with DiversiFi, and Genesis Block or its team holds DiversiFi tokens.
 

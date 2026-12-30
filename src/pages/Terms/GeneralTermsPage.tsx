@@ -9,7 +9,7 @@ export default function GeneralTermsPage() {
         <div className={legalStyles}>
           <h1>General Terms and Conditions</h1>
           <h1>DiversiFi</h1>
-          <h3>Last updated: December 2026</h3>
+          <h3>Last updated: December 30, 2026</h3>
 
           <p>
             These Terms of Service (these “Terms”) explain the terms and conditions by which you may
@@ -263,11 +263,10 @@ export default function GeneralTermsPage() {
           </p>
 
           <p>
-            For USD Prime only, the Company may give an eligible professional or institutional user
-            written permission to use the Services for its own account, including through its
-            authorized representatives. Such use is permitted notwithstanding the personal
-            non-commercial use restriction above and the commercial purpose restriction below. No
-            other use is authorized by that permission.
+            For USD Prime only, the Company may give an eligible investor written permission to use
+            the Services for its own account, including through its authorized representatives. Such
+            use is permitted notwithstanding the personal non-commercial use restriction above and
+            the commercial purpose restriction below. No other use is authorized by that permission.
           </p>
 
           <p style={{ marginBottom: 0 }}>
