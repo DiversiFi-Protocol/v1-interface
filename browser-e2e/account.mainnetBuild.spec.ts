@@ -1,10 +1,19 @@
+import { type Address, encodeFunctionData, erc20Abi, hexToBigInt, parseAbi } from 'viem';
+import { mainnet } from 'viem/chains';
+
+import { dollarsText } from './accountFigures';
 import { expectNotes, serviceBehind, watchNotes } from './failedReads';
+import { MainnetRecording } from './mainnetRecording';
 import { expect, test } from './test';
 import { openConnected } from './wallet';
 
 /**
- * The wallet's points in the production bundle, built in the mainnet mode as `pnpm build` builds it for
+ * The wallet's total and points in the production bundle, built in the mainnet mode as `pnpm build` builds it for
  * app.diversifi.tech (playwright.config.ts).
+ *
+ * Intent: Stephen's words of 2026-12-27, that the total counts "only things on our platform", the index tokens and the
+ * vault positions, and nothing else in the wallet
+ * (docs/decisions/2026-12-27-account-total-counts-only-diversifi-products.md).
  *
  * Intent: the app's mainnet build reads a wallet's points in the Ethereum mainnet campaigns from the live indexer at
  * dfi-indexer.bravolabs.xyz.
@@ -13,10 +22,22 @@ import { openConnected } from './wallet';
  * again.
  *
  * Every other outside request is refused (`./test`). The live indexer's answer is a recording: what it served for this
- * wallet on 2026-12-20, one of the three that earned points.
+ * wallet on 2026-12-20, one of the three that earned points. What Ethereum answers about the wallet with coins is a
+ * recording too (`./mainnetRecording`).
  *
- * Plain version: on the real website, a wallet that earned points sees them beside its account and on its account page.
+ * Plain version: on the real website, ETH and USDC in a wallet do not change its total, and a wallet that earned points
+ * sees them beside its account and on its account page.
  */
+/** A mainnet wallet that holds DFiUSD beside ether and USDC, and no USD Prime. */
+const DFIUSD_HOLDER: Address = '0x1c59D18a929ec9Aa0A7e0B511F5aAF375A6754bA';
+const DFIUSD: Address = '0xDF100b8ABd3cd41fC5cC1236AD7c6629A901AfBf';
+const USDC: Address = '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48';
+const holderBalance = encodeFunctionData({
+  abi: erc20Abi,
+  functionName: 'balanceOf',
+  args: [DFIUSD_HOLDER],
+});
+
 const EARNER = '0xD0D0316B541AFd034dEeeD0aE5B4229e1231d0d0';
 const LIVE_POINTS_ADDRESS =
   'https://dfi-indexer.bravolabs.xyz/v1/points/1/0xd0d0316b541afd034deeed0ae5b4229e1231d0d0';
@@ -57,6 +78,47 @@ const RECORDED_ANSWER = {
 
 // The page writes the hour in the reader's time zone.
 test.use({ timezoneId: 'UTC' });
+
+test('ether and USDC in the wallet do not change the total, which is its DFiUSD', async ({
+  page,
+}) => {
+  const recording = await MainnetRecording.open('dfiusdHolder');
+  await recording.serve(page);
+  await openConnected(page, '/account', DFIUSD_HOLDER);
+  const total = page.getByTestId('account-total');
+  await expect(total).toContainText('$');
+
+  const ether = await recording.ask(
+    mainnet.contracts.multicall3.address,
+    encodeFunctionData({
+      abi: parseAbi(['function getEthBalance(address account) view returns (uint256 balance)']),
+      functionName: 'getEthBalance',
+      args: [DFIUSD_HOLDER],
+    })
+  );
+  expect(hexToBigInt(ether)).toBeGreaterThan(0n);
+  expect(hexToBigInt(await recording.ask(USDC, holderBalance))).toBeGreaterThan(0n);
+  const dfiUsd = dollarsText(hexToBigInt(recording.answer(DFIUSD, holderBalance)), 18);
+  await expect(total).toHaveText(dfiUsd);
+  await expect(
+    page.getByTestId('app-menu').getByTestId('account-block').getByTestId('account-block-total')
+  ).toHaveText(dfiUsd);
+  const holding = page.getByTestId('account-holding');
+  await expect(holding).toHaveCount(1);
+  await expect(holding).toHaveAttribute('data-holding', 'dfiusd');
+});
+
+test('the icon beside the total says what it counts', async ({ page }) => {
+  const recording = await MainnetRecording.open('dfiusdHolder');
+  await recording.serve(page);
+  await openConnected(page, '/account', DFIUSD_HOLDER);
+
+  const whatIsCounted = page.getByTestId('account-total-info-text');
+  await expect(whatIsCounted).toBeHidden();
+  await page.getByRole('button', { name: 'what is counted' }).hover();
+  await expect(whatIsCounted).toBeVisible();
+  await expect(whatIsCounted).toHaveText('Counts your DFiUSD and your vault positions.');
+});
 
 test('on mainnet a wallet that earned points sees them from the live indexer', async ({ page }) => {
   await page.route(LIVE_POINTS_ADDRESS, (route) => route.fulfill({ json: RECORDED_ANSWER }));

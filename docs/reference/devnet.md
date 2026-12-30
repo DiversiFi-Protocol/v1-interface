@@ -43,7 +43,8 @@ Decided in: `docs/decisions/2026-12-19-hosted-devnet-chain-holds-the-diversifi-w
     It then sets the chain's clock to the wall clock (`anvil_setTime`), since `anvil_reset` takes it back to when that anvil started, which on a long-running chain would date every later block, deposit and points reading that far in the past.
     It refuses 8555 while the USD Prime devnet runs there (`pids/anvil.pid` beside the saved world names a live process), since that devnet keeps its chain's history.
   - `fund` gives each of anvil's accounts 1,000,000 of every basket coin in the world's record, and of the listed USD Prime Vault's USDC, that it holds none of, and nothing else, so it can run on any chain holding the world and a second run sends nothing.
-    The world alone funds only accounts #0 to #4, and the USD Prime deploy its roles with a USDC of its own that the app's account total does not count, so without `fund` the devnet wallet's first account reads $0.00.
+    The world alone funds only accounts #0 to #4, and the USD Prime deploy its roles with a USDC of its own, so without `fund` the devnet wallet's first account has nothing to mint DFiUSD with.
+    None of these coins is in the account total, so an account that has not minted or deposited reads $0.00.
     It stops with an error naming the account and the coin when one of those transactions fails, one that was mined but failed on chain included, so a `fund` that exits 0 left every account holding every coin; `up` and `reset`, whose last step it is, stop the same way.
     Another `fund` then gives out what is missing; another `up` does not, since it finds the chain ready and does nothing.
   - `status` says whether the chain holds the world and the listed vault.

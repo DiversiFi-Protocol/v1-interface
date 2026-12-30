@@ -124,9 +124,9 @@ deploy_usd_prime() {
   log "restart whatever serves or reads this chain from its start, such as the site and an indexer"
 }
 
-# The world gives the basket's coins to anvil's first accounts only, and the USD Prime deploy gives its own test USDC,
-# which the app's account total does not count, to its roles only. Without this the accounts the site's wallet names
-# first read $0.00, and any account that has deposited all its USDC has none left to try the vault with. mLGCY is the
+# The world gives the basket's coins to anvil's first accounts only, and the USD Prime deploy gives its own test USDC
+# to its roles only. Without this the accounts the site's wallet names first have nothing to mint DFiUSD with, and any
+# account that has deposited all its USDC has none left to try the vault with. mLGCY is the
 # world's retired coin, which the reserve no longer takes.
 fund_test_accounts() {
   need_devnet

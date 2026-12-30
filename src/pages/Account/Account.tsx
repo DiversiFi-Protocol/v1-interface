@@ -6,9 +6,8 @@ import { type Address } from 'viem';
 import { useAccount } from 'wagmi';
 
 import { EXPLORER_URL } from '@/constants/chain';
-import { BACKED_TOKEN } from '@/constants/tokens';
+import { INDEX_TOKENS } from '@/constants/tokens';
 import { LISTED_VAULTS, VAULTS_SECTION_SHOWN } from '@/constants/vaults';
-import { WALLET_COINS } from '@/constants/walletCoins';
 
 import { useWalletPoints } from '@/hooks/Indexer/useIndexer';
 
@@ -42,7 +41,13 @@ const shareOfTotal = (holding: AccountHolding, total: AccountTotal) =>
     ? undefined
     : holding.dollars.div(total.dollars).times(100);
 
-/** The account's total value in dollars, and how it splits between its holdings. */
+/** What the total counts on this network, as the info icon beside it lists it; empty where the network has neither. */
+const WHAT_IS_COUNTED = [
+  ...INDEX_TOKENS.map((token) => `your ${token.symbol}`),
+  ...(VAULTS_SECTION_SHOWN ? ['your vault positions'] : []),
+].join(' and ');
+
+/** What the account holds in DiversiFi, in dollars, and how it splits between its holdings. */
 function Holdings() {
   const { holdings, total } = useAccountHoldings();
   const shares = holdings.map((holding) => shareOfTotal(holding, total));
@@ -50,16 +55,11 @@ function Holdings() {
     <section aria-labelledby="account-holdings" className={s.panel}>
       <div className={s.titleWithTip}>
         <h2 id="account-holdings" className={s.panelTitle}>
-          total value
+          total in DiversiFi
         </h2>
-        {WALLET_COINS.length > 0 && (
+        {WHAT_IS_COUNTED !== '' && (
           <InfoTip label="what is counted" testId="account-total-info">
-            <span>
-              Counts {BACKED_TOKEN.symbol}, vault positions, the stablecoins behind{' '}
-              {BACKED_TOKEN.symbol} at $1 each, and ETH and many other Ethereum coins at
-              Chainlink&apos;s prices.
-            </span>
-            <span>Not counted: any other coin, deposits in other apps, and other networks.</span>
+            Counts {WHAT_IS_COUNTED}.
           </InfoTip>
         )}
       </div>
@@ -162,13 +162,12 @@ function Points({ address }: { address: Address }) {
 }
 
 /**
- * The Account page, opened from the account block at the top of the side menu: the connected wallet, its total value
- * in dollars and how that splits between its holdings (`useAccountHoldings`), its points from the indexer's
+ * The Account page, opened from the account block at the top of the side menu: the connected wallet, what it holds in
+ * DiversiFi in dollars and how that splits between its holdings (`useAccountHoldings`), its points from the indexer's
  * points ledger, and its position in each listed vault with what waits in its requests. Every figure is read live;
  * nothing is kept between visits.
  *
- * Plain version: your account's page, with how much your holdings are worth, your points and your vault
- * positions.
+ * Plain version: your account's page, with how much you have in DiversiFi, your points and your vault positions.
  */
 export default function Account() {
   const { address, isConnected } = useAccount();

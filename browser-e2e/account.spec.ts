@@ -22,6 +22,9 @@ import { openConnected } from './wallet';
  * Intent: the top left of the menu holds "My Account", with the wallet's address in small text and the total value of
  * its DiversiFi holdings, and links to a page of figures about the account. That page has no settings panel.
  *
+ * Intent: the total is called "total in DiversiFi" in both places, and the icon beside it says what it counts
+ * (docs/decisions/2026-12-27-account-total-counts-only-diversifi-products.md).
+ *
  * Plain version: this checks the account box at the top of the menu shows your address and how much you have, and
  * that pressing it opens a page with the details, on a computer and on a phone.
  */
@@ -51,6 +54,7 @@ test('the account block shows the address and the account total, and opens the a
     await expect(block).toContainText('My Account');
     await expect(block.getByTestId('account-block-address')).toHaveText(shortAddress(holder));
     await expect(block.getByTestId('account-block-total')).toHaveText(total);
+    await expect(block).toContainText('total in DiversiFi');
     await expect(block).not.toHaveAttribute('aria-current');
 
     await block.click();
@@ -59,13 +63,16 @@ test('the account block shows the address and the account total, and opens the a
     await expect(block).toHaveAttribute('aria-current', 'page');
     await expect(page.getByTestId('account-page').getByRole('heading')).toHaveText([
       'My Account.',
-      'total value',
+      'total in DiversiFi',
       'points',
       'vaults',
     ]);
 
     await expect(page.getByTestId('account-address')).toHaveText(holder);
     await expect(page.getByTestId('account-total')).toHaveText(total);
+    await expect(page.getByTestId('account-total-info-text')).toHaveText(
+      'Counts your vault positions.'
+    );
     // USD Prime is the only DiversiFi holding on this network, so it is the whole total.
     const holdings = page.getByTestId('account-holding');
     await expect(holdings).toHaveCount(1);

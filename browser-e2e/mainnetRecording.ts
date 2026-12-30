@@ -18,7 +18,7 @@ import { mainnet } from 'viem/chains';
 
 /**
  * Ethereum mainnet as the mainnet build reads it, answered from a recording: what a public RPC said at one block, one
- * entry per contract read, so the browser specs of that build see real balances and prices and need no network.
+ * entry per contract read, so the browser specs of that build see real balances and need no network.
  *
  * To record again, after the app reads something new or to take a newer block, run the spec with
  * `E2E_RECORD_MAINNET_RPC` set to a public Ethereum RPC, such as https://ethereum-rpc.publicnode.com. Each recording
@@ -87,35 +87,27 @@ export class MainnetRecording {
     return new MainnetRecording(path, { block, code: {}, answers: {} });
   }
 
-  /** What the contract at `target` answered to `callData`, for a spec to work its expected figures out from. */
+  /** What the contract at `target` answered to a read the page makes, for a spec to work its expected figures out from. */
   answer(target: Address, callData: Hex): Hex {
     const answer = this.recording.answers[readKey({ target, callData })];
     if (answer == null) throw new Error(`No recorded answer of ${target} to ${callData}.`);
     return answer;
   }
 
-  /** The recorded block's time, in seconds. */
-  get blockTime() {
-    return BigInt(this.recording.block.timestamp as Hex);
+  /** `answer` for a read the page does not make, which a new recording has to ask for by itself. */
+  async ask(target: Address, callData: Hex) {
+    if (RECORD_FROM != null) await this.record([{ target, callData }]);
+    return this.answer(target, callData);
   }
 
-  /**
-   * Answers the page's requests to the app's mainnet provider. `change` may stand another answer in for a read, null
-   * making it revert; `refuse` makes the provider refuse every request that reads that contract, whole.
-   */
-  async serve(
-    page: Page,
-    {
-      change = (_read, answer) => answer,
-      refuse,
-    }: { change?: (read: Read, answer: Hex | null) => Hex | null; refuse?: Address } = {}
-  ) {
+  /** Answers the page's requests to the app's mainnet provider. */
+  async serve(page: Page) {
     const answersTo = async (reads: readonly Read[]) => {
       if (RECORD_FROM != null) await this.record(reads);
       return reads.map((read) => {
         const answer = this.recording.answers[readKey(read)];
         if (answer === undefined) throw new Error(`The page read ${readKey(read)}, not recorded.`);
-        return change(read, answer);
+        return answer;
       });
     };
     await page.route(APP_RPC, async (route) => {
@@ -132,9 +124,6 @@ export class MainnetRecording {
       }
 
       const { to, data } = params[0] as { to: Address; data: Hex };
-      if (refuse != null && data.toLowerCase().includes(refuse.slice(2).toLowerCase())) {
-        return answerWith({ error: { code: -32000, message: 'refused by the test' } });
-      }
       if (!data.startsWith(AGGREGATE3_SELECTOR)) {
         const [answer] = await answersTo([{ target: to, callData: data }]);
         return answerWith(
