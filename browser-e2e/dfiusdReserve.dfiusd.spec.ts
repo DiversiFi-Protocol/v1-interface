@@ -402,6 +402,63 @@ test('that the pool cannot fill a swap stays said while it is asked again, until
   await expect(swapScreen).not.toContainText('can’t fill');
 });
 
+// Intent: the swap note may take lines of its own, all of them readable, and max still reads as one line with the
+// balance it fills in, both lined up with the box's other words and controls.
+test('max stays level with the balance, at the right edge, when the swap note is long', async ({
+  page,
+}) => {
+  const quotes = await serviceBehind(page, {
+    picks: (request) => SWAP_QUOTES.some((quote) => callsFunction(request, quote)),
+  });
+  quotes.refuse();
+  // A balance long enough to take two lines at the narrowest width.
+  await openConnected(page, '/dfiusd', world().holder);
+  const swapScreen = page.getByRole('region', { name: 'swap, mint and redeem' });
+  await swapScreen.getByRole('textbox', { name: 'you pay' }).fill('10');
+  await expect(swapScreen.getByRole('alert')).toHaveText(
+    'the pool can’t fill this amount. try a smaller one.'
+  );
+  const max = swapScreen.getByRole('button', { name: 'max', exact: true });
+  const payWith = swapScreen.getByRole('combobox', { name: 'pay with' });
+  const youPay = swapScreen.getByText('you pay', { exact: true });
+  const flip = swapScreen.getByRole('button', {
+    name: 'switch what you pay and what you receive',
+  });
+  for (const width of [1440, 390, 320]) {
+    await page.setViewportSize({ width, height: 1000 });
+    // Where the words are drawn, not the buttons' boxes: boxes can line up while the words do not.
+    const drawn = await max.evaluate((button) => {
+      const lines = (element: Element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return [...range.getClientRects()];
+      };
+      const row = button.parentElement!;
+      const balance = lines(row.querySelector('button')!)[0];
+      return {
+        balanceTop: balance.top,
+        balanceLeft: balance.left,
+        maxTop: lines(button)[0].top,
+        maxRight: lines(button)[0].right,
+        noteBottom: Math.max(...lines(row.querySelector('[role="alert"]')!).map((r) => r.bottom)),
+      };
+    });
+    const picker = (await payWith.boundingBox())!;
+    expect(Math.abs(drawn.maxTop - drawn.balanceTop), `level at ${width}`).toBeLessThan(1);
+    expect(
+      Math.abs(drawn.maxRight - picker.x - picker.width),
+      `right edge at ${width}`
+    ).toBeLessThan(1);
+    expect(
+      Math.abs(drawn.balanceLeft - (await youPay.boundingBox())!.x),
+      `left edge at ${width}`
+    ).toBeLessThan(1);
+    expect(drawn.noteBottom, `note clear of the flip button at ${width}`).toBeLessThanOrEqual(
+      (await flip.boundingBox())!.y
+    );
+  }
+});
+
 test('the trust strip says when the maintainer pauses minting, and burning stays open', async ({
   page,
 }) => {
