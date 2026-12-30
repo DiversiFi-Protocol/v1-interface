@@ -2313,9 +2313,11 @@ const countValueReads = (page: Page, shares: bigint) => {
  * Starts watching a request form's send buttons, and answers a reader of what the form's amount field held each time
  * one of them became pressable since then. Read from the page's own change records, in order, so a button left
  * pressable for a single render is seen too: its `disabled` removed, or a send button added without it, beside the
- * field's `value` attribute, which React keeps equal to what the field holds.
+ * field's `value` attribute, which React keeps equal to what the field holds. Call it once the amount is typed: it waits
+ * until the request can be sent, so the unlock that offers it the first time is not counted.
  */
 const watchSendUnlocks = async (page: Page, formTestId: string) => {
+  await expect(page.getByTestId(`${formTestId}-submit`)).toBeEnabled();
   await page.evaluate((testId) => {
     const form = document.querySelector(`[data-testid="${testId}"]`);
     const field = form?.querySelector(`[data-testid="${testId}-amount"]`);
