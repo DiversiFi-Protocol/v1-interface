@@ -310,7 +310,7 @@ By holding or using DFIUSD, or using any of the DFIUSD Services, you agree that 
 
 Section 12 of these Terms governs how these Terms may be changed over time; the date of the last update is set forth at the top of these Terms.
 
-2. About DFIUS
+2. About DFIUSD
 
 DFIUSD is a digital token issued by DSI. DFIUSD issued by DSI is a form of stored value or prepaid access and does not represent a claim, participation interest, economic right, voting right, or other similar right associated with DSI or any of its affiliates. DFIUSD is backed by certain digital assets (the “DFIUSD Reserves”). Various third parties, including the DiversiFi Foundation (the “Foundation”), may provide input on certain parameters associated with the DFIUSD Reserves. The Foundation does not have any members, ultimate beneficial owners, or beneficiaries, and exists with the principal objects of supporting DFIUSD and its architecture. No shareholders, employees, contractors, ultimate beneficial owners, or other party affiliated with DSI or its affiliates holds a position of ownership or control with respect to the Foundation. DFIUSD is not designed to intrinsically create returns for holders, increase in value, or otherwise accrue financial benefit to the DFIUSD holder.
 
