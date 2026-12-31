@@ -100,14 +100,22 @@ export class MainnetRecording {
     return this.answer(target, callData);
   }
 
-  /** Answers the page's requests to the app's mainnet provider. */
-  async serve(page: Page) {
+  /**
+   * Answers the page's requests to the app's mainnet provider. `change` may stand another answer in for a read, null
+   * making it revert.
+   */
+  async serve(
+    page: Page,
+    {
+      change = (_read, answer) => answer,
+    }: { change?: (read: Read, answer: Hex | null) => Hex | null } = {}
+  ) {
     const answersTo = async (reads: readonly Read[]) => {
       if (RECORD_FROM != null) await this.record(reads);
       return reads.map((read) => {
         const answer = this.recording.answers[readKey(read)];
         if (answer === undefined) throw new Error(`The page read ${readKey(read)}, not recorded.`);
-        return answer;
+        return change(read, answer);
       });
     };
     await page.route(APP_RPC, async (route) => {
