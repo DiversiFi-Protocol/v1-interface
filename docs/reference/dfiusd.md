@@ -143,7 +143,7 @@ Ported from v2-interface's `src/hooks/ReserveManager` (`origin/main`), into `src
   That a new quote could not be read stays said while the page asks again (`shell.md`, "When a read fails").
   An approval that stops, a mint and a redemption resume where they stopped, and a v2 mint or redemption keeps the limits of its first review.
   Nothing that stopped is asked for again before "try again" is pressed, also when the wallet changes network or account in between (`useStepRunner`).
-- The confirmed page's "you received" is what the receipt's `Transfer` events sent the wallet, rounded down to the cent.
+- The confirmed page's "you received" is what the receipt's `Transfer` events sent the wallet (`amountArrived` in `swapHook.ts`), rounded down to the cent.
 - The swap is followed with `waitForTransactionConfirmation` (`src/lib/transactionReceipts.ts`), so one canceled in the wallet before it is mined counts as stopped, not confirmed.
   When the wallet's answer is lost or the swap was replaced by something else (`mayHaveBeenSent`), the page says the swap may have been sent instead of that it did not go through.
 - The swap is sent with 25% more gas than estimated, because a trade landing first can make it cost more.
