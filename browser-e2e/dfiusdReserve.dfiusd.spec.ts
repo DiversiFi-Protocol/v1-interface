@@ -403,12 +403,11 @@ test('that a swap price did not load stays said while it is asked for again, unt
 test('max stays level with the balance, at the right edge, when the swap note is long', async ({
   page,
 }) => {
-  const quotes = await serviceBehind(page, { picks: readsSwapQuote });
-  quotes.refuse();
   // A balance long enough to take two lines at the narrowest width.
   await openConnected(page, '/dfiusd', world().holder);
   const swapScreen = page.getByRole('region', { name: 'swap, mint and redeem' });
-  await swapScreen.getByRole('textbox', { name: 'you pay' }).fill('10');
+  // More than the quoter can fill, so it refuses, which is said in the longest note.
+  await swapScreen.getByRole('textbox', { name: 'you pay' }).fill(`1${'0'.repeat(31)}`);
   await expect(swapScreen.getByRole('alert')).toHaveText(
     'the pool can’t fill this amount. try a smaller one.'
   );
