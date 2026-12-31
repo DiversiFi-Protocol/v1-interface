@@ -117,6 +117,8 @@ const V1_BUYING_AND_MINTING_OFF = !RESERVE_MANAGER_IS_V2;
  */
 const REQUESTS_WITH_LIMITS = RESERVE_MANAGER_IS_V2 ? ['swap', 'mint', 'burn'] : ['swap'];
 
+const ABOVE_BALANCE = 'amount is above your balance.';
+
 const NETWORK_ONLY = `${NETWORK_SENTENCE_NAME[0].toUpperCase()}${NETWORK_SENTENCE_NAME.slice(1)} only.`;
 
 /** The swap's pool fee in words: one pool on Ethereum, one or two recorded pools on the devnet. */
@@ -461,10 +463,10 @@ export default function AppScreen() {
   // The last quote stays when a refresh fails: the review goes on stating it, the form does not pass it for current.
   const quotedOut = isSwap && settled && swapQuote.data && amt > 0 ? num(amountOut) : null;
   const swapOut = isPriceUnread ? null : quotedOut;
+  const isSwapAboveBalance = isSwap && swapPayBal?.lt(MustBigNumber(amount)) === true;
   let swapErr = '';
   if (hasPoolRefused) swapErr = 'the pool can’t fill this amount. try a smaller one.';
-  else if (isSwap && swapPayBal?.lt(MustBigNumber(amount)))
-    swapErr = 'amount is above your balance.';
+  else if (isSwapAboveBalance) swapErr = ABOVE_BALANCE;
   // An unread price is not the amount's fault, so it leaves the amount box unmarked.
   const swapNote = swapErr || (isPriceUnread ? 'couldn’t load the price. retrying.' : '');
   const rateText =
@@ -529,9 +531,8 @@ export default function AppScreen() {
   const basketActive = tab === 'contribute';
   // One balance read and too small is enough to call the amount too large; calling it covered takes every balance.
   const heldForBasket = isMint ? holdsEachDeposit : [holds(BACKED_TOKEN, burnAmount)];
-  let error = '';
-  if (basketActive && amt > 0 && settled && heldForBasket.includes(false))
-    error = 'amount is above your balance.';
+  const isBasketAboveBalance = basketActive && amt > 0 && settled && heldForBasket.includes(false);
+  const error = isBasketAboveBalance ? ABOVE_BALANCE : '';
   const basketQuoted = isMint
     ? !!mintDeposits && mintDeposits.length > 0
     : !!withdrawals && withdrawals.length > 0;
@@ -617,15 +618,19 @@ export default function AppScreen() {
   const reviewedSteps = startsOver ? activeSteps : (runner.job ?? activeSteps);
   const statedLeast = reviewedSteps?.find((x) => x.type === 'swap')?.minAmountOut;
   const isSending = runner.busy && !stopped;
-  const canTryAgain = !startsOver || !!activeSteps?.length;
+  const areStepsReady = (stopped && !startsOver) || !!activeSteps?.length;
+  // Checked on the review as on the form: a mint's new amounts can take more of a coin than the wallet holds.
+  const isAboveBalance = isSwapAboveBalance || isBasketAboveBalance;
   /** What stopped, and where trying again starts over, whether the new amounts are there yet. */
   const stopMessage = () => {
     const appRefusal = transactingRefusalIn(runner.error);
     if (appRefusal != null) return appRefusal.shortMessage.toLowerCase();
     const declined = isRejection(runner.error);
     const nothingSent = 'you rejected the request in your wallet. nothing was sent.';
-    if (!startsOver)
-      return declined ? nothingSent : 'that step didn’t go through. you can try it again.';
+    if (!startsOver) {
+      if (declined) return nothingSent;
+      return `that step didn’t go through.${isAboveBalance ? '' : ' you can try it again.'}`;
+    }
     const request = isSwap ? 'swap' : isMint ? 'mint' : 'redemption';
     const maybeSent = mayHaveBeenSent(runner.error);
     const whatStopped = declined
@@ -633,7 +638,7 @@ export default function AppScreen() {
       : maybeSent
         ? `your ${request} may have been sent. check your wallet before you try again.`
         : `the ${request} didn’t go through.`;
-    if (!canTryAgain) {
+    if (!areStepsReady) {
       const readFailed = isSwap
         ? swapQuote.isError || hasReadFailed(swapSteps)
         : hasReadFailed(basketSteps);
@@ -642,8 +647,16 @@ export default function AppScreen() {
         : ['getting new amounts…', 'new amounts could not be read yet.'];
       return `${whatStopped} ${readFailed ? unread : awaited}`;
     }
-    return maybeSent ? whatStopped : `${whatStopped} check the new amounts, then try again.`;
+    return maybeSent || isAboveBalance
+      ? whatStopped
+      : `${whatStopped} check the new amounts, then try again.`;
   };
+  const reviewNote = [
+    stopped ? stopMessage() : '',
+    isAboveBalance && !isSending ? ABOVE_BALANCE : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
 
   /* ---------- amount input ---------- */
   const onAmount = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1179,9 +1192,9 @@ export default function AppScreen() {
                   ))}
                 </div>
               )}
-              {stopped && (
+              {reviewNote && (
                 <p role="alert" className="small" style={{ color: 'var(--crit)' }}>
-                  {stopMessage()}
+                  {reviewNote}
                 </p>
               )}
               <div className={s.btnRow}>
@@ -1206,9 +1219,7 @@ export default function AppScreen() {
                     type="button"
                     className={`btn btn-primary ${s.b52}`}
                     style={{ flex: 2 }}
-                    disabled={
-                      !isWalletReady || isSending || (stopped ? !canTryAgain : !activeSteps?.length)
-                    }
+                    disabled={!isWalletReady || isSending || !areStepsReady || isAboveBalance}
                     onClick={stopped && !startsOver ? runner.retry : confirm}
                   >
                     {isSending ? 'waiting…' : stopped ? 'try again' : 'confirm'}

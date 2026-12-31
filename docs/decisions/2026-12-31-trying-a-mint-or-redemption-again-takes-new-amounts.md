@@ -47,6 +47,8 @@ The mint's review showed only the total across the basket, although its limits a
 - When the chain cannot be read after a request stopped, the page says "new amounts could not be read yet." and keeps "try again" off until it can.
 - A mint shows no amounts while the basket the page lists lacks a coin the mint takes, because the person would not be shown it.
 
+- The new amounts can take more of a coin than the wallet holds, so the review checks the balance as the form does and offers nothing it cannot pay.
+
 ## Plain version
 
 Before, pressing "try again" after a failed mint or redemption asked for the old amounts again, so it usually failed again.

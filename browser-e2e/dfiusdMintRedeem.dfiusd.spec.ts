@@ -280,6 +280,51 @@ test('a redemption refused because the basket moved is tried again at the new pa
   });
 });
 
+// Intent, from the review of the change above: the new amounts can take more of a coin than the wallet holds, and then
+// trying again could only fail.
+test('the review offers no mint that takes more of a coin than the wallet holds', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await letRouterSpend(visitor);
+    await letRouterSpend(otherHolder);
+    const sendDai = (from: Address, to: Address, amount: bigint) =>
+      sendAs(from, {
+        address: tokens.mDAI,
+        abi: erc20Abi,
+        functionName: 'transfer',
+        args: [to, amount],
+      });
+    const confirmButton = swapScreenOf(page).getByRole('button', { name: 'confirm', exact: true });
+
+    await openReview(page, 'mint');
+    await expect(confirmButton).toBeEnabled();
+    // The mint takes 250.25 mDAI, and 350.35 once the basket has moved.
+    const held = await balanceOf(tokens.mDAI, visitor);
+    await sendDai(visitor, otherHolder, held - parseUnits('200', 18));
+    await expect(whatHappened(page)).toHaveText('amount is above your balance.');
+    await expect(confirmButton).toBeDisabled();
+    await sendDai(otherHolder, visitor, parseUnits('100', 18));
+    await expect(confirmButton).toBeEnabled();
+
+    await withMiningPaused(async () => {
+      await confirm(page);
+      await refuseBehindMovedBasket();
+    });
+    await expect(whatHappened(page)).toHaveText(
+      'the mint didn’t go through. amount is above your balance.'
+    );
+    await expect(reviewRows(page)).toHaveText(rowsOf(await previewOf('mint')));
+    await expect(tryAgain(page)).toBeDisabled();
+
+    await sendDai(otherHolder, visitor, parseUnits('100', 18));
+    await expect(whatHappened(page)).toHaveText(
+      'the mint didn’t go through. check the new amounts, then try again.'
+    );
+    await expect(tryAgain(page)).toBeEnabled();
+  });
+});
+
 /** The page's reads of a figure each request's amounts are worked out from, for a test to refuse or hold. */
 const FIGURE_READ: Record<Kind, Hex> = {
   mint: toFunctionSelector('getCompoundingMintFeeQ96()'),

@@ -131,9 +131,11 @@ Ported from v2-interface's `src/hooks/ReserveManager` (`origin/main`), into `src
   That new amounts could not be read stays said while the page asks again (`shell.md`, "When a read fails").
   An approval that stops resumes where it stopped, and so do a mint and a redemption on v1, which has no limits (`REQUESTS_WITH_LIMITS` in `AppScreen.tsx`).
   When the wallet's answer is lost, the page and its message say the request may have been sent.
+- A mint shows no amounts while the basket the page lists lacks a coin the mint takes (`useMintRequirement`), because the person would not be shown it.
+- The review of a swap, a mint or a redemption says "amount is above your balance." and keeps its button off while the wallet is known to hold too little, before confirm and after a stop, as the form does.
 - Each send simulates, estimates gas with 25% headroom, waits for the receipt and fails on a reverted status; errors decode with `routerCallAbi` (the router's, the reserve manager's and DFiUSD's errors).
 - `browser-e2e/dfiusdMintRedeem.dfiusd.spec.ts` has the basket move ahead of a waiting mint and a waiting redemption in the same block, and tries each again at limits from the new amounts shown.
-  It also withholds and refuses the new amounts after a declined request, leaves the page while a redemption waits, and loses the wallet's answer to one.
+  It also withholds and refuses the new amounts after a declined request, has the new amounts take more of a coin than the wallet holds, leaves the page while a redemption waits, and loses the wallet's answer to one.
 
 Plain version: when a mint or redemption fails, the page looks up how much of each coin it takes or pays now and shows it before you can try again.
 
