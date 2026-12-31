@@ -8,7 +8,12 @@ import { reserveManagerAbi } from '@/abi/reserveManager';
 import { RESERVE_MANAGER_ADDRESS, RESERVE_MANAGER_IS_V2 } from '@/constants/contracts';
 import { BACKED_TOKEN } from '@/constants/tokens';
 
+import { hasReadFailed } from '@/hooks/steadyRead';
+
 import { MustBigNumber } from '@/lib/numbers';
+
+import { MINT_BURN_READS_SCOPE } from './mintBurnLimits';
+import { useReserveAssets } from './useReserveAssets';
 
 /** Bits in the reserve manager's 96.96 fixed point, which fees are stored in. */
 const FIXED_POINT_SHIFT = 96n;
@@ -144,8 +149,9 @@ export const parseMintAmount = (amount: string): bigint | null => {
  * `mint` loops over. Undefined until all three read, and never read off v2: a requirement or a limit built on a fee or
  * scale that did not read is a wrong number with nothing to say so, and approvals are sized from it.
  */
-function useMintTerms(): MintTerms | undefined {
-  const { data } = useReadContracts({
+function useMintTerms(): { terms: MintTerms | undefined; isError: boolean } {
+  const query = useReadContracts({
+    scopeKey: MINT_BURN_READS_SCOPE,
     contracts: [
       {
         address: RESERVE_MANAGER_ADDRESS,
@@ -162,7 +168,8 @@ function useMintTerms(): MintTerms | undefined {
     query: { enabled: RESERVE_MANAGER_IS_V2, refetchInterval: 10_000, staleTime: 10_000 },
   });
 
-  return useMemo(() => {
+  const { data } = query;
+  const terms = useMemo(() => {
     const [paramsRead, feeRead, scaleRead] = data ?? [];
     if (
       paramsRead?.status !== 'success' ||
@@ -177,20 +184,29 @@ function useMintTerms(): MintTerms | undefined {
       decimalScale: Number(scaleRead.result),
     };
   }, [data]);
+
+  return { terms, isError: hasReadFailed(query) || (data != null && terms == null) };
 }
 
-/** The exact mint requirement for a typed amount. Undefined until the terms read, and for an amount that is not one. */
+/**
+ * The exact mint requirement for a typed amount. Undefined until the terms read, for an amount that is not one, and
+ * while the basket the page lists, a read of its own, lacks a coin the mint takes: the person would not be shown it.
+ */
 export function useMintRequirement({ amount }: { amount: string }) {
-  const terms = useMintTerms();
+  const { terms, isError } = useMintTerms();
+  const { reserveAssets } = useReserveAssets();
   const mintAmount = parseMintAmount(amount);
 
-  const requirement = useMemo(
-    () =>
-      mintAmount == null || terms == null ? undefined : mintRequirement({ mintAmount, ...terms }),
-    [mintAmount, terms]
-  );
+  const requirement = useMemo(() => {
+    if (mintAmount == null || terms == null) return undefined;
+    const listed = new Set(reserveAssets?.map(({ address }) => address.toLowerCase()));
+    if (terms.targetAssetParams.some((coin) => !listed.has(coin.assetAddress.toLowerCase()))) {
+      return undefined;
+    }
+    return mintRequirement({ mintAmount, ...terms });
+  }, [mintAmount, terms, reserveAssets]);
 
-  return { requirement };
+  return { requirement, isError };
 }
 
 /**
@@ -202,7 +218,7 @@ export function useMintLimit({
 }: {
   balances: readonly { address: Address; balance: string; decimals: number }[] | undefined;
 }): BigNumber | undefined {
-  const terms = useMintTerms();
+  const { terms } = useMintTerms();
   return useMemo(() => {
     if (terms == null) return undefined;
     const read = (balances ?? []).filter(({ balance }) => balance !== '');

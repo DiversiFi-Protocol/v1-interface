@@ -110,6 +110,13 @@ const useBurnStepsHere = RESERVE_MANAGER_IS_V2 ? useRouterBurnSteps : useBurnSte
  */
 const V1_BUYING_AND_MINTING_OFF = !RESERVE_MANAGER_IS_V2;
 
+/**
+ * The requests sent with limits taken from amounts the review showed. One that stops is not sent again as it was: its
+ * amounts are dropped where it is sent, and trying again starts over from new ones. On v1, minting and redeeming have
+ * no limits, so they resume where they stopped, as an approval does everywhere.
+ */
+const REQUESTS_WITH_LIMITS = RESERVE_MANAGER_IS_V2 ? ['swap', 'mint', 'burn'] : ['swap'];
+
 const NETWORK_ONLY = `${NETWORK_SENTENCE_NAME[0].toUpperCase()}${NETWORK_SENTENCE_NAME.slice(1)} only.`;
 
 /** The swap's pool fee in words: one pool on Ethereum, one or two recorded pools on the devnet. */
@@ -563,13 +570,13 @@ export default function AppScreen() {
     : isMint
       ? {
           title: 'review your mint.',
-          in: `${f2(depositTotal)} across the basket`,
+          in: basketQuoted ? `${f2(depositTotal)} across the basket` : '…',
           out: `${f2(amt)} DFiUSD`,
         }
       : {
           title: 'review your redemption.',
           in: `${f2(amt)} DFiUSD`,
-          out: `≈ ${f2(redeemNet)} across the basket`,
+          out: basketQuoted ? `≈ ${f2(redeemNet)} across the basket` : '…',
         };
   const activeSteps = (isSwap ? swapSteps.data : isMint ? mintSteps.data : burnSteps.data) as
     | Step[]
@@ -605,31 +612,35 @@ export default function AppScreen() {
   useOnWalletButtonDisconnect(reset);
   const confirm = () => runner.start(activeSteps);
   const stopped = runner.error != null;
-  // The least a stopped swap was sent with came from the price before it stopped, so trying again starts a new swap from
-  // a new quote. A mint or redemption resumes where it stopped, on v2 within 1% of the amounts it was first reviewed at.
-  const swapStopped = stopped && runner.job?.[runner.idx]?.type === 'swap';
+  const startsOver = stopped && REQUESTS_WITH_LIMITS.includes(runner.job?.[runner.idx]?.type ?? '');
   // Once confirmed, the steps being sent: a new quote during the approvals empties or replaces `activeSteps`.
-  const reviewedSteps = swapStopped ? activeSteps : (runner.job ?? activeSteps);
+  const reviewedSteps = startsOver ? activeSteps : (runner.job ?? activeSteps);
   const statedLeast = reviewedSteps?.find((x) => x.type === 'swap')?.minAmountOut;
   const isSending = runner.busy && !stopped;
-  const canTryAgain = !swapStopped || !!activeSteps?.length;
-  /** What stopped, and for a swap whether its new quote is there yet. */
+  const canTryAgain = !startsOver || !!activeSteps?.length;
+  /** What stopped, and where trying again starts over, whether the new amounts are there yet. */
   const stopMessage = () => {
     const appRefusal = transactingRefusalIn(runner.error);
     if (appRefusal != null) return appRefusal.shortMessage.toLowerCase();
     const declined = isRejection(runner.error);
     const nothingSent = 'you rejected the request in your wallet. nothing was sent.';
-    if (!swapStopped)
+    if (!startsOver)
       return declined ? nothingSent : 'that step didn’t go through. you can try it again.';
+    const request = isSwap ? 'swap' : isMint ? 'mint' : 'redemption';
     const maybeSent = mayHaveBeenSent(runner.error);
     const whatStopped = declined
       ? nothingSent
       : maybeSent
-        ? 'your swap may have been sent. check your wallet before you try again.'
-        : 'the swap didn’t go through.';
+        ? `your ${request} may have been sent. check your wallet before you try again.`
+        : `the ${request} didn’t go through.`;
     if (!canTryAgain) {
-      const quoteFailed = swapQuote.isError || hasReadFailed(swapSteps);
-      return `${whatStopped} ${quoteFailed ? 'a new quote could not be read yet.' : 'getting a new quote…'}`;
+      const readFailed = isSwap
+        ? swapQuote.isError || hasReadFailed(swapSteps)
+        : hasReadFailed(basketSteps);
+      const [awaited, unread] = isSwap
+        ? ['getting a new quote…', 'a new quote could not be read yet.']
+        : ['getting new amounts…', 'new amounts could not be read yet.'];
+      return `${whatStopped} ${readFailed ? unread : awaited}`;
     }
     return maybeSent ? whatStopped : `${whatStopped} check the new amounts, then try again.`;
   };
@@ -1147,8 +1158,8 @@ export default function AppScreen() {
                   </dd>
                 </div>
               </dl>
-              {isRedeem && (
-                <div className={s.mix}>
+              {basketActive && (
+                <div className={s.mix} data-testid="dfiusd-review-coins">
                   {basketCoins.map((c) => (
                     <div key={c.t} className={s.mixRow}>
                       <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -1156,7 +1167,13 @@ export default function AppScreen() {
                         {c.t}
                       </span>
                       <span style={{ fontWeight: 600 }}>
-                        {f2(withdrawBy.get(c.asset.address.toLowerCase()) ?? 0)}
+                        {basketQuoted
+                          ? f2(
+                              (isMint ? depositBy : withdrawBy).get(
+                                c.asset.address.toLowerCase()
+                              ) ?? 0
+                            )
+                          : '…'}
                       </span>
                     </div>
                   ))}
@@ -1192,7 +1209,7 @@ export default function AppScreen() {
                     disabled={
                       !isWalletReady || isSending || (stopped ? !canTryAgain : !activeSteps?.length)
                     }
-                    onClick={stopped && !swapStopped ? runner.retry : confirm}
+                    onClick={stopped && !startsOver ? runner.retry : confirm}
                   >
                     {isSending ? 'waiting…' : stopped ? 'try again' : 'confirm'}
                   </button>

@@ -6,6 +6,9 @@ import { useReadContracts } from 'wagmi';
 import { reserveManagerAbi } from '@/abi/reserveManager';
 import { RESERVE_MANAGER_ADDRESS, RESERVE_MANAGER_IS_V2 } from '@/constants/contracts';
 
+import { hasReadFailed } from '@/hooks/steadyRead';
+
+import { MINT_BURN_READS_SCOPE } from './mintBurnLimits';
 import { parseMintAmount as parseIndexTokenAmount } from './mintRequirement';
 import { useReserveAssets } from './useReserveAssets';
 
@@ -124,6 +127,7 @@ export function useBurnPayout({ amount }: { amount: string }) {
   ];
 
   const query = useReadContracts({
+    scopeKey: MINT_BURN_READS_SCOPE,
     contracts: burnReads,
     query: {
       enabled: reserveAssets != null && reserveAssets.length > 0,
@@ -156,5 +160,7 @@ export function useBurnPayout({ amount }: { amount: string }) {
     });
   }, [burnAmount, reserveAssets, reads]);
 
-  return { payout, isLoading: query.isLoading };
+  const isError = hasReadFailed(query) || reads?.some((read) => read.status !== 'success') === true;
+
+  return { payout, isError };
 }

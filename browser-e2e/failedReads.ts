@@ -66,6 +66,8 @@ export const serviceBehind = async (
   return {
     refuse: () => void (mode = 'refuse'),
     hold: () => void (mode = 'hold'),
+    /** Refuses the requests held so far. */
+    dropHeld: async () => void (await Promise.all(held.splice(0).map((route) => route.abort()))),
     isAsked: () => expect.poll(() => held.length).toBeGreaterThan(0),
     answer: async () => {
       mode = 'answer';

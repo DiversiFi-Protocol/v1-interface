@@ -22,10 +22,19 @@ import {
   publicClient,
   RPC_URL,
   sendAs,
+  succeeded,
   testClient,
+  waitForUnminedTransaction,
   withMiningPaused,
   world,
 } from './chain';
+import {
+  swapScreenOf,
+  tryAgain,
+  WHAT_HAPPENED,
+  walletRequests,
+  whatHappened,
+} from './dfiusdScreen';
 import { readsSwapQuote, serviceBehind, watchNotes } from './failedReads';
 import { expect, test } from './test';
 import {
@@ -153,24 +162,8 @@ const sendOtherTrade = (coinIn: Address, coinOut: Address, amountIn: bigint) => 
   });
 };
 
-const succeeded = async (hash: Hex) =>
-  (await publicClient.waitForTransactionReceipt({ hash })).status === 'success';
-
 /** The visitor's transaction to `to` that the chain has and has not mined, once the page has sent it. */
-const waitForVisitorsTransaction = async (to: Address) => {
-  let hash: Hex | undefined;
-  await expect
-    .poll(async () => {
-      const { pending } = await testClient.getTxpoolContent();
-      hash = Object.entries(pending)
-        .filter(([sender]) => sender.toLowerCase() === visitor.toLowerCase())
-        .flatMap(([, byNonce]) => Object.values(byNonce))
-        .find((transaction) => transaction.to?.toLowerCase() === to.toLowerCase())?.hash;
-      return hash;
-    })
-    .toBeDefined();
-  return hash!;
-};
+const waitForVisitorsTransaction = (to: Address) => waitForUnminedTransaction(visitor, to);
 
 /** The least the sent swap lets the router pay out, from its TAKE_ALL action. */
 const leastSentIn = async (hash: Hex) => {
@@ -187,10 +180,7 @@ const inCentsRoundedDown = (units: bigint, decimals: number, symbol: string) => 
 
 const leastUnder = (quoted: bigint) => (quoted * (10_000n - TOLERANCE_BPS)) / 10_000n;
 
-const swapScreenOf = (page: Page) => page.getByRole('region', { name: 'swap, mint and redeem' });
 const statedLeast = (page: Page) => page.getByTestId('dfiusd-swap-least');
-const walletRequests = (page: Page) => page.getByTestId('dfiusd-wallet-requests');
-const tryAgain = (page: Page) => swapScreenOf(page).getByRole('button', { name: 'try again' });
 /** Records every text `row` shows from now on, however briefly. */
 const recordTexts = (row: Locator) =>
   row.evaluateHandle((element) => {
@@ -202,8 +192,6 @@ const recordTexts = (row: Locator) =>
     });
     return shown;
   });
-const whatHappened = (page: Page) => swapScreenOf(page).getByRole('alert');
-const WHAT_HAPPENED = '[aria-label="swap, mint and redeem"] [role="alert"]';
 /** The amount beside "you received" on the confirmed page. */
 const statedReceived = (page: Page) =>
   swapScreenOf(page).locator('dl > div', { hasText: 'you received' }).locator('dd');

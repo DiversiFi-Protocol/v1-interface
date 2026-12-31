@@ -96,6 +96,7 @@ Decided in: `docs/decisions/2026-12-09-one-app-shell-with-a-section-config.md`, 
 Swap one coin for DFiUSD or back through Uniswap, or mint and redeem DFiUSD against the whole basket.
 A swap still goes through when the pool moves slightly after its quote, and its review says the least it will pay.
 A swap that does not go through can be tried again once a new quote and its least show, and a confirmed one shows the amount that arrived.
+A v2 mint or redemption that does not go through can likewise be tried again once the new amount of each coin shows, because its limits are taken from those amounts.
 Ethereum and Sepolia read the v1 BackingPool, with the basket fixed in the build.
 The local chain reads DiversiFi's v2 contracts from the devnet's deployment record, passed in when the app is built: the reserve manager, whose basket the app reads while it runs, the mint-burn router, through which mint and redeem go with a limit per coin and a deadline, and the recorded Uniswap v4 pools, through which swaps go directly or in two hops.
 Under the screen the section shows the reserve: totals, assets against their targets and composition on every network, and on the v2 reserve manager also what savings funds have drawn, surplus, a trust strip, scheduled governance changes, protocol activity and who runs DFiUSD.
@@ -112,9 +113,10 @@ On the real website the top of the page says the first version of DFiUSD is wind
 There, people can no longer buy or mint DFiUSD, and can still sell or redeem it.
 Before a swap is confirmed, the page shows the smallest amount it can pay out.
 If a swap fails, the page looks up the new price before you can try again.
+If a mint or redemption fails on the test network, it looks up the new amounts first in the same way.
 
 Detail: `docs/reference/dfiusd.md`, including "The wallet's balances", "The backing panel", "Swaps", "The v1 wind-down notice", "Buying and minting off on v1" and "The reserve figures".
-Decided in: `docs/decisions/2026-12-10-dfiusd-section-on-the-devnet-through-the-v2-reserve-manager.md`, `docs/decisions/2026-12-18-dfiusd-page-says-v1-is-winding-down.md`, `docs/decisions/2026-12-20-no-audits-tag-on-tokens-and-vaults.md`, `docs/decisions/2026-12-26-swaps-land-up-to-0-05-percent-under-the-quote.md`, `docs/decisions/2026-12-28-trying-a-swap-again-takes-a-new-quote.md`.
+Decided in: `docs/decisions/2026-12-10-dfiusd-section-on-the-devnet-through-the-v2-reserve-manager.md`, `docs/decisions/2026-12-18-dfiusd-page-says-v1-is-winding-down.md`, `docs/decisions/2026-12-20-no-audits-tag-on-tokens-and-vaults.md`, `docs/decisions/2026-12-26-swaps-land-up-to-0-05-percent-under-the-quote.md`, `docs/decisions/2026-12-28-trying-a-swap-again-takes-a-new-quote.md`, `docs/decisions/2026-12-31-trying-a-mint-or-redemption-again-takes-new-amounts.md`.
 
 ## The Vaults section
 

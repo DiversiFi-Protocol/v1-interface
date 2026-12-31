@@ -1,3 +1,4 @@
+import { expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
@@ -188,6 +189,26 @@ export const giveInstantVaultShares = async (whole: string) => {
     args: [parseEther(whole), holder],
   });
 };
+
+/** The transaction from `sender` to `to` that the chain has and has not mined, once the page has sent it. */
+export const waitForUnminedTransaction = async (sender: Address, to: Address) => {
+  let hash: Hex | undefined;
+  await expect
+    .poll(async () => {
+      const { pending } = await testClient.getTxpoolContent();
+      hash = Object.entries(pending)
+        .filter(([from]) => from.toLowerCase() === sender.toLowerCase())
+        .flatMap(([, byNonce]) => Object.values(byNonce))
+        .find((transaction) => transaction.to?.toLowerCase() === to.toLowerCase())?.hash;
+      return hash;
+    })
+    .toBeDefined();
+  return hash!;
+};
+
+/** Whether a transaction did what it was sent for, once it is mined. */
+export const succeeded = async (hash: Hex) =>
+  (await publicClient.waitForTransactionReceipt({ hash })).status === 'success';
 
 /** Drops every transaction the chain was sent and has not mined. */
 const dropWaitingTransactions = async () => {

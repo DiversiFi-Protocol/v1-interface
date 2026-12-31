@@ -1,6 +1,6 @@
 # Trying a swap again takes a new quote, and the confirmed page shows what arrived
 
-Status: decided.
+Status: decided; what it says about a mint and a redemption on the v2 reserve manager is superseded by `2026-12-31-trying-a-mint-or-redemption-again-takes-new-amounts.md`.
 Decided on 2026-12-28 by the implementing agent, while fixing a "try again" that sent the failed swap once more, open to Stephen's review.
 This adds to `2026-12-26-swaps-land-up-to-0-05-percent-under-the-quote.md`, which set the least a swap accepts.
 

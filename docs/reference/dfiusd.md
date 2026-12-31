@@ -1,6 +1,6 @@
 # The DFiUSD section
 
-> **This file owns:** the swap, mint and redeem screen's two reserve contracts and how a network picks one (`RESERVE_MANAGER_ADDRESS`, `RESERVE_MANAGER_AVAILABLE`, `RESERVE_MANAGER_IS_V2`), the local deployment record (`VITE_LOCAL_DEPLOYMENT`, `LOCAL_DEPLOYMENT`, `parseLocalDeployment`), the basket the screen shows (`useBasketCoins`, `useReserveAssets`, `liveBasketCoins`), the wallet's balances on it and the mint limit worked out from them (`useAssetBalances`), the backing panel beside it (`ReserveBar`, `useReserveReading`), the redemption on v1 (`useBurnSteps`), mint and redeem through the v2 router (`src/hooks/ReserveManager/`), swaps through recorded pools (`RECORDED_SWAP_POOLS`, `recordedSwapRoute`, `plannedSwapFee`), the least a swap may pay (`SWAP_TOLERANCE_BPS`), what the form says when there is no price (`isUnansweredRead`), trying a stopped swap again and the amount a swap's confirmed page states, the screen's words per network and its links per network (`EXPLORER_URL`, `RESERVE_PAGE_URL`, `viewTransaction`), the v1 wind-down notice above the screen (`DfiusdV1Notice`, `X_PROFILE`, `SUBSTACK`), buying and minting off on v1 (`V1_BUYING_AND_MINTING_OFF`), and the reserve figures under the screen (`src/design/reserves/`, `useReserveFigures`, `useDfiusdTrust`, `useProtocolActivity`, `src/hooks/Governance/`).
+> **This file owns:** the swap, mint and redeem screen's two reserve contracts and how a network picks one (`RESERVE_MANAGER_ADDRESS`, `RESERVE_MANAGER_AVAILABLE`, `RESERVE_MANAGER_IS_V2`), the local deployment record (`VITE_LOCAL_DEPLOYMENT`, `LOCAL_DEPLOYMENT`, `parseLocalDeployment`), the basket the screen shows (`useBasketCoins`, `useReserveAssets`, `liveBasketCoins`), the wallet's balances on it and the mint limit worked out from them (`useAssetBalances`), the backing panel beside it (`ReserveBar`, `useReserveReading`), the redemption on v1 (`useBurnSteps`), mint and redeem through the v2 router (`src/hooks/ReserveManager/`), swaps through recorded pools (`RECORDED_SWAP_POOLS`, `recordedSwapRoute`, `plannedSwapFee`), the least a swap may pay (`SWAP_TOLERANCE_BPS`), what the form says when there is no price (`isUnansweredRead`), trying a stopped swap, mint or redemption again and the amount a swap's confirmed page states, the screen's words per network and its links per network (`EXPLORER_URL`, `RESERVE_PAGE_URL`, `viewTransaction`), the v1 wind-down notice above the screen (`DfiusdV1Notice`, `X_PROFILE`, `SUBSTACK`), buying and minting off on v1 (`V1_BUYING_AND_MINTING_OFF`), and the reserve figures under the screen (`src/design/reserves/`, `useReserveFigures`, `useDfiusdTrust`, `useProtocolActivity`, `src/hooks/Governance/`).
 >
 > **This file does NOT own:** the section's place in the menu and its routes (`shell.md`), the devnet wallet and the notice on a network without a reserve manager (`devnet.md`), or the reasoning, which the decision record holds.
 >
@@ -8,7 +8,7 @@
 
 Tier-1 anchor: `docs/app.md`, "The DFiUSD section".
 
-Decided in: `docs/decisions/2026-12-10-dfiusd-section-on-the-devnet-through-the-v2-reserve-manager.md`, `docs/decisions/2026-12-18-dfiusd-page-says-v1-is-winding-down.md`, `docs/decisions/2026-12-20-no-audits-tag-on-tokens-and-vaults.md`, `docs/decisions/2026-12-26-swaps-land-up-to-0-05-percent-under-the-quote.md`, `docs/decisions/2026-12-28-trying-a-swap-again-takes-a-new-quote.md`.
+Decided in: `docs/decisions/2026-12-10-dfiusd-section-on-the-devnet-through-the-v2-reserve-manager.md`, `docs/decisions/2026-12-18-dfiusd-page-says-v1-is-winding-down.md`, `docs/decisions/2026-12-20-no-audits-tag-on-tokens-and-vaults.md`, `docs/decisions/2026-12-26-swaps-land-up-to-0-05-percent-under-the-quote.md`, `docs/decisions/2026-12-28-trying-a-swap-again-takes-a-new-quote.md`, `docs/decisions/2026-12-31-trying-a-mint-or-redemption-again-takes-new-amounts.md`.
 
 ## Which reserve a network has
 
@@ -125,7 +125,17 @@ Ported from v2-interface's `src/hooks/ReserveManager` (`origin/main`), into `src
 - Mint: an approval to the router for each coin short of `mostToPay`, then `mint(amount, [], deadline)` as a dry run, then `mint(amount, mintMaxInputs, deadline)`.
 - Redeem: an approval of DFiUSD to the router if short, then `burn(amount, false, [], deadline)` as a dry run, then `burn(amount, false, burnMinOutputs, deadline)`.
 - Limits allow 1% (`LIMIT_TOLERANCE_PERCENT`) above the quote paid or below the quote received; the deadline is the chain's latest block time plus 1200 seconds (`deadlineFromChainTime`).
+- The review lists each coin's amount (test id `dfiusd-review-coins`), because each has its own limit.
+- When the mint or redemption itself stops, reverted or declined in the wallet, the app drops the amounts and allowances every one is prepared from and reads them again (`dropMintAndBurnReads` in `routerHooks.ts`, by the scope `MINT_BURN_READS_SCOPE`), also when the person has left the page.
+  Until they arrive the amounts show "…" and "try again" is off; then it sends a new request, with limits from the amounts shown.
+  That new amounts could not be read stays said while the page asks again (`shell.md`, "When a read fails").
+  An approval that stops resumes where it stopped, and so do a mint and a redemption on v1, which has no limits (`REQUESTS_WITH_LIMITS` in `AppScreen.tsx`).
+  When the wallet's answer is lost, the page and its message say the request may have been sent.
 - Each send simulates, estimates gas with 25% headroom, waits for the receipt and fails on a reverted status; errors decode with `routerCallAbi` (the router's, the reserve manager's and DFiUSD's errors).
+- `browser-e2e/dfiusdMintRedeem.dfiusd.spec.ts` has the basket move ahead of a waiting mint and a waiting redemption in the same block, and tries each again at limits from the new amounts shown.
+  It also withholds and refuses the new amounts after a declined request, leaves the page while a redemption waits, and loses the wallet's answer to one.
+
+Plain version: when a mint or redemption fails, the page looks up how much of each coin it takes or pays now and shows it before you can try again.
 
 ## Swaps
 
@@ -140,7 +150,7 @@ Ported from v2-interface's `src/hooks/ReserveManager` (`origin/main`), into `src
 - When the swap step stops, reverted or declined in the wallet, the app drops every quote and prepared swap it holds and reads new ones (`dropQuotesAndSteps` in `swapHook.ts`), also when the person has left the page.
   Until they arrive the amounts show "…" and "try again" is off; then it sends the new swap, at the least shown.
   That a new quote could not be read stays said while the page asks again (`shell.md`, "When a read fails").
-  An approval that stops, a mint and a redemption resume where they stopped, and a v2 mint or redemption keeps the limits of its first review.
+  An approval that stops resumes where it stopped; a mint and a redemption are in "Mint and redeem on v2", above.
   Nothing that stopped is asked for again before "try again" is pressed, also when the wallet changes network or account in between (`useStepRunner`).
 - The confirmed page's "you received" is what the receipt's `Transfer` events sent the wallet (`amountArrived` in `swapHook.ts`), rounded down to the cent.
 - The swap is followed with `waitForTransactionConfirmation` (`src/lib/transactionReceipts.ts`), so one canceled in the wallet before it is mined counts as stopped, not confirmed.
