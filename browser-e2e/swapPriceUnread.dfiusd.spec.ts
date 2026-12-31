@@ -1,6 +1,7 @@
 import type { Page, Route } from '@playwright/test';
 
 import { world } from './chain';
+import { readsSwapQuote } from './failedReads';
 import { expect, test } from './test';
 import { onContractRead } from './usdPrimeChain';
 import { openConnected } from './wallet';
@@ -34,7 +35,7 @@ const priceReadOf = async (page: Page) => {
   let failure: Failure | undefined;
   let failed = 0;
   await onContractRead(page, world().swapVenue.quoter, '0x', async (route, id) => {
-    if (failure == null) return route.fallback();
+    if (failure == null || !readsSwapQuote(route.request())) return route.fallback();
     await failure(route, id);
     failed += 1;
   });
