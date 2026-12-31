@@ -9,9 +9,12 @@ import {
   isAddressEqual,
   multicall3Abi,
 } from 'viem';
+import { mainnet } from 'viem/chains';
 
 import uniswapV4Quoter from '../src/abi/uniswapV4Quoter';
+import { ACCOUNTS } from './chain';
 import { expect, test } from './test';
+import { openConnected } from './wallet';
 
 /*
  * What the swap form says when it has no price, in the Ethereum build. Intent: as in `swapPriceUnread.dfiusd.spec.ts`,
@@ -45,9 +48,11 @@ const answerBatches = (page: Page, priceRead: () => BatchEntry | NodeError) =>
     const { id, method, params } = route.request().postDataJSON() as {
       id: number;
       method: string;
-      params: { data: Hex }[];
+      params: { to: Address; data: Hex }[];
     };
-    if (method !== 'eth_call') return route.abort();
+    const isBatch =
+      method === 'eth_call' && isAddressEqual(params[0].to, mainnet.contracts.multicall3.address);
+    if (!isBatch) return route.abort();
     const { args } = decodeFunctionData({ abi: multicall3Abi, data: params[0].data });
     const reads = args[0];
     const answer = priceRead();
@@ -69,7 +74,7 @@ test('a batched price read that got no answer is unread, and only one the quoter
 }) => {
   let priceRead: BatchEntry | NodeError = PRICE;
   await answerBatches(page, () => priceRead);
-  await page.goto('/dfiusd');
+  await openConnected(page, '/dfiusd', ACCOUNTS.screenedDepositor);
   const screen = page.getByRole('region', { name: 'swap, mint and redeem' });
   const amount = screen.getByRole('textbox', { name: 'you pay' });
   await amount.fill('1');

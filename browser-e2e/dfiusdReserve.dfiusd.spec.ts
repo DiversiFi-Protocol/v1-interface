@@ -9,7 +9,7 @@ import {
   zeroHash,
 } from 'viem';
 
-import { ACCOUNTS, onSnapshot, publicClient, sendAs, testClient, world } from './chain';
+import { onSnapshot, publicClient, sendAs, testClient, world } from './chain';
 import { expectNotes, readsSwapQuote, serviceBehind, watchNotes } from './failedReads';
 import { expect, test } from './test';
 import { openConnected } from './wallet';
