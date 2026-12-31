@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { type Address, erc20Abi, parseAbi, parseUnits } from 'viem';
+import { type Address, encodeFunctionData, erc20Abi, type Hex, parseUnits } from 'viem';
 
 import { dollarsText } from './accountFigures';
 import { ACCOUNTS, balanceOf, onSnapshot, publicClient, sendAs, USD_PRIME, world } from './chain';
@@ -11,45 +11,14 @@ import { openConnected } from './wallet';
  * The account total where DFiUSD is on the network: the dev server given the chain's DiversiFi deployment record
  * (playwright.config.ts), with USD Prime listed beside it.
  *
- * Intent: the account block shows the wallet's total account value, counting what the site tracks: DFiUSD, the savings
- * positions, and the stablecoins of DFiUSD's basket in the wallet at a dollar each.
+ * Intent: Stephen's words of 2026-12-27, that the total counts "only things on our platform", the index tokens and the
+ * vault positions, "including the underlying assets" among what is not counted
+ * (docs/decisions/2026-12-27-account-total-counts-only-diversifi-products.md).
  *
- * Plain version: this checks the total adds up your DFiUSD, your USD Prime and the basket's stablecoins in your
- * wallet, each counted as one dollar per coin.
+ * Plain version: this checks the total adds up your DFiUSD and your USD Prime, and nothing else in your wallet.
  */
 
-const basketAbi = parseAbi([
-  'function getCurrentAssetParams() view returns ((address assetAddress, uint88 targetAllocationQ88, uint8 decimals)[])',
-]);
-
-/** Each coin in DFiUSD's basket now, as the reserve manager names it, with the holder's balance in 18 decimals. */
-const basketHeldBy = async (holder: Address) => {
-  const basket = await publicClient.readContract({
-    address: world().reserveManager,
-    abi: basketAbi,
-    functionName: 'getCurrentAssetParams',
-  });
-  return Promise.all(
-    basket.map(async ({ assetAddress }) => {
-      const [balance, decimals] = await Promise.all([
-        balanceOf(assetAddress, holder),
-        publicClient.readContract({
-          address: assetAddress,
-          abi: erc20Abi,
-          functionName: 'decimals',
-        }),
-      ]);
-      return {
-        address: assetAddress,
-        balance,
-        decimals,
-        in18: balance * 10n ** BigInt(18 - decimals),
-      };
-    })
-  );
-};
-
-/** Sends `amount` of one of the world's coins, written in whole coins, from the world's holder to `receiver`. */
+/** Sends `amount` of one of the world's coins, DFiUSD included, in whole coins from the world's holder to `receiver`. */
 const giveCoins = async (receiver: Address, coin: Address, amount: string) => {
   const decimals = await publicClient.readContract({
     address: coin,
@@ -70,105 +39,110 @@ const listedHoldings = (page: Page) =>
     .getByTestId('account-holding')
     .evaluateAll((rows) => rows.map((row) => row.getAttribute('data-holding')));
 
+/** Has the chain refuse the page's reads of `contract` whose data starts with `readData`, every read by default. */
+const refuseReads = (page: Page, contract: Address, readData: Hex = '0x') =>
+  onContractRead(page, contract, readData, (route, id) =>
+    route.fulfill({
+      json: { jsonrpc: '2.0', id, error: { code: -32000, message: 'refused by the test' } },
+    })
+  );
+
+const blockTotal = (page: Page) =>
+  page.getByTestId('app-menu').getByTestId('account-block').getByTestId('account-block-total');
+
 /** `part` of `whole` as a percent to one decimal, rounded half up, as the page rounds it. */
 const percentText = (part: bigint, whole: bigint) => {
   const tenths = ((part * 2000n) / whole + 1n) / 2n;
   return `${tenths / 10n}.${tenths % 10n}%`;
 };
 
-test('the total counts DFiUSD, USD Prime and the basket coins in the wallet', async ({ page }) => {
-  const { holder, indexToken } = world();
+test('the total counts DFiUSD and USD Prime, and no other coin in the wallet', async ({ page }) => {
+  const { holder, indexToken, tokens } = world();
   await onSnapshot(async () => {
-    // The world's holder has DFiUSD and basket coins; it is given USD Prime's USDC to buy shares with.
+    // The world's holder has DFiUSD and basket coins; it is given USD Prime's USDC, some of it to buy shares with.
     await sendAs(ACCOUNTS.whitelistedDepositor, {
       address: USD_PRIME.usdc,
       abi: erc20Abi,
       functionName: 'transfer',
-      args: [holder, usdc('500')],
+      args: [holder, usdc('800')],
     });
     await giveShares(holder, '500');
-    const [dfiUsd, shares] = await Promise.all([
-      balanceOf(indexToken, holder),
-      balanceOf(USD_PRIME.vault, holder),
-    ]);
-    const usdPrimeWorth = await worthOf(shares);
-    const heldCoins = (await basketHeldBy(holder)).filter((coin) => coin.balance > 0n);
-    expect(dfiUsd).toBeGreaterThan(0n);
-    expect(usdPrimeWorth).toBeGreaterThan(0n);
-    expect(heldCoins.length).toBeGreaterThan(0);
-    // DFiUSD has 18 decimals, USDC 6 and each coin its own: all in 18 decimals, summed exactly.
+    expect(await balanceOf(USD_PRIME.usdc, holder)).toBeGreaterThan(0n);
+    expect(await balanceOf(tokens.mUSDC, holder)).toBeGreaterThan(0n);
+    expect(await publicClient.getBalance({ address: holder })).toBeGreaterThan(0n);
+
+    const dfiUsd = await balanceOf(indexToken, holder);
+    const usdPrimeWorth = await worthOf(await balanceOf(USD_PRIME.vault, holder));
+    // DFiUSD has 18 decimals and USDC 6: both in 18 decimals, summed exactly.
     const usdPrimeIn18 = usdPrimeWorth * 10n ** 12n;
-    const total18 = heldCoins.reduce((sum, coin) => sum + coin.in18, dfiUsd + usdPrimeIn18);
+    const total18 = dfiUsd + usdPrimeIn18;
     const total = dollarsText(total18, 18);
 
     await openConnected(page, '/', holder);
-    const block = page.getByTestId('app-menu').getByTestId('account-block');
-    await expect(block.getByTestId('account-block-total')).toHaveText(total);
+    await expect(blockTotal(page)).toHaveText(total);
 
-    await block.click();
+    await page.getByTestId('app-menu').getByTestId('account-block').click();
     await expect(page.getByTestId('account-total')).toHaveText(total);
     const holdings = page.getByTestId('account-holding');
-    await expect(holdings).toHaveCount(2 + heldCoins.length);
-    const dfiUsdRow = holdings.and(page.locator('[data-holding="dfiusd"]'));
-    const usdPrimeRow = holdings.and(
-      page.locator(`[data-holding="${USD_PRIME.vault.toLowerCase()}"]`)
-    );
-    await expect(dfiUsdRow.getByTestId('account-holding-value')).toHaveText(
-      dollarsText(dfiUsd, 18)
-    );
-    await expect(dfiUsdRow.getByTestId('account-holding-share')).toHaveText(
-      percentText(dfiUsd, total18)
-    );
-    await expect(usdPrimeRow.getByTestId('account-holding-value')).toHaveText(
-      dollarsText(usdPrimeWorth, 6)
-    );
-    await expect(usdPrimeRow.getByTestId('account-holding-share')).toHaveText(
-      percentText(usdPrimeIn18, total18)
-    );
-    for (const coin of heldCoins) {
-      const coinRow = holdings.and(page.locator(`[data-holding="${coin.address.toLowerCase()}"]`));
-      await expect(coinRow.getByTestId('account-holding-value')).toHaveText(
-        dollarsText(coin.balance, coin.decimals)
-      );
-      await expect(coinRow.getByTestId('account-holding-share')).toHaveText(
-        percentText(coin.in18, total18)
-      );
+    await expect(holdings).toHaveCount(2);
+    for (const { id, value, share } of [
+      { id: 'dfiusd', value: dollarsText(dfiUsd, 18), share: percentText(dfiUsd, total18) },
+      {
+        id: USD_PRIME.vault.toLowerCase(),
+        value: dollarsText(usdPrimeWorth, 6),
+        share: percentText(usdPrimeIn18, total18),
+      },
+    ]) {
+      const row = holdings.and(page.locator(`[data-holding="${id}"]`));
+      await expect(row.getByTestId('account-holding-value')).toHaveText(value);
+      await expect(row.getByTestId('account-holding-share')).toHaveText(share);
     }
   });
 });
 
 /*
- * Intent of the two tests below: the holdings are listed from the greatest value to the least, and none worth nothing
- * is listed.
+ * Intent of the three tests below: the holdings are listed from the greatest value to the least, none worth nothing is
+ * listed, and one that did not read is not taken for nothing
+ * (docs/decisions/2026-12-20-account-holdings-greatest-first-without-zeros.md).
  */
-test('the holdings run from the greatest value to the least, and one worth nothing has no row', async ({
-  page,
-}) => {
+test('the holdings run from the greatest value to the least', async ({ page }) => {
   const saver = ACCOUNTS.whitelistedDepositor;
-  const { indexToken, tokens } = world();
+  const { indexToken } = world();
   await onSnapshot(async () => {
+    // The app counts DFiUSD first, so only the order of value puts USD Prime above it.
     await giveShares(saver, '1000');
-    // In the basket's own order these come mUSDC, mUSDT, mDAI, after the vault. The mUSDT would read "$0.00".
-    await giveCoins(saver, tokens.mUSDC, '400.25');
-    await giveCoins(saver, tokens.mUSDT, '0.009');
-    await giveCoins(saver, tokens.mDAI, '2500');
-    expect(await balanceOf(indexToken, saver)).toBe(0n);
+    await giveCoins(saver, indexToken, '400.25');
     const usdPrimeWorth = await worthOf(await balanceOf(USD_PRIME.vault, saver));
-    // The coins, 2900.259 dollars, in USD Prime's 6 decimals: what has no row still counts in the total.
-    const total = dollarsText(usdPrimeWorth + 2_900_259_000n, 6);
 
     await openConnected(page, '/account', saver);
-    await expect(page.getByTestId('account-total')).toHaveText(total);
     await expect(page.getByTestId('account-holding-value')).toHaveText([
-      '$2,500.00',
       dollarsText(usdPrimeWorth, 6),
       '$400.25',
     ]);
-    expect(await listedHoldings(page)).toEqual([
-      tokens.mDAI.toLowerCase(),
-      USD_PRIME.vault.toLowerCase(),
-      tokens.mUSDC.toLowerCase(),
+    expect(await listedHoldings(page)).toEqual([USD_PRIME.vault.toLowerCase(), 'dfiusd']);
+  });
+});
+
+test('a holding worth less than a cent has no row, and still counts', async ({ page }) => {
+  const saver = ACCOUNTS.whitelistedDepositor;
+  const { indexToken } = world();
+  await onSnapshot(async () => {
+    // Half a cent over, so USD Prime's worth is not a whole number of cents.
+    await giveShares(saver, '1000.005');
+    // What takes USD Prime's worth to the next whole cent, so the total shows that it was counted.
+    const usdPrimeWorth = await worthOf(await balanceOf(USD_PRIME.vault, saver));
+    const toTheNextCent = 10_000n - (usdPrimeWorth % 10_000n);
+    expect(toTheNextCent).toBeLessThan(10_000n);
+    await giveCoins(saver, indexToken, `0.${toTheNextCent.toString().padStart(6, '0')}`);
+
+    await openConnected(page, '/account', saver);
+    await expect(page.getByTestId('account-total')).toHaveText(
+      dollarsText(usdPrimeWorth + toTheNextCent, 6)
+    );
+    await expect(page.getByTestId('account-holding-value')).toHaveText([
+      dollarsText(usdPrimeWorth, 6),
     ]);
+    expect(await listedHoldings(page)).toEqual([USD_PRIME.vault.toLowerCase()]);
   });
 });
 
@@ -176,27 +150,42 @@ test('a holding that did not read is not taken for zero: it stays, below those w
   page,
 }) => {
   const saver = ACCOUNTS.whitelistedDepositor;
-  const { tokens } = world();
   await onSnapshot(async () => {
-    await giveCoins(saver, tokens.mUSDC, '400.25');
-    await giveCoins(saver, tokens.mDAI, '2500');
-    await onContractRead(page, USD_PRIME.vault, '0x', (route, id) =>
-      route.fulfill({
-        json: { jsonrpc: '2.0', id, error: { code: -32000, message: 'refused by the test' } },
-      })
-    );
+    await giveCoins(saver, world().indexToken, '400.25');
+    await refuseReads(page, USD_PRIME.vault);
 
     await openConnected(page, '/account', saver);
-    await expect(page.getByTestId('account-holding-value')).toHaveText([
-      '$2,500.00',
-      '$400.25',
-      '-',
-    ]);
-    expect(await listedHoldings(page)).toEqual([
-      tokens.mDAI.toLowerCase(),
-      tokens.mUSDC.toLowerCase(),
-      USD_PRIME.vault.toLowerCase(),
-    ]);
+    await expect(page.getByTestId('account-holding-value')).toHaveText(['$400.25', '-']);
+    expect(await listedHoldings(page)).toEqual(['dfiusd', USD_PRIME.vault.toLowerCase()]);
     await expect(page.getByTestId('account-total')).toHaveText('-');
+  });
+});
+
+// Intent: "Keep the dash until every counted part has read", from the plan Stephen approved on 2026-12-27.
+test('the total waits for DFiUSD, and not for the coins behind it', async ({ page }) => {
+  const saver = ACCOUNTS.whitelistedDepositor;
+  const { indexToken, reserveManager, tokens } = world();
+  await onSnapshot(async () => {
+    await giveShares(saver, '1000');
+    await giveCoins(saver, indexToken, '400.25');
+    const usdPrimeWorth = await worthOf(await balanceOf(USD_PRIME.vault, saver));
+    const usdPrime = dollarsText(usdPrimeWorth, 6);
+    const total = dollarsText(usdPrimeWorth + usdc('400.25'), 6);
+
+    await refuseReads(page, reserveManager);
+    await refuseReads(page, tokens.mUSDC);
+    await openConnected(page, '/account', saver);
+    await expect(page.getByTestId('account-total')).toHaveText(total);
+    await expect(blockTotal(page)).toHaveText(total);
+
+    const saverDfiUsd = encodeFunctionData({
+      abi: erc20Abi,
+      functionName: 'balanceOf',
+      args: [saver],
+    });
+    await refuseReads(page, indexToken, saverDfiUsd);
+    await expect(page.getByTestId('account-holding-value')).toHaveText([usdPrime, '-']);
+    await expect(page.getByTestId('account-total')).toHaveText('-');
+    await expect(blockTotal(page)).toHaveText('-');
   });
 });

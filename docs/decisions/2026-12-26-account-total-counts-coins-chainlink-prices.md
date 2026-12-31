@@ -1,6 +1,6 @@
 # The account total counts ETH and a list of other coins at Chainlink's prices
 
-Status: decided.
+Status: superseded by `2026-12-27-account-total-counts-only-diversifi-products.md`: the total counts only DFiUSD and the vault positions.
 Decided by Stephen on 2026-12-19: "Let's just plan for this to be their total account value, including things that are not diversified. But let's start out only counting these things that we're tracking."
 That record, `2026-12-19-account-block-at-the-top-of-the-menu.md`, holds the first step; this one is the step he planned after it.
 Which holdings outside DiversiFi are counted, where their prices come from and what the page says about the rest were chosen by the implementing agent, open to his review.

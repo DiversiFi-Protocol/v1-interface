@@ -1,25 +1,20 @@
-import { useBasketCoins } from '@/design/useBasketCoins';
 import BigNumber from 'bignumber.js';
 import { useAccount } from 'wagmi';
 
-import { RESERVE_MANAGER_AVAILABLE } from '@/constants/contracts';
-import { BACKED_TOKEN } from '@/constants/tokens';
 import { LISTED_VAULTS, type VaultEntry } from '@/constants/vaults';
 
 import { useListedVaultSnapshots, type VaultSnapshot } from '@/hooks/Vaults/useVaults';
-import { useAssetBalances } from '@/hooks/useAssetBalances';
-import { useWalletCoins } from '@/hooks/useWalletCoins';
+import { useIndexTokenBalances } from '@/hooks/useIndexTokenBalances';
 
 import { isDollarAsset, vaultHoldingInAssets } from '@/pages/Vaults/vaultFigures';
 
 import { truncateAddress } from '@/lib/addressUtils';
-import { MustBigNumber } from '@/lib/numbers';
 
 /**
- * One thing the account's total counts: the wallet's DFiUSD, its position in one listed vault, or its balance of one
- * of the stablecoins DFiUSD is backed by, of ether or of another coin the chain prices (`WALLET_COINS`).
+ * One thing the account's total counts: the wallet's balance of one of DiversiFi's index tokens, or its position in one
+ * listed vault.
  *
- * `dollars` is the holding's worth in dollars, null where it has no dollar price now (it is then left out of the total,
+ * `dollars` is the holding's worth in dollars, null where it has no dollar price (it is then left out of the total,
  * which says "at least"), and undefined until it has read. `inUnits` is the holding in its own units, a vault position
  * in the vault's asset, for one shown without a price. `color` is its color in the page's split bar.
  */
@@ -39,7 +34,7 @@ export type AccountHolding = {
  */
 export type AccountTotal = { read: false } | { read: true; dollars: BigNumber; atLeast: boolean };
 
-/** The split bar's colors for DFiUSD and the vault positions; none of these is a basket coin's own. */
+/** The split bar's colors, given to the holdings before they are sorted, so a color does not follow a place. */
 const PRODUCT_COLORS = ['var(--signal)', 'var(--fg)', 'var(--dim)'];
 
 /** Dollars are cut to the cent where they show (`formatDollarsHeld`), so a holding worth less reads "$0.00". */
@@ -77,64 +72,31 @@ const byGreatestValue = (first: AccountHolding, second: AccountHolding) =>
 const countsInDollars = (entry: VaultEntry, vault: VaultSnapshot) =>
   entry.kind === 'usd-prime' || isDollarAsset(vault.asset);
 
-/** A balance as `useAssetBalances` gives it, in dollars at one to one; undefined until it reads, and where it failed. */
-const balanceInDollars = (balance: string | undefined) =>
-  balance == null || balance === '' ? undefined : MustBigNumber(balance);
-
-/** Stands in the list for every other coin in the wallet when their one read failed. */
-const OTHER_COINS_UNREAD: AccountHolding = {
-  id: 'other-coins',
-  name: 'Other coins',
-  color: 'var(--dim)',
-  dollars: undefined,
-  leavesOut: false,
-};
+const inWholeUnits = (units: bigint, decimals: number) =>
+  new BigNumber(units.toString()).shiftedBy(-decimals);
 
 /**
- * What the connected wallet holds, read live from the chain, and its total in dollars: DFiUSD where the network has
- * it, the position in each listed vault, shares in requests included at today's worth (`vaultHoldingInAssets`), each
- * stablecoin in DFiUSD's basket in the wallet, at a dollar each, and ether and every other coin the chain prices
- * (`useWalletCoins`). `holdings` is the page's list, from the greatest value to the least, without what is worth
+ * What the connected wallet holds in DiversiFi's own products, read live from the chain, and its total in dollars:
+ * each index token (`INDEX_TOKENS`) at a dollar a token, and the position in each listed vault, shares in requests
+ * included at today's worth (`vaultHoldingInAssets`). Nothing else in the wallet is counted, the coins behind the
+ * products included. `holdings` is the page's list, from the greatest value to the least, without what is worth
  * nothing; the total counts every part.
  *
- * Plain version: adds up what you have: DFiUSD, your savings positions, the stablecoins behind DFiUSD, and your ETH
- * and other well-known coins at today's prices. If any part has not loaded, the total waits instead of showing a
- * smaller number.
+ * Plain version: adds up what you have in DiversiFi: your DFiUSD and your vault positions. If either has not loaded,
+ * the total waits instead of showing a smaller number.
  */
 export function useAccountHoldings() {
   const { isConnected } = useAccount();
-  const { balances } = useAssetBalances();
-  const coins = useBasketCoins();
+  const indexTokens = useIndexTokenBalances();
   const vaults = useListedVaultSnapshots(LISTED_VAULTS);
-  const walletCoins = useWalletCoins();
 
-  const balanceOf = (address: string) =>
-    balances?.find((asset) => asset.address.toLowerCase() === address.toLowerCase())?.balance;
-  // On v2 the basket is read from the reserve manager; until it has read, its coins are not known.
-  const basketUnread = RESERVE_MANAGER_AVAILABLE && coins == null;
-  const coinHoldings = (RESERVE_MANAGER_AVAILABLE ? (coins ?? []) : []).map((coin) => {
-    const balance = balanceOf(coin.asset.address);
-    const holding: AccountHolding = {
-      id: coin.asset.address.toLowerCase(),
-      name: coin.t,
-      color: coin.color,
-      dollars: balanceInDollars(balance),
+  const counted: AccountHolding[] = [
+    ...indexTokens.map(({ token, balance }) => ({
+      id: token.symbol.toLowerCase(),
+      name: token.symbol,
+      dollars: balance == null ? undefined : inWholeUnits(balance, token.decimals),
       leavesOut: false,
-    };
-    // Until the coins' balances answer they have no row, since most wallets hold only some of them; '' is a failed read.
-    return { holding, answered: balance != null };
-  });
-  const productHoldings: AccountHolding[] = [
-    ...(RESERVE_MANAGER_AVAILABLE
-      ? [
-          {
-            id: 'dfiusd',
-            name: BACKED_TOKEN.symbol,
-            dollars: balanceInDollars(balanceOf(BACKED_TOKEN.address)),
-            leavesOut: false,
-          },
-        ]
-      : []),
+    })),
     ...vaults.map(({ entry, vault }) => {
       const holding = vaultHoldingInAssets(entry.kind, vault);
       const base = {
@@ -151,45 +113,15 @@ export function useAccountHoldings() {
           symbol: vault.assetSymbol,
         },
         dollars: countsInDollars(entry, vault)
-          ? new BigNumber(holding.inAssets.toString()).shiftedBy(-vault.assetDecimals)
+          ? inWholeUnits(holding.inAssets, vault.assetDecimals)
           : null,
         leavesOut: holding.leavesOut != null,
       };
     }),
   ].map((holding, index) => ({ ...holding, color: PRODUCT_COLORS[index % PRODUCT_COLORS.length] }));
-  const trackedHoldings = [...productHoldings, ...coinHoldings.map(({ holding }) => holding)];
-  // The basket and the vault list can come to name a coin that is priced here too; it is counted once, as theirs.
-  const trackedIds = new Set(trackedHoldings.map((holding) => holding.id));
-  const otherCoinHoldings = (walletCoins.balances ?? [])
-    .map(
-      ({ coin, units, dollars }): AccountHolding => ({
-        id: coin.address?.toLowerCase() ?? coin.symbol.toLowerCase(),
-        name: coin.symbol,
-        color: coin.color,
-        dollars,
-        inUnits:
-          units == null
-            ? undefined
-            : { amount: units, decimals: coin.decimals, symbol: coin.symbol },
-        leavesOut: false,
-      })
-    )
-    .filter((holding) => !trackedIds.has(holding.id));
-  const counted = [...trackedHoldings, ...otherCoinHoldings];
-  const holdings = [
-    ...productHoldings,
-    ...coinHoldings.filter(({ answered }) => answered).map(({ holding }) => holding),
-    ...otherCoinHoldings,
-    ...(walletCoins.isError ? [OTHER_COINS_UNREAD] : []),
-  ]
-    .filter(isListed)
-    .sort(byGreatestValue);
+  const holdings = counted.filter(isListed).sort(byGreatestValue);
 
-  const unread =
-    !isConnected ||
-    basketUnread ||
-    walletCoins.balances == null ||
-    counted.some((holding) => holding.dollars === undefined);
+  const unread = !isConnected || counted.some((holding) => holding.dollars === undefined);
   const total: AccountTotal = unread
     ? { read: false }
     : {
