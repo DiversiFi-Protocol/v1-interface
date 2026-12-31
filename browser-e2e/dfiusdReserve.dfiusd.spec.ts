@@ -3,17 +3,14 @@ import {
   type Address,
   encodeFunctionData,
   erc20Abi,
-  getAbiItem,
   getAddress,
   maxUint256,
   parseAbi,
-  toFunctionSelector,
   zeroHash,
 } from 'viem';
 
-import uniswapV4Quoter from '../src/abi/uniswapV4Quoter';
 import { ACCOUNTS, onSnapshot, publicClient, sendAs, testClient, world } from './chain';
-import { callsFunction, expectNotes, serviceBehind, watchNotes } from './failedReads';
+import { expectNotes, readsSwapQuote, serviceBehind, watchNotes } from './failedReads';
 import { expect, test } from './test';
 import { openConnected } from './wallet';
 
@@ -108,10 +105,6 @@ const mintAndRedeem = async () => {
 };
 
 const SWAP_SCREEN = '[aria-label="swap, mint and redeem"]';
-/** The two calls a swap is quoted by: through one pool, and through two. */
-const SWAP_QUOTES = (['quoteExactInputSingle', 'quoteExactInput'] as const).map((name) =>
-  toFunctionSelector(getAbiItem({ abi: uniswapV4Quoter, name }))
-);
 
 const dollars = (scaled: bigint) =>
   new Intl.NumberFormat('en', { style: 'currency', currency: 'USD' }).format(Number(scaled) / 1e18);
@@ -379,9 +372,7 @@ test('what could not be read for the reserve page stays said while it is asked f
 test('that the pool cannot fill a swap stays said while it is asked again, until it gives a price', async ({
   page,
 }) => {
-  const quotes = await serviceBehind(page, {
-    picks: (request) => SWAP_QUOTES.some((quote) => callsFunction(request, quote)),
-  });
+  const quotes = await serviceBehind(page, { picks: readsSwapQuote });
   quotes.refuse();
   await page.clock.install();
   await openConnected(page, '/dfiusd', ACCOUNTS.screenedDepositor);
@@ -407,9 +398,7 @@ test('that the pool cannot fill a swap stays said while it is asked again, until
 test('max stays level with the balance, at the right edge, when the swap note is long', async ({
   page,
 }) => {
-  const quotes = await serviceBehind(page, {
-    picks: (request) => SWAP_QUOTES.some((quote) => callsFunction(request, quote)),
-  });
+  const quotes = await serviceBehind(page, { picks: readsSwapQuote });
   quotes.refuse();
   // A balance long enough to take two lines at the narrowest width.
   await openConnected(page, '/dfiusd', world().holder);

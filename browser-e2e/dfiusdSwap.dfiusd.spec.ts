@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import {
   type Address,
   createWalletClient,
@@ -10,10 +10,11 @@ import {
   http,
   maxUint160,
   maxUint256,
+  numberToHex,
   parseAbi,
   parseUnits,
 } from 'viem';
-import { hardhat } from 'viem/chains';
+import { hardhat, mainnet } from 'viem/chains';
 
 import {
   balanceOf,
@@ -25,17 +26,28 @@ import {
   withMiningPaused,
   world,
 } from './chain';
+import { readsSwapQuote, serviceBehind, watchNotes } from './failedReads';
 import { expect, test } from './test';
-import { openConnected } from './wallet';
+import {
+  failTransactionAfter,
+  moveWalletToNetwork,
+  openConnected,
+  rejectNextTransaction,
+  walletNetwork,
+} from './wallet';
 
 /*
  * Swapping DFiUSD while other people trade in the same pool. Intent: a swap says the least it will pay, 0.05% under its
  * quote, and is sent with exactly that least, so it still lands when the pool moves slightly between the quote and the
  * swap, and never lands below what the review said
- * (docs/decisions/2026-12-26-swaps-land-up-to-0-05-percent-under-the-quote.md).
+ * (docs/decisions/2026-12-26-swaps-land-up-to-0-05-percent-under-the-quote.md). After a swap that did not land, trying
+ * again uses a new quote whose least the person sees first, and the confirmed page shows what arrived
+ * (docs/decisions/2026-12-28-trying-a-swap-again-takes-a-new-quote.md).
  */
 const { holder: visitor, secondHolder: otherTrader, indexToken, tokens, swapVenue } = world();
 const TOLERANCE_BPS = 5n;
+/** The page asks for a new quote every 20 seconds. */
+const NEXT_QUOTE = { timeout: 45_000 };
 const COIN_DECIMALS = 6;
 const DFIUSD_DECIMALS = 18;
 const FAR_AHEAD = 2 ** 48 - 1;
@@ -173,12 +185,31 @@ const inCentsRoundedDown = (units: bigint, decimals: number, symbol: string) => 
   return `${(Number(cents) / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })} ${symbol}`;
 };
 
+const leastUnder = (quoted: bigint) => (quoted * (10_000n - TOLERANCE_BPS)) / 10_000n;
+
 const swapScreenOf = (page: Page) => page.getByRole('region', { name: 'swap, mint and redeem' });
 const statedLeast = (page: Page) => page.getByTestId('dfiusd-swap-least');
+const walletRequests = (page: Page) => page.getByTestId('dfiusd-wallet-requests');
+const tryAgain = (page: Page) => swapScreenOf(page).getByRole('button', { name: 'try again' });
+/** Records every text `row` shows from now on, however briefly. */
+const recordTexts = (row: Locator) =>
+  row.evaluateHandle((element) => {
+    const shown = [element.textContent];
+    new MutationObserver(() => shown.push(element.textContent)).observe(element, {
+      characterData: true,
+      childList: true,
+      subtree: true,
+    });
+    return shown;
+  });
+const whatHappened = (page: Page) => swapScreenOf(page).getByRole('alert');
+const WHAT_HAPPENED = '[aria-label="swap, mint and redeem"] [role="alert"]';
+/** The amount beside "you received" on the confirmed page. */
+const statedReceived = (page: Page) =>
+  swapScreenOf(page).locator('dl > div', { hasText: 'you received' }).locator('dd');
 
 /** Types an amount on the swap tab, `selling` DFiUSD for `coin` or buying it with `coin`, and opens the review. */
-const openReview = async (page: Page, selling: boolean, coin: string, amount: string) => {
-  await openConnected(page, '/dfiusd', visitor);
+const reviewSwap = async (page: Page, selling: boolean, coin: string, amount: string) => {
   const swapScreen = swapScreenOf(page);
   if (selling) {
     await swapScreen
@@ -193,11 +224,26 @@ const openReview = async (page: Page, selling: boolean, coin: string, amount: st
   await swapScreen.getByRole('button', { name: 'review swap' }).click();
 };
 
-/** Presses confirm on a swap that needs no approval, and has the other trader's swap mined ahead of it in its block. */
-const confirmBehindOtherTrade = (page: Page, coinIn: Address, coinOut: Address, amount: bigint) =>
+const openReview = async (page: Page, selling: boolean, coin: string, amount: string) => {
+  await openConnected(page, '/dfiusd', visitor);
+  await reviewSwap(page, selling, coin, amount);
+};
+
+/**
+ * Presses confirm on a swap that needs no approval, and has the other trader's swap mined ahead of it in its block.
+ * `whileItWaits` runs once the swap is sent and before anything is mined.
+ */
+const confirmBehindOtherTrade = (
+  page: Page,
+  coinIn: Address,
+  coinOut: Address,
+  amount: bigint,
+  whileItWaits?: () => Promise<void>
+) =>
   withMiningPaused(async () => {
     await swapScreenOf(page).getByRole('button', { name: 'confirm' }).click();
     const visitorsSwap = await waitForVisitorsTransaction(swapVenue.universalRouter);
+    await whileItWaits?.();
     const otherTrade = await sendOtherTrade(coinIn, coinOut, amount);
     await testClient.mine({ blocks: 1 });
     expect(await succeeded(otherTrade)).toBe(true);
@@ -215,7 +261,7 @@ test('a sale still lands when another sale moves the pool slightly just before i
     const heldBefore = await balanceOf(tokens.mUSDC, visitor);
 
     await openReview(page, true, 'mUSDC', '1000');
-    const least = (quoted * (10_000n - TOLERANCE_BPS)) / 10_000n;
+    const least = leastUnder(quoted);
     await expect(statedLeast(page)).toHaveText(inCentsRoundedDown(least, COIN_DECIMALS, 'mUSDC'));
     await swapScreenOf(page).getByTestId('dfiusd-review-info').hover();
     await expect(swapScreenOf(page).getByTestId('dfiusd-review-info-text')).toContainText(
@@ -230,6 +276,9 @@ test('a sale still lands when another sale moves the pool slightly just before i
     const received = (await balanceOf(tokens.mUSDC, visitor)) - heldBefore;
     expect(received).toBeLessThan(quoted);
     expect(received).toBeGreaterThanOrEqual(least);
+    await expect(statedReceived(page)).toHaveText(
+      inCentsRoundedDown(received, COIN_DECIMALS, 'mUSDC')
+    );
   });
 });
 
@@ -244,7 +293,7 @@ test('buying through two pools still lands when another purchase moves one of th
     const heldBefore = await balanceOf(indexToken, visitor);
 
     await openReview(page, false, 'mUSDT', '1000');
-    const least = (quoted * (10_000n - TOLERANCE_BPS)) / 10_000n;
+    const least = leastUnder(quoted);
     await expect(statedLeast(page)).toHaveText(
       inCentsRoundedDown(least, DFIUSD_DECIMALS, 'DFiUSD')
     );
@@ -257,48 +306,283 @@ test('buying through two pools still lands when another purchase moves one of th
     const received = (await balanceOf(indexToken, visitor)) - heldBefore;
     expect(received).toBeLessThan(quoted);
     expect(received).toBeGreaterThanOrEqual(least);
+    await expect(statedReceived(page)).toHaveText(
+      inCentsRoundedDown(received, DFIUSD_DECIMALS, 'DFiUSD')
+    );
   });
 });
 
-test('a swap that would pay less than the least it stated does not go through', async ({
+/** Large enough that a swap of 1,000 sent before it would pay less than its least. */
+const LARGE_PURCHASE = parseUnits('100000', COIN_DECIMALS);
+
+test('a swap that would pay less than its least does not go through, and can be tried again at a new one', async ({
   page,
 }) => {
   await onSnapshot(async () => {
-    await approveForSwaps(visitor, tokens.mUSDC);
+    const paid = parseUnits('1000', COIN_DECIMALS);
     await approveForSwaps(otherTrader, tokens.mUSDC);
     const heldBefore = await balanceOf(indexToken, visitor);
     const coinsBefore = await balanceOf(tokens.mUSDC, visitor);
 
     await openReview(page, false, 'mUSDC', '1000');
-    const otherPurchase = parseUnits('100000', COIN_DECIMALS);
-    const swap = await confirmBehindOtherTrade(page, tokens.mUSDC, indexToken, otherPurchase);
+    await expect(walletRequests(page)).toHaveText('approve + Permit2 approval + swap');
+    const refusedSwap = await withMiningPaused(async () => {
+      await swapScreenOf(page).getByRole('button', { name: 'confirm' }).click();
+      await waitForVisitorsTransaction(tokens.mUSDC);
+      await testClient.mine({ blocks: 1 });
+      await waitForVisitorsTransaction(swapVenue.permit2);
+      await testClient.mine({ blocks: 1 });
+      const visitorsSwap = await waitForVisitorsTransaction(swapVenue.universalRouter);
+      await sendOtherTrade(tokens.mUSDC, indexToken, LARGE_PURCHASE);
+      await testClient.mine({ blocks: 1 });
+      return visitorsSwap;
+    });
 
-    await expect(swapScreenOf(page).getByRole('alert')).toHaveText(
-      'that step didn’t go through. you can try it again.'
+    await expect(whatHappened(page)).toHaveText(
+      'the swap didn’t go through. check the new amounts, then try again.'
     );
-    expect(await succeeded(swap)).toBe(false);
+    expect(await succeeded(refusedSwap)).toBe(false);
     expect(await balanceOf(indexToken, visitor)).toBe(heldBefore);
     expect(await balanceOf(tokens.mUSDC, visitor)).toBe(coinsBefore);
+
+    const newLeast = leastUnder(await quoteOf(tokens.mUSDC, [indexToken], paid));
+    expect(newLeast).toBeLessThan(await leastSentIn(refusedSwap));
+    const newLeastInWords = inCentsRoundedDown(newLeast, DFIUSD_DECIMALS, 'DFiUSD');
+    await expect(statedLeast(page)).toHaveText(newLeastInWords);
+    await expect(walletRequests(page)).toHaveText('swap');
+
+    const secondSwap = await withMiningPaused(async () => {
+      const leastsShown = await recordTexts(statedLeast(page));
+      const requestsShown = await recordTexts(walletRequests(page));
+      await tryAgain(page).click();
+      const visitorsSwap = await waitForVisitorsTransaction(swapVenue.universalRouter);
+      expect(new Set(await leastsShown.jsonValue())).toEqual(new Set([newLeastInWords]));
+      expect(new Set(await requestsShown.jsonValue())).toEqual(new Set(['swap']));
+      await testClient.mine({ blocks: 1 });
+      return visitorsSwap;
+    });
+    await expect(swapScreenOf(page).getByText('swap confirmed.')).toBeVisible();
+    expect(await leastSentIn(secondSwap)).toBe(newLeast);
+    expect(await balanceOf(tokens.mUSDC, visitor)).toBe(coinsBefore - paid);
   });
 });
 
-/** Records every text the wallet requests row shows from now on, however briefly. */
-const recordWalletRequests = (page: Page) =>
-  page.getByTestId('dfiusd-wallet-requests').evaluateHandle((row) => {
-    const shown = [row.textContent];
-    new MutationObserver(() => shown.push(row.textContent)).observe(row, {
-      characterData: true,
-      childList: true,
-      subtree: true,
-    });
-    return shown;
+/** The page's requests for a quote, for a test to refuse or hold; everything else the page asks the chain is answered. */
+const quotesBehind = (page: Page) => serviceBehind(page, { picks: readsSwapQuote });
+
+test('after a swap that did not go through, nothing can be sent until the new least shows', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await approveForSwaps(visitor, tokens.mUSDC);
+    await approveForSwaps(otherTrader, tokens.mUSDC);
+    const paid = parseUnits('1000', COIN_DECIMALS);
+
+    await openReview(page, false, 'mUSDC', '1000');
+    await expect(walletRequests(page)).toHaveText('swap');
+    const quotes = await quotesBehind(page);
+    quotes.refuse();
+    await confirmBehindOtherTrade(page, tokens.mUSDC, indexToken, LARGE_PURCHASE);
+
+    await expect(whatHappened(page)).toHaveText('the swap didn’t go through. getting a new quote…');
+    await expect(statedLeast(page)).toHaveText('…');
+    await expect(tryAgain(page)).toBeDisabled();
+
+    const notReadYet = 'the swap didn’t go through. a new quote could not be read yet.';
+    await expect(whatHappened(page)).toHaveText(notReadYet);
+    // The page asks again by itself, and the note has to hold meanwhile (docs/reference/shell.md, "When a read fails").
+    quotes.hold();
+    const replacedNotes = await watchNotes(page, { [WHAT_HAPPENED]: notReadYet });
+    await quotes.isAsked();
+    await expect(statedLeast(page)).toHaveText('…');
+    await expect(tryAgain(page)).toBeDisabled();
+    expect(await replacedNotes()).toEqual({});
+
+    await quotes.answer();
+    const newLeast = leastUnder(await quoteOf(tokens.mUSDC, [indexToken], paid));
+    await expect(statedLeast(page)).toHaveText(
+      inCentsRoundedDown(newLeast, DFIUSD_DECIMALS, 'DFiUSD'),
+      NEXT_QUOTE
+    );
+    await expect(tryAgain(page)).toBeEnabled();
   });
+});
+
+test('a swap refused after the person left the page leaves no old least behind', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await approveForSwaps(visitor, tokens.mUSDC);
+    await approveForSwaps(otherTrader, tokens.mUSDC);
+    const paid = parseUnits('1000', COIN_DECIMALS);
+
+    await openReview(page, false, 'mUSDC', '1000');
+    await confirmBehindOtherTrade(page, tokens.mUSDC, indexToken, LARGE_PURCHASE, async () => {
+      await page.getByTestId('account-block').click();
+      await expect(page.getByTestId('account-page')).toBeVisible();
+    });
+    await expect(page.getByText('Swap has failed')).toBeVisible();
+
+    await page.getByTestId('section-link-dfiusd').click();
+    await reviewSwap(page, false, 'mUSDC', '1000');
+    const newLeast = leastUnder(await quoteOf(tokens.mUSDC, [indexToken], paid));
+    // Read once, not waited for: a stored old least would give way to the new one at the page's next quote.
+    expect(await statedLeast(page).innerText()).toBe(
+      inCentsRoundedDown(newLeast, DFIUSD_DECIMALS, 'DFiUSD')
+    );
+  });
+});
+
+test('a swap declined in the wallet after the pool moved is tried again at a new least', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await approveForSwaps(visitor, indexToken);
+    await approveForSwaps(otherTrader, indexToken);
+    const sold = parseUnits('1000', DFIUSD_DECIMALS);
+    const least = leastUnder(await quoteOf(indexToken, [tokens.mUSDC], sold));
+
+    await openReview(page, true, 'mUSDC', '1000');
+    await expect(walletRequests(page)).toHaveText('swap');
+    // Kept from the page until the swap is declined, so the declined swap carries the least from before the other sale.
+    const quotes = await quotesBehind(page);
+    quotes.refuse();
+    const otherSale = parseUnits('9000', DFIUSD_DECIMALS);
+    expect(await succeeded(await sendOtherTrade(indexToken, tokens.mUSDC, otherSale))).toBe(true);
+    await expect(statedLeast(page)).toHaveText(inCentsRoundedDown(least, COIN_DECIMALS, 'mUSDC'));
+    await rejectNextTransaction(page);
+    await swapScreenOf(page).getByRole('button', { name: 'confirm' }).click();
+    await expect(whatHappened(page)).toContainText(
+      'you rejected the request in your wallet. nothing was sent.'
+    );
+    await quotes.answer();
+
+    const newLeast = leastUnder(await quoteOf(indexToken, [tokens.mUSDC], sold));
+    expect(newLeast).toBeLessThan(least);
+    await expect(statedLeast(page)).toHaveText(
+      inCentsRoundedDown(newLeast, COIN_DECIMALS, 'mUSDC'),
+      NEXT_QUOTE
+    );
+    const swap = await withMiningPaused(async () => {
+      await tryAgain(page).click();
+      const visitorsSwap = await waitForVisitorsTransaction(swapVenue.universalRouter);
+      await testClient.mine({ blocks: 1 });
+      return visitorsSwap;
+    });
+    await expect(swapScreenOf(page).getByText('swap confirmed.')).toBeVisible();
+    expect(await leastSentIn(swap)).toBe(newLeast);
+  });
+});
+
+test('a declined swap is not asked for again by itself when the wallet changes network and comes back', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await approveForSwaps(otherTrader, indexToken);
+    const sold = parseUnits('1000', DFIUSD_DECIMALS);
+    const least = leastUnder(await quoteOf(indexToken, [tokens.mUSDC], sold));
+
+    await openReview(page, true, 'mUSDC', '1000');
+    await expect(walletRequests(page)).toHaveText('approve + Permit2 approval + swap');
+    await failTransactionAfter(page, 2, 'decline');
+    await swapScreenOf(page).getByRole('button', { name: 'confirm' }).click();
+    await expect(whatHappened(page)).toContainText(
+      'you rejected the request in your wallet. nothing was sent.'
+    );
+
+    // Small enough that the declined swap would still land at its old least, were it sent.
+    const otherSale = parseUnits('4000', DFIUSD_DECIMALS);
+    expect(await succeeded(await sendOtherTrade(indexToken, tokens.mUSDC, otherSale))).toBe(true);
+    const newLeast = leastUnder(await quoteOf(indexToken, [tokens.mUSDC], sold));
+    expect(newLeast).toBeLessThan(least);
+    await expect(statedLeast(page)).toHaveText(
+      inCentsRoundedDown(newLeast, COIN_DECIMALS, 'mUSDC'),
+      NEXT_QUOTE
+    );
+
+    await withMiningPaused(async () => {
+      await moveWalletToNetwork(page, numberToHex(mainnet.id));
+      // The app asks the wallet back to its own network by itself.
+      await expect.poll(() => walletNetwork(page)).toBe(numberToHex(hardhat.id));
+      await tryAgain(page).click();
+      const swap = await waitForVisitorsTransaction(swapVenue.universalRouter);
+      expect(await leastSentIn(swap)).toBe(newLeast);
+      await testClient.mine({ blocks: 1 });
+    });
+    await expect(swapScreenOf(page).getByText('swap confirmed.')).toBeVisible();
+  });
+});
+
+/** Replaces a waiting transaction of the visitor's with an empty transfer to themselves, as a wallet's cancel does. */
+const cancelInWallet = async (hash: Hex) => {
+  const { nonce } = await publicClient.getTransaction({ hash });
+  const wallet = createWalletClient({
+    account: visitor,
+    chain: hardhat,
+    transport: http(RPC_URL),
+  });
+  return wallet.sendTransaction({
+    to: visitor,
+    value: 0n,
+    nonce,
+    gas: 21_000n,
+    maxPriorityFeePerGas: 50_000_000_000n,
+    maxFeePerGas: 200_000_000_000n,
+  });
+};
+
+test('a swap canceled in the wallet before it is mined is not shown as confirmed', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await approveForSwaps(visitor, indexToken);
+    const heldBefore = await balanceOf(tokens.mUSDC, visitor);
+
+    await openReview(page, true, 'mUSDC', '1000');
+    // The page can only follow a replacement of a transaction it has read once itself.
+    const pageReadsItsSwap = page.waitForResponse((response) =>
+      Boolean(response.request().postData()?.includes('eth_getTransactionByHash'))
+    );
+    const cancellation = await withMiningPaused(async () => {
+      await swapScreenOf(page).getByRole('button', { name: 'confirm' }).click();
+      const visitorsSwap = await waitForVisitorsTransaction(swapVenue.universalRouter);
+      await pageReadsItsSwap;
+      const emptyTransfer = await cancelInWallet(visitorsSwap);
+      await testClient.mine({ blocks: 1 });
+      return emptyTransfer;
+    });
+
+    expect(await succeeded(cancellation)).toBe(true);
+    await expect(whatHappened(page)).toHaveText(
+      'the swap didn’t go through. check the new amounts, then try again.'
+    );
+    await expect(tryAgain(page)).toBeEnabled();
+    expect(await balanceOf(tokens.mUSDC, visitor)).toBe(heldBefore);
+  });
+});
+
+test('a swap whose wallet answer is lost is said to have maybe been sent, not to have failed', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await approveForSwaps(visitor, indexToken);
+    const sold = parseUnits('1000', DFIUSD_DECIMALS);
+    const heldBefore = await balanceOf(indexToken, visitor);
+
+    await openReview(page, true, 'mUSDC', '1000');
+    await failTransactionAfter(page, 0, 'lose-answer');
+    await swapScreenOf(page).getByRole('button', { name: 'confirm' }).click();
+
+    await expect(whatHappened(page)).toHaveText(
+      'your swap may have been sent. check your wallet before you try again.'
+    );
+    expect(await balanceOf(indexToken, visitor)).toBe(heldBefore - sold);
+  });
+});
 
 test('the least stated follows the quote until confirm, then stays the one being sent', async ({
   page,
 }) => {
-  /** The page asks for a new quote every 20 seconds. */
-  const nextQuote = { timeout: 45_000 };
   await onSnapshot(async () => {
     await approveForSwaps(otherTrader, indexToken);
     const otherSale = parseUnits('4000', DFIUSD_DECIMALS);
@@ -307,7 +591,7 @@ test('the least stated follows the quote until confirm, then stays the one being
     await openReview(page, true, 'mUSDC', '1000');
     const leastAtFirst = await statedLeast(page).innerText();
     expect(await succeeded(await sendOtherTrade(indexToken, tokens.mUSDC, otherSale))).toBe(true);
-    await expect(statedLeast(page)).not.toHaveText(leastAtFirst, nextQuote);
+    await expect(statedLeast(page)).not.toHaveText(leastAtFirst, NEXT_QUOTE);
     await expect(statedLeast(page)).toHaveText(/ mUSDC$/);
 
     const leastAtConfirm = await statedLeast(page).innerText();
@@ -320,10 +604,10 @@ test('the least stated follows the quote until confirm, then stays the one being
       expect(await succeeded(otherTrade)).toBe(true);
       await waitForVisitorsTransaction(swapVenue.permit2);
 
-      const walletRequests = await recordWalletRequests(page);
-      await expect(expectedPay).not.toHaveText(payAtConfirm, nextQuote);
+      const requestsShown = await recordTexts(walletRequests(page));
+      await expect(expectedPay).not.toHaveText(payAtConfirm, NEXT_QUOTE);
       await expect(statedLeast(page)).toHaveText(leastAtConfirm);
-      expect(new Set(await walletRequests.jsonValue())).toEqual(
+      expect(new Set(await requestsShown.jsonValue())).toEqual(
         new Set(['✓ approve + … Permit2 approval + swap'])
       );
 
