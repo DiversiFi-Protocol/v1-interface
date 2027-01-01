@@ -5,11 +5,7 @@ import { useReadContract, useReadContracts } from 'wagmi';
 
 import IBackingPool from '@/abi/IBackingPool';
 import { RESERVE_MANAGER_ADDRESS } from '@/constants/contracts';
-import {
-  NORMALIZED_ASSET_DECIMALS,
-  SUPPORTED_RESERVE_ASSETS,
-  type SupportedAsset,
-} from '@/constants/tokens';
+import { NORMALIZED_ASSET_DECIMALS, SUPPORTED_RESERVE_ASSETS } from '@/constants/tokens';
 
 const QUERY_CONFIG = {
   refetchInterval: 10_000,
@@ -34,33 +30,26 @@ export function useGetTotalScaledReserves() {
   };
 }
 
-function getSpecificScaledReservesContracts(assets: readonly SupportedAsset[]) {
-  return assets.map(
-    (a) =>
-      ({
-        address: RESERVE_MANAGER_ADDRESS,
-        abi: IBackingPool,
-        functionName: 'getSpecificReservesScaled',
-        args: [a.address],
-      }) as const
-  );
-}
+const SPECIFIC_SCALED_RESERVES_CONTRACTS = SUPPORTED_RESERVE_ASSETS.map(
+  (a) =>
+    ({
+      address: RESERVE_MANAGER_ADDRESS,
+      abi: IBackingPool,
+      functionName: 'getSpecificReservesScaled',
+      args: [a.address],
+    }) as const
+);
 
-/**
- * What the reserve holds of each asset, at 18 decimals. Both the v1 BackingPool and the v2 reserve manager answer
- * `getSpecificReservesScaled`; `assets` is the basket, the fixed list by default and the live list on v2.
- */
-export function useAllAssetScaledReserves(
-  assets: readonly SupportedAsset[] = SUPPORTED_RESERVE_ASSETS
-) {
+/** What the v1 BackingPool holds of each asset of its fixed basket, at 18 decimals. */
+export function useAllAssetScaledReserves() {
   const scaledReservesQuery = useReadContracts({
-    contracts: getSpecificScaledReservesContracts(assets),
+    contracts: SPECIFIC_SCALED_RESERVES_CONTRACTS,
     query: QUERY_CONFIG,
   });
 
   const scaledReserves = useMemo(() => {
     return scaledReservesQuery.data?.map(({ result, status }, idx) => {
-      const asset = assets[idx];
+      const asset = SUPPORTED_RESERVE_ASSETS[idx];
 
       if (status === 'success') {
         return {
@@ -74,7 +63,7 @@ export function useAllAssetScaledReserves(
         ...asset,
       };
     });
-  }, [scaledReservesQuery.data, assets]);
+  }, [scaledReservesQuery.data]);
 
   return {
     scaledReserves,

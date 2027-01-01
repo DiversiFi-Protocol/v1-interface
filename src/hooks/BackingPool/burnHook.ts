@@ -2,29 +2,24 @@ import { useMemo } from 'react';
 
 import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { erc20Abi, formatGwei, maxUint256, parseUnits, WalletClient } from 'viem';
-import { useAccount, useChainId, usePublicClient, useReadContracts } from 'wagmi';
+import { formatGwei, parseUnits, WalletClient } from 'viem';
+import { useAccount, useChainId, usePublicClient } from 'wagmi';
 
 import IBackingPool from '@/abi/IBackingPool';
 import { chain, chainId } from '@/constants/chain';
 import { RESERVE_MANAGER_ADDRESS } from '@/constants/contracts';
-import { EMPTY_ARR } from '@/constants/objects';
-import { BACKED_TOKEN, SUPPORTED_RESERVE_ASSETS } from '@/constants/tokens';
+import { BACKED_TOKEN } from '@/constants/tokens';
 
-import { useAppSelector } from '@/state/appTypes';
-import { selectShouldAllowMaxApprovals } from '@/state/formSettingsSelector';
-
-import { isTruthy } from '@/lib/isTruthy';
 import { MustBigNumber } from '@/lib/numbers';
-import { queryClient } from '@/lib/queryClient';
 import { sleep } from '@/lib/sleep';
 import { newTransactionToastId } from '@/lib/transactionToastId';
+import { viewTransaction } from '@/lib/viewTransaction';
 
 import { useEthereumPrice } from '../useEthereumPrice';
 import { useAllAssetScaledReserves, useGetTotalScaledReserves } from './usePoolReserves';
 
 type BurnStep = {
-  type: 'network' | 'approve' | 'burn';
+  type: 'network' | 'burn';
   execute: (signer: WalletClient) => Promise<{ success: boolean; error?: unknown }>;
 };
 
@@ -33,29 +28,6 @@ export function useBurnSteps({ amount }: { amount: string }) {
   const { address } = useAccount();
   const client = usePublicClient({
     chainId,
-  });
-
-  const allowMaxApproval = useAppSelector(selectShouldAllowMaxApprovals);
-
-  const allowanceContracts = useMemo(() => {
-    return SUPPORTED_RESERVE_ASSETS.map((asset) => ({
-      address: asset.address,
-      abi: erc20Abi,
-      functionName: 'allowance',
-      args: [address, RESERVE_MANAGER_ADDRESS],
-    }));
-  }, [address]);
-
-  const allowances = useReadContracts({
-    contracts: allowanceContracts,
-    query: {
-      enabled: !!address,
-      refetchInterval: 5_000,
-      refetchIntervalInBackground: true,
-      refetchOnWindowFocus: true,
-      refetchOnMount: true,
-      staleTime: 5_000,
-    },
   });
 
   async function getStepsForBurn() {
@@ -108,83 +80,8 @@ export function useBurnSteps({ amount }: { amount: string }) {
       });
     }
 
-    // Step 2. Token Approval
+    // The pool burns the caller's own DFiUSD and pays the coins out, so nothing is approved first.
     const amountBigInt = parseUnits(amount, BACKED_TOKEN.decimals);
-    const needsApproval = (allowances.data ?? EMPTY_ARR)
-      .map((allowance, idx) => {
-        if (allowance.result == null) {
-          return undefined;
-        }
-
-        const currentAllowance = allowance.result as bigint;
-        const asset = SUPPORTED_RESERVE_ASSETS[idx];
-        const amountNeededBN = MustBigNumber(amount).div(3);
-        const amountNeededBigInt = parseUnits(amountNeededBN.toString(), asset.decimals);
-
-        if (currentAllowance < amountNeededBigInt) {
-          return {
-            asset,
-            amountNeededBigInt,
-          };
-        }
-      })
-      .filter(isTruthy);
-
-    if (needsApproval.length > 0) {
-      needsApproval.forEach(({ asset, amountNeededBigInt }) => {
-        steps.push({
-          type: 'approve',
-          execute: async (signer: WalletClient) => {
-            try {
-              const txHash = await signer.writeContract({
-                address: asset.address,
-                abi: erc20Abi,
-                functionName: 'approve',
-                args: [RESERVE_MANAGER_ADDRESS, allowMaxApproval ? maxUint256 : amountNeededBigInt],
-                chain,
-                account: address,
-              });
-
-              const receipt = await client!.waitForTransactionReceipt({ hash: txHash });
-
-              if (receipt.status !== 'success') {
-                throw new Error('burnHook: Approval failed');
-              }
-
-              toast.success(`${asset.symbol} Token approval has been submitted`, {
-                id: notifId,
-                action: {
-                  label: 'View tx',
-                  onClick: () => {
-                    window.open(`https://etherscan.io/tx/${txHash}`, '_blank');
-                  },
-                },
-              });
-
-              queryClient.invalidateQueries({
-                queryKey: allowances.queryKey,
-              });
-
-              return {
-                success: true,
-              };
-            } catch (error) {
-              console.error(error);
-              toast.error(`${asset.symbol} Token approval has failed`, {
-                id: notifId,
-              });
-
-              return {
-                success: false,
-                error,
-              };
-            }
-          },
-        });
-      });
-    }
-
-    // Step 3. burn
     steps.push({
       type: 'burn',
       execute: async (signer: WalletClient) => {
@@ -206,12 +103,7 @@ export function useBurnSteps({ amount }: { amount: string }) {
 
           toast.success('Burn has been submitted', {
             id: notifId,
-            action: {
-              label: 'View tx',
-              onClick: () => {
-                window.open(`https://etherscan.io/tx/${txHash}`, '_blank');
-              },
-            },
+            action: viewTransaction(txHash),
           });
 
           return {

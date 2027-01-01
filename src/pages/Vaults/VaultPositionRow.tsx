@@ -50,7 +50,7 @@ export default function VaultPositionRow({ entry }: { entry: VaultEntry }) {
           open →
         </Link>
       </div>
-      {snapshot.isError && vault == null && (
+      {snapshot.isError && vault?.wallet == null && (
         <p className={s.smallCrit}>
           {snapshot.error instanceof NoVaultContractError
             ? snapshot.error.message

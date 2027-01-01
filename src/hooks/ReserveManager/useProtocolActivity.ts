@@ -9,6 +9,8 @@ import { RESERVE_MANAGER_ADDRESS, RESERVE_MANAGER_IS_V2 } from '@/constants/cont
 import { FUNDS, type Fund } from '@/constants/funds';
 import { POLL_INTERVAL_MS } from '@/constants/polling';
 
+import { hasReadFailed } from '@/hooks/steadyRead';
+
 import {
   ACTIVITY_WINDOWS,
   type ActivityBucket,
@@ -172,9 +174,9 @@ export function useProtocolActivity(windowKey: ActivityWindowKey) {
       })
     ),
     isAvailable: PROTOCOL_ACTIVITY_AVAILABLE,
-    isLoading: query.isLoading,
+    isLoading: query.isLoading && !hasReadFailed(query),
     isFetching: query.isFetching,
-    isError: query.isError,
+    isError: hasReadFailed(query),
     refetch: query.refetch,
   };
 }

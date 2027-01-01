@@ -2,6 +2,7 @@ import { Address, zeroAddress } from 'viem';
 import { hardhat, mainnet, sepolia } from 'viem/chains';
 
 import { chainId } from '@/constants/chain';
+import { RESERVE_MANAGER_AVAILABLE } from '@/constants/contracts';
 import { LOCAL_DEPLOYMENT } from '@/constants/localDeployment';
 
 export type SupportedAsset = {
@@ -98,6 +99,14 @@ const BACKED_TOKENS: Record<number, SupportedAsset> = {
 };
 
 export const BACKED_TOKEN = BACKED_TOKENS[chainId];
+
+/**
+ * DiversiFi's index tokens on this network, each worth a dollar: what the account total counts beside the listed
+ * vaults (`useAccountHoldings`). Empty where the network has no DFiUSD.
+ */
+export const INDEX_TOKENS: readonly SupportedAsset[] = RESERVE_MANAGER_AVAILABLE
+  ? [BACKED_TOKEN]
+  : [];
 
 export const ALL_SUPPORTED_TOKENS = [...SUPPORTED_RESERVE_ASSETS, BACKED_TOKEN];
 export const NORMALIZED_ASSET_DECIMALS = 18;

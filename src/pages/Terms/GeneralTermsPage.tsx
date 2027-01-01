@@ -9,7 +9,7 @@ export default function GeneralTermsPage() {
         <div className={legalStyles}>
           <h1>General Terms and Conditions</h1>
           <h1>DiversiFi</h1>
-          <h3>Last updated: December 2026</h3>
+          <h3>Last updated: December 30, 2026</h3>
 
           <p>
             These Terms of Service (these “Terms”) explain the terms and conditions by which you may
@@ -185,8 +185,9 @@ export default function GeneralTermsPage() {
           </h3>
 
           <p>
-            You must be 18 years of age or older and not be a Prohibited Person to use the Services.
-            A “Prohibited Person” is any person or entity that is:
+            You must be 18 years of age or older and not be a Prohibited Person to use the Services,
+            other than to view the App without transacting. A “Prohibited Person” is any person or
+            entity that is:
           </p>
 
           <ul>
@@ -205,7 +206,7 @@ export default function GeneralTermsPage() {
             <li>
               a citizen, resident, or organized in, the following jurisdictions (the “Prohibited
               Jurisdictions”): Abkhazia, Afghanistan, Angola, Belarus, Burundi, Central African
-              Republic, Congo, Cuba, Crimea, Ethiopia, Guinea-Bissau, Iran, Ivory Coast (Cote
+              Republic, Congo, Cuba, Crimea, Ethiopia, Guinea-Bissau, Iran, Iraq, Ivory Coast (Cote
               DʼIvoire), Lebanon, Liberia, Libya, Mali, Burma (Myanmar), Nicaragua, North Korea,
               Northern Cyprus, Russia, Somalia, Somaliland, South Ossetia, South Sudan, Sudan,
               Syria, Ukraine (Donetsk and Luhansk regions), United States, Venezuela, Yemen,
@@ -221,7 +222,9 @@ export default function GeneralTermsPage() {
 
           <p>
             The Company may utilize certain tools, such as IP-based geofencing, to enforce the above
-            restrictions. By using the Services and/or the App, you represent that you are not a
+            restrictions. A visitor whose location appears to be in a Prohibited Jurisdiction may
+            view the App but may not transact through it, and nothing in the App is offered to them.
+            By transacting through the Services and/or the App, you represent that you are not a
             Prohibited Person.
           </p>
 
@@ -260,11 +263,10 @@ export default function GeneralTermsPage() {
           </p>
 
           <p>
-            For USD Prime only, the Company may give an eligible professional or institutional user
-            written permission to use the Services for its own account, including through its
-            authorized representatives. Such use is permitted notwithstanding the personal
-            non-commercial use restriction above and the commercial purpose restriction below. No
-            other use is authorized by that permission.
+            For USD Prime only, the Company may give an eligible investor written permission to use
+            the Services for its own account, including through its authorized representatives. Such
+            use is permitted notwithstanding the personal non-commercial use restriction above and
+            the commercial purpose restriction below. No other use is authorized by that permission.
           </p>
 
           <p style={{ marginBottom: 0 }}>

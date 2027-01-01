@@ -1,0 +1,31 @@
+/* The reload wraps under the button where the two do not fit side by side, as beside "back" on a phone. */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  column-gap: 16px;
+  width: 100%;
+  min-width: 0;
+}
+/* As tall as the button it stands for, and taller only when its words need more than two lines. */
+.row .button {
+  flex: 1 1 200px;
+  min-width: 0;
+  height: auto;
+  min-height: 48px;
+  padding: 4px 12px;
+  /* An even number of whole pixels, as "back" has, so the two labels round to the same line. */
+  line-height: 20px;
+}
+.reload {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--fg);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}

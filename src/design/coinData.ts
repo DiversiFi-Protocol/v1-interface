@@ -1,7 +1,9 @@
 // Display data for the app screens, copied from diversifi.tech (web/lib/coins.ts, web/components/brand.tsx).
 // Colours, display names and issuers only: amounts, addresses and decimals always come from the client's
 // constants and hooks (SUPPORTED_RESERVE_ASSETS, BACKED_TOKEN, and the live basket on v2), matched here by address.
-import { EXPLORER_URL } from '@/constants/chain';
+import { mainnet } from 'viem/chains';
+
+import { EXPLORER_URL, chainId } from '@/constants/chain';
 import { RESERVE_MANAGER_ADDRESS } from '@/constants/contracts';
 import { SUPPORTED_RESERVE_ASSETS, type SupportedAsset } from '@/constants/tokens';
 
@@ -71,11 +73,14 @@ export const COINS: Coin[] = (() => {
     }));
 })();
 
+/** The v1 pool's basket in the order the screens draw it, for the reads that share one round (`useReserveFigures`). */
+export const FIXED_BASKET: SupportedAsset[] = COINS.map((coin) => coin.asset);
+
 /**
  * A live v2 basket (`useBasketCoins`), in the reserve manager's own order. A devnet stand-in coin takes the colour of
  * the coin it stands in for (mUSDC is drawn as USDC); every coin is its own issuer, because the app knows nothing
- * about who issues a coin it did not ship with. `s` is the coin's target share, which the bar shows until the
- * reserve's own figures arrive.
+ * about who issues a coin it did not ship with. `s` is the coin's target share, which sets the width of its segment
+ * until the reserve's own figures arrive.
  */
 export const liveBasketCoins = (
   assets: readonly (SupportedAsset & { targetAllocation: number })[]
@@ -94,6 +99,8 @@ export const liveBasketCoins = (
 };
 
 export const SITE = 'https://diversifi.tech';
+/** The website's reserve page, or null off Ethereum: the page reads Ethereum's reserve, whatever network links to it. */
+export const RESERVE_PAGE_URL: string | null = chainId === mainnet.id ? `${SITE}/#reserve` : null;
 export const X_PROFILE = 'https://x.com/0xDiversiFi';
 export const SUBSTACK = 'https://diversifi.substack.com';
 /** A coin's balance in the reserve on the explorer, or undefined on a network without one. */

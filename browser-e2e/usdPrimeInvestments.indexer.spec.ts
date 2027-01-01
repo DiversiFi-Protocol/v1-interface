@@ -4,7 +4,9 @@ import { formatUnits, numberToHex, parseUnits } from 'viem';
 import { usdPrimeVaultAbi } from '../src/abi/usdPrimeVault';
 import { formatUnitsWithSymbol } from '../src/lib/vaults/amounts';
 import { ACCOUNTS, onSnapshot, publicClient, RPC_URL, sendAs, USD_PRIME } from './chain';
+import { expectNotes, serviceBehind, watchNotes } from './failedReads';
 import { startIndexer } from './indexer';
+import { INDEXER_PORT } from './servers';
 import { expect, test } from './test';
 import {
   asTimelock,
@@ -31,6 +33,9 @@ const vaultPath = `/vaults/${vault}`;
 const BORROWER = 'DEVNET-BORROWER';
 const DAY_SECONDS = 86_400;
 
+/** Where the app of this project is told its indexer is. */
+const INDEXER_URL = `http://127.0.0.1:${INDEXER_PORT}`;
+
 const inUsdc = (units: bigint) => formatUnitsWithSymbol(units, 6, 'USDC');
 
 const detail = (page: Page, label: string) =>
@@ -46,16 +51,31 @@ const openBorrower = async (page: Page) => {
     .click();
 };
 
-test('while the indexer cannot be reached, the pie stands and history reads unavailable', async ({
+// Intent: a note that something did not load stays up until a read answers, rather than going each time the page asks
+// again.
+test('while the indexer cannot be reached, the pie stands and history reads unavailable, also while it is asked again', async ({
   page,
 }) => {
   await onSnapshot(async () => {
     await investPool();
+    const indexer = await serviceBehind(page, { url: INDEXER_URL });
+    indexer.refuse();
+    await page.clock.install();
     await openBorrower(page);
     await expect(detail(page, 'Owed')).toContainText('USDC');
-    await expect(page.getByTestId('usd-prime-past-rate')).toContainText('Unavailable');
-    await expect(detail(page, 'Lifetime figures')).toHaveText('Unavailable');
+    const notes = {
+      '[data-testid="usd-prime-past-rate"]': 'Unavailable',
+      '[data-testid="usd-prime-pie-details"] [data-detail="Lifetime figures"] dd': 'Unavailable',
+    };
+    await expectNotes(page, notes);
     await expect(detail(page, 'Lent')).toHaveCount(0);
+
+    indexer.hold();
+    const replacedNotes = await watchNotes(page, notes);
+    await page.clock.fastForward('00:30');
+    await indexer.isAsked();
+    await page.clock.runFor(1000);
+    expect(await replacedNotes()).toEqual({});
   });
 });
 

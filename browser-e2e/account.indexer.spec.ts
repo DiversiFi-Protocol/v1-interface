@@ -1,7 +1,7 @@
 import { encodeAbiParameters, keccak256 } from 'viem';
 
 import { shortAddress, unitsText } from './accountFigures';
-import { onSnapshot, publicClient, USD_PRIME, world } from './chain';
+import { onSnapshot, publicClient, testClient, USD_PRIME, world } from './chain';
 import { type PointsSchedule, startIndexer } from './indexer';
 import { INDEXER_PORT } from './servers';
 import { expect, test } from './test';
@@ -74,6 +74,9 @@ test('the points the indexer counts for a wallet show beside the account block a
     const poolId = poolIdOf(swapVenue.pools.mUSDC);
     // One point a second from the start of the current hour, and two hours on the chain after it: the ledger settles
     // on the hour, so it stands exactly at the second boundary.
+    // Passing time on an idle or freshly loaded chain counts from the clock, not from its newest block, so mine one
+    // first: the hour read below is then the one the two hours start from.
+    await testClient.mine({ blocks: 1 });
     const head = await publicClient.getBlock();
     const periodStart = Math.floor(Number(head.timestamp) / HOUR_SECONDS) * HOUR_SECONDS;
     const schedule: PointsSchedule = {

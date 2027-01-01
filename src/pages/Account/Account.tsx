@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 
+import InfoTip from '@/design/InfoTip';
 import { useModal } from 'connectkit';
 import { type Address } from 'viem';
 import { useAccount } from 'wagmi';
 
-import { chain } from '@/constants/chain';
+import { EXPLORER_URL } from '@/constants/chain';
+import { INDEX_TOKENS } from '@/constants/tokens';
 import { LISTED_VAULTS, VAULTS_SECTION_SHOWN } from '@/constants/vaults';
 
 import { useWalletPoints } from '@/hooks/Indexer/useIndexer';
@@ -25,9 +27,9 @@ const formatHoldingValue = (holding: AccountHolding) => {
   const value =
     holding.dollars === null
       ? formatUnitsWithSymbol(
-          holding.inAssets,
-          holding.vault?.assetDecimals,
-          holding.vault?.assetSymbol
+          holding.inUnits?.amount,
+          holding.inUnits?.decimals,
+          holding.inUnits?.symbol
         )
       : formatDollarsHeld(holding.dollars);
   return holding.leavesOut ? `at least ${value}` : value;
@@ -39,15 +41,28 @@ const shareOfTotal = (holding: AccountHolding, total: AccountTotal) =>
     ? undefined
     : holding.dollars.div(total.dollars).times(100);
 
-/** The account's total value in dollars, and how it splits between its holdings. */
+/** What the total counts on this network, as the info icon beside it lists it; empty where the network has neither. */
+const WHAT_IS_COUNTED = [
+  ...INDEX_TOKENS.map((token) => `your ${token.symbol}`),
+  ...(VAULTS_SECTION_SHOWN ? ['your vault positions'] : []),
+].join(' and ');
+
+/** What the account holds in DiversiFi, in dollars, and how it splits between its holdings. */
 function Holdings() {
   const { holdings, total } = useAccountHoldings();
   const shares = holdings.map((holding) => shareOfTotal(holding, total));
   return (
     <section aria-labelledby="account-holdings" className={s.panel}>
-      <h2 id="account-holdings" className={s.panelTitle}>
-        total value
-      </h2>
+      <div className={s.titleWithTip}>
+        <h2 id="account-holdings" className={s.panelTitle}>
+          total in DiversiFi
+        </h2>
+        {WHAT_IS_COUNTED !== '' && (
+          <InfoTip label="what is counted" testId="account-total-info">
+            Counts {WHAT_IS_COUNTED}.
+          </InfoTip>
+        )}
+      </div>
       <p className={`mono ${s.bigFigure}`} data-testid="account-total">
         {formatAccountTotal(total)}
       </p>
@@ -147,13 +162,12 @@ function Points({ address }: { address: Address }) {
 }
 
 /**
- * The Account page, opened from the account block at the top of the side menu: the connected wallet, its total value
- * in dollars and how that splits between what the app tracks (`useAccountHoldings`), its points from the indexer's
+ * The Account page, opened from the account block at the top of the side menu: the connected wallet, what it holds in
+ * DiversiFi in dollars and how that splits between its holdings (`useAccountHoldings`), its points from the indexer's
  * points ledger, and its position in each listed vault with what waits in its requests. Every figure is read live;
  * nothing is kept between visits.
  *
- * Plain version: your account's page, with how much your tracked holdings are worth, your points and your vault
- * positions.
+ * Plain version: your account's page, with how much you have in DiversiFi, your points and your vault positions.
  */
 export default function Account() {
   const { address, isConnected } = useAccount();
@@ -161,7 +175,6 @@ export default function Account() {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const connected = mounted && isConnected && address != null;
-  const explorer = chain.blockExplorers?.default;
 
   return (
     <main className={s.main} data-testid="account-page">
@@ -172,14 +185,14 @@ export default function Account() {
             <span className={`mono ${s.address}`} data-testid="account-address">
               {address}
             </span>
-            {explorer != null && (
+            {EXPLORER_URL != null && (
               <a
-                href={`${explorer.url}/address/${address}`}
+                href={`${EXPLORER_URL}/address/${address}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 data-testid="account-explorer-link"
               >
-                {explorer.name} ↗
+                Etherscan ↗
               </a>
             )}
           </div>

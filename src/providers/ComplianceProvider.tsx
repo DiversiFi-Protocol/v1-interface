@@ -7,6 +7,8 @@ import { useAccount, useDisconnect, useReadContract } from 'wagmi';
 
 import chainalysisOracleAbi from '@/abi/chainalysisOracle';
 
+import { markHighRiskAccount } from '@/lib/transacting/highRiskAccounts';
+
 const ComplianceContext = createContext<boolean | undefined>(undefined);
 
 export const ComplianceProvider = ({ children }: { children: React.ReactNode }) => {
@@ -31,13 +33,14 @@ export const ComplianceProvider = ({ children }: { children: React.ReactNode }) 
   }, [isSanctionedQuery.data, shouldQuery]);
 
   useEffect(() => {
-    if (isSanctioned && isConnected) {
+    if (isSanctioned && isConnected && address != null) {
+      markHighRiskAccount(address);
       disconnect();
       toast.error('Your address is restricted', {
         duration: Infinity,
       });
     }
-  }, [isSanctioned, isConnected, disconnect]);
+  }, [isSanctioned, isConnected, address, disconnect]);
 
   return <ComplianceContext.Provider value={isSanctioned}>{children}</ComplianceContext.Provider>;
 };

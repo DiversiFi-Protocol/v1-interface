@@ -2,17 +2,22 @@
 // Everything that touches money is the client's own code: quotes, approvals and transactions come from
 // src/hooks/BackingPool (swapHook, mintHook, burnHook) where the reserve is the v1 BackingPool, and from
 // src/hooks/ReserveManager (routerHooks) where it is the v2 reserve manager; balances from useAssetBalances, reserve
-// figures from usePoolReserves/useAssets, and wallets from the existing Wagmi + ConnectKit setup. Screens for features the
+// figures from useReserveReading, and wallets from the existing Wagmi + ConnectKit setup. Screens for features the
 // client app doesn't have (one-coin rebalance, our own terms step, activity history, market price) are left out.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import { BigNumber } from 'bignumber.js';
 import { useModal } from 'connectkit';
 import { toast } from 'sonner';
 import { type WalletClient } from 'viem';
-import { hardhat } from 'viem/chains';
-import { useAccount, useDisconnect, useSwitchChain, useWalletClient } from 'wagmi';
+import { useAccount, useDisconnect, useSwitchChain } from 'wagmi';
 
-import { chainId as APP_CHAIN_ID, EXPLORER_URL, NETWORK_SENTENCE_NAME } from '@/constants/chain';
+import {
+  chainId as APP_CHAIN_ID,
+  EXPLORER_URL,
+  NETWORK_SENTENCE_NAME,
+  NETWORK_SWITCH_NAME,
+} from '@/constants/chain';
 import { RESERVE_MANAGER_IS_V2 } from '@/constants/contracts';
 import { EMPTY_ARR } from '@/constants/objects';
 import { BACKED_TOKEN, type SupportedAsset } from '@/constants/tokens';
@@ -23,8 +28,13 @@ import {
   useSimulateBurn,
 } from '@/hooks/BackingPool/burnHook';
 import { useMintDepositAmounts, useMintSteps, useSimulateMint } from '@/hooks/BackingPool/mintHook';
-import { plannedSwapFee, useGetSwapQuote, useSwapSteps } from '@/hooks/BackingPool/swapHook';
-import { useGetAssetParamsForAllAssets } from '@/hooks/BackingPool/useAssets';
+import {
+  SWAP_TOLERANCE_BPS,
+  plannedSwapFee,
+  useGetSwapQuote,
+  useSwapSteps,
+} from '@/hooks/BackingPool/swapHook';
+import { useMintLimit } from '@/hooks/ReserveManager/mintRequirement';
 import {
   useRouterBurnSteps,
   useRouterBurnWithdrawalAmounts,
@@ -33,17 +43,25 @@ import {
   useRouterSimulateBurn,
   useRouterSimulateMint,
 } from '@/hooks/ReserveManager/routerHooks';
+import { useReserveFigures } from '@/hooks/ReserveManager/useReserveFigures';
+import { hasReadFailed } from '@/hooks/steadyRead';
 import { useAssetBalances } from '@/hooks/useAssetBalances';
 import { useDebounce } from '@/hooks/useDebounce';
+import { useTransactingWallet } from '@/hooks/useTransactingWallet';
 
-import { MustBigNumber } from '@/lib/numbers';
+import { isUnansweredRead } from '@/lib/contractReverts';
+import { BIG_NUMBERS, MustBigNumber } from '@/lib/numbers';
 import { objectFromEntries } from '@/lib/objectHelpers';
+import { placeRefusalIn, transactingRefusalIn } from '@/lib/transacting/refusals';
+import { formatUnitsWithSymbol } from '@/lib/vaults/amounts';
+import { mayHaveBeenSent } from '@/lib/vaults/steps';
 
 import DfiusdV1Notice from './DfiusdV1Notice';
 import InfoTip from './InfoTip';
+import PlaceRefusedButton from './PlaceRefusedButton';
 import { ReserveBar } from './ReserveBar';
 import s from './app.module.css';
-import { type Coin, SITE, f2, hhmm } from './coinData';
+import { type Coin, FIXED_BASKET, RESERVE_PAGE_URL, f2, hhmm } from './coinData';
 import { Mark, MiniBar, TokenIcon } from './coins';
 import ReservePage from './reserves/ReservePage';
 import { useReserveReading } from './useReserveReading';
@@ -52,9 +70,11 @@ import { useOnWalletButtonDisconnect } from './walletButtonDisconnect';
 type View = 'amount' | 'review' | 'done';
 type Tab = 'swap' | 'contribute';
 type Toast = { color: string; text: string; word: string } | null;
+type StepResult = { success: boolean; error?: unknown; received?: bigint };
 type Step = {
   type: string;
-  execute: (signer: WalletClient) => Promise<{ success: boolean; error?: unknown }>;
+  execute: (signer: WalletClient) => Promise<StepResult>;
+  minAmountOut?: bigint;
 };
 
 const CHAIN_NAMES: Record<number, string> = {
@@ -90,10 +110,16 @@ const useBurnStepsHere = RESERVE_MANAGER_IS_V2 ? useRouterBurnSteps : useBurnSte
  */
 const V1_BUYING_AND_MINTING_OFF = !RESERVE_MANAGER_IS_V2;
 
-const ON_DEVNET = APP_CHAIN_ID === hardhat.id;
+/**
+ * The requests sent with limits taken from amounts the review showed. One that stops is not sent again as it was: its
+ * amounts are dropped where it is sent, and trying again starts over from new ones. On v1, minting and redeeming have
+ * no limits, so they resume where they stopped, as an approval does everywhere.
+ */
+const REQUESTS_WITH_LIMITS = RESERVE_MANAGER_IS_V2 ? ['swap', 'mint', 'burn'] : ['swap'];
+
+const ABOVE_BALANCE = 'amount is above your balance.';
+
 const NETWORK_ONLY = `${NETWORK_SENTENCE_NAME[0].toUpperCase()}${NETWORK_SENTENCE_NAME.slice(1)} only.`;
-const SWITCH_LABEL = ON_DEVNET ? 'switch to the devnet' : 'switch to Ethereum';
-const NO_COINS: Coin[] = [];
 
 /** The swap's pool fee in words: one pool on Ethereum, one or two recorded pools on the devnet. */
 const poolFeeWords = (fee: { feePercent: number; poolCount: number } | undefined) =>
@@ -113,8 +139,12 @@ const STEP_LABELS: Record<string, string> = {
 };
 
 const short = (a?: string) => (a ? a.slice(0, 6) + '…' + a.slice(-4) : '');
-// Balances are rounded down to the cent, so the shown balance is exactly what clicking it fills in.
-const down2 = (n: number) => Math.floor(n * 100) / 100;
+// Balances are cut to the cent, so the shown balance is exactly what clicking it fills in, and never more than is held.
+// They stay BigNumber up to the cut: as a float, 1.15 * 100 is 114.99999999999999, which cuts to 1.14.
+const cutToCent = (n: BigNumber) => n.decimalPlaces(2, BigNumber.ROUND_DOWN);
+/** A wallet balance, or a figure worked out from one, as shown: a dash where it is not read, so never a false zero. */
+const balanceText = (n: BigNumber | undefined) =>
+  n === undefined ? '-' : cutToCent(n).toFormat(2);
 const num = (v: string | undefined) => {
   const n = Number(v);
   return Number.isFinite(n) ? n : 0;
@@ -133,25 +163,57 @@ function isRejection(e: unknown) {
 
 /**
  * Runs a job's approve and sign steps: a one-step job runs once directly; a multi-step job is handed to the
- * auto-runner, which runs each step after the previous one succeeds; an error stops and offers a retry of the same
- * step. A step never starts while another still waits for the wallet, so the wallet is never asked twice, and a retried
- * final step counts as done, so the confirmation screen shows.
+ * auto-runner, which runs each step after the previous one succeeds; an error stops the job and leaves the caller to
+ * `retry` that step or `start` a new job. A step never starts while another still waits for the wallet, so the wallet is
+ * never asked twice, and a retried final step counts as done, so the confirmation screen shows. Each press requests the
+ * wallet, and without one the screen stays as it was before the press.
  */
-function useStepRunner(signer: WalletClient | undefined, onComplete: () => void) {
+function useStepRunner(
+  requestWallet: () => Promise<WalletClient | undefined>,
+  onComplete: (lastResult: StepResult) => void
+) {
   const [steps, setSteps] = useState<Step[]>(); // multi-step jobs only
   const [single, setSingle] = useState<Step[]>(); // a one-step job, kept for retry; never auto-run
+  const [asked, setAsked] = useState<Step[]>(); // a new job whose press still waits for the wallet
   const [idx, setIdx] = useState(0);
   const [error, setError] = useState<unknown>();
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
+  const wallet = useRef<WalletClient | undefined>(undefined);
   const done = useRef(onComplete);
   done.current = onComplete;
 
-  const run = async (step: Step, wallet: WalletClient) => {
-    if (running.current) return null;
+  // Counts the presses, and the screen being left, so a wallet that is granted after either sends nothing.
+  const press = useRef(0);
+  useEffect(
+    () => () => {
+      press.current += 1;
+    },
+    []
+  );
+
+  /** Locks the screen, requests the wallet and says whether this press may go on with it. */
+  const takeWallet = async () => {
+    const thisPress = ++press.current;
+    setBusy(true);
+    setError(undefined);
+    const granted = await requestWallet();
+    if (thisPress !== press.current) return false;
+    if (granted == null) {
+      setAsked(undefined);
+      setBusy(busy);
+      setError(error);
+      return false;
+    }
+    wallet.current = granted;
+    return true;
+  };
+
+  const run = async (step: Step) => {
+    if (running.current || wallet.current == null) return null;
     running.current = true;
     try {
-      return await step.execute(wallet);
+      return await step.execute(wallet.current);
     } finally {
       running.current = false;
     }
@@ -159,32 +221,34 @@ function useStepRunner(signer: WalletClient | undefined, onComplete: () => void)
 
   useEffect(() => {
     async function autoPromptSteps() {
-      if (steps == null || steps.length === 0 || steps[idx] == null || signer == null) return;
-      const res = await run(steps[idx], signer);
+      if (steps == null || steps.length === 0 || steps[idx] == null) return;
+      const res = await run(steps[idx]);
       if (!res) return;
       if (res.success && idx < steps.length - 1) setIdx((prev) => prev + 1);
-      else if (res.success) done.current();
+      else if (res.success) done.current(res);
       if (!res.success && res.error) setError(res.error);
     }
     autoPromptSteps();
-  }, [steps, idx, signer]);
+  }, [steps, idx]);
 
   const start = async (all: Step[] | undefined) => {
     const first = all?.at(0);
-    if (all == null || all.length === 0 || !signer || !first) {
+    if (all == null || all.length === 0 || !first) {
       toast.error('Something went wrong');
       return;
     }
     if (running.current) return;
-    setError(undefined);
-    setBusy(true);
+    // Until the wallet is granted the review shows this job, not the stopped one before it with its old least.
+    setAsked(all);
+    if (!(await takeWallet())) return;
+    setAsked(undefined);
     setIdx(0);
     if (all.length === 1) {
       setSteps(undefined);
       setSingle(all);
-      const res = await run(first, signer);
+      const res = await run(first);
       if (!res) return;
-      if (res.success) done.current();
+      if (res.success) done.current(res);
       else {
         setBusy(false);
         setError(res.error);
@@ -198,16 +262,17 @@ function useStepRunner(signer: WalletClient | undefined, onComplete: () => void)
   const retry = async () => {
     if (single) return start(single);
     const step = steps?.[idx];
-    if (step == null || signer == null) return;
-    setError(undefined);
-    const res = await run(step, signer);
+    if (step == null || running.current || !(await takeWallet())) return;
+    const res = await run(step);
     if (!res) return;
     if (res.success && idx < steps!.length - 1) setIdx((prev) => prev + 1);
-    else if (res.success) done.current();
+    else if (res.success) done.current(res);
     else setError(res.error);
   };
 
   const reset = useCallback(() => {
+    press.current += 1;
+    setAsked(undefined);
     setSteps(undefined);
     setSingle(undefined);
     setIdx(0);
@@ -215,7 +280,7 @@ function useStepRunner(signer: WalletClient | undefined, onComplete: () => void)
     setError(undefined);
   }, []);
 
-  return { steps, idx, error, busy, start, retry, reset };
+  return { steps, job: asked ?? steps ?? single, idx, error, busy, start, retry, reset };
 }
 
 /* Coin picker: a styled pill over a native <select>, so it works with keyboards, screen readers and phone pickers. */
@@ -302,17 +367,15 @@ const FlipIcon = () => (
 );
 
 export default function AppScreen() {
-  const { reading, mode } = useReserveReading();
+  const reading = useReserveReading();
   // The basket in the reserve bar's order: the fixed list on v1, the reserve manager's own list on v2.
-  const basketCoins = useMemo(
-    () => (reading.coins.length ? reading.coins.map((c) => c.coin) : NO_COINS),
-    [reading.coins]
-  );
+  const basketCoins = reading.coins;
   const { address, isConnected, chainId } = useAccount();
   const { disconnect } = useDisconnect();
   const { switchChain } = useSwitchChain();
   const { setOpen: openConnectKit } = useModal();
-  const signer = useWalletClient();
+  const { isWalletReady, refusal, requestWallet } = useTransactingWallet();
+  const placeRefusal = placeRefusalIn(refusal);
 
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
@@ -350,9 +413,14 @@ export default function AppScreen() {
     () => objectFromEntries((balances ?? EMPTY_ARR).map((a) => [a.address.toLowerCase(), a])),
     [balances]
   );
-  const balOf = (a: SupportedAsset) => num(balBy[a.address.toLowerCase()]?.balance);
-  const ready = connected && balances != null;
-  const dfiNum = balOf(BACKED_TOKEN);
+  // The exact balance, undefined until it is read and where its read failed, which useAssetBalances answers with ''.
+  const balOf = (a: SupportedAsset) => {
+    const balance = balBy[a.address.toLowerCase()]?.balance;
+    return balance ? MustBigNumber(balance) : undefined;
+  };
+  // Whether the wallet holds an amount, compared exactly; undefined where the balance is not read.
+  const holds = (a: SupportedAsset, needed: string) => balOf(a)?.gte(MustBigNumber(needed));
+  const dfiusdBalance = balOf(BACKED_TOKEN);
 
   /* ---------- amount ---------- */
   const debounced = useDebounce(amount);
@@ -364,8 +432,9 @@ export default function AppScreen() {
   const directionOff = V1_BUYING_AND_MINTING_OFF && ((isSwap && side === 'buy') || isMint);
 
   /* ---------- swap (client swapHook) ---------- */
+  const balanceOrZero = (c: Coin) => balOf(c.asset) ?? BIG_NUMBERS.ZERO;
   const richest = basketCoins.reduce(
-    (best, c, i) => (balOf(c.asset) > balOf(basketCoins[best].asset) ? i : best),
+    (best, c, i) => (balanceOrZero(c).gt(balanceOrZero(basketCoins[best])) ? i : best),
     0
   );
   const sIdx = swapIdx != null && swapIdx < basketCoins.length ? swapIdx : richest;
@@ -378,19 +447,28 @@ export default function AppScreen() {
   const outT = side === 'buy' ? 'DFiUSD' : (sCoin?.t ?? '');
   const swapAmount = isSwap && sCoin != null ? debounced : '';
   const swapQuote = useGetSwapQuote({ assetIn, assetOut, amount: swapAmount });
-  const { amountOutBigInt, amountOut = '' } = swapQuote?.data ?? {};
+  const { leastAmountOut, amountOut = '' } = swapQuote?.data ?? {};
   const swapSteps = useSwapSteps({
     assetIn,
     assetOut,
     amount: swapAmount,
-    minAmountOut: amountOutBigInt ?? (0n * 9995n) / 10000n,
+    minAmountOut: leastAmountOut,
   });
-  const swapPayBal = balOf(assetIn);
-  const swapOut = isSwap && settled && swapQuote.data && amt > 0 ? num(amountOut) : null;
+  // With no coin picked yet, assetIn stands in as DFiUSD, whose balance is not the paying coin's.
+  const swapPayBal = side === 'buy' && sCoin == null ? undefined : balOf(assetIn);
+  const hasQuoteFailed = isSwap && amt > 0 && settled && swapQuote.isError;
+  const isPriceUnread = hasQuoteFailed && isUnansweredRead(swapQuote.error);
+  // An amount typed again after its price failed has no error until its new tries end: nothing is known to blame yet.
+  const hasPoolRefused = hasQuoteFailed && swapQuote.error != null && !isPriceUnread;
+  // The last quote stays when a refresh fails: the review goes on stating it, the form does not pass it for current.
+  const quotedOut = isSwap && settled && swapQuote.data && amt > 0 ? num(amountOut) : null;
+  const swapOut = isPriceUnread ? null : quotedOut;
+  const isSwapAboveBalance = isSwap && swapPayBal?.lt(MustBigNumber(amount)) === true;
   let swapErr = '';
-  if (isSwap && amt > 0 && settled && swapQuote.isError)
-    swapErr = 'the pool can’t fill this amount. try a smaller one.';
-  else if (isSwap && ready && amt > swapPayBal) swapErr = 'amount is above your balance.';
+  if (hasPoolRefused) swapErr = 'the pool can’t fill this amount. try a smaller one.';
+  else if (isSwapAboveBalance) swapErr = ABOVE_BALANCE;
+  // An unread price is not the amount's fault, so it leaves the amount box unmarked.
+  const swapNote = swapErr || (isPriceUnread ? 'couldn’t load the price. retrying.' : '');
   const rateText =
     swapOut !== null && amt > 0
       ? side === 'buy'
@@ -401,7 +479,7 @@ export default function AppScreen() {
   const swapValid =
     isSwap &&
     !directionOff &&
-    ready &&
+    swapPayBal !== undefined &&
     amt > 0 &&
     swapOut !== null &&
     !swapErr &&
@@ -415,24 +493,31 @@ export default function AppScreen() {
   const depositBy = new Map(
     (mintDeposits ?? []).map((d) => [d.address.toLowerCase(), num(d.depositAmount)])
   );
-  const hasTokensForMint = basketCoins.every(({ asset }) => {
+  const holdsEachDeposit = basketCoins.map(({ asset }) => {
     const d = mintDeposits?.find((a) => a.address.toLowerCase() === asset.address.toLowerCase());
-    if (d == null) return true;
-    return MustBigNumber(balBy[asset.address.toLowerCase()]?.balance).gte(d.depositAmount);
+    return d == null ? true : holds(asset, d.depositAmount);
   });
-  const basketAssets = useMemo(() => basketCoins.map((c) => c.asset), [basketCoins]);
-  const params = useGetAssetParamsForAllAssets(basketAssets);
-  // "You can mint up to": the smallest balance ÷ target share across the basket (display only).
-  const maxMint = useMemo(() => {
-    const caps = basketAssets
-      .map((a, i) => {
-        const t = params.data?.[i]?.targetAllocation ?? 0;
-        return t > 0 ? balOf(a) / t : Infinity;
-      })
-      .filter(Number.isFinite);
-    return caps.length ? Math.max(0, down2(Math.min(...caps)) - 0.01) : 0;
+  // "You can mint up to": undefined while a balance or a figure it depends on is not read, since any one of them can be
+  // the smallest. On v2 it comes from the same sums as the deposits above, so the wallet always holds the deposits of
+  // the amount it fills in.
+  const v2MintLimit = useMintLimit({ balances });
+  // On v1, where minting is off, it is display only: the smallest balance ÷ target share, without the fee, by the
+  // target shares the backing panel draws.
+  const { rows: reserveRows } = useReserveFigures(FIXED_BASKET);
+  const v1MintLimit = useMemo(() => {
+    const caps: BigNumber[] = [];
+    for (const row of reserveRows ?? []) {
+      if (row.targetShare === 0) continue;
+      const balance = balOf(row);
+      if (row.targetShare === undefined || balance === undefined) return undefined;
+      caps.push(balance.div(row.targetShare));
+    }
+    return caps.length
+      ? BigNumber.max(0, cutToCent(BigNumber.min(...caps)).minus(0.01))
+      : undefined;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [basketAssets, params.data, balBy]);
+  }, [reserveRows, balBy]);
+  const maxMint = RESERVE_MANAGER_IS_V2 ? v2MintLimit : v1MintLimit;
 
   /* ---------- full-basket redeem (client burnHook) ---------- */
   const burnAmount = isRedeem ? debounced : '';
@@ -442,20 +527,12 @@ export default function AppScreen() {
   const withdrawBy = new Map(
     (withdrawals ?? []).map((w) => [w.address.toLowerCase(), num(w.withdrawalAmount)])
   );
-  const hasTokensForBurn = MustBigNumber(balBy[BACKED_TOKEN.address.toLowerCase()]?.balance).gte(
-    MustBigNumber(burnAmount)
-  );
 
   const basketActive = tab === 'contribute';
-  let error = '';
-  if (
-    basketActive &&
-    ready &&
-    amt > 0 &&
-    settled &&
-    (isMint ? !hasTokensForMint : !hasTokensForBurn)
-  )
-    error = 'amount is above your balance.';
+  // One balance read and too small is enough to call the amount too large; calling it covered takes every balance.
+  const heldForBasket = isMint ? holdsEachDeposit : [holds(BACKED_TOKEN, burnAmount)];
+  const isBasketAboveBalance = basketActive && amt > 0 && settled && heldForBasket.includes(false);
+  const error = isBasketAboveBalance ? ABOVE_BALANCE : '';
   const basketQuoted = isMint
     ? !!mintDeposits && mintDeposits.length > 0
     : !!withdrawals && withdrawals.length > 0;
@@ -463,11 +540,10 @@ export default function AppScreen() {
   const valid =
     basketActive &&
     !directionOff &&
-    ready &&
     amt > 0 &&
     settled &&
     basketQuoted &&
-    !error &&
+    heldForBasket.every((held) => held === true) &&
     (basketSteps.data?.length ?? 0) > 0;
   const redeemNet = basketCoins.reduce(
     (t, c) => t + (withdrawBy.get(c.asset.address.toLowerCase()) ?? 0),
@@ -487,17 +563,21 @@ export default function AppScreen() {
 
   /* ---------- review summary ---------- */
   const summary = isSwap
-    ? { title: 'review your swap.', in: `${f2(amt)} ${inT}`, out: `≈ ${f2(swapOut ?? 0)} ${outT}` }
+    ? {
+        title: 'review your swap.',
+        in: `${f2(amt)} ${inT}`,
+        out: quotedOut == null ? '…' : `≈ ${f2(quotedOut)} ${outT}`,
+      }
     : isMint
       ? {
           title: 'review your mint.',
-          in: `${f2(depositTotal)} across the basket`,
+          in: basketQuoted ? `${f2(depositTotal)} across the basket` : '…',
           out: `${f2(amt)} DFiUSD`,
         }
       : {
           title: 'review your redemption.',
           in: `${f2(amt)} DFiUSD`,
-          out: `≈ ${f2(redeemNet)} across the basket`,
+          out: basketQuoted ? `≈ ${f2(redeemNet)} across the basket` : '…',
         };
   const activeSteps = (isSwap ? swapSteps.data : isMint ? mintSteps.data : burnSteps.data) as
     | Step[]
@@ -510,12 +590,13 @@ export default function AppScreen() {
     setDone(null);
     runner.reset();
   };
-  const runner = useStepRunner(signer.data ?? undefined, () => {
+  const runner = useStepRunner(requestWallet, ({ received }) => {
     setDone({
       at: Date.now(),
       title: isSwap ? 'swap confirmed.' : isMint ? 'mint confirmed.' : 'redemption confirmed.',
       sumIn: summary.in,
-      sumOut: summary.out,
+      sumOut:
+        received == null ? summary.out : formatUnitsWithSymbol(received, assetOut.decimals, outT),
       inLabel: isSwap ? 'you paid' : isMint ? 'you added' : 'you redeemed',
     });
     setStep('done');
@@ -531,8 +612,51 @@ export default function AppScreen() {
   // The shell's wallet button disconnecting the wallet starts the screen over.
   useOnWalletButtonDisconnect(reset);
   const confirm = () => runner.start(activeSteps);
-  const rejected = runner.error != null && isRejection(runner.error);
-  const failed = runner.error != null && !rejected;
+  const stopped = runner.error != null;
+  const startsOver = stopped && REQUESTS_WITH_LIMITS.includes(runner.job?.[runner.idx]?.type ?? '');
+  // Once confirmed, the steps being sent: a new quote during the approvals empties or replaces `activeSteps`.
+  const reviewedSteps = startsOver ? activeSteps : (runner.job ?? activeSteps);
+  const statedLeast = reviewedSteps?.find((x) => x.type === 'swap')?.minAmountOut;
+  const isSending = runner.busy && !stopped;
+  const areStepsReady = (stopped && !startsOver) || !!activeSteps?.length;
+  // Checked on the review as on the form: a mint's new amounts can take more of a coin than the wallet holds.
+  const isAboveBalance = isSwapAboveBalance || isBasketAboveBalance;
+  /** What stopped, and where trying again starts over, whether the new amounts are there yet. */
+  const stopMessage = () => {
+    const appRefusal = transactingRefusalIn(runner.error);
+    if (appRefusal != null) return appRefusal.shortMessage.toLowerCase();
+    const declined = isRejection(runner.error);
+    const nothingSent = 'you rejected the request in your wallet. nothing was sent.';
+    if (!startsOver) {
+      if (declined) return nothingSent;
+      return `that step didn’t go through.${isAboveBalance ? '' : ' you can try it again.'}`;
+    }
+    const request = isSwap ? 'swap' : isMint ? 'mint' : 'redemption';
+    const maybeSent = mayHaveBeenSent(runner.error);
+    const whatStopped = declined
+      ? nothingSent
+      : maybeSent
+        ? `your ${request} may have been sent. check your wallet before you try again.`
+        : `the ${request} didn’t go through.`;
+    if (!areStepsReady) {
+      const readFailed = isSwap
+        ? swapQuote.isError || hasReadFailed(swapSteps)
+        : hasReadFailed(basketSteps);
+      const [awaited, unread] = isSwap
+        ? ['getting a new quote…', 'a new quote could not be read yet.']
+        : ['getting new amounts…', 'new amounts could not be read yet.'];
+      return `${whatStopped} ${readFailed ? unread : awaited}`;
+    }
+    return maybeSent || isAboveBalance
+      ? whatStopped
+      : `${whatStopped} check the new amounts, then try again.`;
+  };
+  const reviewNote = [
+    stopped ? stopMessage() : '',
+    isAboveBalance && !isSending ? ABOVE_BALANCE : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
 
   /* ---------- amount input ---------- */
   const onAmount = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -547,7 +671,7 @@ export default function AppScreen() {
           .slice(0, 2);
     setAmount(v);
   };
-  const fill = (n: number) => setAmount(down2(Math.max(0, n)).toFixed(2));
+  const fill = (n: BigNumber) => setAmount(cutToCent(n).toFixed(2));
   const clear = () => setAmount('');
   const goTab = (t: Tab) => {
     setTab(t);
@@ -581,29 +705,29 @@ export default function AppScreen() {
       aria-describedby={bad ? 'amount-err' : undefined}
     />
   );
-  // Balance line: clicking the balance fills it in; an error sits right beside it.
-  const balLine = (text: string, n: number, err: string) => (
+  // Balance line: clicking the balance fills it in, once it is read; a note on the amount sits right beside it.
+  const balLine = (text: string, n: BigNumber | undefined, note: string) => (
     <div className={s.balRow}>
       <span className={s.balLeft}>
         <button
           type="button"
           className={s.balBtn}
-          onClick={() => fill(n)}
-          disabled={!ready || directionOff}
+          onClick={() => n && fill(n)}
+          disabled={n === undefined || directionOff}
         >
           {text}
         </button>
-        {err && (
+        {note && (
           <span id="amount-err" role="alert" className={s.balErr}>
-            {err}
+            {note}
           </span>
         )}
       </span>
       <button
         type="button"
         className={s.max}
-        onClick={() => fill(n)}
-        disabled={!ready || directionOff}
+        onClick={() => n && fill(n)}
+        disabled={n === undefined || directionOff}
       >
         max
       </button>
@@ -626,7 +750,7 @@ export default function AppScreen() {
       {basketCoins.map((c, i) => {
         const key = c.asset.address.toLowerCase();
         const dep = depositBy.get(key) ?? 0;
-        const low = isMint && ready && dep > balOf(c.asset);
+        const low = isMint && holdsEachDeposit[i] === false;
         const val = isMint ? f2(dep) : f2(withdrawBy.get(key) ?? 0);
         const quoted = amt > 0 && settled && basketQuoted;
         return (
@@ -636,8 +760,10 @@ export default function AppScreen() {
               {c.t}
               <span style={{ fontSize: 12 }} className="dim">
                 {isMint
-                  ? `balance ${ready ? f2(down2(balOf(c.asset))) : '—'}`
-                  : reading.coins[i].current.toFixed(1) + '%'}
+                  ? `balance ${balanceText(balOf(c.asset))}`
+                  : reading.mode === 'live'
+                    ? reading.figures[i].current.toFixed(1) + '%'
+                    : '-'}
               </span>
             </span>
             <span
@@ -655,7 +781,7 @@ export default function AppScreen() {
   );
   const stepsList = (list: Step[] | undefined) => {
     if (!list?.length) return '—';
-    if (!runner.steps) return list.map((x) => STEP_LABELS[x.type] ?? x.type).join(' + ');
+    if (list !== runner.steps) return list.map((x) => STEP_LABELS[x.type] ?? x.type).join(' + ');
     return runner.steps
       .map(
         (x, i) =>
@@ -675,7 +801,9 @@ export default function AppScreen() {
             <div className={s.connect}>
               <Mark size={72} />
               <p className="h3" style={{ maxWidth: '18em' }}>
-                connect a wallet to swap, mint or redeem DFiUSD.
+                {placeRefusal == null
+                  ? 'connect a wallet to swap, mint or redeem DFiUSD.'
+                  : 'connect a wallet to see your balance.'}
               </p>
               <button
                 type="button"
@@ -733,7 +861,7 @@ export default function AppScreen() {
                   style={{ flex: 2 }}
                   onClick={() => switchChain({ chainId: APP_CHAIN_ID })}
                 >
-                  {SWITCH_LABEL}
+                  switch to {NETWORK_SWITCH_NAME}
                 </button>
               </div>
             </div>
@@ -797,7 +925,7 @@ export default function AppScreen() {
                               value: String(i),
                               label: c.t,
                               color: c.color,
-                              note: ready ? f2(down2(balOf(c.asset))) : '',
+                              note: balanceText(balOf(c.asset)),
                             }))}
                             disabled={directionOff}
                           />
@@ -805,11 +933,7 @@ export default function AppScreen() {
                           <DfiTag />
                         )}
                       </div>
-                      {balLine(
-                        `balance ${ready ? f2(down2(swapPayBal)) : '—'} ${inT}`,
-                        swapPayBal,
-                        swapErr
-                      )}
+                      {balLine(`balance ${balanceText(swapPayBal)} ${inT}`, swapPayBal, swapNote)}
                     </div>
 
                     <button
@@ -831,7 +955,13 @@ export default function AppScreen() {
                           className={s.quoteAmt}
                           style={{ color: swapOut !== null ? 'var(--fg)' : 'var(--strong)' }}
                         >
-                          {swapOut !== null ? f2(swapOut) : amt > 0 && !swapErr ? '…' : '0.00'}
+                          {swapOut !== null
+                            ? f2(swapOut)
+                            : isPriceUnread
+                              ? '-'
+                              : amt > 0 && !swapErr
+                                ? '…'
+                                : '0.00'}
                         </span>
                         {side === 'sell' ? (
                           <CoinPick
@@ -874,19 +1004,23 @@ export default function AppScreen() {
                   </dl>
 
                   {deprecationLine}
-                  <button
-                    type="button"
-                    className={`btn btn-primary ${s.b52}`}
-                    disabled={!swapValid}
-                    onClick={() => {
-                      if (swapValid) {
-                        setSwapIdx(sIdx);
-                        setStep('review');
-                      }
-                    }}
-                  >
-                    review swap
-                  </button>
+                  {placeRefusal != null ? (
+                    <PlaceRefusedButton refusal={placeRefusal} isLowercase testId="dfiusd-submit" />
+                  ) : (
+                    <button
+                      type="button"
+                      className={`btn btn-primary ${s.b52}`}
+                      disabled={!swapValid}
+                      onClick={() => {
+                        if (swapValid) {
+                          setSwapIdx(sIdx);
+                          setStep('review');
+                        }
+                      }}
+                    >
+                      review swap
+                    </button>
+                  )}
                   <div className={s.alts}>
                     <button type="button" className={s.advLink} onClick={() => goTab('contribute')}>
                       or mint &amp; redeem with the reserve directly →
@@ -911,10 +1045,10 @@ export default function AppScreen() {
                         {isMint ? <BasketTag /> : <DfiTag />}
                       </div>
                       {isMint
-                        ? balLine(`you can mint up to ${ready ? f2(maxMint) : '—'}`, maxMint, error)
+                        ? balLine(`you can mint up to ${balanceText(maxMint)}`, maxMint, error)
                         : balLine(
-                            `balance ${ready ? f2(down2(dfiNum)) : '—'} DFiUSD`,
-                            dfiNum,
+                            `balance ${balanceText(dfiusdBalance)} DFiUSD`,
+                            dfiusdBalance,
                             error
                           )}
                       {isMint && <MixList />}
@@ -963,14 +1097,18 @@ export default function AppScreen() {
                     )}
                   </dl>
                   {deprecationLine}
-                  <button
-                    type="button"
-                    className={`btn btn-primary ${s.b52}`}
-                    disabled={!valid}
-                    onClick={() => valid && setStep('review')}
-                  >
-                    review {isMint ? 'mint' : 'redeem'}
-                  </button>
+                  {placeRefusal != null ? (
+                    <PlaceRefusedButton refusal={placeRefusal} isLowercase testId="dfiusd-submit" />
+                  ) : (
+                    <button
+                      type="button"
+                      className={`btn btn-primary ${s.b52}`}
+                      disabled={!valid}
+                      onClick={() => valid && setStep('review')}
+                    >
+                      review {isMint ? 'mint' : 'redeem'}
+                    </button>
+                  )}
                 </>
               )}
             </div>
@@ -986,7 +1124,7 @@ export default function AppScreen() {
                 <p className="h3">{summary.title}</p>
                 <InfoTip label="about this request" testId="dfiusd-review-info">
                   {isSwap
-                    ? 'Swaps run through the DFiUSD pools on Uniswap.'
+                    ? `Swaps run through the DFiUSD pools on Uniswap. A swap that would pay less than the least shown, ${Number(SWAP_TOLERANCE_BPS) / 100}% under the quote, doesn’t go through.`
                     : 'Amounts are worked out from the reserve contract.'}{' '}
                   Your wallet will ask you to confirm each request.
                 </InfoTip>
@@ -1006,6 +1144,16 @@ export default function AppScreen() {
                 </div>
                 {isSwap && (
                   <div>
+                    <dt>you receive at least</dt>
+                    <dd className="mono" data-testid="dfiusd-swap-least">
+                      {statedLeast == null
+                        ? '…'
+                        : formatUnitsWithSymbol(statedLeast, assetOut.decimals, outT)}
+                    </dd>
+                  </div>
+                )}
+                {isSwap && (
+                  <div>
                     <dt>fee</dt>
                     <dd className="mono">
                       {swapQuote.data ? `$${swapQuote.data.fee} · ${poolFee}` : poolFee}
@@ -1018,11 +1166,13 @@ export default function AppScreen() {
                 </div>
                 <div>
                   <dt>wallet requests</dt>
-                  <dd className="mono">{stepsList(activeSteps)}</dd>
+                  <dd className="mono" data-testid="dfiusd-wallet-requests">
+                    {stepsList(reviewedSteps)}
+                  </dd>
                 </div>
               </dl>
-              {isRedeem && (
-                <div className={s.mix}>
+              {basketActive && (
+                <div className={s.mix} data-testid="dfiusd-review-coins">
                   {basketCoins.map((c) => (
                     <div key={c.t} className={s.mixRow}>
                       <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -1030,20 +1180,21 @@ export default function AppScreen() {
                         {c.t}
                       </span>
                       <span style={{ fontWeight: 600 }}>
-                        {f2(withdrawBy.get(c.asset.address.toLowerCase()) ?? 0)}
+                        {basketQuoted
+                          ? f2(
+                              (isMint ? depositBy : withdrawBy).get(
+                                c.asset.address.toLowerCase()
+                              ) ?? 0
+                            )
+                          : '…'}
                       </span>
                     </div>
                   ))}
                 </div>
               )}
-              {rejected && (
+              {reviewNote && (
                 <p role="alert" className="small" style={{ color: 'var(--crit)' }}>
-                  you rejected the request in your wallet. nothing was sent.
-                </p>
-              )}
-              {failed && (
-                <p role="alert" className="small" style={{ color: 'var(--crit)' }}>
-                  that step didn’t go through. you can try it again.
+                  {reviewNote}
                 </p>
               )}
               <div className={s.btnRow}>
@@ -1051,7 +1202,7 @@ export default function AppScreen() {
                   type="button"
                   className={`btn btn-secondary ${s.b52}`}
                   style={{ flex: 1 }}
-                  disabled={runner.busy && runner.error == null}
+                  disabled={isSending}
                   onClick={() => {
                     setStep('amount');
                     runner.reset();
@@ -1059,19 +1210,21 @@ export default function AppScreen() {
                 >
                   back
                 </button>
-                <button
-                  type="button"
-                  className={`btn btn-primary ${s.b52}`}
-                  style={{ flex: 2 }}
-                  disabled={runner.busy && runner.error == null}
-                  onClick={runner.error != null ? runner.retry : confirm}
-                >
-                  {runner.busy && runner.error == null
-                    ? 'waiting…'
-                    : runner.error != null
-                      ? 'try again'
-                      : 'confirm'}
-                </button>
+                {placeRefusal != null && !isSending ? (
+                  <div style={{ flex: 2 }}>
+                    <PlaceRefusedButton refusal={placeRefusal} isLowercase testId="dfiusd-submit" />
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    className={`btn btn-primary ${s.b52}`}
+                    style={{ flex: 2 }}
+                    disabled={!isWalletReady || isSending || !areStepsReady || isAboveBalance}
+                    onClick={stopped && !startsOver ? runner.retry : confirm}
+                  >
+                    {isSending ? 'waiting…' : stopped ? 'try again' : 'confirm'}
+                  </button>
+                )}
               </div>
             </div>
           )}
@@ -1123,9 +1276,9 @@ export default function AppScreen() {
                 )}
               </dl>
               <div className={s.btnRow}>
-                {!ON_DEVNET && (
+                {RESERVE_PAGE_URL != null && (
                   <a
-                    href={`${SITE}/#reserve`}
+                    href={RESERVE_PAGE_URL}
                     className={`btn btn-secondary ${s.b52}`}
                     style={{ flex: 1 }}
                   >
@@ -1148,10 +1301,19 @@ export default function AppScreen() {
         <aside aria-label="backing" className={s.aside}>
           <div className="rail">
             <span>BACKING</span>
-            <span style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--fg)' }}>
-              <span className="livedot" />
-              LIVE · {hhmm(reading.readAt)} UTC
-            </span>
+            {reading.mode === 'live' ? (
+              <span style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--fg)' }}>
+                <span className="livedot" />
+                LIVE · {hhmm(reading.readAt)} UTC
+              </span>
+            ) : reading.mode === 'loading' ? (
+              <span>READING</span>
+            ) : (
+              <span style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--warn)' }}>
+                <i className="dot" style={{ background: 'var(--warn)' }} />
+                COULD NOT BE READ
+              </span>
+            )}
           </div>
           <p
             style={{
@@ -1162,10 +1324,9 @@ export default function AppScreen() {
           >
             every DFiUSD is backed by the whole basket.
           </p>
-          <ReserveBar reading={reading} mode={mode} size="md" readout showTotal={false} status />
-          {/* The site's reserve page reads Ethereum, so the devnet has no page to send people to. */}
-          {!ON_DEVNET && (
-            <a href={`${SITE}/#reserve`} style={{ fontSize: 15 }}>
+          <ReserveBar reading={reading} size="md" readout showTotal={false} status />
+          {RESERVE_PAGE_URL != null && (
+            <a href={RESERVE_PAGE_URL} style={{ fontSize: 15 }}>
               check the reserve →
             </a>
           )}

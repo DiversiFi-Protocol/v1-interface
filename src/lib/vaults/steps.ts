@@ -15,6 +15,7 @@ import { chain } from '@/constants/chain';
 import type { VaultKind } from '@/constants/vaults';
 
 import { queryClient } from '@/lib/queryClient';
+import { transactingRefusalIn } from '@/lib/transacting/refusals';
 import {
   TransactionNotConfirmedError,
   waitForTransactionConfirmation,
@@ -119,8 +120,7 @@ export const stepOf = ({
           gas: withGasHeadroom(gasEstimate),
         } as unknown as Parameters<WalletClient['writeContract']>[0]);
       } catch (error) {
-        // Only a refusal says the wallet did not send it: any other error can come after the wallet broadcast it.
-        if (isWalletRejection(error)) throw error;
+        if (wasNeverSent(error)) throw error;
         throw new SendOutcomeUnknownError(description, error);
       }
       const receipt = await waitForTransactionConfirmation({ client, hash, description });
@@ -182,6 +182,13 @@ export const isWalletRejection = (error: unknown) => {
   }
   return false;
 };
+
+/**
+ * True when a failed request to the wallet is known not to have been sent: the person declined it there, or the app
+ * refused to pass it on. After any other error the wallet may have sent it all the same.
+ */
+export const wasNeverSent = (error: unknown) =>
+  isWalletRejection(error) || transactingRefusalIn(error) != null;
 
 /**
  * Plain-English sentences for the refusals the vaults' contracts raise, by custom error name: the USD Prime core vault
@@ -247,6 +254,8 @@ export const vaultFailureMessage = (error: unknown) => {
   }
   if (isWalletRejection(error))
     return 'You declined the request in your wallet, so nothing was sent.';
+  const appRefusal = transactingRefusalIn(error);
+  if (appRefusal != null) return appRefusal.shortMessage;
   const refusal = contractRevertName(error);
   if (refusal != null) {
     return (

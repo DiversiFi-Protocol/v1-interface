@@ -114,17 +114,28 @@ export type UsdPrimeRequest = {
  */
 export type UsdPrimeShortfall = { assets: bigint; isUpperBound: boolean };
 
-/** Where a request stands, in the words the vault page uses. */
-export const USD_PRIME_STATUS_WORDS: Record<UsdPrimeRequestStatus, string> = {
+const STATUS_WORDS: Record<UsdPrimeRequestStatus, string> = {
   screening: 'Waiting to be checked',
   queued: 'Waiting in the vault’s queue',
   settled: 'Settled',
   cancelled: 'Cancelled',
-  // The reason depends on where it was handed back; the request's row says which.
   returned: 'Handed back whole, with no fee',
   rejected: 'Turned down at screening; the screening fee was kept',
   frozen: 'Held aside: this wallet is frozen',
 };
+
+/**
+ * Where a request stands, in the words the vault page uses. The vault returns only what reached it, so a screened
+ * request it returns has already paid its screening fee, while one returned at its check has paid nothing.
+ */
+export const usdPrimeStatusWords = ({
+  status,
+  place,
+  screened,
+}: Pick<UsdPrimeRequest, 'status' | 'place' | 'screened'>) =>
+  status === 'returned' && place === 'vault' && screened
+    ? 'Handed back, less the screening fee'
+    : STATUS_WORDS[status];
 
 export type UsdPrimeFees = {
   depositFeeWad: bigint;

@@ -5,7 +5,10 @@ import { useReadContract, useReadContracts } from 'wagmi';
 
 import { reserveManagerAbi } from '@/abi/reserveManager';
 import { RESERVE_MANAGER_ADDRESS, RESERVE_MANAGER_IS_V2 } from '@/constants/contracts';
+import { LIVE_FIGURE_MAX_AGE_MS, POLL_INTERVAL_MS } from '@/constants/polling';
 import type { SupportedAsset } from '@/constants/tokens';
+
+import { hasReadFailed } from '@/hooks/steadyRead';
 
 import { truncateAddress } from '@/lib/addressUtils';
 
@@ -37,12 +40,19 @@ export type ReserveAsset = SupportedAsset & {
 export function useReserveAssets(): {
   reserveAssets: ReserveAsset[] | undefined;
   isError: boolean;
+  /** Whether the basket, and the targets it carries, are unread or too old to call live. */
+  isStale: boolean;
 } {
   const basket = useReadContract({
     address: RESERVE_MANAGER_ADDRESS,
     abi: reserveManagerAbi,
     functionName: 'getCurrentAssetParams',
-    query: { enabled: RESERVE_MANAGER_IS_V2, refetchInterval: 10_000, staleTime: 10_000 },
+    query: {
+      enabled: RESERVE_MANAGER_IS_V2,
+      refetchInterval: POLL_INTERVAL_MS.brisk,
+      refetchIntervalInBackground: true,
+      staleTime: LIVE_FIGURE_MAX_AGE_MS,
+    },
   });
   const params = basket.data;
 
@@ -82,5 +92,5 @@ export function useReserveAssets(): {
     }));
   }, [params, symbols.data, symbols.isError]);
 
-  return { reserveAssets, isError: basket.isError };
+  return { reserveAssets, isError: hasReadFailed(basket), isStale: basket.isStale };
 }

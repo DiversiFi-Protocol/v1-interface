@@ -1,0 +1,58 @@
+/* Set from the mark on the page itself, so the page has made room before the app draws the strip. The frame
+   (AppShell.module.css) places what it keeps in view below this height. */
+:global(html[data-transacting='blocked']) {
+  --banner-height: 44px;
+}
+:global(html[data-transacting='blocked'] body) {
+  padding-top: var(--banner-height);
+}
+
+.banner {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  /* over the menu drawer (50) and its backdrop, so opening the menu leaves the strip in view */
+  z-index: 60;
+  height: var(--banner-height);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 var(--gutter);
+  background: var(--warn);
+  color: var(--bg);
+  font-family: var(--sans);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 20px;
+}
+.banner p {
+  margin: 0;
+  text-align: center;
+  text-wrap: balance;
+}
+.banner p > :last-child {
+  vertical-align: middle;
+}
+.banner button,
+.banner button:hover,
+.banner button:focus-visible {
+  color: var(--bg);
+  outline-color: var(--bg);
+}
+.explanation {
+  left: 50%;
+  right: auto;
+  width: min(420px, 100vw - 32px);
+  transform: translateX(-50%);
+  font-weight: 400;
+  text-align: left;
+  text-wrap: wrap;
+}
+
+/* Too narrow for one line of the sentence. */
+@media (max-width: 559.98px) {
+  :global(html[data-transacting='blocked']) {
+    --banner-height: 60px;
+  }
+}

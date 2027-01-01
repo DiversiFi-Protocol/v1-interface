@@ -8,6 +8,7 @@ import {
   erc20Abi,
   formatGwei,
   formatUnits,
+  type Hash,
   maxUint256,
   type PublicClient,
   type WalletClient,
@@ -26,10 +27,17 @@ import { queryClient } from '@/lib/queryClient';
 import { waitForTransactionConfirmation } from '@/lib/transactionReceipts';
 import { newTransactionToastId } from '@/lib/transactionToastId';
 import { deadlineFromChainTime } from '@/lib/uniswapUtils';
+import { mayHaveBeenSent, SendOutcomeUnknownError, wasNeverSent } from '@/lib/vaults/steps';
 
 import { useEthereumPrice } from '../useEthereumPrice';
 import { useBurnPayout } from './burnPayout';
-import { assetAmountsOf, burnMinOutputs, mintMaxInputs, mostToPay } from './mintBurnLimits';
+import {
+  assetAmountsOf,
+  burnMinOutputs,
+  MINT_BURN_READS_SCOPE,
+  mintMaxInputs,
+  mostToPay,
+} from './mintBurnLimits';
 import { parseMintAmount, useMintRequirement } from './mintRequirement';
 import { routerCallAbi } from './routerCallAbi';
 import { useReserveAssets } from './useReserveAssets';
@@ -54,6 +62,14 @@ type RouterStep = {
   type: 'approve' | 'mint' | 'burn';
   execute: (signer: WalletClient) => Promise<{ success: boolean; error?: unknown }>;
 };
+
+/**
+ * Empties the amounts and allowances every mint and burn is prepared from, drops the answers still on their way, and
+ * reads again what is on screen. The amounts the page then shows, and the limits of the request it prepares from them,
+ * are read after the one that stopped.
+ */
+const dropMintAndBurnReads = () =>
+  queryClient.resetQueries({ queryKey: ['readContracts', { scopeKey: MINT_BURN_READS_SCOPE }] });
 
 type Call = { address: Address; abi: Abi; functionName: string; args: readonly unknown[] };
 
@@ -81,12 +97,17 @@ async function sendChecked({
     ...call,
     account,
   } as unknown as Parameters<PublicClient['estimateContractGas']>[0]);
-  const hash = await signer.writeContract({
-    ...call,
-    account,
-    chain,
-    gas: (gasEstimate * 125n) / 100n,
-  } as unknown as Parameters<WalletClient['writeContract']>[0]);
+  let hash: Hash;
+  try {
+    hash = await signer.writeContract({
+      ...call,
+      account,
+      chain,
+      gas: (gasEstimate * 125n) / 100n,
+    } as unknown as Parameters<WalletClient['writeContract']>[0]);
+  } catch (error) {
+    throw wasNeverSent(error) ? error : new SendOutcomeUnknownError(description, error);
+  }
   const receipt = await waitForTransactionConfirmation({ client, hash, description });
   if (receipt.status !== 'success') throw new Error(`${description} reverted on chain`);
   return receipt;
@@ -125,15 +146,17 @@ export function useRouterBurnWithdrawalAmounts({ burnAmount }: { burnAmount: str
   );
 }
 
+/** The wallet requests of a mint. `isError` also when the amounts they are prepared from could not be read. */
 export function useRouterMintSteps({ amount }: { amount: string }) {
   const { address } = useAccount();
   const client = usePublicClient({ chainId });
   const allowMaxApproval = useAppSelector(selectShouldAllowMaxApprovals);
-  const { requirement } = useMintRequirement({ amount });
+  const { requirement, isError } = useMintRequirement({ amount });
   const { reserveAssets } = useReserveAssets();
   const router = MINT_BURN_ROUTER_ADDRESS;
 
   const allowances = useReadContracts({
+    scopeKey: MINT_BURN_READS_SCOPE,
     contracts:
       address == null || router == null || requirement == null
         ? []
@@ -253,7 +276,11 @@ export function useRouterMintSteps({ amount }: { amount: string }) {
           return { success: true };
         } catch (error) {
           console.error(error);
-          toast.error('Mint has failed', { id: notifId });
+          toast.error(mayHaveBeenSent(error) ? 'Mint may have been sent' : 'Mint has failed', {
+            id: notifId,
+          });
+          // Here and not on the screen, which the person may have left while the mint was waiting.
+          dropMintAndBurnReads();
           return { success: false, error };
         }
       },
@@ -261,7 +288,7 @@ export function useRouterMintSteps({ amount }: { amount: string }) {
     return steps;
   }
 
-  return useQuery({
+  const steps = useQuery({
     enabled: client != null && address != null && requirement != null && standingAllowances != null,
     queryKey: [
       'routerMintSteps',
@@ -273,16 +300,19 @@ export function useRouterMintSteps({ amount }: { amount: string }) {
     ],
     queryFn: getStepsForMint,
   });
+  return { ...steps, isError: steps.isError || isError };
 }
 
+/** The wallet requests of a redemption. `isError` also when the amounts they are prepared from could not be read. */
 export function useRouterBurnSteps({ amount }: { amount: string }) {
   const { address } = useAccount();
   const client = usePublicClient({ chainId });
   const allowMaxApproval = useAppSelector(selectShouldAllowMaxApprovals);
-  const { payout } = useBurnPayout({ amount });
+  const { payout, isError } = useBurnPayout({ amount });
   const router = MINT_BURN_ROUTER_ADDRESS;
 
   const allowance = useReadContracts({
+    scopeKey: MINT_BURN_READS_SCOPE,
     contracts:
       address == null || router == null
         ? []
@@ -387,7 +417,11 @@ export function useRouterBurnSteps({ amount }: { amount: string }) {
           return { success: true };
         } catch (error) {
           console.error(error);
-          toast.error('Redemption has failed', { id: notifId });
+          toast.error(
+            mayHaveBeenSent(error) ? 'Redemption may have been sent' : 'Redemption has failed',
+            { id: notifId }
+          );
+          dropMintAndBurnReads();
           return { success: false, error };
         }
       },
@@ -395,7 +429,7 @@ export function useRouterBurnSteps({ amount }: { amount: string }) {
     return steps;
   }
 
-  return useQuery({
+  const steps = useQuery({
     enabled: client != null && address != null && payout != null && allowance.data != null,
     queryKey: [
       'routerBurnSteps',
@@ -407,6 +441,7 @@ export function useRouterBurnSteps({ amount }: { amount: string }) {
     ],
     queryFn: getStepsForBurn,
   });
+  return { ...steps, isError: steps.isError || isError };
 }
 
 /**

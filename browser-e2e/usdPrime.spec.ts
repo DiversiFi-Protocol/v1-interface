@@ -44,7 +44,9 @@ import {
 import { expect, test } from './test';
 import {
   asOperator,
+  asTimelock,
   asYearlyRate,
+  depositScreeningFee,
   giveShares,
   investPool,
   lendToSecondBorrower,
@@ -60,7 +62,16 @@ import {
   VENUE_THAT_REVERTS,
   venueWithNoRate,
 } from './usdPrimeChain';
-import { failTransactionAfter, openConnected, rejectNextTransaction } from './wallet';
+import {
+  connectWallet,
+  disconnectWallet,
+  failTransactionAfter,
+  installWallet,
+  moveWalletToAccount,
+  openConnected,
+  pickAccountInWallet,
+  rejectNextTransaction,
+} from './wallet';
 
 /**
  * The Vaults section and the USD Prime Vault's page, the way a depositor meets them, on a private chain where
@@ -103,7 +114,6 @@ const coreAbi = parseAbi([
 const screenerAbi = parseAbi([
   'function approve(uint256 requestId) returns (uint256)',
   'function reject(uint256 requestId)',
-  'function screeningFee() view returns (uint256)',
   'function requestsOf(address controller, uint256 start, uint256 count) view returns (uint256[] ids, uint256 total)',
 ]);
 const mintableAbi = parseAbi(['function mint(address to, uint256 amount)']);
@@ -180,6 +190,17 @@ const request = async (page: Page, testId: string, amount: string) => {
   await expect(form.getByTestId(`${testId}-failure`)).toHaveCount(0);
 };
 
+/** Reads what the expected fee's pop-up says about the max fee, then moves off it, since it covers the send button. */
+const expectMaxFeeWords = async (page: Page, testId: string, words: string) => {
+  const form = page.getByTestId(testId);
+  const popUp = form.getByTestId(`${testId}-fee-info-text`);
+  await form.getByTestId(`${testId}-fee-info`).hover();
+  await expect(popUp).toBeVisible();
+  await expect(popUp).toContainText(`so the fee at settlement may be higher. ${words}`);
+  await page.mouse.move(0, 0);
+  await expect(popUp).toBeHidden();
+};
+
 const requestRows = (page: Page) => page.getByTestId('usd-prime-request');
 
 /**
@@ -199,15 +220,393 @@ test('the side menu’s USD Prime entry opens the USD Prime vault’s page', asy
   await expect(page.getByTestId('vault-page-name')).toContainText('DFiPRIMEUSD');
   // A fresh deployment's seed sets the price at one dollar, read from the chain, to all six of USDC's decimals.
   await expect(page.getByTestId('vault-page-share-price')).toHaveText('1.000000 USDC');
-  await expect(page.getByTestId('usd-prime-route')).toHaveText(
-    'Connect a wallet to see how your requests are handled.'
-  );
+  // Whether this visitor's requests would be checked, and so pay a screening fee, is not known yet.
+  for (const testId of REQUEST_FORMS) {
+    await expectMaxFeeWords(
+      page,
+      testId,
+      'If it is above your max fee, your request is handed back to you, less any screening fee.'
+    );
+  }
   await expect(page.getByTestId('usd-prime-deposit-fee')).toHaveText('0.00%');
   await expect(page.getByTestId('usd-prime-fees')).toContainText(`plus ${inUsdc(usdc('1'))}`);
 
   // A link to a vault the list does not name is refused rather than read.
   await page.goto(`/vaults/0x000000000000000000000000000000000000dEaD`);
   await expect(page.getByTestId('unknown-vault')).toContainText('not listed on this network');
+});
+
+const REQUEST_FORMS = ['usd-prime-deposit', 'usd-prime-withdrawal'] as const;
+const APPROVED_LIST_WORDS = 'Wallets on DiversiFi’s approved list pay no screening fee.';
+
+const withdrawalScreeningFee = () =>
+  publicClient.readContract({
+    address: USD_PRIME.withdrawalScreener,
+    abi: usdPrimeWithdrawalScreenerAbi,
+    functionName: 'screeningFee',
+  });
+
+const askOnBothForms = async (page: Page) => {
+  await page.getByTestId('usd-prime-deposit-amount').fill('1000');
+  await page.getByTestId('usd-prime-withdrawal-amount').fill('500');
+};
+
+const expectOnBothForms = async (page: Page, amounts: { deposit: string; withdrawal: string }) => {
+  await expect(page.getByTestId('usd-prime-deposit-amount')).toHaveValue(amounts.deposit);
+  await expect(page.getByTestId('usd-prime-withdrawal-amount')).toHaveValue(amounts.withdrawal);
+};
+const ASKED = { deposit: '1000', withdrawal: '500' };
+const NOTHING_ASKED = { deposit: '', withdrawal: '' };
+
+/** Waits until the page has read the connected wallet, so what the forms hold by then is what they keep. */
+const waitForWalletRead = (page: Page, route: 'screened' | 'vault') =>
+  expect(page.getByTestId('usd-prime-actions')).toHaveAttribute('data-route', route);
+
+/**
+ * Opens the page with no wallet connected and `account`'s ready to connect, and asks 1,000 USDC of the deposit form and
+ * 500 shares of the withdrawal form. The vault charges percentages, so its fee on a whole request differs from its fee
+ * on what the screening fee leaves of it.
+ */
+const askWithNoWallet = async (page: Page, account: Address) => {
+  await setFees({
+    depositFeeWad: parseUnits('0.01', 18),
+    withdrawalFeeWad: parseUnits('0.01', 18),
+  });
+  await installWallet(page, account);
+  await page.goto(vaultPath);
+  await askOnBothForms(page);
+};
+
+/** Holds what `askWithNoWallet` asked to the minimums and fees the contracts give a checked wallet, or an approved one. */
+const expectRequestFigures = async (page: Page, route: 'screened' | 'vault') => {
+  const isScreened = route === 'screened';
+  const depositFee = isScreened ? await depositScreeningFee() : 0n;
+  const withdrawalFee = isScreened ? await withdrawalScreeningFee() : 0n;
+  const withdrawalFeeShares = isScreened ? await screeningFeeShares() : 0n;
+  const vaultWithdrawalFee = await redeemFee(parseUnits('500', 18) - withdrawalFeeShares);
+  await expect(page.getByTestId('usd-prime-deposit-minimum')).toHaveText(
+    `Minimum ${inUsdc(usdc('100') + depositFee)}`
+  );
+  await expect(page.getByTestId('usd-prime-deposit-expected-fee')).toHaveText(
+    inUsdc(depositFee + (await quotedDepositFee(usdc('1000') - depositFee)))
+  );
+  await expect(page.getByTestId('usd-prime-withdrawal-minimum')).toHaveText(
+    `Minimum ${formatUnitsWithSymbol(parseUnits('100', 18) + withdrawalFeeShares, 18, 'shares', 'up')}`
+  );
+  await expect(page.getByTestId('usd-prime-withdrawal-expected-fee')).toHaveText(
+    inUsdc(withdrawalFee + vaultWithdrawalFee)
+  );
+};
+
+/** Every figure the two forms show for the amounts asked. */
+const requestFigures = (page: Page) =>
+  Promise.all(
+    REQUEST_FORMS.flatMap((testId) =>
+      ['minimum', 'expected-fee', 'expected-received', 'max-fee-value'].map((figure) =>
+        page.getByTestId(`${testId}-${figure}`).textContent()
+      )
+    )
+  );
+
+// Intent: docs/decisions/2026-12-26-usd-prime-forms-count-the-screening-fee-before-a-wallet-connects.md.
+test('with no wallet connected, both request forms show what a checked wallet is asked for, and one that connects sees the same figures', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await askWithNoWallet(page, screenedHolder);
+    await expectRequestFigures(page, 'screened');
+    for (const [testId, screeningFee] of [
+      ['usd-prime-deposit', await depositScreeningFee()],
+      ['usd-prime-withdrawal', await withdrawalScreeningFee()],
+    ] as const) {
+      await expect(page.getByTestId(`${testId}-info-text`)).toContainText(APPROVED_LIST_WORDS);
+      await expect(page.getByTestId(`${testId}-fee-info-text`)).toContainText(
+        `Includes a ${inUsdc(screeningFee)} screening fee, kept even if the request is turned down. ${APPROVED_LIST_WORDS}`
+      );
+    }
+    const beforeConnecting = await requestFigures(page);
+
+    await connectWallet(page, screenedHolder);
+    await waitForWalletRead(page, 'screened');
+    await expectRequestFigures(page, 'screened');
+    expect(await requestFigures(page)).toEqual(beforeConnecting);
+    // This wallet pays the fee, so neither pop-up speaks of the wallets that do not.
+    for (const testId of REQUEST_FORMS) {
+      await expect(page.getByTestId(testId)).not.toContainText('approved list');
+    }
+  });
+});
+
+// Intent: the same decision record: an approved-list wallet pays no screening fee, so connecting one takes it off.
+test('connecting a wallet on the approved list takes the screening fee off both request forms', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await askWithNoWallet(page, whitelistedHolder);
+    await expectRequestFigures(page, 'screened');
+
+    await connectWallet(page, whitelistedHolder);
+    await waitForWalletRead(page, 'vault');
+    await expectRequestFigures(page, 'vault');
+    for (const testId of REQUEST_FORMS) {
+      await expect(page.getByTestId(testId)).not.toContainText('screening fee');
+    }
+  });
+});
+
+/** Has the page wait for `holder`'s USDC balance until the returned release is called, as a slow connection does. */
+const holdBalanceRead = async (page: Page, holder: Address) => {
+  let release = () => {};
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await onContractRead(
+    page,
+    USD_PRIME.usdc,
+    encodeFunctionData({ abi: erc20Abi, functionName: 'balanceOf', args: [holder] }),
+    async (route) => {
+      await released;
+      await route.fallback();
+    }
+  );
+  return () => release();
+};
+
+// Intent: docs/decisions/2026-12-28-usd-prime-forms-keep-what-was-typed-when-a-wallet-connects.md.
+test('what was typed before a wallet connects stays in both request forms while the wallet is read, and is sent as typed', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await askWithNoWallet(page, screenedHolder);
+    const deposit = page.getByTestId('usd-prime-deposit');
+    const withdrawal = page.getByTestId('usd-prime-withdrawal');
+    await deposit.getByTestId('usd-prime-deposit-fee-info').click();
+    await deposit.getByTestId('usd-prime-deposit-max-fee-modify').click();
+    await deposit.getByTestId('usd-prime-deposit-max-fee').fill('75');
+    await page.keyboard.press('Escape');
+
+    const releaseBalance = await holdBalanceRead(page, screenedHolder);
+    await connectWallet(page, screenedHolder);
+    // Connected, with its balance and approvals not known yet: the forms say so, and send nothing.
+    for (const testId of REQUEST_FORMS) {
+      await expect(page.getByTestId(`${testId}-blocker`)).toHaveText(
+        'Reading this wallet’s balance.'
+      );
+      await expect(page.getByTestId(`${testId}-submit`)).toBeDisabled();
+    }
+    await expect(page.getByTestId('usd-prime-requests-unread')).toHaveText(
+      'Reading this wallet’s requests.'
+    );
+    await expect(page.getByTestId('vault-page')).not.toContainText('Connect a wallet to see');
+    await expectOnBothForms(page, ASKED);
+
+    releaseBalance();
+    await waitForWalletRead(page, 'screened');
+    await expectOnBothForms(page, ASKED);
+    // The wallet holds no shares, so the withdrawal it finds in its form is refused rather than sent.
+    await expect(withdrawal.getByTestId('usd-prime-withdrawal-blocker')).toHaveText(
+      'That is more than the 0.00 shares you hold.'
+    );
+    await expect(withdrawal.getByTestId('usd-prime-withdrawal-submit')).toBeDisabled();
+
+    await deposit.getByTestId('usd-prime-deposit-submit').click();
+    await expect(deposit.getByTestId('usd-prime-deposit-amount')).toHaveValue('', {
+      timeout: 60_000,
+    });
+    const asked = await publicClient.readContract({
+      address: USD_PRIME.depositScreener,
+      abi: usdPrimeDepositScreenerAbi,
+      functionName: 'screeningRequest',
+      args: [await newestScreenerRequest(USD_PRIME.depositScreener, screenedHolder)],
+    });
+    expect({ assets: asked.assets, maxFee: asked.maxFee }).toEqual({
+      assets: usdc('1000'),
+      maxFee: usdc('75'),
+    });
+  });
+});
+
+// Intent: the same decision record: an amount typed with no wallet is newer than a send its wallet had finished, and a
+// send still running locks the form whatever was typed.
+test('an amount typed with no wallet stays when the wallet that connects had declined an earlier one, and gives way to one still being sent', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await giveShares(whitelistedHolder, '600');
+    await installWallet(page, whitelistedHolder);
+    await page.goto(vaultPath);
+    await connectWallet(page, whitelistedHolder);
+    await waitForWalletRead(page, 'vault');
+    const amount = page.getByTestId('usd-prime-withdrawal-amount');
+    const submit = page.getByTestId('usd-prime-withdrawal-submit');
+    const failure = page.getByTestId('usd-prime-withdrawal-failure');
+    const typeWithNoWalletAndReconnect = async (shares: string) => {
+      await disconnectWallet(page, whitelistedHolder);
+      await amount.fill(shares);
+      await connectWallet(page, whitelistedHolder);
+      await waitForWalletRead(page, 'vault');
+    };
+
+    await amount.fill('200');
+    await rejectNextTransaction(page);
+    await submit.click();
+    await expect(failure).toHaveText(
+      'You declined the request in your wallet, so nothing was sent.'
+    );
+    await typeWithNoWalletAndReconnect('150');
+    await expect(submit).toBeEnabled();
+    await expect(amount).toHaveValue('150');
+    await expect(failure).toHaveCount(0);
+
+    const transactionsSent = () =>
+      publicClient.getTransactionCount({ address: whitelistedHolder, blockTag: 'pending' });
+    const sentBefore = await transactionsSent();
+    await withMiningPaused(async () => {
+      await submit.click();
+      await expect.poll(transactionsSent).toBe(sentBefore + 1);
+      await typeWithNoWalletAndReconnect('120');
+      await expect(amount).toHaveValue('150');
+      await expect(amount).toBeDisabled();
+      await expect(submit).toBeDisabled();
+      await testClient.mine({ blocks: 1 });
+    });
+    await expect(amount).toHaveValue('', { timeout: 60_000 });
+    const ids = await vaultRedeemRequests(whitelistedHolder);
+    expect(ids).toHaveLength(1);
+    expect((await redeemRecord(ids[0])).amount).toBe(parseUnits('150', 18));
+  });
+});
+
+// Intent: the same decision record: an amount asked with one wallet is never offered to another.
+test('an amount typed with one wallet waits for that wallet and is not there for another', async ({
+  page,
+}) => {
+  await installWallet(page, screenedHolder);
+  await page.goto(vaultPath);
+  await connectWallet(page, screenedHolder);
+  await waitForWalletRead(page, 'screened');
+
+  await askOnBothForms(page);
+  await disconnectWallet(page, screenedHolder);
+  await expectOnBothForms(page, ASKED);
+  await connectWallet(page, screenedHolder);
+  await waitForWalletRead(page, 'screened');
+  await expectOnBothForms(page, ASKED);
+
+  await moveWalletToAccount(page, whitelistedHolder);
+  await waitForWalletRead(page, 'vault');
+  await expectOnBothForms(page, NOTHING_ASKED);
+
+  // Back to a wallet the page has read already, so nothing is waited for on the way.
+  await askOnBothForms(page);
+  await moveWalletToAccount(page, screenedHolder);
+  await waitForWalletRead(page, 'screened');
+  await expectOnBothForms(page, NOTHING_ASKED);
+
+  await askOnBothForms(page);
+  await disconnectWallet(page, screenedHolder);
+  await pickAccountInWallet(page, whitelistedHolder);
+  await connectWallet(page, whitelistedHolder);
+  await waitForWalletRead(page, 'vault');
+  await expectOnBothForms(page, NOTHING_ASKED);
+
+  // Asked with no wallet connected, it waits for whichever connects next.
+  await disconnectWallet(page, whitelistedHolder);
+  await askOnBothForms(page);
+  await pickAccountInWallet(page, screenedHolder);
+  await connectWallet(page, screenedHolder);
+  await waitForWalletRead(page, 'screened');
+  await expectOnBothForms(page, ASKED);
+});
+
+// Intent: docs/decisions/2026-12-28-usd-prime-withdrawal-steps-show-the-check-before-a-wallet-connects.md.
+test('with no wallet connected, the withdrawal steps describe a request that is checked first, and read the same once a checked wallet connects', async ({
+  page,
+}) => {
+  await installWallet(page, screenedHolder);
+  await page.goto(vaultPath);
+  const steps = page.getByTestId('withdrawal-steps');
+  const requestStep = steps.locator('[data-step="request"]');
+  await expect(requestStep.getByTestId('withdrawal-step-title')).toHaveText('Request and check');
+  await expect(requestStep).toContainText(
+    'DiversiFi checks the request before it joins the vault’s queue. A screening fee is taken in shares, even if it is turned down.'
+  );
+  await expect(
+    steps.locator('[data-step="settlement"]').getByTestId('withdrawal-step-cancel')
+  ).toHaveText('Cannot be cancelled');
+  await expect(steps.getByTestId('withdrawal-cancel')).toHaveText(
+    'You can cancel until DiversiFi has checked the request, and get your shares back whole.'
+  );
+  const beforeConnecting = (await steps.textContent())!;
+
+  await connectWallet(page, screenedHolder);
+  await expect(page.getByTestId('usd-prime-actions')).toHaveAttribute('data-route', 'screened');
+  await expect(steps).toHaveText(beforeConnecting);
+});
+
+/** The last paragraph of Expand details, about the requests of `wallets`, with the figures the contracts hold. */
+const checkedRequestWords = async (wallets: string) => {
+  const depositFee = await depositScreeningFee();
+  const smallestDeposit = formatUnitsWithSymbol(usdc('100') + depositFee, 6, 'USDC', 'up');
+  const smallestWithdrawal = formatUnitsWithSymbol(
+    parseUnits('100', 18) + (await screeningFeeShares()),
+    18,
+    'DFiPRIMEUSD',
+    'up'
+  );
+  return (
+    `DiversiFi checks every request from ${wallets} before it enters the vault’s queue. ` +
+    `Each checked deposit costs a screening fee of ${inUsdc(depositFee)} and each checked withdrawal ` +
+    `${inUsdc(await withdrawalScreeningFee())}, taken even if the request is turned down. ` +
+    `Checked deposits start at ${smallestDeposit} and checked withdrawals at ${smallestWithdrawal}, ` +
+    'the vault’s minimums plus the screening fee. You can cancel a request until it has been checked.'
+  );
+};
+
+// Intent: docs/decisions/2026-12-29-usd-prime-details-say-how-requests-are-handled-before-a-wallet-connects.md.
+test('with no wallet connected, Expand details says whose requests are checked and what that costs, and a wallet that connects reads its own case', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    // Both fees go past the cents shown, so a smallest amount rounded down would be too small.
+    await asTimelock({
+      address: USD_PRIME.depositScreener,
+      abi: usdPrimeDepositScreenerAbi,
+      functionName: 'setScreeningFee',
+      args: [usdc('1.333333')],
+    });
+    await asTimelock({
+      address: USD_PRIME.withdrawalScreener,
+      abi: usdPrimeWithdrawalScreenerAbi,
+      functionName: 'setScreeningFee',
+      args: [usdc('3.333333')],
+    });
+    await installWallet(page, screenedHolder);
+    await page.goto(vaultPath);
+    await page.getByText('Expand details', { exact: true }).click();
+    const details = page.getByTestId('vault-info-details');
+    const route = details.getByTestId('usd-prime-route');
+    const withNoWallet = await checkedRequestWords('a wallet that is not on its approved list');
+    await expect(route).toBeVisible();
+    await expect(route).toHaveText(withNoWallet);
+    await expect(details).not.toContainText('Connect a wallet');
+
+    const releaseBalance = await holdBalanceRead(page, screenedHolder);
+    await connectWallet(page, screenedHolder);
+    await expect(page.getByTestId('usd-prime-requests-unread')).toBeVisible();
+    await expect(route).toHaveText(withNoWallet);
+    releaseBalance();
+    await waitForWalletRead(page, 'screened');
+    await expect(route).toHaveText(await checkedRequestWords('this wallet'));
+
+    await disconnectWallet(page, screenedHolder);
+    await expect(route).toHaveText(withNoWallet);
+    await pickAccountInWallet(page, whitelistedHolder);
+    await connectWallet(page, whitelistedHolder);
+    await waitForWalletRead(page, 'vault');
+    await expect(details).toHaveAttribute('open', '');
+    await expect(route).toHaveCount(0);
+  });
 });
 
 // Intent: docs/decisions/2026-12-18-usd-prime-settles-in-one-month-with-level-request-forms.md
@@ -500,16 +899,13 @@ test('a screened deposit shows its screening fee and maximum fee, and once appro
     // A percentage fee, so a quote on the full amount differs from one on what the screening fee leaves.
     await setFees({ depositFeeWad: parseUnits('0.01', 18) });
     await openConnected(page, vaultPath, screenedHolder);
-    const route = page.getByTestId('usd-prime-route');
-    await expect(route).toHaveAttribute('data-route', 'screened');
-    await expect(route).toContainText('taken even if the request is turned down');
+    await waitForWalletRead(page, 'screened');
+    await expect(page.getByTestId('usd-prime-route')).toContainText(
+      'taken even if the request is turned down'
+    );
 
     const form = page.getByTestId('usd-prime-deposit');
-    const screeningFee = await publicClient.readContract({
-      address: USD_PRIME.depositScreener,
-      abi: screenerAbi,
-      functionName: 'screeningFee',
-    });
+    const screeningFee = await depositScreeningFee();
     // The smallest checked deposit is the vault's minimum plus the screening fee; the reason is behind the info icon.
     await expect(form.getByTestId('usd-prime-deposit-minimum')).toHaveText(
       `Minimum ${inUsdc(usdc('100') + screeningFee)}`
@@ -543,7 +939,7 @@ test('a screened deposit shows its screening fee and maximum fee, and once appro
     await form.getByTestId('usd-prime-deposit-amount').fill('400');
     await form.getByTestId('usd-prime-deposit-fee-info').click();
     await expect(form.getByTestId('usd-prime-deposit-fee-info-text')).toContainText(
-      'handed back to you, untouched and with no screening fee'
+      'handed back to you, less the screening fee'
     );
     // Modify, in the pop-up, opens the max fee's field. A max fee below today's fee would only be handed straight
     // back, so it is refused.
@@ -618,11 +1014,7 @@ test('a screened deposit the operator rejects keeps only the screening fee', asy
       functionName: 'reject',
       args: [await newestScreenerRequest(USD_PRIME.depositScreener, screenedHolder)],
     });
-    const screeningFee = await publicClient.readContract({
-      address: USD_PRIME.depositScreener,
-      abi: screenerAbi,
-      functionName: 'screeningFee',
-    });
+    const screeningFee = await depositScreeningFee();
     const row = requestRows(page).first();
     await expect(row).toHaveAttribute('data-status', 'rejected', { timeout: 45_000 });
     await expect(row.getByTestId('usd-prime-request-status')).toHaveText(
@@ -632,6 +1024,139 @@ test('a screened deposit the operator rejects keeps only the screening fee', asy
       `Screening fee kept: ${inUsdc(screeningFee)}. The rest was returned to you.`
     );
     expect(await balanceOf(USD_PRIME.usdc, screenedHolder)).toBe(before - screeningFee);
+  });
+});
+
+// A check compares the max fee with the screening fee alone, then keeps that fee; the vault compares what is left of the
+// max fee with its own fee only at settlement (dfi-vaults' `docs/reference/usd-prime-fees.md`, "The maximum fee"). So a
+// request returned by the vault has paid the screening fee, and one returned at its check has paid nothing.
+test('a screened deposit whose fee is above its max fee at settlement comes back less the screening fee, as its form says', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await openConnected(page, vaultPath, screenedHolder);
+    await expectMaxFeeWords(
+      page,
+      'usd-prime-deposit',
+      'If it is above your max fee, your request is handed back to you, less the screening fee.'
+    );
+    const usdcBefore = await balanceOf(USD_PRIME.usdc, screenedHolder);
+    await request(page, 'usd-prime-deposit', '1000');
+    await asOperator({
+      address: USD_PRIME.depositScreener,
+      abi: screenerAbi,
+      functionName: 'approve',
+      args: [await newestScreenerRequest(USD_PRIME.depositScreener, screenedHolder)],
+    });
+    await setFees({ flatDepositFee: usdc('50') });
+    await settleDeposits();
+
+    const screeningFee = await depositScreeningFee();
+    expect(screeningFee).toBeGreaterThan(0n);
+    expect(await balanceOf(USD_PRIME.usdc, screenedHolder)).toBe(usdcBefore - screeningFee);
+    const row = requestRows(page).first();
+    await expect(row).toHaveAttribute('data-status', 'returned', { timeout: 45_000 });
+    await expect(row.getByTestId('usd-prime-request-status')).toHaveText(
+      'Handed back, less the screening fee'
+    );
+    await expect(row.getByTestId('usd-prime-request-screening')).toContainText(
+      `a screening fee of ${inUsdc(screeningFee)} was kept`
+    );
+  });
+});
+
+test('a screened withdrawal whose fee is above its max fee at settlement comes back less the screening fee, as its form says', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await giveShares(screenedHolder, '800');
+    await openConnected(page, vaultPath, screenedHolder);
+    await expectMaxFeeWords(
+      page,
+      'usd-prime-withdrawal',
+      'If it is above your max fee, your request is handed back to you, less the screening fee.'
+    );
+    const sharesBefore = await balanceOf(vault, screenedHolder);
+    await request(page, 'usd-prime-withdrawal', '500');
+    const screenerRequestId = await newestScreenerRequest(
+      USD_PRIME.withdrawalScreener,
+      screenedHolder
+    );
+    await asOperator({
+      address: USD_PRIME.withdrawalScreener,
+      abi: screenerAbi,
+      functionName: 'approve',
+      args: [screenerRequestId],
+    });
+    await setFees({ flatWithdrawalFee: usdc('50') });
+    await settleRedemptions();
+
+    const { screeningFeeShares } = await publicClient.readContract({
+      address: USD_PRIME.withdrawalScreener,
+      abi: usdPrimeWithdrawalScreenerAbi,
+      functionName: 'screeningRequest',
+      args: [screenerRequestId],
+    });
+    expect(screeningFeeShares).toBeGreaterThan(0n);
+    expect(await balanceOf(vault, screenedHolder)).toBe(sharesBefore - screeningFeeShares);
+    const row = requestRows(page).first();
+    await expect(row).toHaveAttribute('data-status', 'returned', { timeout: 45_000 });
+    await expect(row.getByTestId('usd-prime-request-status')).toHaveText(
+      'Handed back, less the screening fee'
+    );
+  });
+});
+
+test('a whitelisted deposit whose fee is above its max fee at settlement comes back whole, as its form says', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await openConnected(page, vaultPath, whitelistedHolder);
+    await expectMaxFeeWords(
+      page,
+      'usd-prime-deposit',
+      'If it is above your max fee, your whole request is handed back to you, untouched.'
+    );
+    const usdcBefore = await balanceOf(USD_PRIME.usdc, whitelistedHolder);
+    await request(page, 'usd-prime-deposit', '1000');
+    await setFees({ flatDepositFee: usdc('50') });
+    await settleDeposits();
+
+    expect(await balanceOf(USD_PRIME.usdc, whitelistedHolder)).toBe(usdcBefore);
+    const row = requestRows(page).first();
+    await expect(row).toHaveAttribute('data-status', 'returned', { timeout: 45_000 });
+    await expect(row.getByTestId('usd-prime-request-status')).toHaveText(
+      'Handed back whole, with no fee'
+    );
+  });
+});
+
+test('a screened deposit whose max fee is below the screening fee at its check comes back whole, and its row says so', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await openConnected(page, vaultPath, screenedHolder);
+    const usdcBefore = await balanceOf(USD_PRIME.usdc, screenedHolder);
+    await request(page, 'usd-prime-deposit', '1000');
+    await asTimelock({
+      address: USD_PRIME.depositScreener,
+      abi: usdPrimeDepositScreenerAbi,
+      functionName: 'setScreeningFee',
+      args: [usdc('50')],
+    });
+    await asOperator({
+      address: USD_PRIME.depositScreener,
+      abi: screenerAbi,
+      functionName: 'approve',
+      args: [await newestScreenerRequest(USD_PRIME.depositScreener, screenedHolder)],
+    });
+
+    expect(await balanceOf(USD_PRIME.usdc, screenedHolder)).toBe(usdcBefore);
+    const row = requestRows(page).first();
+    await expect(row).toHaveAttribute('data-status', 'returned', { timeout: 45_000 });
+    await expect(row.getByTestId('usd-prime-request-status')).toHaveText(
+      'Handed back whole, with no fee'
+    );
   });
 });
 
@@ -645,17 +1170,22 @@ test('a screened deposit the vault’s fee outgrows while the wallet’s USDC ap
     await openConnected(page, vaultPath, screenedHolder);
     const form = page.getByTestId('usd-prime-deposit');
     const usdcBefore = await balanceOf(USD_PRIME.usdc, screenedHolder);
-    await form.getByTestId('usd-prime-deposit-amount').fill('155');
-    // The 5 USDC screening fee and the vault's 1 USDC.
-    await expect(form.getByTestId('usd-prime-deposit-expected-fee')).toHaveText('6.00 USDC');
+    const screeningFee = await depositScreeningFee();
+    const leftByScreeningFee = usdc('150');
+    await form
+      .getByTestId('usd-prime-deposit-amount')
+      .fill(formatUnits(leftByScreeningFee + screeningFee, 6));
+    await expect(form.getByTestId('usd-prime-deposit-expected-fee')).toHaveText(
+      inUsdc(screeningFee + (await quotedDepositFee(leftByScreeningFee)))
+    );
 
     const waitingTransactions = async () => (await testClient.getTxpoolStatus()).pending;
     await withMiningPaused(async () => {
       await form.getByTestId('usd-prime-deposit-submit').click();
       await expect.poll(waitingTransactions).toBe(1);
-      // One block holds the USDC approval and the fee rise, so the page checks the request only once the fee is 150
-      // USDC, all that the screening fee leaves of the deposit.
-      const feeRise = setFees({ flatDepositFee: usdc('150') });
+      // One block holds the USDC approval and the fee rise, so the page checks the request only once the fee is all
+      // that the screening fee leaves of the deposit.
+      const feeRise = setFees({ flatDepositFee: leftByScreeningFee });
       await expect.poll(waitingTransactions).toBe(2);
       await testClient.mine({ blocks: 1 });
       await feeRise;
@@ -1846,9 +2376,11 @@ const countValueReads = (page: Page, shares: bigint) => {
  * Starts watching a request form's send buttons, and answers a reader of what the form's amount field held each time
  * one of them became pressable since then. Read from the page's own change records, in order, so a button left
  * pressable for a single render is seen too: its `disabled` removed, or a send button added without it, beside the
- * field's `value` attribute, which React keeps equal to what the field holds.
+ * field's `value` attribute, which React keeps equal to what the field holds. Call it once the amount is typed: it waits
+ * until the request can be sent, so the unlock that offers it the first time is not counted.
  */
 const watchSendUnlocks = async (page: Page, formTestId: string) => {
+  await expect(page.getByTestId(`${formTestId}-submit`)).toBeEnabled();
   await page.evaluate((testId) => {
     const form = document.querySelector(`[data-testid="${testId}"]`);
     const field = form?.querySelector(`[data-testid="${testId}-amount"]`);
@@ -2593,8 +3125,15 @@ test('a screened request the screener would refuse for its fees is offered neith
       functionName: 'transfer',
       args: [screenedHolder, parseUnits('700', 18)],
     });
-    // A 5% withdrawal fee beside the flat 1 USDC and the 5 USDC screening fee. A request worth a little over 6 USDC
-    // then clears the fees the vault takes on what reaches it, but not the fees the screener weighs on all of it.
+    // A 5% withdrawal fee beside the flat 1 USDC and a 5 USDC screening fee. A request worth a little over 6 USDC
+    // then clears the fees the vault takes on what reaches it, but not the fees the screener weighs on all of it. A
+    // smaller screening fee would leave the two rules only cents apart.
+    await asTimelock({
+      address: USD_PRIME.withdrawalScreener,
+      abi: usdPrimeWithdrawalScreenerAbi,
+      functionName: 'setScreeningFee',
+      args: [usdc('5')],
+    });
     await setFees({
       withdrawalFeeWad: parseUnits('0.05', 18),
       performanceFeeWad: parseUnits('0.1', 18),

@@ -1,0 +1,35 @@
+{
+ "block": {
+  "baseFeePerGas": "0x2f17372",
+  "blobGasUsed": "0x20000",
+  "difficulty": "0x0",
+  "excessBlobGas": "0xa61912c",
+  "extraData": "0x546974616e2028746974616e6275696c6465722e78797a29",
+  "gasLimit": "0x3938700",
+  "gasUsed": "0x30068e0",
+  "hash": "0x895027d90006309365cdeafa9d39d06a418d15bf3b9a5129894acab46c4faf8f",
+  "logsBloom": "0x7fbfbfff73defcfff73b99f7ff9deadff5ffbb7bf5af7fadebcfe5ff9f7377dff96cf79bff3bbbf6fbf7fb93a6ef555ff3f7f6efbdb7fbffafddefb6ffff6fa7fff7fffbfffdfbb9ffbfff5efadf97fbd977e7f67efebfbf63bfdffffebfd7bbdedfef9bbffeffddffbffbb32de62ffbbfb7b7bbf757bffbf6ce989ecefde6fd0aeddfdbbebfeeefeefb7dff2fbb1fdff7bff717ff8377ff757fbe5b7df5737feffbd6bbfbbefddbff7fffffffffffe7dff7dfdeffffa5ffbafef709f2fffff776fdfffb7b5fdb7f7eef4ffaf6f8ffbfdeb76cef9f7fbffcdfeffffff7b7f9a7bd7f7fffbfccf7fd2fffdae7bfff7b77efffbbbe54ff4ef76e9bf7ff74fff6fc",
+  "miner": "0x4838b106fce9647bdf1e7877bf73ce8b0bad5f97",
+  "mixHash": "0xab979a0ec9ab04a2f5d36a59367332da071989862ac080d99bf9971b68a52f6e",
+  "nonce": "0x0000000000000000",
+  "number": "0x197cf10",
+  "parentBeaconBlockRoot": "0x59af1e94bfa913678c71db6979710424f14e84c630f4374f99c208190ebf0cde",
+  "parentHash": "0x8623705fa752cfa0e71b4660750b83ecce7e900b81294882b2a9d1494fba0e89",
+  "receiptsRoot": "0x82a38e5cd1fca5d69df32cc5306df5a8129bd22100e0373fcd1489aa5afd7f58",
+  "requestsHash": "0xe3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "sha3Uncles": "0x1dcc4de8dec75d7aab85b567b6ccd41ad312451b948a7413f0a142fd40d49347",
+  "size": "0x236d1",
+  "stateRoot": "0x55af64aa8bcec1a2c7bebd4b629b668deb37ea1ef20831b89454051a843ceaaa",
+  "timestamp": "0x6b31d85f",
+  "transactions": [],
+  "transactionsRoot": "0x90bc78e680f998914a714369edc17c934ee9e969420e850be8aa11ca55bfca49",
+  "uncles": [],
+  "withdrawals": [],
+  "withdrawalsRoot": "0x419f8c869746838709fdeef8cbe4d462705fb53c198b8b5140e95515dc215033"
+ },
+ "code": {},
+ "answers": {
+  "0x40c57923924b5c5c5455c48d93317139addac8fb 0xdf592f7d00000000000000000000000014dc79964da2c08b23698b3d3cc7ca32193d9955": "0x0000000000000000000000000000000000000000000000000000000000000000",
+  "0xa513e6e4b8f2a923d98304ec87f64353c4d5c853 0x7540a432": "0x"
+ }
+}

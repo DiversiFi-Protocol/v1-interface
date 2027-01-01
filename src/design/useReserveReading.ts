@@ -1,64 +1,68 @@
-// The live reserve reading behind the reserve bar (src/design/ReserveBar.tsx), from the client's read-only hooks
-// (usePoolReserves, useAssets) over the basket `useBasketCoins` names.
-import { useEffect, useMemo, useState } from 'react';
+// The live reserve reading behind the reserve bar (src/design/ReserveBar.tsx), over the basket `useBasketCoins` names.
+import { useMemo } from 'react';
 
-import { useGetAssetParamsForAllAssets } from '@/hooks/BackingPool/useAssets';
-import {
-  useAllAssetScaledReserves,
-  useGetTotalScaledReserves,
-} from '@/hooks/BackingPool/usePoolReserves';
+import { formatUnits } from 'viem';
 
-import { type Coin, largestRemainder } from './coinData';
+import { DECIMAL_SCALE } from '@/constants/tokens';
+
+import { useReserveFigures } from '@/hooks/ReserveManager/useReserveFigures';
+
+import { type Coin, FIXED_BASKET, largestRemainder } from './coinData';
 import { useBasketCoins } from './useBasketCoins';
 
-export type ReserveMode = 'loading' | 'live' | 'unavailable';
-export type ReserveReading = {
-  coins: { coin: Coin; t: string; held: number; target: number; current: number }[];
-  total: number;
-  readAt: number;
-};
+/** `coins` is known before any figure is. Only a `live` reading has figures and a time, so no other can show them. */
+export type ReserveReading =
+  | { mode: 'loading' | 'unavailable'; coins: Coin[] }
+  | {
+      mode: 'live';
+      coins: Coin[];
+      /** In the order of `coins`: held dollars, and the target and current shares in percent. */
+      figures: { held: number; target: number; current: number }[];
+      total: number;
+      readAt: number;
+    };
 
 const NO_COINS: Coin[] = [];
 
 /**
  * Per-coin held dollars, current and target shares (one decimal, totalling 100), in the basket's order: brand order
- * on the v1 BackingPool, the reserve manager's own order on v2. Empty while a v2 basket is still being read.
+ * on the v1 BackingPool, the reserve manager's own order on v2. `coins` is empty while a v2 basket is still being read.
+ * It draws the same round of reads as the reserve figures under the screen (`useReserveFigures`), so the two agree.
  */
-export function useReserveReading(): { reading: ReserveReading; mode: ReserveMode } {
+export function useReserveReading(): ReserveReading {
   const coins = useBasketCoins() ?? NO_COINS;
-  const assets = useMemo(() => coins.map((c) => c.asset), [coins]);
-  const { scaledReserves, isError } = useAllAssetScaledReserves(assets);
-  const { totalScaledReserves } = useGetTotalScaledReserves();
-  const params = useGetAssetParamsForAllAssets(assets);
-  const [readAt, setReadAt] = useState(() => Date.now());
-  useEffect(() => setReadAt(Date.now()), [scaledReserves, totalScaledReserves]);
+  const { rows, composition, readAt, isLoading } = useReserveFigures(FIXED_BASKET);
 
   return useMemo(() => {
-    const heldBy = new Map(
-      (scaledReserves ?? []).map((r) => [r.address.toLowerCase(), Number(r.amount) || 0])
-    );
-    const targetBy = new Map(
-      assets.map((a, i) => [a.address.toLowerCase(), params.data?.[i]?.targetAllocation ?? 0])
-    );
-    const held = coins.map((c) => heldBy.get(c.asset.address.toLowerCase()) ?? 0);
-    const current = largestRemainder(held);
-    const target = largestRemainder(
-      coins.map((c) => targetBy.get(c.asset.address.toLowerCase()) ?? 0)
-    );
-    const loaded = !!scaledReserves && held.some((h) => h > 0);
+    const rowBy = new Map(rows?.map((row) => [row.address.toLowerCase(), row]));
+    const read = coins.flatMap(({ asset }) => {
+      const row = rowBy.get(asset.address.toLowerCase());
+      return row?.heldScaled == null || row.targetShare == null
+        ? []
+        : [
+            {
+              held: Number(formatUnits(row.heldScaled, DECIMAL_SCALE)),
+              targetShare: row.targetShare,
+            },
+          ];
+    });
+    // One unread coin would shift every other coin's share, so the bar has all of its figures or none.
+    if (
+      rows == null ||
+      readAt == null ||
+      composition === 'unavailable' ||
+      read.length !== coins.length
+    ) {
+      return { mode: isLoading ? 'loading' : 'unavailable', coins };
+    }
+    const current = largestRemainder(read.map(({ held }) => held));
+    const target = largestRemainder(read.map(({ targetShare }) => targetShare));
     return {
-      reading: {
-        coins: coins.map((c, i) => ({
-          coin: c,
-          t: c.t,
-          held: held[i],
-          target: target[i],
-          current: loaded ? current[i] : c.s,
-        })),
-        total: Number(totalScaledReserves) || held.reduce((a, b) => a + b, 0),
-        readAt,
-      },
-      mode: loaded ? 'live' : isError ? 'unavailable' : 'loading',
+      mode: 'live',
+      coins,
+      figures: read.map(({ held }, i) => ({ held, target: target[i], current: current[i] })),
+      total: read.reduce((sum, { held }) => sum + held, 0),
+      readAt,
     };
-  }, [coins, assets, scaledReserves, totalScaledReserves, params.data, isError, readAt]);
+  }, [coins, rows, composition, readAt, isLoading]);
 }

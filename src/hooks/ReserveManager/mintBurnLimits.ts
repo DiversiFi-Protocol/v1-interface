@@ -4,6 +4,13 @@ import type { Address } from 'viem';
 export type AssetAmount = { assetAddress: Address; amount: bigint };
 
 /**
+ * The scope (wagmi's `scopeKey`) of every stored read a mint or burn is prepared from: the amounts its limits are held
+ * to, and the allowances its approvals are left out for. One name, so a request that stopped can drop them all, also
+ * those read for a basket that has changed since.
+ */
+export const MINT_BURN_READS_SCOPE = 'mintBurnReads';
+
+/**
  * How much worse than the dry run each coin of a mint or burn may come: 1%. A mint may take up to 1%
  * more of each coin, and a burn pay up to 1% less of each.
  */

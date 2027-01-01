@@ -5,9 +5,9 @@ import { describeUncheckedOutlook, type LossWarning } from './usdPrimeWarningWor
 import s from './vaults.module.css';
 
 /**
- * The box above USD Prime's figures while a loss is scheduled or a borrower is late, and a line in its place when the
- * page could not look for either, so a failed read never passes for good news. The figures below it are today's. A
- * warning of an older block stays, tagged, until the new block's answer lands.
+ * The box above USD Prime's figures while a loss is scheduled or a borrower is late, and a line under it, or in its
+ * place, while the page cannot look for either, so a failed read never passes for good news. The figures below it are
+ * today's. A warning of an older block stays, tagged, until the new block's answer lands.
  */
 export default function UsdPrimeWarning({
   warning,
@@ -15,7 +15,7 @@ export default function UsdPrimeWarning({
   isUpdating,
 }: {
   warning: LossWarning | undefined;
-  /** Null when nothing of it could be read. */
+  /** Null when nothing of the newest one could be read. */
   outlook: UsdPrimeOutlook | null;
   isUpdating: boolean;
 }) {

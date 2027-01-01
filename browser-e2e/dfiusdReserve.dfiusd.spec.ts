@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import {
   type Address,
   encodeFunctionData,
@@ -9,7 +10,9 @@ import {
 } from 'viem';
 
 import { onSnapshot, publicClient, sendAs, testClient, world } from './chain';
+import { expectNotes, readsSwapQuote, serviceBehind, watchNotes } from './failedReads';
 import { expect, test } from './test';
+import { openConnected } from './wallet';
 
 /*
  * DFiUSD's reserve figures under the swap panel, on the chain holding the DiversiFi world. Intent: this app shows
@@ -101,6 +104,8 @@ const mintAndRedeem = async () => {
   });
 };
 
+const SWAP_SCREEN = '[aria-label="swap, mint and redeem"]';
+
 const dollars = (scaled: bigint) =>
   new Intl.NumberFormat('en', { style: 'currency', currency: 'USD' }).format(Number(scaled) / 1e18);
 /** A holding in the reserve's 18-decimal scale, to the cent. */
@@ -177,6 +182,273 @@ test('the reserve figures are the ones the chain holds, split against the coins 
     await expect(ringRow.locator('[data-column="amount"]')).toHaveText(coinAmount(held));
     // The backing bar shows the same split, to one decimal.
     await expect(bar).toContainText(`${(share * 100).toFixed(1).slice(0, -1)}`);
+  }
+});
+
+// Intent: the backing panel says LIVE with a time only while its reserve figures have been read, and says plainly when
+// they could not be.
+const backingPanel = (page: Page) => page.getByRole('complementary', { name: 'backing' });
+
+const expectNoFigures = async (page: Page) => {
+  const panel = backingPanel(page);
+  await expect(panel).toContainText('COULD NOT BE READ');
+  await expect(panel).toContainText('could not read the reserve contract');
+  await expect(panel).not.toContainText('LIVE');
+  await expect(panel).not.toContainText('UTC');
+  await expect(panel).not.toContainText(/\d%/);
+};
+
+const expectLive = async (page: Page, time: string) => {
+  const panel = backingPanel(page);
+  await expect(panel).toContainText(`LIVE · ${time} UTC`);
+  await expect(panel).toContainText(/\d\.\d%/);
+  await expect(panel).not.toContainText('COULD NOT BE READ');
+};
+
+/** Every text the panel changes to from now on, so a wrong one that shows only for a moment counts too. */
+const panelTextsFromNow = async (page: Page) => {
+  const recorder = await backingPanel(page).evaluateHandle((panel) => {
+    const texts: string[] = [];
+    new MutationObserver(() => texts.push(panel.textContent ?? '')).observe(panel, {
+      characterData: true,
+      childList: true,
+      subtree: true,
+    });
+    return texts;
+  });
+  return () => recorder.jsonValue();
+};
+
+const expectLiveOnlyAt = (texts: string[], time: string) =>
+  expect(texts.filter((text) => text.includes('LIVE') && !text.includes(time))).toEqual([]);
+
+test('the backing panel is LIVE only while the chain answers, and comes back by itself', async ({
+  page,
+}) => {
+  const chain = await serviceBehind(page);
+  chain.refuse();
+  await page.clock.install({ time: new Date('2026-12-26T10:00:00Z') });
+
+  await page.goto('/dfiusd');
+  await expectNoFigures(page);
+
+  await chain.answer();
+  await page.clock.fastForward('10:00');
+  await expectLive(page, '10:10');
+  // Targets that failed to read at first are read again too: unread ones would make every coin look off its target.
+  await expect(backingPanel(page)).toContainText('balanced');
+
+  chain.refuse();
+  await page.clock.fastForward('10:00');
+  await expectNoFigures(page);
+
+  await chain.answer();
+  await page.clock.fastForward('10:00');
+  await expectLive(page, '10:30');
+});
+
+test('the time beside LIVE is that of the latest read, and a screen reader is not told each new one', async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date('2026-12-26T10:00:00Z') });
+  await page.goto('/dfiusd');
+  await expectLive(page, '10:00');
+  const announced = backingPanel(page).locator('[aria-live]');
+  await expect(announced).toContainText('as of 10:00 UTC');
+  const statusSaid = await announced.ariaSnapshot();
+  expect(statusSaid).toContain('balanced');
+
+  await page.clock.fastForward('05:00');
+  await expectLive(page, '10:05');
+  await expect(announced).toContainText('as of 10:05 UTC');
+  expect(await announced.ariaSnapshot()).toBe(statusSaid);
+});
+
+test('the backing panel stops saying LIVE offline, until the first answer after coming back', async ({
+  page,
+  context,
+}) => {
+  const chain = await serviceBehind(page);
+  await page.clock.install({ time: new Date('2026-12-26T10:00:00Z') });
+  await page.goto('/dfiusd');
+  await expectLive(page, '10:00');
+
+  await context.setOffline(true);
+  // One round is enough: figures this recent are still too old once a newer read has failed.
+  await page.clock.fastForward('00:10');
+  await expectNoFigures(page);
+
+  chain.hold();
+  const panelTexts = await panelTextsFromNow(page);
+  await page.clock.fastForward('10:00');
+  await context.setOffline(false);
+  await chain.isAsked();
+  await expectNoFigures(page);
+  await chain.answer();
+  await expectLive(page, '10:10');
+  expectLiveOnlyAt(await panelTexts(), '10:10');
+});
+
+test('after a gap in the reads, as when a laptop sleeps, old figures are not LIVE before a new answer', async ({
+  page,
+}) => {
+  const chain = await serviceBehind(page);
+  await page.clock.install({ time: new Date('2026-12-26T10:00:00Z') });
+  await page.goto('/dfiusd');
+  await expectLive(page, '10:00');
+
+  chain.hold();
+  await page.clock.fastForward('10:00');
+  await chain.isAsked();
+  const panel = backingPanel(page);
+  await expect(panel).toContainText('READING');
+  const panelTexts = await panelTextsFromNow(page);
+  await expect(panel).toContainText('reading the reserve contract');
+  await expect(panel).not.toContainText('UTC');
+  await chain.answer();
+  await expectLive(page, '10:10');
+  expectLiveOnlyAt(await panelTexts(), '10:10');
+});
+
+test('the backing panel keeps reading while its tab is hidden', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-12-26T10:00:00Z') });
+  await page.goto('/dfiusd');
+  await expectLive(page, '10:00');
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden' });
+    window.dispatchEvent(new Event('visibilitychange'));
+  });
+  await page.clock.fastForward('05:00');
+  await expectLive(page, '10:05');
+});
+
+// Intent: a note that something did not load stays up until a read answers, rather than going each time the page asks
+// again.
+test('what could not be read for the reserve page stays said while it is asked for again, until it is read', async ({
+  page,
+}) => {
+  const chain = await serviceBehind(page);
+  chain.refuse();
+  await page.clock.install();
+  await page.goto('/dfiusd');
+  await page.getByRole('heading', { name: 'Who runs DFiUSD' }).click();
+  const activity = page.getByRole('region', { name: 'protocol activity' });
+  const notes = {
+    'aside[aria-label="backing"]': 'could not read the reserve contract',
+    '[data-item="price"] [data-testid="trust-value"]': 'did not read',
+    '[data-item="mint"] [data-testid="trust-value"]': 'did not read',
+    '[data-testid="pending-changes"]': 'A scheduled change may be missing',
+    '[aria-labelledby="reserve-assets-title"]': 'The reserve basket could not be read',
+    '[aria-labelledby="protocol-activity-title"]': 'The chain’s events could not be read.',
+    '[data-testid="dfiusd-governance"]': 'Couldn’t load who runs DFiUSD. Retrying.',
+  };
+  await expectNotes(page, notes);
+  const tryAgain = activity.getByRole('button', { name: 'Try again' });
+  await expect(tryAgain).toBeEnabled();
+
+  chain.hold();
+  const replacedNotes = await watchNotes(page, notes);
+  await tryAgain.click();
+  await page.clock.fastForward('01:00');
+  await chain.isAsked();
+  await page.clock.runFor(1000);
+  expect(await replacedNotes()).toEqual({});
+  await expect(activity.getByRole('button', { name: 'Reading…' })).toBeDisabled();
+
+  await chain.answer();
+  await page.clock.fastForward('01:00');
+  await expect(backingPanel(page)).toContainText('LIVE');
+  await expect(page.locator('[data-item="price"]')).toContainText(/\d\.\d{4} mUSDC/);
+  await expect(page.locator('[data-item="mint"]')).toContainText('Open');
+  await expect(page.getByTestId('pending-changes')).toHaveCount(0);
+  await expect(page.getByTestId('reserve-assets').locator('tbody tr')).not.toHaveCount(0);
+  await expect(activity.getByTestId('activity-tile').first()).toBeVisible();
+  await expect(
+    page.getByTestId('dfiusd-governance-role-group').and(page.locator('[data-role="maintainer"]'))
+  ).toBeVisible();
+});
+
+// Intent: the same for the swap form's own note, which must not turn into blaming the pool while it asks again either.
+test('that a swap price did not load stays said while it is asked for again, until there is a price', async ({
+  page,
+}) => {
+  const quotes = await serviceBehind(page, { picks: readsSwapQuote });
+  quotes.refuse();
+  await page.clock.install();
+  await openConnected(page, '/dfiusd', world().holder);
+  const swapScreen = page.getByRole('region', { name: 'swap, mint and redeem' });
+  const amount = swapScreen.getByRole('textbox', { name: 'you pay' });
+  await amount.fill('10');
+  const notes = {
+    [`${SWAP_SCREEN} [role="alert"]`]: 'couldn’t load the price. retrying.',
+    [`${SWAP_SCREEN} [class*="boxOut"]`]: 'you receive-DFiUSD',
+  };
+  await expectNotes(page, notes);
+
+  quotes.hold();
+  const replacedNotes = await watchNotes(page, notes);
+  await page.clock.fastForward('00:20');
+  await quotes.isAsked();
+  await page.clock.runFor(1000);
+  expect(await replacedNotes()).toEqual({});
+  await expect(amount).toHaveAttribute('aria-invalid', 'false');
+
+  await quotes.answer();
+  await expect(swapScreen).toContainText(/1 mUSDC = \d\.\d{4} DFiUSD/);
+  await expect(swapScreen.getByRole('alert')).toHaveCount(0);
+});
+
+// Intent: the swap note may take lines of its own, all of them readable, and max still reads as one line with the
+// balance it fills in, both lined up with the box's other words and controls.
+test('max stays level with the balance, at the right edge, when the swap note is long', async ({
+  page,
+}) => {
+  // A balance long enough to take two lines at the narrowest width.
+  await openConnected(page, '/dfiusd', world().holder);
+  const swapScreen = page.getByRole('region', { name: 'swap, mint and redeem' });
+  // More than the quoter can fill, so it refuses, which is said in the longest note.
+  await swapScreen.getByRole('textbox', { name: 'you pay' }).fill(`1${'0'.repeat(31)}`);
+  await expect(swapScreen.getByRole('alert')).toHaveText(
+    'the pool can’t fill this amount. try a smaller one.'
+  );
+  const max = swapScreen.getByRole('button', { name: 'max', exact: true });
+  const payWith = swapScreen.getByRole('combobox', { name: 'pay with' });
+  const youPay = swapScreen.getByText('you pay', { exact: true });
+  const flip = swapScreen.getByRole('button', {
+    name: 'switch what you pay and what you receive',
+  });
+  for (const width of [1440, 390, 320]) {
+    await page.setViewportSize({ width, height: 1000 });
+    // Where the words are drawn, not the buttons' boxes: boxes can line up while the words do not.
+    const drawn = await max.evaluate((button) => {
+      const lines = (element: Element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return [...range.getClientRects()];
+      };
+      const row = button.parentElement!;
+      const balance = lines(row.querySelector('button')!)[0];
+      return {
+        balanceTop: balance.top,
+        balanceLeft: balance.left,
+        maxTop: lines(button)[0].top,
+        maxRight: lines(button)[0].right,
+        noteBottom: Math.max(...lines(row.querySelector('[role="alert"]')!).map((r) => r.bottom)),
+      };
+    });
+    const picker = (await payWith.boundingBox())!;
+    expect(Math.abs(drawn.maxTop - drawn.balanceTop), `level at ${width}`).toBeLessThan(1);
+    expect(
+      Math.abs(drawn.maxRight - picker.x - picker.width),
+      `right edge at ${width}`
+    ).toBeLessThan(1);
+    expect(
+      Math.abs(drawn.balanceLeft - (await youPay.boundingBox())!.x),
+      `left edge at ${width}`
+    ).toBeLessThan(1);
+    expect(drawn.noteBottom, `note clear of the flip button at ${width}`).toBeLessThanOrEqual(
+      (await flip.boundingBox())!.y
+    );
   }
 });
 

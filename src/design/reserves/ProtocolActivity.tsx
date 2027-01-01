@@ -211,7 +211,8 @@ export default function ProtocolActivity() {
   );
   const setWindowKey = (key: ActivityWindowKey) => chartSelection.set({ windowKey: key });
   const setView = (next: ChartView) => chartSelection.set({ view: next });
-  const { summary, funds, isLoading, isError, refetch } = useProtocolActivity(windowKey);
+  const { summary, funds, isLoading, isFetching, isError, refetch } =
+    useProtocolActivity(windowKey);
   const { labelOf } = useFundLabels();
 
   /*
@@ -268,8 +269,13 @@ export default function ProtocolActivity() {
                 ? 'The chain’s events could not be read. No totals are shown rather than partial ones.'
                 : 'Nothing has been read yet.'}
             </p>
-            <button type="button" className="btn btn-secondary" onClick={() => refetch()}>
-              Try again
+            <button
+              type="button"
+              className="btn btn-secondary"
+              disabled={isFetching}
+              onClick={() => refetch()}
+            >
+              {isFetching ? 'Reading…' : 'Try again'}
             </button>
           </div>
         )

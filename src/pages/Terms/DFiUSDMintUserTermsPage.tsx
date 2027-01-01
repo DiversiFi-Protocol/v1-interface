@@ -1,4 +1,4 @@
-import { cn } from '@/lib/tw';
+import { legalStyles } from './legalStyles';
 
 export default function DFiUSDMintUserTermsPage() {
   return (
@@ -7,7 +7,7 @@ export default function DFiUSDMintUserTermsPage() {
         <div className={legalStyles}>
           <h1>DFIUSD Mint User Agreement</h1>
           <h1>DiversiFi</h1>
-          <h3>Last updated: September 2025</h3>
+          <h3>Last updated: December 2026</h3>
 
           <p>
             This DFIUSD Mint User Agreement (this “Agreement”) is a contract between you (“you” or a
@@ -620,8 +620,8 @@ export default function DFiUSDMintUserTermsPage() {
             or Restricted Persons. You further represent that you are not a citizen, resident, or
             organized in, the following jurisdictions (the “Prohibited Jurisdictions”): Abkhazia,
             Afghanistan, Angola, Belarus, Burundi, Central African Republic, Congo, Cuba, Crimea,
-            Ethiopia, Guinea- Bissau, Iran, Ivory Coast (Cote DʼIvoire), Lebanon, Liberia, Libya,
-            Mali, Burma (Myanmar), Nicaragua, North Korea, Northern Cyprus, Russia, Somalia,
+            Ethiopia, Guinea- Bissau, Iran, Iraq, Ivory Coast (Cote DʼIvoire), Lebanon, Liberia,
+            Libya, Mali, Burma (Myanmar), Nicaragua, North Korea, Northern Cyprus, Russia, Somalia,
             Somaliland, South Ossetia, South Sudan, Sudan, Syria, Ukraine (Donetsk and Luhansk
             regions), United States, Venezuela, Yemen, Zimbabwe.
           </p>
@@ -689,21 +689,6 @@ export default function DFiUSDMintUserTermsPage() {
     </main>
   );
 }
-
-const legalStyles = cn(
-  'mx-auto max-w-[54rem]',
-  'text-foregorund text-justify',
-  '[&_a]:text-primary [&_a]:underline',
-  '[&_p]:text-sm [&_p]:leading-6 [&_p]:mb-8 [&_p]:font-normal',
-  '[&_ul]:list-none [&_ul]:pl-4 [&_ul]:my-4 [&_ul]:text-sm [&_ul]:leading-6 [&_ul]:font-normal',
-  '[&_ul>li]:before:content-["("_counter(list-item)_")_"] [&_ul>li]:counter-increment-list-item',
-  '[&_h1]:text-2xl [&_h1]:font-bold [&_h1]:mb-4',
-  '[&_h2]:text-xl [&_h2]:font-bold [&_h2]:mb-4',
-  '[&_h3]:text-lg [&_h3]:font-bold [&_h3]:mb-4',
-  '[&_h4]:text-base [&_h4]:font-bold [&_h4]:mb-4',
-  '[&_h5]:text-sm [&_h5]:font-bold [&_h5]:mb-4',
-  '[&_h6]:text-xs [&_h6]:font-bold [&_h6]:mb-4'
-);
 
 const Underline = ({ children }: { children: React.ReactNode }) => {
   return <span className="underline">{children}</span>;

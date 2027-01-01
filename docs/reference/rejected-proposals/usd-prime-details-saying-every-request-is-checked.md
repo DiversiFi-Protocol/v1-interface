@@ -1,0 +1,1 @@
+"DiversiFi checks every request" in USD Prime's Expand details, with a second sentence about wallets on the approved list: `docs/decisions/2026-12-29-usd-prime-details-say-how-requests-are-handled-before-a-wallet-connects.md`.

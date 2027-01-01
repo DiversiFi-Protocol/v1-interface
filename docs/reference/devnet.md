@@ -13,7 +13,7 @@ Tier-1 anchor: `docs/app.md`, "The devnet build".
 Decided in: `docs/decisions/2026-12-09-devnet-wallet-in-devnet-builds-only.md`.
 
 - Ported from v2-interface's `src/devnet/` (origin/main `4b7316f`), the same wallet usd-prime-app copies, with its state built on first use (`devnetWallet()`) so a build without it drops all of it.
-- Offered only when `DEVNET_WALLET_IN_BUILD` (`src/constants/environment.ts`) holds: Vite mode neither `mainnet` nor `testnet`, `VITE_CHAIN_ID=31337` and `VITE_DEVNET_WALLET=true`.
+- Offered only when `devnetWalletEnabled` (`src/devnet/devnetWallet.ts`), which is `DEVNET_WALLET_IN_BUILD` (`src/constants/environment.ts`), holds: Vite mode neither `mainnet` nor `testnet`, `VITE_CHAIN_ID=31337` and `VITE_DEVNET_WALLET=true`.
   Vite writes these as literals, so on every other build the gate is the constant `false`; `devnetWalletConnectors()` then adds nothing, `AppShell` never mounts `DevnetWalletPicker`, and the bundler leaves the code out.
   `browser-e2e/devnetWallet.mainnetBuild.spec.ts` checks the mainnet bundle for its names, its labels and anvil's last default account.
 - It is a wagmi connector, "Devnet wallet", ahead of ConnectKit's own (`src/providers/Web3Provider.tsx`), not an EIP-6963 announcement.
@@ -26,7 +26,7 @@ Decided in: `docs/decisions/2026-12-09-devnet-wallet-in-devnet-builds-only.md`.
   Labelled accounts come first in the order listed, the rest follow as "Anvil #N", and the first is the default.
 - The picker sits at the foot of the app shell's side menu (`src/design/AppShell.tsx`, in the drawer below 1024px), in the app design's tokens (`DevnetWalletPicker.module.css`), so it is on every page in the shell and on none outside it; the chosen account and whether the wallet is connected are kept in `localStorage` (`devnet-wallet-account`, `devnet-wallet-connected`), so both outlive a reload.
 - ConnectKit connects every wallet straight onto the app's network (`initialChainId`), since the devnet wallet refuses a switch to mainnet, ConnectKit's first chain.
-- The app shell's network pill reads `DEVNET` on chain 31337 (`src/design/AppShell.tsx`).
+- The app shell's network pill reads `DEVNET` on chain 31337 (`shell.md`, "The shell").
 
 ## The devnet chain
 
@@ -43,7 +43,10 @@ Decided in: `docs/decisions/2026-12-19-hosted-devnet-chain-holds-the-diversifi-w
     It then sets the chain's clock to the wall clock (`anvil_setTime`), since `anvil_reset` takes it back to when that anvil started, which on a long-running chain would date every later block, deposit and points reading that far in the past.
     It refuses 8555 while the USD Prime devnet runs there (`pids/anvil.pid` beside the saved world names a live process), since that devnet keeps its chain's history.
   - `fund` gives each of anvil's accounts 1,000,000 of every basket coin in the world's record, and of the listed USD Prime Vault's USDC, that it holds none of, and nothing else, so it can run on any chain holding the world and a second run sends nothing.
-    The world alone funds only accounts #0 to #4, and the USD Prime deploy its roles with a USDC of its own that the app's account total does not count, so without `fund` the devnet wallet's first account reads $0.00.
+    The world alone funds only accounts #0 to #4, and the USD Prime deploy its roles with a USDC of its own, so without `fund` the devnet wallet's first account has nothing to mint DFiUSD with.
+    None of these coins is in the account total, so an account that has not minted or deposited reads $0.00.
+    It stops with an error naming the account and the coin when one of those transactions fails, one that was mined but failed on chain included, so a `fund` that exits 0 left every account holding every coin; `up` and `reset`, whose last step it is, stop the same way.
+    Another `fund` then gives out what is missing; another `up` does not, since it finds the chain ready and does nothing.
   - `status` says whether the chain holds the world and the listed vault.
   - It refuses port 8546, the shared fuzz devnet, and `E2E_CHAIN_PORT` (default 8591), the browser tests' chain.
 - The deploy writes the vault list to `USD_PRIME_MISC_VAULTS_PATH` (default `deployments/misc-vaults.json` in the dfi-vaults checkout).

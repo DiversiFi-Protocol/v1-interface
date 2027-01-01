@@ -4,6 +4,7 @@ import {
   encodeEventTopics,
   encodeFunctionData,
   erc20Abi,
+  formatUnits,
   type Hex,
   parseAbi,
   parseUnits,
@@ -21,11 +22,13 @@ import {
   testClient,
   USD_PRIME,
 } from './chain';
+import { expectNotes, readsOneBlock, serviceBehind, watchNotes } from './failedReads';
 import { expect, test } from './test';
 import {
   asOperator,
   asTimelock,
   borrowerPositionOf,
+  depositScreeningFee,
   investPool,
   lendToSecondBorrower,
   onContractRead,
@@ -40,7 +43,7 @@ import {
   VENUE_THAT_REVERTS,
   worthOf,
 } from './usdPrimeChain';
-import { openConnected } from './wallet';
+import { connectWallet, installWallet, openConnected } from './wallet';
 
 /**
  * What the USD Prime page tells a saver before a loss and after one: the box for a scheduled loss or a late borrower,
@@ -98,6 +101,19 @@ const writeDownBy = async (whole: string) =>
 const investPoolYesterday = async () => {
   await investPool();
   await passTime(DAY);
+};
+
+/**
+ * The invested pool with its contracts' first blocks more than 500 blocks back.
+ *
+ * The page rereads 64 blocks, but none from before a contract's first block, which it looks for on each visit. On a
+ * chain just started that block is nearer than 64 blocks, so a reading starts there instead. anvil keeps the state of
+ * its newest 500 blocks in memory, reverted ones included, and with `--max-persisted-states 0` answers for no older
+ * one: a first block forgotten partway through a test has the next visit start from block 0.
+ */
+const investPoolLongAfterDeploy = async () => {
+  await investPool();
+  await testClient.mine({ blocks: 500 });
 };
 
 /**
@@ -301,6 +317,24 @@ test('a scheduled loss is warned of with its date, the share value before and af
     expect(Number(toldJustBefore[1])).toBeCloseTo(Number(landed) / 1e6, 3);
     const lost = heldBefore - (await worthOf(await balanceOf(vault, saver)));
     expect(toldJustBefore[2]).toBe(roughUsdc(lost));
+  });
+});
+
+// The page keeps its look-out for losses per account and block, and the figures it read with no wallet stand in while a
+// wallet that connects is read: a look-out made from those would leave the saver's amount out until the next block.
+test('a saver who connects a wallet while a loss is warned of is told their own amount at the block already shown', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await investPoolYesterday();
+    await scheduleAdminChange(vault, await writeDownBy('120'), 5 * DAY);
+    const { shareValue, forYou } = await foretold(await balanceOf(vault, saver), bookLossOf('120'));
+
+    await installWallet(page, saver);
+    await page.goto(vaultPath);
+    await expect(detail(page)).toHaveText(`Share value ${shareValue}`);
+    await connectWallet(page, saver);
+    await expect(detail(page)).toHaveText(`Share value ${shareValue}${forYou}`);
   });
 });
 
@@ -638,6 +672,9 @@ test('other scheduled admin changes are counted in one line, and each is said in
       abi: usdPrimeVaultAbi,
       functionName: 'feeConfig',
     });
+    // Raised by less than a cent, which two decimals would not show.
+    const screeningFee = await depositScreeningFee();
+    const raisedScreeningFee = screeningFee + usdc('0.004');
     const onVault = (functionName: string, args: readonly unknown[]) =>
       encodeFunctionData({ abi: usdPrimeVaultAbi, functionName, args } as never);
     const onTimelock = (signature: Hex, args: string) => `${signature}${args}` as Hex;
@@ -683,9 +720,9 @@ test('other scheduled admin changes are counted in one line, and each is said in
               outputs: [],
             },
           ],
-          args: [usdc('5.004')],
+          args: [raisedScreeningFee],
         }),
-        'The fee for checking a deposit goes from 5.00 USDC to 5.004 USDC.',
+        `The fee for checking a deposit goes from ${(Number(screeningFee) / 1e6).toFixed(2)} USDC to ${formatUnits(raisedScreeningFee, 6)} USDC.`,
       ],
       // updateDelay(uint256)
       [
@@ -826,12 +863,53 @@ test('when the late loans or the timelock cannot be read, the page says it could
   });
 });
 
+// Intent: a note that something did not load stays up until a read answers; and, from the decision record above, a saver
+// sees a loss before it lands, so one the page knows of never leaves it because a newer block could not be read.
+test('when a newer block’s outlook cannot be read, the page says so and keeps the loss it knows of, tagged, until it can', async ({
+  page,
+}) => {
+  await onSnapshot(async () => {
+    await investPoolYesterday();
+    const loss = await scheduleAdminChange(vault, await writeDownBy('120'), 5 * DAY);
+    const reads = await serviceBehind(page, { picks: readsOneBlock });
+    await page.clock.install();
+    await page.goto(vaultPath);
+    // 120 of about 1,000 USDC.
+    const warned = `If no more is repaid, a loss of about 12% lands ${await dayOf(loss.readyAt)}`;
+    await expect(title(page)).toHaveText(warned);
+    await expect(page.getByTestId('usd-prime-outlook-unchecked')).toHaveCount(0);
+
+    reads.refuse();
+    await testClient.mine({ blocks: 1 });
+    await page.clock.fastForward('00:10');
+    const notes = {
+      '[data-testid="usd-prime-outlook-unchecked"]':
+        'Could not check for late loans or scheduled losses. Trying again.',
+      '[data-testid="usd-prime-warning-title"]': warned,
+      '[data-testid="usd-prime-warning-updating"]': 'updating',
+    };
+    await expectNotes(page, notes);
+
+    reads.hold();
+    const replacedNotes = await watchNotes(page, notes);
+    await page.clock.fastForward('00:10');
+    await reads.isAsked();
+    await page.clock.runFor(1000);
+    expect(await replacedNotes()).toEqual({});
+
+    await reads.answer();
+    await expect(page.getByTestId('usd-prime-outlook-unchecked')).toHaveCount(0);
+    await expect(page.getByTestId('usd-prime-warning-updating')).toHaveCount(0);
+    await expect(title(page)).toHaveText(warned);
+  });
+});
+
 // The page keeps what it read of the timelock, and a node can answer for an older block than the last one it read.
 test('a scheduled loss stays in the box while the timelock’s newest events cannot be read, and one cancelled after the block shown still waits', async ({
   page,
 }) => {
   await onSnapshot(async () => {
-    await investPool();
+    await investPoolLongAfterDeploy();
     const loss = await scheduleAdminChange(vault, await writeDownBy('120'), 5 * DAY);
     let isRefused: (read: EventRead) => boolean = () => false;
     await onEventReads(page, (route, read) =>
@@ -890,7 +968,7 @@ test('after the chain replaces blocks, a loss cancelled only on the old ones sti
   page,
 }) => {
   await onSnapshot(async () => {
-    await investPool();
+    await investPoolLongAfterDeploy();
     const writeDown = await writeDownBy('120');
     const scheduleBoth = async () => {
       await scheduleHarmlessChange(toHex('request minimums', { size: 32 }));
@@ -1162,7 +1240,7 @@ test('each reading of the vault’s history starts where the last one got to, wh
   page,
 }) => {
   await onSnapshot(async () => {
-    await investPool();
+    await investPoolLongAfterDeploy();
     const deadline = await callIn('400');
     await passTime(Number(deadline - (await now())) + DAY + 3600);
     await bookLossOf('120')();

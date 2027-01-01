@@ -3,20 +3,24 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "packageManager": "pnpm@9.15.9",
   "scripts": {
     "dev": "vite",
     "build": "pnpm exec tsc -b && pnpm exec vite build --mode mainnet",
     "build:mainnet": "pnpm exec tsc -b && pnpm exec vite build --mode mainnet",
     "build:testnet": "pnpm exec tsc -b && pnpm exec vite build --mode testnet",
-    "deploy:mainnet": "wrangler deploy --config wrangler.mainnet.jsonc",
-    "deploy:testnet": "wrangler deploy --config wrangler.testnet.jsonc",
-    "lint": "eslint . --ext .ts,.tsx",
+    "deploy:mainnet": "node scripts/deploy-site.mjs mainnet",
+    "deploy:testnet": "node scripts/deploy-site.mjs testnet",
+    "lint": "pnpm terms:check && eslint . --ext .ts,.tsx",
     "lint:fix": "eslint . --ext .ts,.tsx --fix",
     "preview": "vite preview",
     "e2e:chain": "./scripts/usd-prime-e2e-chain.sh up",
     "e2e:chain:down": "./scripts/usd-prime-e2e-chain.sh down",
     "e2e:chain:status": "./scripts/usd-prime-e2e-chain.sh status",
     "test:browser": "playwright test",
+    "test:worker": "playwright test --config playwright.worker.config.ts",
+    "terms:check": "node scripts/terms.mjs check",
+    "terms:record": "node scripts/terms.mjs record",
     "sync:usd-prime-abis": "node scripts/sync-usd-prime-abis.mjs"
   },
   "dependencies": {
@@ -28,7 +32,6 @@
     "@radix-ui/react-tabs": "^1.1.3",
     "@radix-ui/react-tooltip": "^1.2.6",
     "@reduxjs/toolkit": "^2.8.1",
-    "@svgr/plugin-svgo": "^8.1.0",
     "@tanstack/react-query": "^5.66.9",
     "@tanstack/react-table": "^8.21.3",
     "@trivago/prettier-plugin-sort-imports": "^5.2.2",
@@ -42,7 +45,7 @@
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-redux": "^9.2.0",
-    "react-router-dom": "^7.2.0",
+    "react-router-dom": "7.18.5",
     "recharts": "^2.15.1",
     "redux-persist": "^6.0.0",
     "sonner": "^2.0.2",
@@ -54,7 +57,7 @@
     "urql": "^5.0.0",
     "vaul": "^1.1.2",
     "viem": "2.x",
-    "wagmi": "^2.14.11"
+    "wagmi": "2.14.16"
   },
   "devDependencies": {
     "@eslint/js": "^9.19.0",
@@ -69,13 +72,60 @@
     "eslint-plugin-react-hooks": "^5.0.0",
     "eslint-plugin-react-refresh": "^0.4.18",
     "globals": "^15.14.0",
-    "postcss": "^8.5.3",
+    "postcss": "8.5.26",
     "prettier-plugin-organize-imports": "^4.1.0",
     "sass": "^1.89.2",
     "tailwindcss": "^3.4.17",
     "typescript": "~5.7.2",
     "typescript-eslint": "^8.22.0",
-    "vite": "^6.1.0",
-    "vite-plugin-svgr": "^4.3.0"
+    "vite": "6.4.6",
+    "vite-plugin-svgr": "^4.3.0",
+    "workerd": "1.20261217.1"
+  },
+  "browserslist": [
+    "defaults",
+    "ios_saf >= 15.6"
+  ],
+  "pnpm": {
+    "overrides": {
+      "@babel/core@7": "7.29.6",
+      "@babel/runtime@7": "7.26.10",
+      "@eslint/plugin-kit@0": "0.3.4",
+      "@humanfs/node@0": "0.16.8",
+      "@metamask/sdk-communication-layer@0": "0.33.1",
+      "@metamask/sdk@0": "0.33.1",
+      "@walletconnect/jsonrpc-ws-connection>ws": "7.5.16",
+      "ajv@6": "6.14.0",
+      "bn.js@5": "5.2.3",
+      "brace-expansion@1": "1.1.22",
+      "browserslist@4": "4.28.7",
+      "cross-spawn@7": "7.1.2",
+      "decode-uri-component@0.2": "0.5.1",
+      "defu@6": "6.1.5",
+      "es-toolkit@1": "1.53.1",
+      "flatted@3": "3.6.1",
+      "h3@1": "1.15.10",
+      "immutable@5": "5.1.8",
+      "js-yaml@4": "4.3.3",
+      "lodash@4": "4.18.1",
+      "minimatch@11": "11.0.25",
+      "minimatch@3": "3.1.5",
+      "nanoid@3": "3.3.18",
+      "picomatch@2": "2.3.2",
+      "picomatch@4": "4.0.7",
+      "postcss-selector-parser@6": "6.1.6",
+      "postcss@8": "$postcss",
+      "semver@6": "6.3.2",
+      "semver@7": "7.8.6",
+      "sha.js@2": "2.4.12",
+      "socket.io-parser@4": "4.2.7",
+      "source-map-js@1": "1.2.2",
+      "ws@8": "8.23.4",
+      "yaml@2": "2.8.3"
+    },
+    "patchedDependencies": {
+      "query-string@7.1.3": "patches/query-string@7.1.3.patch",
+      "@walletconnect/universal-provider@2.19.2": "patches/@walletconnect__universal-provider@2.19.2.patch"
+    }
   }
 }

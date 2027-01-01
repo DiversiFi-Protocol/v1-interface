@@ -22,6 +22,8 @@ import { FUNDS, PRIMARY_FUND } from '@/constants/funds';
 import { POLL_INTERVAL_MS } from '@/constants/polling';
 import { INDEX_TOKEN } from '@/constants/tokens';
 
+import { steadyRead } from '@/hooks/steadyRead';
+
 import { readWaitingCalls } from '@/lib/vaults/timelockQueue';
 
 const Q96 = 1n << 96n;
@@ -377,7 +379,7 @@ export function usePendingChanges() {
   const timelock = TIMELOCK_ADDRESS;
   const deploymentBlock = PRIMARY_FUND?.deploymentBlock ?? 0n;
 
-  return useQuery({
+  const query = useQuery({
     queryKey: ['pendingGovernanceChanges', chain.id, timelock, deploymentBlock.toString()],
     enabled: client != null && timelock != null,
     refetchInterval: POLL_INTERVAL_MS.background,
@@ -446,4 +448,5 @@ export function usePendingChanges() {
       };
     },
   });
+  return steadyRead(query);
 }

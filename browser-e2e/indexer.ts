@@ -27,12 +27,14 @@ import { INDEXER_PORT } from './servers';
  * Plain version: this starts the real history service on the test chain, and stops it again.
  */
 const REPO_ROOT = fileURLToPath(new URL('..', import.meta.url));
-const STATE = path.join(REPO_ROOT, '.e2e');
+/** Where the browser tests keep what they start: the chain, databases, logs. Never committed. */
+export const STATE = path.join(REPO_ROOT, '.e2e');
 const COPY = path.join(STATE, 'indexer');
 const LOG = path.join(STATE, 'indexer.log');
 const POINTS_SCHEDULE = path.join(STATE, 'points-schedule.json');
 
-const checkout = (variable: string, sibling: string, proof: string) => {
+/** The checkout named by `variable`, or the one beside this repository, known by a file it has: `proof`. */
+export const checkout = (variable: string, sibling: string, proof: string) => {
   const directory = path.resolve(process.env[variable] ?? path.join(REPO_ROOT, '..', sibling));
   if (!existsSync(path.join(directory, proof))) {
     throw new Error(`No ${proof} in ${directory}; set ${variable} to a ${sibling} checkout.`);

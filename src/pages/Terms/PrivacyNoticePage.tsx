@@ -9,7 +9,7 @@ export default function PrivacyNoticePage() {
         <div className={legalStyles}>
           <h1>Privacy Notice</h1>
           <h1>DiversiFi</h1>
-          <h3>Last updated: December 2026</h3>
+          <h3>Last updated: December 30, 2026</h3>
 
           <p>
             This Privacy Notice explains how Diversifi Stables, Inc. (the “Company”, “we” or “us”),
@@ -47,16 +47,22 @@ export default function PrivacyNoticePage() {
               indexer, which keeps the points ledger.
             </li>
             <li>
-              <strong>Connection information.</strong> Our hosting provider, Cloudflare, receives
-              your IP address and request details when your browser loads the App. We use the
-              country derived from the IP address to block access from Prohibited Jurisdictions, and
-              we and our providers keep the logs needed to secure and operate the App.
+              <strong>Acceptance of the terms.</strong> When you accept the terms by signing a
+              message with your wallet, we store your wallet address, the signed message, the
+              version of the terms and the time.
             </li>
             <li>
-              <strong>Settings stored in your browser.</strong> The App keeps its display settings
-              and the address and type of the wallet you connected in your browser’s local storage.
-              It does not use advertising cookies, and we do not run third-party analytics in the
-              App.
+              <strong>Connection information.</strong> Our hosting provider, Cloudflare, receives
+              your IP address and request details when your browser loads the App. We use the
+              country and region derived from the IP address to show a notice to visitors from
+              Prohibited Jurisdictions and to block their transactions, and we and our providers
+              keep the logs needed to secure and operate the App.
+            </li>
+            <li>
+              <strong>Settings stored in your browser.</strong> The App keeps its display settings,
+              the address and type of the wallet you connected and which wallet addresses accepted
+              the current terms in your browser’s local storage. It does not use advertising
+              cookies, and we do not run third-party analytics in the App.
             </li>
             <li>
               <strong>Wallet connection.</strong> If you connect through WalletConnect, that service
@@ -74,14 +80,13 @@ export default function PrivacyNoticePage() {
           </h3>
 
           <p>
-            Because USD Prime is open only to eligible professional or institutional users, we or
-            our service providers may collect information outside the App before granting or
-            continuing access, as the USD Prime Vault Terms and Conditions describe. This can
-            include your name, the name and authority of any entity or representative you act for,
-            identity and ownership documents, the wallets you control, evidence of eligibility,
-            sources of funds, sanctions and other screening results, the dated record of the terms
-            versions you accepted, and your communications with us about your position, refunds or
-            claims.
+            For USD Prime, we rely on your statement of eligibility in the signed message described
+            in Section 2. In individual cases, we or our service providers may collect additional
+            information outside the App before granting or continuing access, as the USD Prime Vault
+            Terms and Conditions describe. This can include your name, the name and authority of any
+            entity or representative you act for, identity and ownership documents, the wallets you
+            control, evidence of eligibility, sources of funds, sanctions and other screening
+            results, and your communications with us about your position, refunds or claims.
           </p>
 
           <h3>

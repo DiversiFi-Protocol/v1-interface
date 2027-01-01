@@ -20,7 +20,8 @@
 # every build from the same world) and test coins for each of anvil's accounts, and its earlier history is gone, so
 # whatever read the chain from its start (the site, an indexer) needs a restart. `fund` gives out those coins alone, on
 # any chain holding the world, such as the USD Prime devnet's: the basket's, and the listed USD Prime Vault's USDC. An
-# account that already holds a coin keeps what it has.
+# account that already holds a coin keeps what it has. `up`, `reset` and `fund` stop with an error when a transaction
+# giving out a coin fails; `fund` then gives out what is missing, which a second `up`, finding the chain ready, does not.
 #
 # USD_PRIME_CONTRACTS_DIR is a dfi-vaults checkout (default ../dfi-vaults beside this repository) and DIVERSIFI_WORLD_DIR
 # the saved world (default ../.devnet/usd-prime/world beside this repository), as for scripts/usd-prime-e2e-chain.sh.
@@ -123,14 +124,14 @@ deploy_usd_prime() {
   log "restart whatever serves or reads this chain from its start, such as the site and an indexer"
 }
 
-# The world gives the basket's coins to anvil's first accounts only, and the USD Prime deploy gives its own test USDC,
-# which the app's account total does not count, to its roles only. Without this the accounts the site's wallet names
-# first read $0.00, and any account that has deposited all its USDC has none left to try the vault with. mLGCY is the
+# The world gives the basket's coins to anvil's first accounts only, and the USD Prime deploy gives its own test USDC
+# to its roles only. Without this the accounts the site's wallet names first have nothing to mint DFiUSD with, and any
+# account that has deposited all its USDC has none left to try the vault with. mLGCY is the
 # world's retired coin, which the reserve no longer takes.
 fund_test_accounts() {
   need_devnet
   holds_world || die "the chain on $RPC_URL does not hold the DiversiFi world in $WORLD_DIR, whose coins this gives out"
-  local accounts account token decimals held tokens
+  local accounts account token decimals held tokens failure receipt
   accounts="$(cast rpc --rpc-url "$RPC_URL" eth_accounts | jq -r '.[]')"
   tokens="$(jq -r '.tokens | del(.mLGCY)[]' "$WORLD_DIR/deployment.json")"
   if holds_usd_prime; then
@@ -141,8 +142,12 @@ fund_test_accounts() {
       held="$(cast call --rpc-url "$RPC_URL" "$token" 'balanceOf(address)(uint256)' "$account")"
       [ "$held" = "0" ] || continue
       decimals="$(cast call --rpc-url "$RPC_URL" "$token" 'decimals()(uint8)')"
-      cast send --rpc-url "$RPC_URL" --unlocked --from "$account" "$token" 'mint(address,uint256)' "$account" \
-        "$(cast parse-units 1000000 "$decimals")" >/dev/null
+      failure="account $account did not get its test coins of $token (once that is fixed, './scripts/devnet-chain.sh fund' gives out what is missing)"
+      receipt="$(cast send --json --rpc-url "$RPC_URL" --unlocked --from "$account" "$token" 'mint(address,uint256)' "$account" \
+        "$(cast parse-units 1000000 "$decimals")")" || die "$failure"
+      # cast send exits 0 for a transaction that was mined but failed, so the receipt's status decides.
+      [ "$(jq -r .status <<<"$receipt")" = "0x1" ] ||
+        die "$failure: the transaction failed on chain; cast run --rpc-url $RPC_URL $(jq -r .transactionHash <<<"$receipt") shows why"
     done
   done
   log "each of anvil's accounts holds the test coins (1,000,000 of each it had none of)"

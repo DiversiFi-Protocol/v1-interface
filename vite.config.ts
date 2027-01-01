@@ -4,6 +4,8 @@ import path from 'path';
 import { type Plugin, type ProxyOptions, defineConfig, loadEnv } from 'vite';
 import svgr from 'vite-plugin-svgr';
 
+import { termsVersion } from './scripts/termsVersion.ts';
+
 /**
  * Writes the errors that break a page in a browser (`src/design/reportPageError.ts`) to the dev server's log, so an
  * error on a phone or another computer can be read where the app is served.
@@ -79,19 +81,7 @@ export default defineConfig(({ command, mode }) => ({
     // `vite preview` forwards the same, as it takes the dev server's proxy when it has none of its own.
     proxy: command === 'serve' ? chainRpcForwarding(mode) : undefined,
   },
-  plugins: [
-    react(),
-    devServerPageErrors(),
-    svgr({
-      svgrOptions: {
-        plugins: ['@svgr/plugin-svgo', '@svgr/plugin-jsx'],
-        svgoConfig: {
-          floatPrecision: 2,
-        },
-      },
-      include: '**/*.svg',
-    }),
-  ],
+  plugins: [react(), devServerPageErrors(), termsVersion(), svgr({ include: '**/*.svg' })],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),

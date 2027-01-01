@@ -1,0 +1,26 @@
+{
+  "version": "December 2026",
+  "documents": [
+    {
+      "title": "General Terms and Conditions",
+      "path": "/terms/GeneralTerms",
+      "lastUpdated": "December 30, 2026"
+    },
+    {
+      "title": "USD Prime Vault Terms and Conditions",
+      "path": "/terms/USDPrimeTerms",
+      "lastUpdated": "December 30, 2026"
+    },
+    {
+      "title": "DFIUSD Terms and Conditions",
+      "path": "/terms/DFiUSDTerms",
+      "lastUpdated": "September 2025"
+    },
+    {
+      "title": "DFIUSD Mint User Agreement",
+      "path": "/terms/DFiUSDMintUserTerms",
+      "lastUpdated": "December 2026"
+    }
+  ],
+  "sha256": "7d4111598817e606d6226b8ea5896e105ede862910b659ea98a83b2a8bc34f3f"
+}

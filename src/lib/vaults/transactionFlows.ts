@@ -46,22 +46,29 @@ export const getVaultFlow = <Inputs = unknown>(key: string | undefined) =>
 
 /**
  * Runs `steps` in order under `key`, unless a flow under that key is already running, in which case nothing is sent.
- * The check and the claim happen in the same synchronous turn, so two quick presses cannot both get through.
+ * The check and the claim happen in the same synchronous turn, so two quick presses cannot both get through. The
+ * wallet is requested only once the flow is claimed; without one, the flow is as it was before.
  */
 export const startVaultFlow = async <Inputs>({
   key,
   steps,
-  signer,
+  requestWallet,
   inputs,
 }: {
   key: string;
   steps: readonly VaultStep[];
-  signer: WalletClient;
+  requestWallet: () => Promise<WalletClient | undefined>;
   inputs: Inputs;
 }): Promise<VaultFlow<Inputs> | undefined> => {
-  if (flows.get(key)?.status === 'running' || steps.length === 0) return undefined;
+  const earlier = flows.get(key);
+  if (earlier?.status === 'running' || steps.length === 0) return undefined;
   const flow: VaultFlow<Inputs> = { status: 'running', stepIndex: 0, steps, inputs };
   publish(key, flow);
+  const signer = await requestWallet();
+  if (signer == null) {
+    publish(key, earlier);
+    return undefined;
+  }
   for (const [stepIndex, step] of steps.entries()) {
     publish(key, { ...flow, stepIndex });
     const outcome = await step.execute(signer);

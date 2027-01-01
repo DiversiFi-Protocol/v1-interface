@@ -62,7 +62,7 @@ export default function VaultPage() {
   const queueTiming = useQueueTiming(entry).data;
   const usdPrimeState = vault?.requests?.kind === 'usd-prime' ? vault.requests.usdPrime : undefined;
   const usdPrimeDeposits = vault == null ? undefined : describeUsdPrimeDeposits(vault);
-  const outlook = useUsdPrimeOutlook(vault);
+  const outlook = useUsdPrimeOutlook(vault, snapshot.isError);
   const lossWarning = outlook == null ? undefined : describeLossWarning(outlook);
   // Until this block's answer lands, a page with no warning on it has not said that there is none.
   const isOutlookUpdating = outlook === undefined || outlook?.isUpdating === true;
@@ -163,7 +163,7 @@ export default function VaultPage() {
             <div className="rail">
               <span>VAULT INFO</span>
               <span>
-                {usdPrimeState != null && isOutlookUpdating && (
+                {entry.kind === 'usd-prime' && isOutlookUpdating && (
                   <span className={s.updatingTag} data-testid="vault-outlook-updating">
                     updating
                   </span>
@@ -176,7 +176,7 @@ export default function VaultPage() {
             {outlook !== undefined && (
               <UsdPrimeWarning
                 warning={lossWarning}
-                outlook={outlook?.outlook ?? null}
+                outlook={outlook == null || outlook.hasFailed ? null : outlook.outlook}
                 isUpdating={isOutlookUpdating}
               />
             )}

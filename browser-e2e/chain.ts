@@ -1,3 +1,4 @@
+import { expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
@@ -7,9 +8,11 @@ import {
   createTestClient,
   createWalletClient,
   erc20Abi,
+  erc4626Abi,
   getAddress,
   type Hex,
   http,
+  parseEther,
 } from 'viem';
 import { hardhat } from 'viem/chains';
 
@@ -79,8 +82,12 @@ export const world = () => {
     contracts: Record<string, string>;
     accounts: Record<string, string>;
     tokens: Record<string, string>;
+    underlyingVaults: Record<string, string>;
     swapVenue: {
       poolOperator: string;
+      quoter: string;
+      universalRouter: string;
+      permit2: string;
       pools: Record<
         string,
         { currency0: string; currency1: string; fee: number; tickSpacing: number; hooks: string }
@@ -92,16 +99,22 @@ export const world = () => {
     tokens: Object.fromEntries(
       Object.entries(deployment.tokens).map(([symbol, address]) => [symbol, getAddress(address)])
     ),
-    /** The Uniswap v4 venue's pools by name, and the contract that put their liquidity in. */
+    /** The Uniswap v4 venue's pools by name, the contract that put their liquidity in, and what a wallet swaps through. */
     swapVenue: {
       poolOperator: getAddress(deployment.swapVenue.poolOperator),
+      quoter: getAddress(deployment.swapVenue.quoter),
+      universalRouter: getAddress(deployment.swapVenue.universalRouter),
+      permit2: getAddress(deployment.swapVenue.permit2),
       pools: deployment.swapVenue.pools,
     },
     reserveManager: getAddress(deployment.contracts.reserveManager),
     indexToken: getAddress(deployment.contracts.indexToken),
+    /** A vault of mDAI that gives its shares, and pays them out, at once. */
+    instantVault: getAddress(deployment.underlyingVaults.daiSync),
     timelock: getAddress(deployment.contracts.timelock),
     mintBurnRouter: getAddress(deployment.contracts.mintBurnRouter),
     holder: getAddress(deployment.accounts.userA),
+    secondHolder: getAddress(deployment.accounts.userB),
     admin: getAddress(deployment.accounts.admin),
     maintainer: getAddress(deployment.accounts.maintainer),
     governanceMultisig: getAddress(deployment.accounts.governanceMultisig),
@@ -159,6 +172,43 @@ export const sendAs = async (
   if (receipt.status !== 'success') throw new Error(`${call.functionName} reverted`);
   return receipt;
 };
+
+/** Has the world's holder put `whole` mDAI in `instantVault`, so they hold shares to withdraw. */
+export const giveInstantVaultShares = async (whole: string) => {
+  const { holder, instantVault, tokens } = world();
+  await sendAs(holder, {
+    address: tokens.mDAI,
+    abi: erc20Abi,
+    functionName: 'approve',
+    args: [instantVault, parseEther(whole)],
+  });
+  await sendAs(holder, {
+    address: instantVault,
+    abi: erc4626Abi,
+    functionName: 'deposit',
+    args: [parseEther(whole), holder],
+  });
+};
+
+/** The transaction from `sender` to `to` that the chain has and has not mined, once the page has sent it. */
+export const waitForUnminedTransaction = async (sender: Address, to: Address) => {
+  let hash: Hex | undefined;
+  await expect
+    .poll(async () => {
+      const { pending } = await testClient.getTxpoolContent();
+      hash = Object.entries(pending)
+        .filter(([from]) => from.toLowerCase() === sender.toLowerCase())
+        .flatMap(([, byNonce]) => Object.values(byNonce))
+        .find((transaction) => transaction.to?.toLowerCase() === to.toLowerCase())?.hash;
+      return hash;
+    })
+    .toBeDefined();
+  return hash!;
+};
+
+/** Whether a transaction did what it was sent for, once it is mined. */
+export const succeeded = async (hash: Hex) =>
+  (await publicClient.waitForTransactionReceipt({ hash })).status === 'success';
 
 /** Drops every transaction the chain was sent and has not mined. */
 const dropWaitingTransactions = async () => {

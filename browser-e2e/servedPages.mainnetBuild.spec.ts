@@ -22,7 +22,6 @@ const SERVED_PAGES: { address: string; heading: string | RegExp }[] = [
   { address: '/terms/PrivacyNotice', heading: 'Privacy Notice' },
   { address: '/terms/DFiUSDTerms', heading: 'DFIUSD Terms and Conditions' },
   { address: '/terms/DFiUSDMintUserTerms', heading: 'DFIUSD Mint User Agreement' },
-  { address: '/blocked', heading: 'Blocked' },
   { address: '/no-such-page', heading: 'Page not found' },
 ];
 

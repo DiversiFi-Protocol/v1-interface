@@ -171,7 +171,7 @@ export const usdPrimeWithdrawal = ({
   assetSymbol: string;
   shareSymbol: string;
   estimatedReadySeconds?: number;
-  /** Whether the wallet's next request would go through the screening contract. */
+  /** Whether the next request goes through the screening contract, as a new saver's does with no wallet connected. */
   nextRequestScreened: boolean;
   /** The wallet's withdrawals waiting to be checked or settled, as their rows show them. */
   withdrawals: UsdPrimeWithdrawalRow[];

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import InfoTip from '@/design/InfoTip';
+import PlaceRefusedButton from '@/design/PlaceRefusedButton';
 import { type Address, formatUnits, parseUnits } from 'viem';
-import { useAccount, usePublicClient, useWalletClient } from 'wagmi';
+import { useAccount, usePublicClient } from 'wagmi';
 
 import { chain } from '@/constants/chain';
 import type { VaultEntry } from '@/constants/vaults';
@@ -33,10 +34,10 @@ import { vaultFlowKey } from '@/lib/vaults/transactionFlows';
 import {
   defaultMaxFee,
   OPEN_STATUSES,
-  USD_PRIME_STATUS_WORDS,
   type UsdPrimeCash,
   type UsdPrimeRequest,
   type UsdPrimeState,
+  usdPrimeStatusWords,
 } from '@/lib/vaults/usdPrime';
 import {
   usdPrimeApprovalStep,
@@ -67,13 +68,13 @@ import s from './vaults.module.css';
  * The USD Prime Vault's actions on its page, ported from v2-interface's `pages/Vaults/UsdPrimeVaultActions.tsx` with
  * the same rules and test ids, drawn in the DiversiFi app design, with this app's own words on the request forms. Every deposit and withdrawal is a request the
  * operator settles later at that moment's price, each with a maximum fee: if the fees due when it is processed are
- * higher, the whole request is handed back. A whitelisted wallet requests at the vault itself; every other wallet at
+ * higher, the request is handed back. A whitelisted wallet requests at the vault itself; every other wallet at
  * a screening contract, which DiversiFi checks first and which charges a flat screening fee even when it turns a
- * request down. Claims always happen at the vault.
+ * request down or the vault later hands it back. Claims always happen at the vault.
  *
  * Plain version: you ask to put money in or take it out, DiversiFi processes the asks in order, and you then collect
- * what you are owed here. Each ask says the most you are willing to pay in fees, and is given back untouched if fees
- * went higher.
+ * what you are owed here. Each ask says the most you are willing to pay in fees, and is given back if fees went
+ * higher, less the checking fee if it had already passed its check.
  */
 
 /** One-press action (claim, cancel, requeue), with its own failure line. Its flow is kept under `flowKey`
@@ -89,22 +90,19 @@ function VaultActionButton({
   flowKey: string | undefined;
   steps: VaultStep[];
 }) {
-  const signer = useWalletClient();
   const network = useWalletNetwork();
   const flow = useVaultFlow({ flowKey, actionLabel: label });
   const busy = flow.isRunning;
-  const offersNetworkSwitch = network.isWrongNetwork && !busy;
+  const offersNetworkSwitch = network.isWrongNetwork && !busy && flow.placeRefusal == null;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
       <button
         type="button"
         className={`btn btn-secondary ${s.smallButton}`}
         onClick={
-          offersNetworkSwitch
-            ? network.switchToAppChain
-            : () => signer.data != null && void flow.start(steps, signer.data, undefined)
+          offersNetworkSwitch ? network.switchToAppChain : () => void flow.start(steps, undefined)
         }
-        disabled={offersNetworkSwitch ? network.isSwitching : busy || signer.data == null}
+        disabled={offersNetworkSwitch ? network.isSwitching : busy || !flow.isWalletReady}
         aria-label={busy ? `${label} pending` : undefined}
         data-testid={testId}
       >
@@ -127,7 +125,7 @@ type RouteNoticeProps = {
   shareDecimals: number;
 };
 
-/** The route a screened wallet's requests take, and what it costs; nothing for a whitelisted wallet. */
+/** The route a screened request takes, and what it costs; nothing for a whitelisted wallet. */
 function RouteNotice({
   state,
   assetSymbol,
@@ -136,18 +134,15 @@ function RouteNotice({
   shareDecimals,
 }: RouteNoticeProps) {
   const wallet = state.wallet;
-  if (wallet == null) {
-    return (
-      <p className={s.note} data-testid="usd-prime-route">
-        Connect a wallet to see how your requests are handled.
-      </p>
-    );
-  }
   // A whitelisted wallet's requests go straight into the vault's queue, with nothing to explain.
-  if (wallet.isWhitelisted) return null;
+  if (wallet?.isWhitelisted) return null;
+  // Until a wallet is connected and read, its route is not known, so the notice names the wallets it is about
+  // (docs/decisions/2026-12-29-usd-prime-details-say-how-requests-are-handled-before-a-wallet-connects.md).
+  const checkedWallet =
+    wallet == null ? 'a wallet that is not on its approved list' : 'this wallet';
   return (
-    <p className={s.noteFg} data-testid="usd-prime-route" data-route="screened">
-      DiversiFi checks every request from this wallet before it enters the vault’s queue. Each
+    <p className={s.noteFg} data-testid="usd-prime-route">
+      DiversiFi checks every request from {checkedWallet} before it enters the vault’s queue. Each
       checked deposit costs a screening fee of{' '}
       {formatUnitsWithSymbol(state.depositScreeningFee, assetDecimals, assetSymbol)} and each
       checked withdrawal{' '}
@@ -156,13 +151,15 @@ function RouteNotice({
       {formatUnitsWithSymbol(
         state.minimumDeposit + state.depositScreeningFee,
         assetDecimals,
-        assetSymbol
+        assetSymbol,
+        'up'
       )}{' '}
       and checked withdrawals at{' '}
       {formatUnitsWithSymbol(
         state.minimumRedeemShares + state.withdrawalScreeningFeeShares,
         shareDecimals,
-        shareSymbol
+        shareSymbol,
+        'up'
       )}
       , the vault’s minimums plus the screening fee. You can cancel a request until it has been
       checked.
@@ -171,6 +168,10 @@ function RouteNotice({
 }
 
 const SHARE_LOGO = '/brand/usd-prime-share.svg';
+
+/** Said beside the screening fee while no wallet is connected, when the visitor's own route is not known. */
+const APPROVED_LIST_PAYS_NO_SCREENING_FEE =
+  'Wallets on DiversiFi’s approved list pay no screening fee.';
 
 /** Why nothing can be requested right now, whatever the amount, or null. */
 const requestRefusal = (state: UsdPrimeState, direction: 'deposit' | 'withdrawal') => {
@@ -213,7 +214,10 @@ function UsdPrimeRequestForm({
   direction: 'deposit' | 'withdrawal';
 }) {
   const wallet = state.wallet;
-  const screened = wallet != null && !wallet.isWhitelisted;
+  // A wallet not connected yet may not be on the approved list, so the form counts what a checked request costs, the
+  // higher figures: connecting a wallet can lower what a visitor read here, never raise it
+  // (docs/decisions/2026-12-26-usd-prime-forms-count-the-screening-fee-before-a-wallet-connects.md).
+  const screened = !wallet?.isWhitelisted;
   const isDeposit = direction === 'deposit';
   // The withdrawal form counts in shares and never names the share token's code.
   const tokenSymbol = isDeposit ? vault.assetSymbol : 'shares';
@@ -245,7 +249,10 @@ function UsdPrimeRequestForm({
   const [maxFeeEdited, setMaxFeeEdited] = useState(false);
   const [maxFeeOpen, setMaxFeeOpen] = useState(false);
   const { address } = useAccount();
-  const signer = useWalletClient();
+  // The wallet the amount belongs to: the one it was typed or picked with, or the first to connect after it was typed
+  // with none.
+  const [amountOwner, setAmountOwner] = useState(address);
+  const isTypedWithNoWallet = amountOwner == null && amount !== '';
   const network = useWalletNetwork();
 
   // Its refusals are worded for one token ("USDC has 6 decimal places"), which "shares" cannot stand in for.
@@ -301,8 +308,24 @@ function UsdPrimeRequestForm({
     flowKey: vaultFlowKey(entry.address, `usd-prime-${direction}`, address),
     actionLabel,
     onSucceeded: clear,
+    // It is newer than any send that the wallet which connects had finished by then.
+    forgetsFinished: isTypedWithNoWallet,
   });
   const busy = flow.isRunning;
+  // Another wallet than the amount's starts empty, since the amount was weighed against a balance that is not its own.
+  // Done before the stored send is taken in below, so a send of the wallet that connects still takes the field.
+  if (address != null && address !== amountOwner && (busy || !isTypedWithNoWallet)) {
+    setAmountOwner(address);
+    if (amountOwner != null) {
+      clear();
+      flow.clearSucceeded();
+    }
+  }
+  // An amount typed with no wallet gets its owner only here, after the wallet's finished send was left out of a whole
+  // render and forgotten: with an owner sooner, that send would take the field.
+  useEffect(() => {
+    if (address != null) setAmountOwner((owner) => owner ?? address);
+  }, [address]);
   // The split being sent, kept with the flow while it runs: the reads that refresh after its first request change what
   // would be offered now, and the pressed button must stay as it was.
   const sendingSplit = busy ? flow.inputs?.split : undefined;
@@ -336,25 +359,27 @@ function UsdPrimeRequestForm({
   const blocker =
     address == null
       ? 'Connect a wallet first.'
-      : fixedRefusal != null
-        ? fixedRefusal
-        : units == null
-          ? null
-          : balance != null && units > balance && !busy && !flow.hasSucceeded
-            ? `That is more than the ${shownBalance} ${tokenSymbol} you hold.`
-            : units < minimum
-              ? `${isDeposit ? 'Deposits' : 'Withdrawals'} start at ${shownMinimum}, ${minimumReason}.`
-              : feeQuote.isError
-                ? 'The vault did not quote the fees for this amount.'
-                : feeQuote.quote == null
-                  ? 'Reading the fees for this amount from the vault.'
-                  : !feeQuote.quote.worthMoreThanFees
-                    ? 'This request is worth no more than its fees, so enter a larger amount.'
-                    : maxFee == null
-                      ? 'Enter a max fee.'
-                      : maxFee < feeQuote.quote.total
-                        ? 'Your max fee is below today’s expected fee.'
-                        : null;
+      : wallet == null
+        ? 'Reading this wallet’s balance.'
+        : fixedRefusal != null
+          ? fixedRefusal
+          : units == null
+            ? null
+            : balance != null && units > balance && !busy && !flow.hasSucceeded
+              ? `That is more than the ${shownBalance} ${tokenSymbol} you hold.`
+              : units < minimum
+                ? `${isDeposit ? 'Deposits' : 'Withdrawals'} start at ${shownMinimum}, ${minimumReason}.`
+                : feeQuote.isError
+                  ? 'The vault did not quote the fees for this amount.'
+                  : feeQuote.quote == null
+                    ? 'Reading the fees for this amount from the vault.'
+                    : !feeQuote.quote.worthMoreThanFees
+                      ? 'This request is worth no more than its fees, so enter a larger amount.'
+                      : maxFee == null
+                        ? 'Enter a max fee.'
+                        : maxFee < feeQuote.quote.total
+                          ? 'Your max fee is below today’s expected fee.'
+                          : null;
 
   const target: Address = screened
     ? isDeposit
@@ -410,8 +435,9 @@ function UsdPrimeRequestForm({
       : maxFeeEdited
         ? maxFee
         : defaultMaxFee(partQuote.total, vault.assetDecimals);
+  const { placeRefusal } = flow;
   const offeredSplit = ((): WithdrawalSplit | undefined => {
-    if (splitParts == null || blocker != null) return undefined;
+    if (splitParts == null || blocker != null || placeRefusal != null) return undefined;
     const first = firstQuote.quote;
     const second = secondQuote.quote;
     const firstMaxFee = partMaxFee(first);
@@ -460,7 +486,7 @@ function UsdPrimeRequestForm({
       : needsApproval
         ? `Approve and ${actionLabel.toLowerCase()}`
         : actionLabel;
-  const offersNetworkSwitch = network.isWrongNetwork && !busy;
+  const offersNetworkSwitch = network.isWrongNetwork && !busy && placeRefusal == null;
   const failure = flow.failure == null ? null : vaultFailureMessage(flow.failure);
   const inAsset = (value: bigint | undefined) =>
     formatUnitsWithSymbol(value, vault.assetDecimals, vault.assetSymbol);
@@ -475,12 +501,12 @@ function UsdPrimeRequestForm({
     split,
   });
   const run = async () => {
-    if (signer.data == null || steps.length === 0) return;
-    await flow.start(steps, signer.data, inputsWith(undefined));
+    if (steps.length === 0) return;
+    await flow.start(steps, inputsWith(undefined));
   };
   const runSplit = async () => {
-    if (signer.data == null || splitSteps.length === 0 || offeredSplit == null) return;
-    await flow.start(splitSteps, signer.data, inputsWith(offeredSplit));
+    if (splitSteps.length === 0 || offeredSplit == null) return;
+    await flow.start(splitSteps, inputsWith(offeredSplit));
   };
 
   return (
@@ -502,6 +528,7 @@ function UsdPrimeRequestForm({
             The minimum is {shownMinimum}: {minimumReason}.
             {screened &&
               ' A request that would be under the vault’s minimum after the screening fee is handed back whole when it is checked.'}
+            {wallet == null && ` ${APPROVED_LIST_PAYS_NO_SCREENING_FEE}`}
           </span>
         </InfoTip>
       </div>
@@ -528,6 +555,7 @@ function UsdPrimeRequestForm({
             flow.clearSucceeded();
             setExactUnits(undefined);
             setAmount(event.target.value);
+            setAmountOwner(address);
           }}
           disabled={busy}
           aria-invalid={typed.problem != null}
@@ -568,14 +596,16 @@ function UsdPrimeRequestForm({
             interactive
           >
             <span>
-              Fees can rise before your request is settled, so the fee at settlement may be higher.
-              If it is above your max fee, your whole request is handed back to you, untouched
-              {screened ? ' and with no screening fee' : ''}.
+              Fees can rise before your request is settled, so the fee at settlement may be higher.{' '}
+              {wallet?.isWhitelisted
+                ? 'If it is above your max fee, your whole request is handed back to you, untouched.'
+                : `If it is above your max fee, your request is handed back to you, less ${wallet == null ? 'any' : 'the'} screening fee.`}
             </span>
             {screened && quote != null && (
               <span>
                 Includes a {inAsset(quote.screeningFee)} screening fee, kept even if the request is
                 turned down.
+                {wallet == null && ` ${APPROVED_LIST_PAYS_NO_SCREENING_FEE}`}
               </span>
             )}
             {shownSplit != null && (
@@ -661,25 +691,25 @@ function UsdPrimeRequestForm({
           isOver={isOverAvailable}
         />
       )}
-      {network.isWrongNetwork && (
+      {network.isWrongNetwork && placeRefusal == null && (
         <p className={s.small}>
           Your wallet is on another network. Switch it to {network.appChainName} to{' '}
           {actionLabel.toLowerCase()}.
         </p>
       )}
-      {blocker != null && (
+      {blocker != null && placeRefusal == null && (
         <p className={s.small} data-testid={`${testId}-blocker`}>
           {blocker}
         </p>
       )}
-      {isOverAvailable && blocker == null && (
+      {isOverAvailable && blocker == null && placeRefusal == null && (
         <p className={s.small} data-testid={`${testId}-over-available`}>
           {cash?.isFloor
             ? 'May be more than is available now. Whole, it would then wait until the vault has the cash.'
             : 'More than is available now. Whole, it waits until the vault has the cash.'}
         </p>
       )}
-      {needsApproval && blocker == null && units != null && (
+      {needsApproval && blocker == null && units != null && placeRefusal == null && (
         <p className={s.small} data-testid={`${testId}-approval`}>
           Your wallet first approves exactly{' '}
           {formatUnitsWithSymbol(units, tokenDecimals, tokenSymbol)} for{' '}
@@ -708,7 +738,7 @@ function UsdPrimeRequestForm({
           disabled={
             offersNetworkSwitch
               ? network.isSwitching
-              : busy || splitSteps.length === 0 || signer.data == null
+              : busy || splitSteps.length === 0 || !flow.isWalletReady
           }
           aria-label={busy && sendingSplit != null ? 'Split pending' : undefined}
           data-testid={`${testId}-split`}
@@ -720,7 +750,10 @@ function UsdPrimeRequestForm({
               : `Split: ${wholeUnits(shownSplit.firstReceived, vault.assetDecimals)} now, ${wholeUnits(shownSplit.secondReceived, vault.assetDecimals)} later`}
         </button>
       )}
-      {!(shownSplit != null && offersNetworkSwitch) && (
+      {placeRefusal != null && (
+        <PlaceRefusedButton refusal={placeRefusal} testId={`${testId}-submit`} />
+      )}
+      {placeRefusal == null && !(shownSplit != null && offersNetworkSwitch) && (
         <button
           type="button"
           className={`btn ${shownSplit != null ? 'btn-secondary' : 'btn-primary'} ${s.actionButton}`}
@@ -728,7 +761,7 @@ function UsdPrimeRequestForm({
           disabled={
             offersNetworkSwitch
               ? network.isSwitching
-              : busy || steps.length === 0 || signer.data == null
+              : busy || steps.length === 0 || !flow.isWalletReady
           }
           aria-label={busy && sendingSplit == null ? `${actionLabel} pending` : undefined}
           data-testid={`${testId}-submit`}
@@ -868,8 +901,6 @@ function AvailableNow({
   isOver: boolean;
 }) {
   const isFloor = cash?.isFloor ?? false;
-  // Without a wallet the route is unknown, and the figure counts what waits to be checked too.
-  const countsScreening = screened || state.wallet == null;
   return (
     <div className={s.formLine}>
       <span className={s.formLineFigure}>
@@ -878,7 +909,7 @@ function AvailableNow({
           <span>
             What the vault could pay out today: its cash and what Aave can hand back now, less the
             withdrawals already waiting ahead of a new request
-            {countsScreening ? ', those waiting to be checked included' : ''}.
+            {screened ? ', those waiting to be checked included' : ''}.
           </span>
           <span>
             It is today’s figure, not a promise: repaid loans, settled deposits and other
@@ -1025,7 +1056,7 @@ function RequestRow({
           {request.checked ? ', checked' : ''}
         </span>
         <span className={s.status} data-testid="usd-prime-request-status">
-          {USD_PRIME_STATUS_WORDS[request.status]}
+          {usdPrimeStatusWords(request)}
         </span>
       </div>
       <p className={s.small}>
@@ -1424,6 +1455,7 @@ export default function UsdPrimeVaultActions({
   vault: VaultSnapshot;
 }) {
   const client = usePublicClient({ chainId: chain.id });
+  const { address } = useAccount();
   const state = vault.requests?.kind === 'usd-prime' ? vault.requests.usdPrime : undefined;
   if (state == null) {
     return (
@@ -1479,7 +1511,11 @@ export default function UsdPrimeVaultActions({
 
       <Section label="Your requests">
         {context == null || wallet == null ? (
-          <p className={s.note}>Connect a wallet to see your requests.</p>
+          <p className={s.note} data-testid="usd-prime-requests-unread">
+            {address == null
+              ? 'Connect a wallet to see your requests.'
+              : 'Reading this wallet’s requests.'}
+          </p>
         ) : wallet.requests.length === 0 ? (
           <p className={s.note} data-testid="usd-prime-no-requests">
             This wallet has made no requests here.
@@ -1515,7 +1551,9 @@ export default function UsdPrimeVaultActions({
               assetSymbol: vault.assetSymbol,
               shareSymbol: vault.symbol,
               estimatedReadySeconds: entry.estimatedReadySeconds,
-              nextRequestScreened: wallet != null && !wallet.isWhitelisted,
+              // A wallet not connected yet may not be on the approved list, so the steps show the route the forms
+              // above count for it (docs/decisions/2026-12-28-usd-prime-withdrawal-steps-show-the-check-before-a-wallet-connects.md).
+              nextRequestScreened: !wallet?.isWhitelisted,
               withdrawals: movingWithdrawals.map((request) => ({
                 screened: request.screened,
                 waitingToBeChecked: request.place !== 'vault',
